@@ -22,10 +22,12 @@ const any = new Proxy({}, { get: () => '' });
 // ------------------------------------------------------------------ menus, from the code that draws them
 // What a row says only in passing: while it runs, or when a document has several tabs.
 const PASSING = /^Stop |^Preparing|\((all tabs|this tab)\)$/;
+// The rows a lesson in a class has on a computer, and those that depend on how it is now.
+const PAIRS = new Set(['show', 'hide', 'lock', 'unlock', 'setDate', 'changeDate']), IN_CLASS = [...PAIRS, 'share', 'learnersLink', 'rename', 'type', 'copy', 'toOtherClass', 'recap', 'print', 'plan', 'slides', 'offline', 'remove'];
 const DEFS = 'src/lib/editorCommands.ts';
 // What the code asks before it shows a row, when the answer is yes for a teacher's own work on a computer. A row behind any
 // other question, or with another name at other times, is there only sometimes: Schwa says where it is and doesn't offer to show it.
-const USUAL = /^(c\.oneButton && c\.view\.editing|c\.(?!videoRoom)\w+( \|\| c\.[\w?.]+)*|eff === 'edit' && !past|viewing|teacher|phone|docked|!writing|pageEdit|setPlacing|canEdit( \|\| canComment)?|canComment( && !inRunning)?|profileTeacher|canMerge|languageRows\.length && !inRunning|gate\('\w+'\) !== 'hide'|pages\.length > 0 && asTeacher|onSharePeople|canAdd|onSaved)$/;
+const USUAL = /^(c\.lesson\.print|c\.oneButton && c\.view\.editing|c\.(?!videoRoom)\w+( \|\| c\.[\w?.]+)*|eff === 'edit' && !past|viewing|teacher|phone|docked|!writing|pageEdit|setPlacing|canEdit( \|\| canComment)?|canComment( && !inRunning)?|profileTeacher|canMerge|languageRows\.length && !inRunning|gate\('\w+'\) !== 'hide'|pages\.length > 0 && asTeacher|onSharePeople|canAdd|onSaved)$/;
 function menusOf(p, start) {
   const out = [], seen = new Map();
   const commands = constOf(DEFS, 'EDITOR_COMMANDS');
@@ -59,6 +61,11 @@ function menusOf(p, start) {
       if (a && ts.isStringLiteralLike(a) && commandOf(a.text)) { const more = n.arguments[2]; row(more && ts.isObjectLiteralExpression(more) ? more : ts.factory.createObjectLiteralExpression(), at, may, commandOf(a.text)); }
       else if (f === 'fromList' && a && ts.isStringLiteralLike(a)) each(parse(p), (x) => { if (ts.isCallExpression(x) && x.expression.getText() === 'T' && x.arguments[0]?.text === a.text) for (const text of said(x.arguments[1])) put(at, text, [], may); });
       else if (f === 'menuList') on(a);
+      // A lesson's own rows have one list (src/lib/lessonMenu.ts). One of each pair is there at a time.
+      else if (f.startsWith('lessonRows(')) {
+        const names = valueOf('src/lib/lessonMenu.ts', 'ROWS'), words = valueOf(p, 'WORDS');
+        for (const id of IN_CLASS) put(at, names[id][0], words[id] ?? [], may || PAIRS.has(id));
+      }
       else if (ts.isParenthesizedExpression(n.expression)) on(n.expression.expression);
     }
   };

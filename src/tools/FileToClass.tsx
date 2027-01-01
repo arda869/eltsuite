@@ -1,3 +1,4 @@
+import { GETS_COPY, GETS_OWN } from '../lib/giveWords';
 import { useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DateTimeField } from '../components/DateTimeField';
@@ -24,6 +25,7 @@ export type ToClass = { c: ClassDoc; topicId: string | null; topics: Topic[]; on
 export type Start = { name: string; about: string; icon?: string } & ({ /** Files to choose from the device. */ accept: string; /** A photo will do. */ photos?: boolean; file: (f: File) => Promise<string | void> } | { open: () => void });
 type What<T extends { id: string; title: string }> = {
   /** The app, as the menu says it. */ title: string;
+  /** Learners open the file itself, not a copy. */ own?: boolean;
   /** What one is called in a sentence: “writing task”. */ thing: string; kind?: DocKind;
   files: T[] | null | 'error'; line: (d: T) => string; /** What is said when there are none to choose. */ none?: string;
   /** In place of a new one made in its app. */ starts?: Start[]; /** Chosen from outside: one just made. */ made?: string;
@@ -80,7 +82,7 @@ export function FileToClass<T extends { id: string; title: string } = SharedDoc>
     }
   };
   return (
-    <Window size="md" steady kicker={`Add to ${c.name}`} title={what.title} onClose={onClose} closeDisabled={busy} onSubmit={() => void go()} bodyClassName="xt-add"
+    <Window size="md" steady kicker={`Add to ${c.name}`} title={what.title} sub={what.own ? GETS_OWN : GETS_COPY} onClose={onClose} closeDisabled={busy} onSubmit={() => void go()} bodyClassName="xt-add"
       note={error ? <span className="error" role="alert">{error}</span> : wait ? <span role="status">{wait}</span> : undefined}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>

@@ -42,7 +42,7 @@ import { makingFile, useMakeFile } from '../lib/useMaking';
 import { readNamesAhead } from '../lib/fileNames';
 import { fetchClassPage, fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
 import { useWithSomething } from '../lib/tidyFile';
-import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind } from '../lib/sharedDocs';
+import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { chatTitle, useChats, unreadIn } from '../lib/chat';
 import { useHandIns } from '../lib/classFiles';
 import { GetStarted } from '../start/GetStarted';
@@ -87,6 +87,7 @@ function useTaskNames(paths: string[]) {
 
 type Coming = Next & { title: string; c?: ClassDoc };
 const colours = (c?: ClassDoc) => (c ? { ['--cc' as string]: theme(c.themeColor).accent, ['--accent' as string]: theme(c.themeColor).accent } : {}) as CSSProperties;
+const madeAt = (i: Item) => (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0;
 const lessonAt = (c: ClassDoc, i: Item) => `/class/${c.id}/lesson/${i.id}`;
 
 export function HomePage() {
@@ -163,8 +164,12 @@ export function HomePage() {
   const newest = useMemo(() => [...(docs.mine ?? []), ...(docs.withMe ?? [])].sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0)), [docs.mine, docs.withMe]);
   // An empty file is in My Files, and isn't something to carry on with.
   const { list: recent, looking } = useWithSomething(newest, uid ?? '', 4);
+  // A lesson file that a class has its lesson from: the class's lesson is the one to carry on with, never both. Lessons added
+  // before the file was noted on them are known by their name.
+  const inClassOf = (d: SharedDoc) => d.kind !== 'lesson' || d.owner !== uid ? undefined : active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type !== 'material' && (i.fromFile ? i.fromFile === d.id : !/^(untitled.*)?$/i.test(d.title.trim()) && i.title.trim() === d.title.trim())).map((i) => ({ c, i, at: madeAt(i) }))).sort((a, b) => b.at - a.at)[0];
+  const onward = recent.map((d) => ({ d, own: inClassOf(d) })).filter((x, k, all) => !x.own || all.findIndex((y) => y.own?.i.id === x.own!.i.id) === k);
   // A teacher with no files of their own carries on with the lessons in their classes, newest first.
-  const lessons = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson').map((i) => ({ c, i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at).slice(0, 4), [active, items]);
+  const lessons = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson').map((i) => ({ c, i, at: madeAt(i) }))).sort((a, b) => b.at - a.at).slice(0, 4), [active, items]);
   const rows = useHomeRows(uid, user?.displayName || 'Teacher');
   const makeFile = useMakeFile(), nearMake = () => { if (uid) { readNamesAhead({ owner: uid }); fetchFilePage(); } };
   const make = (k: DocKind, mode?: LessonMode) => {
@@ -235,6 +240,15 @@ export function HomePage() {
   const beside = (c: ClassDoc | undefined, i?: Item) => c && (i ? <LessonPagesPic key={i.id} uid={uid} c={c} item={i} to={lessonAt(c, i)} /> : <CoverArt cover={c.cover} classId={c.id} className="hm-art" />);
 
   // Beside “Make your first class” is the demo class, unless they have files to carry on with: then it is a button here.
+  const lessonRow = (c: ClassDoc, i: Item, at: number) => (
+    <li key={c.id + i.id} data-menu-row={phone || undefined}>
+      <Link to={lessonAt(c, i)}>
+        <FileIcon kind="lesson" size={36} />
+        <span className="hm-two"><b>{i.title}</b><small>{c.name}{at ? ` · ${ago(at)}` : ''}</small></span>
+      </Link>
+      {phone && <MoreButton label={`More for ${i.title}`} items={() => rows.lesson(c, i)} />}
+    </li>
+  );
   const look = first && canMake && !!docs.mine && !!docs.withMe && !recent.length && !looking;
   const start = (): { text: ReactNode; pic: ReactNode } => ({
     text: !canMake ? said('Welcome', 'Your classes are on their way', `${myOrg?.name} makes the classes for its teachers. Yours will be here when they’re ready.`, null)
@@ -301,7 +315,7 @@ export function HomePage() {
           {look ? <LookRound step={demo.step} error={demoError} onTry={() => void demo.make()} /> : <section className="hm-sheet" aria-labelledby="hm-files">
             {head('hm-files', 'Carry on with', '/my-files', 'My Files', appOn('files'))}
             {docs.mine === null || docs.withMe === null || (looking && !recent.length) ? <p className="hm-none" role="status">One moment…</p> : recent.length ? (
-              <div className="hm-rows">{phone && <RowSwipe />}<ul>{recent.map((d) => (
+              <div className="hm-rows">{phone && <RowSwipe />}<ul>{onward.map(({ d, own }) => own ? lessonRow(own.c, own.i, d.updatedAt?.toMillis?.() ?? own.at) : (
                 <li key={d.id} data-menu-row={phone || undefined}>
                   <FileLink to={`/doc/${d.id}`} onClick={(e) => openDocPicture(d, recent, e) && e.preventDefault()}>
                     <FileIcon kind={d.kind as FileKind} sub={d.ltype} size={36} />
@@ -311,15 +325,7 @@ export function HomePage() {
                 </li>
               ))}</ul></div>
             ) : lessons.length ? (
-              <div className="hm-rows">{phone && <RowSwipe />}<ul>{lessons.map(({ c, i, at }) => (
-                <li key={c.id + i.id} data-menu-row={phone || undefined}>
-                  <Link to={lessonAt(c, i)}>
-                    <FileIcon kind="lesson" size={36} />
-                    <span className="hm-two"><b>{i.title}</b><small>{c.name}{at ? ` · ${ago(at)}` : ''}</small></span>
-                  </Link>
-                  {phone && <MoreButton label={`More for ${i.title}`} items={() => rows.lesson(c, i)} />}
-                </li>
-              ))}</ul></div>
+              <div className="hm-rows">{phone && <RowSwipe />}<ul>{lessons.map(({ c, i, at }) => lessonRow(c, i, at))}</ul></div>
             ) : <p className="hm-none">No recent work yet. The documents, lessons, flashcards and recordings you make or open will be here.</p>}
           </section>}
         </div>

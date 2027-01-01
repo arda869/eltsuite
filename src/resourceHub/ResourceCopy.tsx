@@ -16,6 +16,7 @@ import { Select } from '../components/Select';
 import { TopicChoice } from '../components/TopicChoice';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { copying, setJob } from '../lib/fileJobs';
+import { STAYS_HIDDEN } from '../lib/lessonOpen';
 import type { HubActivity } from './catalog';
 import { learnerParts, tasksFor } from './resourceTasks';
 import { recordResourceMetric } from './usageMetrics';
@@ -41,7 +42,6 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
   const [parts, setParts] = useState<Set<string>>(() => new Set(availableParts.map(part => part.id)));
   const hasVersions = (activity.editorSections ?? []).some(s => s.audience === 'learner' && s.versionLabel && parts.has(s.id));
   const [when, setWhen] = useState(''), next = useNextLesson(classId || undefined);
-  const [showNow, setShowNow] = useState(true);
   const [error, setError] = useState('');
   const selectedClass = classes?.find(c => c.id === classId);
   const compactClass = !!preferredClassId && !!selectedClass && !showClassPicker;
@@ -86,9 +86,9 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
     const title = lessons?.find(lesson => lesson.id === destination)?.title ?? newTitle.trim(), to = selectedClass;
     if (!title) { setError('Enter a name for the new lesson.'); return; }
     const chosen = tasksFor(activity, parts), teachAt = when ? new Date(when).getTime() : NaN;
-    const hidden = destination === 'new' ? !showNow : !!lessons?.find(lesson => lesson.id === destination)?.hidden;
+    const hidden = destination === 'new' || !!lessons?.find(lesson => lesson.id === destination)?.hidden;
     void copying(title, async at => {
-      if (destination === 'new') return createLessonFromImport(to.id, topicId || null, title, chosen, { hidden: !showNow, ...(Number.isFinite(teachAt) ? { schedule: { at: teachAt } } : {}) }, at);
+      if (destination === 'new') return createLessonFromImport(to.id, topicId || null, title, chosen, Number.isFinite(teachAt) ? { schedule: { at: teachAt } } : {}, at);
       const existing = await getDocs(tasksCol(to.id, destination));
       const order = existing.docs.reduce((max, task) => Math.max(max, Number(task.data().order) || 0), -1) + 1;
       await appendTasksFromImport(to.id, destination, await withOwnDocuments(chosen), order, at);
@@ -98,7 +98,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
       return destination;
     }, (id, job) => {
       const day = destination === 'new' && Number.isFinite(teachAt) ? `, for ${new Date(teachAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : '';
-      setJob(job, { says: `The activity is in ${to.name}${day}. ${hidden ? 'Your learners can’t see the activity yet. Show it when you’re ready.' : 'Your learners can see it now.'}`, open: () => navigate(`/class/${to.id}/lesson/${id}`) });
+      setJob(job, { says: `The activity is in ${to.name}${day}. ${destination === 'new' ? STAYS_HIDDEN : hidden ? 'The lesson is hidden from learners.' : 'Your learners can see it now.'}`, open: () => navigate(`/class/${to.id}/lesson/${id}`) });
       recordResourceMetric(activity.id, 'copy');
       recordAddedToClass(user?.uid, activity.id);
     }, 'We couldn’t add the activity to the class. Check your connection and try again.');
@@ -108,7 +108,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
   // One name for the whole job: the button that opens this, its title and its own button.
   const into = !selectedClass ? 'a class' : selectedClass.name.length > 32 ? 'this class' : selectedClass.name;
   return (
-    <Window steady className="rh-dialog rh-copy" size="lg" title={`Add to ${selectedClass?.name ?? 'a class'}`} sub="You get your own copy to change. The original stays as it is." onClose={onClose}>
+    <Window steady className="rh-dialog rh-copy" size="lg" title={`Add to ${selectedClass?.name ?? 'a class'}`} sub="You get a copy of your own to change. Changes to the activity in the Resource Hub don’t reach your copy." onClose={onClose}>
           <div className="rh-copy-body">
             <div className="rh-copy-main">
               {compactClass ? <div className="rh-copy-class-summary"><ClassPic c={selectedClass} /><span><b>{selectedClass.name}</b><small>{classLine(selectedClass)}</small></span><button type="button" className="rh-secondary" onClick={() => setShowClassPicker(true)}>Change</button></div> : <h3>1 · Which class?</h3>}
@@ -120,8 +120,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
               {destination === 'new' && <div className="rh-field"><label htmlFor="rh-new-lesson-title">New lesson name</label><input id="rh-new-lesson-title" value={newTitle} onChange={event => setNewTitle(event.target.value)} maxLength={120} /></div>}
               {destination === 'new' && <TopicChoice className="rh-field" topics={topics} value={topicId} onChange={setTopicId} />}
               {destination === 'new' && <DateTimeField className="rh-field" label="Teaching date and time (optional)" value={when} onChange={setWhen} next={next} />}
-              {destination === 'new' && <label className="check-row"><input type="checkbox" checked={showNow} onChange={event => setShowNow(event.target.checked)} />Show it to learners now</label>}
-              <p className="rh-muted">{destination !== 'new' ? 'The tasks are added at the end of this lesson.' : showNow ? 'Your learners can open it as soon as you add it.' : 'Only you see it until you show it.'}</p>
+              <p className="rh-muted">{destination !== 'new' ? 'The tasks are added at the end of this lesson.' : STAYS_HIDDEN}</p>
             </div>
             <div className="rh-copy-parts">
               <h3>{compactClass ? '2' : '3'} · Which tasks?</h3>

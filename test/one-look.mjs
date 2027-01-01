@@ -27,7 +27,7 @@ async function whichClass({ p, demo }, BASE, axe) {
   const row = async (l, what) => { const text = await l.innerText(); assert.match(text, /\b(1 learner|\d+ learners)\b/, `${what}: how many learners`); assert.ok(!/\b1 learners/.test(text), what); assert.ok(await l.locator('.cls-pic svg, .cls-pic .cover').count(), `${what}: the class’s cover`); };
   // In a window: a row for each class.
   await p.goto(`${BASE}/class/${demo.classId}`); await p.getByText('Present perfect: experiences').first().waitFor();
-  await p.getByRole('button', { name: /^(More|Lesson options|Options|Actions)/ }).last().click(); await p.getByRole('menuitem', { name: /^Copy…/ }).first().click(); await p.getByRole('menuitem', { name: /^To another class/ }).first().click();
+  await p.getByRole('button', { name: /^(More|Lesson options|Options|Actions)/ }).last().click(); await p.getByRole('menuitem', { name: 'Copy to another class…' }).first().click();
   const copy = p.locator('.wn:visible').last(), marta = copy.getByRole('button', { name: /^Marta/ }); await marta.waitFor();
   await row(marta, 'Copy a lesson'); await marta.click(); assert.equal(await marta.getAttribute('aria-pressed'), 'true'); await copy.getByText('Copy to Marta', { exact: true }).waitFor(); await axe(p, 'Which class: copy a lesson'); await pic(p, 'class-copy');
   // Where there is less room: the same rows in a drop-down, and the keys work.
@@ -54,7 +54,7 @@ async function sameCover({ p, demo }, BASE, axe) {
   const covers = async (box) => { const out = {}; for (const name of ['A2 Teens', 'Marta']) { const row = box.locator('.cls-row', { hasText: name }); await row.waitFor(); out[name] = await row.locator('.cls-pic').evaluate((e) => [getComputedStyle(e).getPropertyValue('--accent').trim(), e.innerHTML].join(' ')); } return out; };
   const top = () => p.locator('.wn:visible').last();
   await p.goto(`${BASE}/class/${demo.classId}`); await p.getByText('Present perfect: experiences').first().waitFor();
-  await p.getByRole('button', { name: /^(More|Lesson options|Options|Actions)/ }).last().click(); await p.getByRole('menuitem', { name: /^Copy…/ }).first().click(); await p.getByRole('menuitem', { name: /^To another class/ }).first().click();
+  await p.getByRole('button', { name: /^(More|Lesson options|Options|Actions)/ }).last().click(); await p.getByRole('menuitem', { name: 'Copy to another class…' }).first().click();
   const copy = await covers(top()); assert.notEqual(copy['A2 Teens'], copy.Marta, 'the two classes have covers of their own');
   await p.goto(`${BASE}/doc/${set}`); await p.locator('.fl-tools').waitFor(); await p.getByRole('menuitem', { name: 'File', exact: true }).click(); await p.getByRole('menuitem', { name: 'Add to a class…' }).last().click();
   assert.deepEqual(await covers(top()), copy, 'Add to a class shows the same covers as Copy');

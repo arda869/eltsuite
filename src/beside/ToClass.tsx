@@ -44,7 +44,7 @@ const useMe = () => { const { user } = useAuth(); return { uid: user?.uid ?? '',
 export function DocToClass(p: ToClass) {
   const files = useSavedFiles(['doc']), [way, setWay] = useState(DOC_WAY), { c } = p;
   return <FileToClass {...p} what={{
-    title: 'Collab document', thing: 'document', kind: 'doc', files, line: day, due: docWrites(way.role),
+    title: 'Collab document', thing: 'document', own: !docWrites(way.role) || way.scope === 'class', kind: 'doc', files, line: day, due: docWrites(way.role),
     add: (d, at) => giveDoc(d, way, { classId: c.id, className: c.name, ...at }),
     more: (d, busy) => d && <DocHow way={way} set={setWay} disabled={busy} />,
   }} />;
@@ -110,7 +110,7 @@ export function FileOfMineToClass(p: ToClass) {
   // A picture, a sound or a video is listed a moment after it is up.
   useEffect(() => { const it = wanted !== null && archive?.find((x) => !wanted.includes(x.id)); if (it) { setWanted(null); setMade('a-' + it.id); } }, [archive, wanted]);
   return <FileToClass<AnyFile> {...p} what={{
-    title: 'File', thing: 'file', files, line: (f) => f.line, due: false, made, none: 'No files yet. Upload one, and it’s kept in My Files too.',
+    title: 'File', thing: 'file', own: true, files, line: (f) => f.line, due: false, made, none: 'No files yet. Upload one, and it’s kept in My Files too.',
     starts: [{ name: 'Upload a file', about: 'From your computer or phone', accept: '', photos: true, file: async (f) => {
       const { uploadKind } = await import('../lib/uploadPlan'), kind = uploadKind(f), was = (archive ?? []).map((x) => x.id).join(' '), id = await upload(me)(f);
       if (kind === 'pdf' && id) { p.onClose(); navigate(addAddress(id, { classId: c.id, topicId: p.topicId }), { state: { from: here } }); return; }
@@ -132,7 +132,7 @@ export function FolderToClass(p: ToClass) {
     return [...all].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((f) => ({ id: f, title: leafOf(f), n: paths.filter((x) => x === f || x.startsWith(f + '/')).length }));
   }, [docs, archive, kept]);
   return <FileToClass<{ id: string; title: string; n: number }> {...p} what={{
-    title: 'Folder', thing: 'folder', files, due: false, starts: [], none: 'No folders yet. Make one in My Files, and put the files for your class in it.',
+    title: 'Folder', thing: 'folder', own: true, files, due: false, starts: [], none: 'No folders yet. Make one in My Files, and put the files for your class in it.',
     line: (f) => [parentOf(f.id) && `In ${parentOf(f.id).split('/').join(' › ')}`, `${f.n} ${f.n === 1 ? 'file' : 'files'}`].filter(Boolean).join(' · '),
     add: async (f, at) => { try { return await giveFiles({ folder: f.id }, f.title, { classId: c.id, className: c.name, ...at }); } catch (e) { throw Object.assign(e as Error, { said: fileWords(e) }); } },
     more: (f) => <p className="xt-note">{f ? 'Files you add to this folder later appear here too, and files you take out go. Learners see the files, PDFs, pictures, recordings and videos in it and in its folders, and nothing else of yours.' : 'Files you add to a folder later appear in the class too.'}</p>,

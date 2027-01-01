@@ -32,5 +32,5 @@ function tidy(rows: MenuItem[]) { return rows.filter((r, i) => r !== 'sep' || (i
 // Taking a copy of a file in the organisation's library: the same rows in its folder and wherever My Files suggests it.
 export const libraryCopyRows = (d: SharedDoc, toMine: () => void, toClass?: () => void): MenuItem[] => [
   { label: 'Copy to My Files', icon: 'copyall', onClick: toMine },
-  ...(d.kind === 'lesson' && toClass ? [{ label: 'Copy to a class…', icon: 'copyall', onClick: toClass }] : []),
+  ...(d.kind === 'lesson' && toClass ? [{ label: 'Add to a class…', icon: 'classes', onClick: toClass }] : []),
 ];

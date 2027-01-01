@@ -1,3 +1,4 @@
+import { STAYS_HIDDEN } from '../lib/lessonOpen';
 import { useWeekOn } from '../ai/week';
 import { ClassRows } from '../components/ClassPick';
 import { AiButton } from '../components/AiMark';
@@ -123,7 +124,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
         await updateItem(selectedClass.id, lessonId, { taskCount: before + visibleTaskCount(tasks) });
         itemId = lessonId;
       } else if (!itemId) {
-        itemId = await createLessonFromImport(selectedClass.id, null, title, tasks, { hidden: false });
+        itemId = await createLessonFromImport(selectedClass.id, null, title, tasks);
       }
       setDraftItemId(itemId);
       const into = where === 'existing' ? lessons?.find(item => item.id === lessonId)?.title ?? title : title;
@@ -137,7 +138,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
   };
 
   return <Window steady className="rh-dialog rh-adapt" size="xl" title="Adapt for my class" kicker={activity.title} sub="We’ll make a copy that fits your class. You check it, and edit it if you like, before it’s added. The original stays as it is." onClose={onClose} closeDisabled={busy}>
-      {saved ? <div className="rh-copy-success"><div className="rh-success-mark" aria-hidden="true"><UiIcon name="check" size={26} /></div><h3>It’s in {selectedClass?.name}</h3><p>{where === 'existing' ? `The adapted tasks are at the end of “${saved.title}”.` : `“${saved.title}” is a new lesson, and your learners can see it now.`} The original is still in the Resource Hub. Only teachers can see the answers and your notes.</p><WinActions><button type="button" className="btn" onClick={onClose}>Done</button><a className="btn primary" href={`/class/${saved.classId}/lesson/${saved.itemId}`}>Open the lesson</a></WinActions></div> : <>
+      {saved ? <div className="rh-copy-success"><div className="rh-success-mark" aria-hidden="true"><UiIcon name="check" size={26} /></div><h3>It’s in {selectedClass?.name}</h3><p>{where === 'existing' ? `The adapted tasks are at the end of “${saved.title}”.` : `“${saved.title}” is a new lesson. ${STAYS_HIDDEN}`} The original is still in the Resource Hub. Only teachers can see the answers and your notes.</p><WinActions><button type="button" className="btn" onClick={onClose}>Done</button><a className="btn primary" href={`/class/${saved.classId}/lesson/${saved.itemId}`}>Open the lesson</a></WinActions></div> : <>
         <div className="rh-adapt-body">
           <div className="rh-adapt-setup">
             <h3>1 · Which class?</h3>
@@ -145,7 +146,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
             {selectedClass && <>
               <h3>2 · Where should it go?</h3>
               <div className="rh-adapt-where" role="radiogroup" aria-label="Where should it go?">
-                <button type="button" role="radio" aria-checked={where === 'new'} className={where === 'new' ? 'on' : ''} disabled={busy || !!draftItemId} onClick={() => { setWhere('new'); setLessonId(''); setReview(null); setRequestId(''); }}><b>A new lesson</b><small>Named after the activity. Learners in {selectedClass.name} can see the lesson straight away.</small></button>
+                <button type="button" role="radio" aria-checked={where === 'new'} className={where === 'new' ? 'on' : ''} disabled={busy || !!draftItemId} onClick={() => { setWhere('new'); setLessonId(''); setReview(null); setRequestId(''); }}><b>A new lesson</b><small>Named after the activity. {STAYS_HIDDEN}</small></button>
                 <button type="button" role="radio" aria-checked={where === 'existing'} className={where === 'existing' ? 'on' : ''} disabled={busy || !!draftItemId || !lessons?.some(item => item.type === 'lesson')} onClick={() => { setWhere('existing'); setReview(null); setRequestId(''); }}><b>A lesson you already have</b><small>The tasks are added at the end, and use the lesson’s words and topic.</small></button>
               </div>
               {where === 'existing' && <label className="rh-field"><span>Lesson</span><Select value={lessonId} options={[{ v: '', label: 'Choose a lesson' }, ...(lessons ?? []).filter(item => item.type === 'lesson').map(item => ({ v: item.id, label: item.title }))]} onChange={value => { if (draftItemId) return; setLessonId(value); setReview(null); setRequestId(''); setError(''); }} disabled={busy || lessons === null || !!draftItemId} label="Lesson" /></label>}

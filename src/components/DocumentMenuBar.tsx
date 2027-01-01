@@ -24,7 +24,7 @@ import '../collab/narrow.css';
 export type DocumentMenuCommand = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string; drawn?: ReactNode; tone?: string; danger?: boolean; keys?: string[]; shortcut?: ShortcutId; note?: string };
 // A sub-menu: opens to the side on hover, click or →, and closes with ← or Escape.
 // panel: what the sub-menu shows in place of its rows, where there is room for it (the table size picker).
-export type DocumentSubmenu = { label: string; icon?: string; items: DocumentMenuItem[]; disabled?: boolean; panel?: (close: () => void) => ReactNode };
+export type DocumentSubmenu = { label: string; icon?: string; drawn?: ReactNode; keys?: string[]; items: DocumentMenuItem[]; disabled?: boolean; panel?: (close: () => void) => ReactNode };
 export type DocumentMenuItem = DocumentMenuCommand | DocumentSubmenu | 'sep';
 export const isSubmenu = (item: DocumentMenuItem): item is DocumentSubmenu => item !== 'sep' && 'items' in item;
 // Every command in a menu, sub-menus opened out, with where it sits ("Format › Text").

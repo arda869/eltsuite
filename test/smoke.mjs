@@ -104,6 +104,7 @@ import { sharedWorkJourneys } from './shared-work-live.mjs';
 import { interactionJourneys } from './interaction-live.mjs';
 import { taskLineJourneys } from './task-line-ui.mjs';
 import { closedJourneys } from './closed-lessons-live.mjs';
+import { oneLessonJourneys } from './one-lesson.mjs';
 import { uxFaultJourneys } from './ux-faults.mjs';
 import { lessonCardJourneys } from './lesson-cards-journeys.mjs';
 import { sharedRecordingJourneys } from './shared-recording.mjs';
@@ -226,16 +227,16 @@ let activeSession;
 // How a lesson is taught, in its File menu.
 async function openLessonTypes(p) {
   await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
-  await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Lesson type', exact: true }).click();
-  await p.getByRole('menu', { name: 'Lesson type', exact: true }).waitFor();
+  await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Change type…', exact: true }).click();
+  await p.getByRole('menu', { name: 'Change type…', exact: true }).waitFor();
 }
 async function chooseLessonType(p, name) {
   await openLessonTypes(p);
-  await p.getByRole('menu', { name: 'Lesson type', exact: true }).locator('[role^="menuitem"]').filter({ hasText: new RegExp('^\\s*' + name) }).click();
+  await p.getByRole('menu', { name: 'Change type…', exact: true }).locator('[role^="menuitem"]').filter({ hasText: new RegExp('^\\s*' + name) }).click();
 }
 async function lessonTypeNow(p) {
   await openLessonTypes(p);
-  const now = (await p.getByRole('menu', { name: 'Lesson type', exact: true }).locator('[aria-checked="true"]').innerText()).trim();
+  const now = (await p.getByRole('menu', { name: 'Change type…', exact: true }).locator('[aria-checked="true"]').innerText()).trim();
   await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
   return now;
 }
@@ -1720,7 +1721,7 @@ const J = {
     return s;
   },
   ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...interactionJourneys, ...closedJourneys, ...uxFaultJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneFeelJourneys, ...calendarStripJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phonePhotoJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...lighterPhoneJourneys, ...coverTeacherJourneys, ...taskLineJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
-  ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...emptyFileJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...emptyFileJourneys, ...oneLessonJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -3633,12 +3634,10 @@ const J = {
     await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();
     if(await s.p.getByRole('textbox',{name:'Task title',exact:true}).inputValue()!=='A memorable day')throw Error('AI edit did not persist');
     if(await s.p.locator('.task-row').count()!==1)throw Error('AI edit appended a task');
-    // The bar's ••• menu is now the lesson's File menu: File › Download.
     await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'File',exact:true}).click();
-    await s.p.getByRole('menu',{name:'File',exact:true}).getByRole('menuitem',{name:'Download',exact:true}).click();
-    await s.p.getByRole('menu',{name:'Download',exact:true}).waitFor();
+    await s.p.getByRole('menuitem',{name:'Download offline lesson'}).waitFor();
     if(await s.p.getByRole('menuitem',{name:/Lesson text|Full copy/}).count())throw Error('Legacy exports still in Classes menu');
-    const [download]=await Promise.all([s.p.waitForEvent('download'),s.p.getByRole('menu',{name:'Download',exact:true}).getByRole('menuitem',{name:/^Offline lesson/}).click()]);
+    const [download]=await Promise.all([s.p.waitForEvent('download'),s.p.getByRole('menuitem',{name:'Download offline lesson'}).click()]);
     if(!download.suggestedFilename().endsWith('.html')||await download.failure())throw Error('Offline lesson download failed');
     await axe(s.p,'Edited lesson',A11Y_FOUND);return s;
   },
@@ -4984,26 +4983,25 @@ const J = {
     }
     return s;
   },
-  'Resource Hub: Add to a class has one name, says when learners see it, and can wait': async (b) => {
+  'Resource Hub: Add to a class has one name, and says the lesson is hidden until you show it': async (b) => {
     const s=await session(b);const p=s.p;
     await p.evaluate(async()=>(await import('/test/hub-pages-seed.ts')).seedPreparedHub());
     const lesson=()=>p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k,v])=>/^classes\/[^/]+\/items\/[^/]+$/.test(k)&&/^When can we meet/.test(v.title??'')).map(([,v])=>`${v.title}|${!!v.hidden}|${v.taskCount}`).sort());
-    const add=async(now,title)=>{
+    const add=async(title)=>{
       await p.goto(`${BASE}/resource-hub?activity=upr-003`);
       await p.locator('.hb-pv').getByRole('button',{name:'Add to a class',exact:true}).click();
       const w=p.getByRole('dialog',{name:'Add to Demo class'});await w.waitFor({timeout:15000});
       await w.getByLabel('New lesson name').fill(title);
-      const box=w.getByRole('checkbox',{name:'Show it to learners now'});
-      if(!await box.isChecked())throw Error('Showing it now is not the usual choice');
-      if(!now)await box.uncheck();
-      await w.getByText(now?'Your learners can open it as soon as you add it.':'Only you see it until you show it.',{exact:true}).waitFor();
+      // Every new lesson waits for its teacher: there is nothing to choose.
+      if(await w.getByRole('checkbox',{name:/Show it/}).count())throw Error('The window still offers to show the lesson at once');
+      await w.getByText('The lesson stays hidden from learners until you show it or teach it live.').waitFor();
       await w.getByRole('button',{name:'Add to Demo class',exact:true}).click();
       // The window closes at once; the panel says how it went, in the Hub's words, and opens the lesson.
       await w.waitFor({state:'detached'});const done=p.locator('.fj li[data-state="done"]').filter({hasText:'The activity is in Demo class'});await done.waitFor({timeout:15000});
-      await done.getByText(now?/Your learners can see it now\./:/Your learners can’t see the activity yet/).waitFor();
-      if(!now){await done.getByRole('button',{name:'Open '+title}).click();await p.waitForURL(/\/class\/[^/]+\/lesson\//);await p.locator('.task-row').first().waitFor();}
+      await done.getByText(/The lesson stays hidden from learners until you show it or teach it live\./).waitFor();
+      await done.getByRole('button',{name:'Open '+title}).click();await p.waitForURL(/\/class\/[^/]+\/lesson\//);await p.locator('.task-row').first().waitFor();
     };
-    await add(true,'When can we meet?');await add(false,'When can we meet? Later');
+    await add('When can we meet?');await add('When can we meet? Later');
     // Save counts once, and a class you only view isn't a place to add to.
     await p.goto(`${BASE}/resource-hub?activity=upr-003`);
     await p.locator('.hb-pv .hb-save').waitFor({timeout:30000});
@@ -5022,7 +5020,7 @@ const J = {
     await chooser.getByText('Shared class').first().waitFor();
     if(await chooser.getByText('Watched class').count())throw Error('A class you only view is offered as a place to add to');
     const made=(await lesson()).join(' ');
-    if(made!=='When can we meet? Later|true|4 When can we meet?|false|4')throw Error('Made: '+made);
+    if(made!=='When can we meet? Later|true|4 When can we meet?|true|4')throw Error('Made: '+made);
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
@@ -5188,7 +5186,7 @@ const J = {
     if(marks.heading!=='B'||marks.beside)throw Error('The letter belongs in the heading only: '+JSON.stringify(marks));
     // Lesson-wide: with B chosen, the page shows every activity's B version, and printing starts on Worksheet B.
     await p.waitForFunction(()=>[...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('The second B sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Choosing B does not show the B version of every activity on the page')});
-    await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'File',exact:true}).click();await p.getByRole('menu',{name:'File',exact:true}).getByRole('menuitem',{name:'Print',exact:true}).click();await p.getByRole('menu',{name:'Print',exact:true}).getByRole('menuitem',{name:/^Worksheet/}).click();
+    await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'File',exact:true}).click();await p.getByRole('menu',{name:'File',exact:true}).getByRole('menuitem', { name: 'Print…', exact: true }).click();
     const ws=p.getByRole('dialog',{name:'Worksheet'});await ws.waitFor();
     // Every version is ticked to begin with, and the pages on the right are the ones that will print.
     const pages=()=>ws.locator('.prv-desk[aria-busy="false"]').waitFor({timeout:40000});
@@ -6535,8 +6533,7 @@ const J = {
     await online.locator('.task-list').first().waitFor().then(()=>online.evaluate(() => (localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     const printWorksheet = async (tab) => {
       await tab.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
-      await tab.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
-      await tab.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet/ }).click();
+      await tab.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print…', exact: true }).click();
     };
     await printWorksheet(online);
     await online.getByRole('dialog', { name: 'Worksheet' }).waitFor();
@@ -6594,18 +6591,17 @@ const J = {
     // Switch it in the editor, in another tab: one control, and nothing in the lesson changes.
     const [ed] = await Promise.all([s.ctx.waitForEvent('page'), s.p.evaluate((to) => void window.open(to, '_blank'), `/class/${classId}/lesson/${itemId}`)]);
     await ed.waitForLoadState();
-    // How the lesson is taught is in File › Lesson type, and nowhere above the tasks.
+    // How the lesson is taught is in File › Change type…, and nowhere above the tasks.
     if (await lessonTypeNow(ed) !== 'Online lesson') throw new Error('An older lesson should open as online.');
     await openLessonTypes(ed);
-    const pictured = await ed.getByRole('menu', { name: 'Lesson type', exact: true }).locator('[role="menuitemradio"]').evaluateAll((all) => all.map((e) => !!e.querySelector('.ctx-ic[data-tone] svg')));
+    const pictured = await ed.getByRole('menu', { name: 'Change type…', exact: true }).locator('[role="menuitemradio"]').evaluateAll((all) => all.map((e) => !!e.querySelector('.ctx-ic[data-tone] svg')));
     if (pictured.length !== 4 || pictured.includes(false)) throw new Error('Every lesson type should have its icon: ' + JSON.stringify(pictured));
     await ed.keyboard.press('Escape'); await ed.keyboard.press('Escape');
     if (/Online lesson|Change/.test(await ed.locator('.task-list').innerText())) throw new Error('The lesson type is back above the tasks.');
-    // File › Print › Worksheet… (once in •••) opens in an online lesson too, asks nothing and leaves its type alone.
+    // File › Print… (once in •••) opens in an online lesson too, asks nothing and leaves its type alone.
     const bar = ed.getByRole('menubar', { name: 'Lesson menus' });
     await bar.getByRole('menuitem', { name: 'File', exact: true }).click();
-    await ed.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
-    await ed.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet…/ }).click();
+    await ed.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print…', exact: true }).click();
     await ed.getByRole('dialog', { name: 'Worksheet' }).waitFor();
     if (await ed.evaluate(({ classId, itemId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}`].mode, { classId, itemId })) throw new Error('Opening the worksheet changed the lesson’s type.');
     await ed.keyboard.press('Escape');
@@ -6625,10 +6621,10 @@ const J = {
     const savedAs = (mode) => ed.waitForFunction(({ k, mode }) => (JSON.parse(localStorage.getItem('mockfs'))[k]?.mode ?? 'online') === mode, { k: `classes/${classId}/items/${itemId}`, mode });
     await ed.locator('.undo-toast-btn').click();
     await savedAs('online');
-    if (await lessonTypeNow(ed) !== 'Online lesson') throw new Error('After Undo, Lesson type does not say online.');
+    if (await lessonTypeNow(ed) !== 'Online lesson') throw new Error('After Undo, Change type does not say online.');
     // Switch again with the keyboard: the arrows and Enter, in the same menu.
     await openLessonTypes(ed);
-    await ed.getByRole('menu', { name: 'Lesson type', exact: true }).locator('[role^="menuitem"]', { hasText: 'Face-to-face, with printouts' }).focus();
+    await ed.getByRole('menu', { name: 'Change type…', exact: true }).locator('[role^="menuitem"]', { hasText: 'Face-to-face, with printouts' }).focus();
     await ed.keyboard.press('Enter');
     await savedAs('printouts');
     const after = await ed.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); return { mode: fs[`classes/${classId}/items/${itemId}`].mode, tasks: Object.keys(fs).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, share: fs['shares/sh-own']?.item?.mode }; }, { classId, itemId });
@@ -6724,11 +6720,11 @@ const J = {
     const third = await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(); await p.keyboard.press('Escape'); await p.getByRole('menu').first().waitFor({ state: 'detached' });
     await p.mouse.move(third.x + 40, third.y + 12); await menu(); await p.waitForTimeout(300);
     const focused = () => p.evaluate(() => document.activeElement?.textContent ?? '');
-    if (!/^Set a date/.test(await focused())) throw Error('A still mouse took the focus from the keyboard: ' + (await focused()));
+    if (!/^Hide from learners/.test(await focused())) throw Error('A still mouse took the focus from the keyboard: ' + (await focused()));
     await p.mouse.move(third.x + 44, third.y + 14); await p.waitForTimeout(100);
-    if (!/^Lock/.test(await focused())) throw Error('A menu opened from the keyboard should follow the mouse once it moves: ' + (await focused()) + JSON.stringify([third, await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(), await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), [third.x + 44, third.y + 14])]));
+    if (!/^Set a date/.test(await focused())) throw Error('A menu opened from the keyboard should follow the mouse once it moves: ' + (await focused()) + JSON.stringify([third, await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(), await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), [third.x + 44, third.y + 14])]));
     const has = await names();
-    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'Print…', 'Copy…', 'Share…', 'Copy link for learners', 'Delete'];
+    const want = ['Hide from learners', 'Lock', 'Set a date', 'Share…', 'Copy link for learners', 'Rename', 'Change type…', 'Make a copy', 'Copy as another type…', 'Copy to another class…', 'Move to topic…', 'Move up', 'Move down', 'Results', 'Lesson recap…', 'Print…', 'Delete'];
     if (has.join('|') !== want.join('|')) throw Error('A lesson’s ⋯ has ' + has.join(', '));
     await axe(p, 'Class page with a lesson’s menu', A11Y_FOUND);
     await choose('Hide from learners');
@@ -6758,18 +6754,18 @@ const J = {
     await until('items/cw-second', (i) => i.topicId === 'tp-empty', 'The lesson should move to Unit three');
     // The row is drawn again in its new topic, and the menu goes with the old one: wait for both.
     await p.locator('section[aria-label="Unit three"] #item-cw-second').waitFor(); await p.getByRole('menu').first().waitFor({ state: 'detached' });
-    await menu(); await choose('Copy…'); await choose('In this class');
+    await menu(); await choose('Make a copy');
     await p.locator('.cw-row', { hasText: 'Second lesson (copy)' }).waitFor({ timeout: 30000 });
     // A second list has the keyboard as soon as it is there: a key pressed at once chooses the row it is on.
     await menu();
     const second = await p.evaluate(async () => {
       const item = (name) => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((x) => x.textContent.trim().startsWith(name));
-      item('Copy…').click(); for (let i = 0; i < 20 && !item('To another class…'); i++) await Promise.resolve();
-      item('To another class…').focus(); await new Promise((r) => setTimeout(r, 100)); return document.activeElement?.textContent ?? '';
+      item('Copy as another type…').click(); for (let i = 0; i < 20 && !item('Self-practice'); i++) await Promise.resolve();
+      item('Self-practice').focus(); await new Promise((r) => setTimeout(r, 100)); return document.activeElement?.textContent ?? '';
     });
-    if (!/^To another class/.test(second)) throw Error('The second list gave the keyboard to another row: ' + second);
+    if (!/^Self-practice/.test(second)) throw Error('The second list gave the keyboard to another row: ' + second);
     await p.keyboard.press('Escape'); await p.getByRole('menu').first().waitFor({ state: 'detached' });
-    await menu(); await choose('Copy…'); await choose('To another class…');
+    await menu(); await choose('Copy to another class…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
     await menu(); await choose('Share…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
@@ -6871,9 +6867,9 @@ const J = {
       const rows = (await p.getByRole('menu', { name: menu, exact: true }).locator('[role="menuitem"]').allInnerTexts()).join('|');
       if (not.test(rows)) throw Error(`In a lesson with printouts, ${menu} offers ${rows}`);
       if (menu === 'File') {
-        await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Lesson type', exact: true }).click();
-        const types = (await p.getByRole('menu', { name: 'Lesson type', exact: true }).locator('[role^="menuitem"]').allInnerTexts()).map((t) => t.trim()).join('|');
-        if (types !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Self-practice') throw Error('Lesson type offers ' + types);
+        await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Change type…', exact: true }).click();
+        const types = (await p.getByRole('menu', { name: 'Change type…', exact: true }).locator('[role^="menuitem"]').allInnerTexts()).map((t) => t.trim()).join('|');
+        if (types !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Self-practice') throw Error('Change type offers ' + types);
         await p.keyboard.press('Escape');
       }
       await p.keyboard.press('Escape');
@@ -6910,7 +6906,7 @@ const J = {
     if (!/^By /.test((await p.locator('#item-old-homework .cw-date').innerText()).trim())) throw Error('Older homework should keep its due date in the list.');
     await p.locator('#item-old-exam .kind-tile[data-kind="exam"]').waitFor();
     await p.getByRole('button', { name: 'More for Older exam', exact: true }).click();
-    await p.getByRole('menuitem', { name: 'Copy…', exact: true }).click(); await p.getByRole('menuitem', { name: 'In this class', exact: true }).click();
+    await p.getByRole('menuitem', { name: 'Make a copy', exact: true }).click();
     await p.locator('.cw-row:has-text("Older exam (copy)") .kind-tile[data-kind="self"]').waitFor({ timeout: 30000 });
     if (/\bhomework\b/i.test((await p.locator('.lessons').innerText()).replace('Older homework', ''))) throw Error('The class page still says homework.');
     // The learner: the homework opens and checks; the exam is handed in and its answers stay locked.
@@ -10449,6 +10445,8 @@ const J = {
     await t.locator('.task-insert summary[aria-label="Add a task at the end"]').waitFor();
     await t.locator('.task-insert summary[aria-label="Add a task at the end"]').click();
     await t.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: 'New task', exact: true }).click();
+    // An empty lesson isn't added to a class, so this one has a task with a name.
+    await t.getByRole('textbox', { name: 'Task title', exact: true }).fill('Talk about your town'); await t.keyboard.press('Tab');
     await t.waitForTimeout(800);
     await t.setViewportSize({ width: 1280, height: 800 });
     const lessonWidth = await t.locator('.lesson-file-shell').evaluate(el => ({ width: el.getBoundingClientRect().width, viewport: innerWidth }));
@@ -10461,14 +10459,13 @@ const J = {
     await see(s.p, '.ma-card', 'the self-practice in the library');
     await axe(s.p, 'Organisation library', A11Y_FOUND);
     await s.p.click('.ma-card', { button: 'right' });
-    await s.p.getByRole('menuitem', { name: 'Copy to a class…' }).click();
+    await s.p.getByRole('menuitem', { name: 'Add to a class…' }).click();
     // Choose the class, then the window's button adds the lesson to it.
     const addWin = s.p.getByRole('dialog', { name: /to a class/ });
-    await addWin.getByRole('button', { name: /^Demo/ }).click();
+    await addWin.getByRole('checkbox', { name: /^Demo/, checked: true }).waitFor();
     await addWin.getByRole('button', { name: /^Add to Demo/ }).click();
-    // The library stays where it was: a notice says where the lesson went and opens it.
-    await s.p.getByText('Added to Demo class.').waitFor({ timeout: 15000 });
-    const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), s.p.getByRole('button', { name: 'Open it', exact: true }).click()]);
+    // One class: its own lesson opens, and says so.
+    const c = s.p; await c.waitForURL(/\/class\/[^/]+\/lesson\//, { timeout: 15000 }); await c.getByText('You’re now in Demo class’s lesson.').waitFor({ timeout: 15000 });
     await c.locator('.wysiwyg, .ProseMirror').first().waitFor();
     if (!c.url().includes('/class/')) throw Error('The copy did not open in the class: ' + c.url());
     if (await lessonTypeNow(c) !== 'Self-practice') throw Error('The copy in the class is not self-practice.');
@@ -12481,8 +12478,7 @@ const J = {
     for (const word of ['Listening 1', 'Listening 2', 'Video 1', 'Game 1', 'Worksheet 1', 'Worksheet 2']) if (!view.lesson.includes(word)) throw Error(`The Paper view does not say “${word}”: ${view.lesson}`);
     if (!view.land || !view.asWide) throw Error('The Paper view does not show the board on a landscape page: ' + JSON.stringify(view));
     await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
-    await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
-    await p.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet/ }).click();
+    await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print…', exact: true }).click();
     const ws = p.getByRole('dialog', { name: 'Worksheet' });
     await ws.waitFor();
     await ws.getByText(/^Teacher’s notes/).click();

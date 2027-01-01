@@ -56,7 +56,8 @@
   .dp.k-lesson .dp-lesson-slot { order: 3; flex: 1 1 100%; }
   .dp.k-lesson .lf-topbar-actions { margin-left: auto; }
 }
-@media (max-width: 760px) { .dp.k-lesson .lf-topbar-actions .lf-add-class { width: 36px; padding: 0; justify-content: center; font-size: 0; gap: 0; } }
+@media (max-width: 760px) { .dp.k-lesson .lf-topbar-actions .lf-add-class { width: 36px; padding: 0; justify-content: center; gap: 0; } .lf-add-class > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+html:root[data-phone] .dp.k-lesson .lf-topbar-actions .lf-add-class { width: 44px; height: 44px; min-height: 44px; }
 @media (max-width: 700px) {
   :root .dp.k-lesson > .suite-topbar:has(nav.crumbs) { min-height: 0; flex-wrap: wrap; }
   .dp.k-lesson .lf-crumbs { flex: 1 1 auto; }

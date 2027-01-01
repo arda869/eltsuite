@@ -1,3 +1,6 @@
+import '../components/lesson-seen.css';
+import { Link } from 'react-router-dom';
+import { lessonAddress, type MadeLesson } from '../lib/madeFrom';
 import type { ReactNode } from 'react';
 import { Avatar } from '../components/avatars';
 import type { MenuItem } from '../components/ContextMenu';
@@ -9,9 +12,9 @@ import './shared-place.css';
 // for every kind of file. Everything else to do with it is in the ⋯, the same menu as on its tile.
 const full = (at: number) => new Date(at).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: new Date(at).getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: '2-digit', minute: '2-digit' });
 
-export function FileFacts({ icon, title, kind, where, onWhere, changed, made, size, people, owner, note, onOpen, openLabel = 'Open', onShare, menu, onClose }: {
+export function FileFacts({ icon, title, kind, where, onWhere, changed, made, size, people, owner, note, classes, onOpen, openLabel = 'Open', onShare, menu, onClose }: {
   icon: ReactNode; title: string; kind: string; where: string; onWhere?: () => void; changed?: number; made?: number; size?: string;
-  people?: { id: string; name: string; can?: string }[]; owner?: { id: string; name: string }; note?: ReactNode;
+  people?: { id: string; name: string; can?: string }[]; owner?: { id: string; name: string }; note?: ReactNode; /** A lesson file: the class lessons made from it. */ classes?: MadeLesson[];
   onOpen: () => void; openLabel?: string; onShare?: () => void; menu?: () => MenuItem[]; onClose: () => void;
 }) {
   return (
@@ -31,6 +34,7 @@ export function FileFacts({ icon, title, kind, where, onWhere, changed, made, si
         <div><dt>Where it is</dt><dd>{onWhere ? <button type="button" className="btn link" onClick={onWhere}>{where}</button> : where}</dd></div>
         {changed ? <div><dt>Changed</dt><dd>{full(changed)}</dd></div> : null}
         {made ? <div><dt>Made</dt><dd>{full(made)}</dd></div> : null}
+        {classes && <div><dt>In classes</dt><dd>{classes.length ? <span className="ff-classes">{classes.map((l) => <Link key={l.classId + l.itemId} className="btn link" to={lessonAddress(l)} aria-label={`Open the lesson in ${l.className}`}>{l.className}</Link>)}</span> : 'No class yet'}</dd></div>}
         {size && <div><dt>Size</dt><dd>{size}</dd></div>}
         {people && (
           <div><dt>Who has it</dt><dd>

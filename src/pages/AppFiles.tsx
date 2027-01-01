@@ -33,6 +33,9 @@ import { ask, askText, tell } from '../lib/ask';
 import { copyBeside } from '../lib/copyFile';
 import { nameFailed } from '../lib/fileNames';
 import { libName, useAppOn, useDrive, useMyOrg } from '../lib/admin';
+import { asHow, lessonRows } from '../lib/lessonMenu';
+import { madeRows } from '../lib/madeFrom';
+import { canPrint, modeOfItem } from '../lib/lessonMode';
 import { copying as copyJob, download, setJob } from '../lib/fileJobs';
 import { KIND_LABEL, removeSharedDoc, renameDoc, restoreSharedDoc, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { archiveUpdate, downloadItem, useArchive, type ArchiveItem } from '../lib/archive';
@@ -92,7 +95,7 @@ type ToolApp = 'feedback' | 'flashcards';
 type OneTool = Exclude<ToolApp, 'feedback'>;
 type Tab = 'recent' | 'mine' | 'shared' | 'library' | 'starred';
 type Sort = { by: 'name' | 'where' | 'length' | 'who' | 'at'; up: boolean };
-type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey; /** A lesson in a class of your own. */ inClass?: { classId: string; itemId: string }; /** A class lesson's first page. */ page?: CardLesson; media?: Media };
+type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey; cls?: ClassLesson; /** A lesson in a class of your own. */ inClass?: { classId: string; itemId: string }; /** A class lesson's first page. */ page?: CardLesson; media?: Media };
 // Media Editor's rows: a recording or a finished video (item), or a video being made (project).
 type Media = { is: 'audio' | 'video'; line: string; length: number; words: string; item?: ArchiveItem; project?: SavedProject };
 
@@ -191,7 +194,7 @@ export function AppFiles({ app }: { app: AppKey }) {
 
   const lists = useMemo(() => {
     const ofDoc = (d: SharedDoc): Entry => ({ id: d.id, star: d.id, title: d.title, kind: d.kind as FileKind, who: d.owner === uid ? '' : d.ownerName, at: ms(d), to: `/doc/${d.id}`, doc: d, ...(d.kind === 'lesson' ? { lesson: kindOfItem({ type: d.ltype, mode: d.mode }) } : {}) });
-    const ofLesson = (l: ClassLesson): Entry => ({ id: lessonStar(l.classId, l.itemId), star: lessonStar(l.classId, l.itemId), title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l), page: pageOfLesson(l), ...(l.shared ? {} : { inClass: { classId: l.classId, itemId: l.itemId } }) });
+    const ofLesson = (l: ClassLesson): Entry => ({ id: lessonStar(l.classId, l.itemId), star: lessonStar(l.classId, l.itemId), title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l), cls: l, page: pageOfLesson(l), ...(l.shared ? {} : { inClass: { classId: l.classId, itemId: l.itemId } }) });
     const ofItem = (r: ArchiveItem): Entry => {
       const is = r.kind as 'audio' | 'video';
       return { id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: is, who: '', at: r.updatedAt ?? r.createdAt, to: !r.home || r.link ? `/my-files?show=files&q=${encodeURIComponent(r.name)}` : is === 'audio' ? `/media/recording/${r.id}` : `/media/video/file-${r.id}`, media: { is, line: lineOf(r), length: r.duration ?? 0, words: (r.script ?? []).map((l) => l.text).join(' '), item: r } };
@@ -355,16 +358,27 @@ export function AppFiles({ app }: { app: AppKey }) {
       await binMedia(uid, item, is);
     } catch { void tell(`We couldn’t delete “${e.title}”. Check your connection and try again.`); }
   };
+  // A lesson's menu is the one it has everywhere (lib/lessonMenu.ts).
+  const lessonMenuOf = (e: Entry, own: boolean): MenuItem[] => {
+    const d = e.doc, cls = e.inClass, mine = d && own;
+    return lessonRows({
+      open: () => open(e.to), newTab: !onPhone() && hasTabs() && (() => void window.open(e.to, '_blank', 'noopener')), [stars[e.star] ? 'unstar' : 'star']: () => void setStar(uid, e.star, !stars[e.star]),
+      toClassPage: cls && (() => open(`/class/${cls.classId}`)),
+      share: mine && { run: () => setSharing(d), swipe: 'Share' }, fileLink: mine && asHow(fileLinkRows(d)[0]),
+      rename: mine && { run: () => void rename(d), hint: hintOf('rename') },
+      copy: d && (() => void copy(d)), toClass: d && withClasses && (() => setAdding(d)), toOtherClass: cls && (() => setCopying(e)),
+      inFiles: mine && (() => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`)),
+      offline: canPrint(modeOfItem(d ?? e.cls)) && (() => void download(`${e.title || 'Lesson'}, for offline`, async (at) => { at(undefined, 'Making the offline lesson…'); const say = await (await import('../offline/export')).downloadOfflineLesson(d ? { doc: d } : { lesson: e.cls }); if (say) void tell(say); })),
+      remove: mine && { run: () => remove(d), swipe: 'Delete', hint: hintOf('remove') },
+    }, d ? madeRows((fromClasses.list ?? []).filter((l) => l.fromFile === d.id), open) : []);
+  };
   const menuFor = (e: Entry): MenuItem[] => {
     const m = e.media, d = m ? undefined : e.doc, own = !!d && d.owner === uid, inLibrary = !!d?.folder && inLib.has(d.folder);
+    if (e.kind === 'lesson') return lessonMenuOf(e, own && !inLibrary);
     return [
       { label: 'Open', icon: 'fullscreen', onClick: () => open(e.to) },
       ...(!onPhone() && hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(e.to, '_blank', 'noopener') }] : []),
       { label: stars[e.star] ? 'Remove star' : 'Star', icon: 'star', onClick: () => void setStar(uid, e.star, !stars[e.star]) },
-      ...(e.inClass ? [
-        { label: 'Go to the class', icon: 'classes', onClick: () => open(`/class/${e.inClass!.classId}`) },
-        { label: 'Copy to a class…', icon: 'copyall', onClick: () => setCopying(e) },
-      ] : []),
       ...(m?.item || m?.project ? [
         ...(m.item ? [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setSharingMedia(m.item!) }] : []),
         ...(m.item && withClasses ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setPlacingMedia(m.item!) }] : []),
@@ -379,7 +393,6 @@ export function AppFiles({ app }: { app: AppKey }) {
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void rename(d) },
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
-      ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
       ...(own && withClasses && (extra || ['minigame', 'doc', 'pdf'].includes(d.kind)) ? [{ label: `${addName(d.kind)}…`, icon: standsAlone(d.kind) ? 'classes' : 'plus', onClick: () => (d.kind === 'pdf' ? open(`/doc/${d.id}?add=1`) : setPlacing(d)) }] : []),
       ...(d?.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void offline.download(gameOfFile(d)) }] : []),
       ...(own && !inLibrary ? [

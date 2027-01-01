@@ -6,6 +6,8 @@ import type { NavigateFunction } from 'react-router-dom';
 import { addItem, addTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import { NEW_SELF_PRACTICE, SELF_PRACTICE } from '../lib/itemKind';
 import { useNextLesson } from '../lib/sessions';
+import { GETS_COPY } from '../lib/giveWords';
+import { STAYS_HIDDEN } from '../lib/lessonOpen';
 import { MODE_ABOUT, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { NEW_USE, type Deck, type DeckUse } from '../flash/deck';
 import { openMenuAt, openSecond, type MenuItem } from './ContextMenu';
@@ -105,7 +107,7 @@ function AddWindow({ c, adding, topics, items, onClose, onAdded }: AddProps) {
       steady={cards}
       kicker={`Add to ${c.name}`}
       title={topic ? 'New topic' : cards ? 'Flashcards' : self ? SELF_PRACTICE : MODE_LABEL[what as LessonMode]}
-      sub={topic ? 'Use topics to group your lessons, like the units of a coursebook.' : cards ? 'Learners practise a copy of the cards in their own time.' : self ? 'Learners work in their own time and can try again.' : `${MODE_ABOUT[what as LessonMode]}. You can change the type at any time, and your tasks stay the same.`}
+      sub={topic ? 'Use topics to group your lessons, like the units of a coursebook.' : cards ? GETS_COPY : self ? 'Learners work in their own time and can try again.' : `${MODE_ABOUT[what as LessonMode]}. ${STAYS_HIDDEN}`}
       onClose={onClose}
       onSubmit={() => void add()}
       outsideCloses={!name.trim() && !deck}

@@ -255,8 +255,7 @@ try {
   // The teacher's worksheet is as before: the key on by default, teacher's notes and a Word file.
   await teacher.goto(`${base}/class/${demo.classId}/lesson/${ITEM}`);
   await teacher.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
-  await teacher.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
-  await teacher.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet/ }).click();
+  await teacher.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print…', exact: true }).click();
   const own = teacher.getByRole('dialog', { name: 'Worksheet' });
   await own.getByRole('checkbox', { name: 'Answer key on a separate page' }).waitFor();
   assert.equal(await own.getByRole('checkbox', { name: 'Answer key on a separate page' }).isChecked(), true);

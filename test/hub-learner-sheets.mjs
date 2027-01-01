@@ -87,8 +87,7 @@ try {
   assert.deepEqual([placed.tasks.length, sets.size, [...sets.values()].map((s) => s.map((t) => t.variant).sort().join()).join('|')], [5, 2, 'Learner A,Learner B|Learner A,Learner B'], JSON.stringify(placed.tasks));
   await page.goto(`${base}/class/${placed.c}/lesson/${placed.i}`);
   await page.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
-  await page.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
-  await page.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet/ }).click();
+  await page.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print…', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Worksheet' }); await sheet.locator('.prv-desk[aria-busy="false"]').waitFor({ timeout: 40000 }); await shot('4-class-print');
   const inClass = await page.evaluate(() => [...document.querySelector('.prv-frame:not(.getting-ready)').contentDocument.querySelectorAll('.page')].map((p) => ({ letter: p.querySelector('.band h1 .vsign')?.textContent ?? '', beside: p.querySelectorAll('.ex-head .vsign').length, a: /Only A reads/.test(p.textContent), b: /Only B reads/.test(p.textContent) })).filter((p) => p.a || p.b));
   assert.deepEqual(inClass, [{ letter: 'A', beside: 0, a: true, b: false }, { letter: 'B', beside: 0, a: false, b: true }]);

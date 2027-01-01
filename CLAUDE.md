@@ -61,7 +61,7 @@ Every new or changed screen follows these. Change them only when the owner asks.
 - **The right of the bar is built one way:** start pages and places have Search (Ctrl K), Messages, the apps
   grid and you; inside files and lessons, the same without Search (Ctrl+K still searches). The apps
   grid opens every app as a large tile; it is not there while teaching live. A file’s bar: its Saved state, then its
-  own actions, the main one last (Share, or Teach live in a class lesson).
+  own actions, the main one last (Share, Add to a class in your own lesson file, or Teach live in a class lesson).
 - **Same height in a row:** 36 px in bars and panels, 30 px when small. Icons are centred in their tiles.
   Spacing comes from 4, 8, 12, 16, 24, 32, 48 and 64 px.
 - **Paper settings live with the task.** Gaps and writing space are set in the task, not in a separate

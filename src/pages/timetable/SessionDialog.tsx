@@ -38,7 +38,7 @@ export type Changing = { s: Session; week: number; start: number; which: Scope; 
 // onlineFor: for a new one, whether a class meets online. It follows the class until the teacher chooses.
 // clash: what else is in the calendar at that time, in words.
 // startFor: for a new one with no time chosen, the time to offer for a class. It follows the class until the teacher sets one.
-export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, items, me, onClose, onSaved }: { init: Partial<Session>; of?: Changing; startFor?: (classId: string) => number; onlineFor?: (classId: string) => boolean; clash?: (at: Pick<Session, 'start' | 'mins' | 'repeat' | 'tz'>) => string | undefined; classes: ClassDoc[]; items: Record<string, Pick<Item, 'id' | 'title' | 'type' | 'mode'>[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session, undo?: Undo) => void }) {
+export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, items, me, onClose, onSaved }: { init: Partial<Session>; of?: Changing; startFor?: (classId: string) => number; onlineFor?: (classId: string) => boolean; clash?: (at: Pick<Session, 'start' | 'mins' | 'repeat' | 'tz'>) => string | undefined; classes: ClassDoc[]; items: Record<string, Pick<Item, 'id' | 'title' | 'type' | 'mode' | 'hidden'>[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session, undo?: Undo) => void }) {
   const mv = useMove();
   const dir = useDirectory();
   const colleagues = dir?.groups.find((g) => g.id === 'colleagues')?.people ?? [];
@@ -123,7 +123,7 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
   const goodUrl = !needsUrl || !!cleanUrl(vurl);
   const c = classes.find((x) => x.id === s.classId);
   const lessons = (items[s.classId ?? ''] ?? []).filter((i) => i.type === 'lesson');
-  const title = s.title?.trim() || (s.kind === 'class' ? (!rep && lessons.find((l) => l.id === s.itemId)?.title) || c?.name || '' : '');
+  const title = s.title?.trim() || (s.kind === 'class' ? (!rep && lessons.find((l) => l.id === s.itemId && !l.hidden)?.title) || c?.name || '' : '');
   const ok = !!title && !!date && !!time && (s.kind === 'meeting' || !!c) && goodUrl;
   const mins = s.mins ?? 60;
   const lesson = lessons.find((l) => l.id === s.itemId);

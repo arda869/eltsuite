@@ -15,7 +15,7 @@ async function lesson(s, BASE, w = 390, h = 844) {
 // Its name, its groups and its notebook, and Back closes what is open.
 async function about(s, BASE) {
   const { d, at, C, act } = await lesson(s, BASE), here = d.url();
-  await act('Rename lesson'); const name = d.getByRole('dialog', { name: 'Name the lesson' }); await name.getByRole('textbox').fill('Places we know'); await name.getByRole('button', { name: 'Save' }).tap();
+  await act('Rename'); const name = d.getByRole('dialog', { name: 'Name the lesson' }); await name.getByRole('textbox').fill('Places we know'); await name.getByRole('button', { name: 'Save' }).tap();
   await until(d, 'the lesson has its old name', async () => (await docAt(d, at)).title === 'Places we know'); await d.locator('.suite-topbar').getByText('Places we know').waitFor();
   await act('Notebook'); await d.locator('.task-frame .task-title').first().waitFor({ state: 'hidden' }); await d.waitForTimeout(400); await d.goBack(); await d.locator('.task-frame .task-title').first().waitFor(); assert.equal(d.url(), here, 'Back left the lesson with the notebook open');
   await act('Groups'); await d.getByText('I’ll choose the groups').tap(); await d.getByRole('button', { name: 'Make the groups' }).tap();

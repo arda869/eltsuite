@@ -56,7 +56,7 @@ export async function addToClass(fileId: string, rows: LessonRow[], c: ClassDoc,
   })()));
   await placePlan(await loadPlan(...fileLesson(fileId)), c.id, itemId, ids, 'other');
   // It starts in the file's mode; the class can change it in the lesson's details.
-  step(await addItem(c.id, null, title, Date.now(), type, null, mode ? { mode } : {}, itemId));
+  step(await addItem(c.id, null, title, Date.now(), type, null, { ...(mode ? { mode } : {}), fromFile: fileId }, itemId));
   });
   return itemId;
 }

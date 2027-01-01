@@ -15,13 +15,13 @@ export const learnersOf = (c: PickClass) => (c.learnerCount === 1 ? '1 learner' 
 export const classLine = (c: PickClass) => [c.level, learnersOf(c)].filter(Boolean).join(' · ');
 export const ClassPic = ({ c }: { c: PickClass }) => <span className="cls-pic" aria-hidden="true" style={{ ['--accent' as string]: theme(c.themeColor).accent }}><CoverArt cover={c.cover} classId={c.id} /></span>;
 
-export function ClassRows({ classes, picked, onPick, label, many = false, disabled }: { classes: PickClass[]; picked: string[]; onPick: (id: string) => void; label: string; /** More than one can be chosen. */ many?: boolean; disabled?: boolean }) {
+export function ClassRows({ classes, picked, onPick, label, many = false, disabled, line }: { /** In place of a class’s level and learners. */ line?: (id: string) => string | undefined; classes: PickClass[]; picked: string[]; onPick: (id: string) => void; label: string; /** More than one can be chosen. */ many?: boolean; disabled?: boolean }) {
   const [q, setQ] = useState('');
   const find = q.trim().toLowerCase(), shown = find ? classes.filter((c) => `${c.name} ${c.level ?? ''}`.toLowerCase().includes(find)) : classes;
   return <div className="cls-rows">
     {classes.length > 7 && <label className="cls-find"><UiIcon name="search" size={16} /><input type="search" value={q} placeholder="Search your classes" aria-label="Search your classes" onChange={(e) => setQ(e.target.value)} /></label>}
     <div className="cls-list" role="group" aria-label={label}>
-      {shown.map((c) => { const on = picked.includes(c.id); return <ClassRow key={c.id} c={c} on={on} disabled={disabled} onClick={() => onPick(c.id)} {...(many ? { role: 'checkbox', 'aria-checked': on } : { 'aria-pressed': on })} />; })}
+      {shown.map((c) => { const on = picked.includes(c.id); return <ClassRow key={c.id} c={c} on={on} line={line?.(c.id)} disabled={disabled} onClick={() => onPick(c.id)} {...(many ? { role: 'checkbox', 'aria-checked': on } : { 'aria-pressed': on })} />; })}
       {!shown.length && <p className="hint">No matches. Try another name.</p>}
     </div>
   </div>;

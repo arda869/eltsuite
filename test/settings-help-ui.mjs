@@ -128,7 +128,7 @@ export async function schoolFaults(s, BASE) {
   // The library's lesson has the same ways to copy it under Suggested files.
   await p.goto(`${BASE}/my-files`);
   await p.getByRole('button', { name: 'More for Weekend plans' }).click();
-  for (const name of ['Copy to My Files', 'Copy to a class…']) await p.getByRole('menuitem', { name, exact: true }).waitFor();
+  for (const name of ['Copy to My Files', 'Add to a class…']) await p.getByRole('menuitem', { name, exact: true }).waitFor();
   await p.getByRole('menuitem', { name: 'Copy to My Files', exact: true }).click();
   await p.getByText('Weekend plans is in My Files now.').waitFor();
   need(await p.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => /^sharedDocs\/[^/]+$/.test(k) && v.owner === 'teacher1' && v.title === 'Weekend plans')), 'The copy isn’t in My Files.');

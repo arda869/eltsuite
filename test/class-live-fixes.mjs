@@ -137,9 +137,9 @@ async function printing(s, BASE) {
   // Practice has a Version B.
   await T.evaluate((R) => { const fs = JSON.parse(localStorage.mockfs), id = Object.keys(fs).find((k) => k.startsWith(R) && !k.slice(R.length).includes('/') && fs[k].title === 'Practice'), base = id.slice(R.length); fs[`${id}b`] = { ...structuredClone(fs[id]), family: base, variant: 'Version B', order: fs[id].order + 0.5 }; Object.assign(fs[id], { family: base, variant: 'Version A', variants: [`${base}b`] }); localStorage.mockfs = JSON.stringify(fs); }, R);
   await T.setViewportSize({ width: 1440, height: 900 }); await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`); await T.locator('.task-pick').first().waitFor({ timeout: 30000 });
-  const open = async (name) => { await T.getByRole('menuitem', { name: 'File', exact: true }).first().click(); for (const r of ['Print', name]) await T.locator('[role=menuitem]').filter({ hasText: r }).last().click(); };
+  const open = async (name) => { await T.getByRole('menuitem', { name: 'File', exact: true }).first().click(); for (const r of [name]) await T.locator('[role=menuitem]').filter({ hasText: r }).last().click(); };
   const sheet = async (what, f) => { let got; await until(T, what, async () => { for (const fr of T.frames().slice(1)) if (await fr.evaluate(() => window.__laidOut === true).catch(() => false)) { got = await fr.evaluate(f); if (got) return true; } return false; }, 30000); return got; };
-  await open('Worksheet…');
+  await open('Print…');
   const win = T.getByRole('dialog', { name: 'Worksheet' }), key = win.getByRole('checkbox', { name: /^Answer key/ }), notes = win.getByRole('checkbox', { name: /^Teacher’s notes/ });
   await key.check(); await notes.uncheck(); await win.getByText('With the answers, and how to play each activity.').waitFor();
   const boxes = await sheet('the answer key is not shown', () => { const k = document.querySelector('.key-page .band'); return k && { key: !!k.querySelector('.namebox:not(.empty)'), page: !!document.querySelector('.page:not(.key-page) .namebox:not(.empty)') }; });
@@ -150,7 +150,7 @@ async function printing(s, BASE) {
   let large; await until(T, 'the cards’ words did not grow with Extra large', async () => { large = await sheet('no cards', cards); return large.title > small.title * 1.3; }, 30000); assert.ok(small.whole && large.whole, 'a card is cut or runs off its page');
   await key.uncheck(); await win.getByText('Your notes, and how to play each activity.').waitFor(); assert.equal(await win.getByText('With the answers').count(), 0);
   await key.check(); await T.keyboard.press('Escape');
-  await open('Lesson plan…');
+  await open('Print the lesson plan…');
   const planned = await sheet('the lesson plan is not shown', () => { const m = document.body.innerText.match(/Worksheet \d+[^\n]*/g); return m && [...new Set(m)]; });
   assert.deepEqual([...new Set(planned.map((x) => /^Worksheet \d+/.exec(x)[0]))], printed, `the plan lists ${planned.join('; ')}`);
   calm(s);

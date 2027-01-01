@@ -19,7 +19,7 @@ export const STEPS: Step[] = [
   { id: 'learners', title: 'Add a learner', about: 'Add names, and each learner gets a PIN.', at: '?tab=learners&add=1', tips: ['In your class, open Learners and press Add learners. Write one name on each line.', 'Learners sign in with the class code, their name and their PIN. They don’t need an email address.'] },
   { id: 'lesson', title: 'Choose a ready lesson', about: 'It’s copied into your class, and you can change your copy.', at: '', tips: ['Open your class and add one of the ready lessons.', 'You can start with an empty lesson too.'] },
   { id: 'link', title: 'Send the learners’ link', about: 'Learners open it to join your class.', at: '?invite=1', tips: ['Press Copy the link and paste it into a message to your learners.', 'In the room, show the QR code or print the PIN cards.'] },
-  { id: 'answer', title: 'See an answer', about: 'Learners’ answers come to you as they work.', at: '', tips: ['Ask a learner to open the lesson and answer a question.', 'In your class, press ••• beside the lesson and choose Results.'] },
+  { id: 'answer', title: 'See an answer', about: 'Learners’ answers come to you as they work.', at: '', tips: ['Show the lesson first: press ••• beside it and choose Show to learners. Then ask a learner to open it and answer a question.', 'In your class, press ••• beside the lesson and choose Results.'] },
 ];
 const OLD: string[] = ['files', 'record', 'activity', 'hub', 'search'];
 /** Everything on the list has been done, or was on the list before it had these five steps. */

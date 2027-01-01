@@ -99,7 +99,7 @@ html:root .dp.k-lesson .lf-header-controls > .lf-lesson-menu { order: 3; }
 html:root .lf-topbar-actions > .lf-view-slot { display: contents; }
 html:root .lf-topbar-actions .as-learner-btn { order: 1; }
 html:root .lf-topbar-actions > :not(.lf-view-slot):not(.dp-share) { order: 2; }
-html:root .lf-topbar-actions .lf-add-class { order: 3; }
+html:root .lf-topbar-actions .lf-add-class { order: 5; }
 html:root .lf-topbar-actions > .dp-share { order: 4; }
 html:root .as-learner-btn.on { background: #2f2c29; color: #fff; border-color: #2f2c29; }
 
