@@ -12,13 +12,13 @@ const clear = () => { for (const p of [...pictures]) { pictures.delete(p); p.rem
 if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown', 'dragenter', 'drop'] as const) window.addEventListener(type, clear, true);
 
 // A phone's sheet went under a finger. The second of two quick taps on it would land on what it covered (the bar at the bottom,
-// a button of the page), so for the time of a double tap nothing there takes one. Only a tap in the same place: a tap
-// somewhere else, a swipe or a scroll goes on as ever, and so does a sheet that is still on its way down, which can be caught as before.
+// a button of the page), so for the time of a double tap nothing there takes one. Only a tap in the same place, after one on
+// the very sheet that has gone: a tap somewhere else, a swipe or a scroll goes on as ever, and so does a sheet that is still on its way down, which can be caught as before.
 const TWICE = 600;
 const SAME = 48; // px: as far apart as two taps of one finger land
 const SHEETS = '.pho-over, .wn-back, .ctx-sheet, .ctx-scrim';
 const sheetAt = (e: Event) => (e.target as Element).closest?.(SHEETS) ?? null;
-let first: { x: number; y: number } | null = null; // the last press, when it was on a sheet
+let first: { x: number; y: number; sheet: Element } | null = null; // the last press, when it was on a sheet
 let gone: number | undefined, second = false;
 /** What was open when the sheet closed. Anything newer takes taps at once. */
 const under = new WeakSet<Element>();
@@ -28,8 +28,8 @@ if (typeof window !== 'undefined') {
   let on: Element | null = null;
   window.addEventListener('pointerdown', (e) => {
     const sheet = sheetAt(e), same = !!first && Math.hypot(e.clientX - first.x, e.clientY - first.y) < SAME;
-    second = same && gone !== undefined; on = same ? sheet : null;
-    first = sheet && { x: e.clientX, y: e.clientY };
+    second = same && gone !== undefined && !first!.sheet.isConnected; on = same ? sheet : null;
+    first = sheet && { x: e.clientX, y: e.clientY, sheet };
   }, true);
   for (const type of ['mousedown', 'click'] as const) window.addEventListener(type, (e) => {
     if (!(second || (on && !on.isConnected && onPhone())) || !e.isTrusted || over(e)) return;
