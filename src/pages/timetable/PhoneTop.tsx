@@ -6,7 +6,7 @@ import { PhoneSheet } from '../../components/phone/PhoneSheet';
 import type { GridEv } from './TimeGrid';
 import { addDays, addMonths, dayDiff, isToday, mondayOf, monthStart, sameDay, span, startOfDay, VIEWS, type View } from './dates';
 import { many, Strips } from './marks';
-import { OffDay, OffName } from './OffDays';
+import { OffDay, OffName, useDayName } from './OffDays';
 import { usePassing, type Passing } from './passing';
 import { useStrip } from './strip';
 
@@ -64,13 +64,13 @@ function Week({ at, evsIn, onDay, monday }: { at: number; evsIn: EvsIn; onDay: (
   );
 }
 const Days = memo(function Days({ from, place, out, on, evsIn, choose, today }: { from: number; place: string; out: boolean; on: number | null; evsIn: EvsIn; choose: MutableRefObject<(d: number) => void>; today: number }) {
-  const all = evsIn(from, addDays(from, 7)), off = useContext(OffDay);
+  const all = evsIn(from, addDays(from, 7)), off = useContext(OffDay), named = useDayName();
   return (
     <div className="ttb-week-days" data-swiped="" style={{ left: place }} {...(out ? ({ inert: '' } as object) : {})}>
       {Array.from({ length: 7 }, (_, i) => addDays(from, i)).map((d) => {
         const its = all.filter((e) => startOfDay(e.o.start) === d).sort((a, b) => a.o.start - b.o.start);
         return (
-          <button key={d} type="button" className={'ttb-week-d' + (d < today ? ' past' : '') + (d === today ? ' today' : '') + (off(d) ? ' is-off' : '')} aria-pressed={on === d} aria-current={d === today ? 'date' : undefined} aria-label={`${longName(d)}, ${off(d) ? `${off(d)}, ` : ''}${many(its.length)}`} onClick={() => choose.current(d)}>
+          <button key={d} type="button" className={'ttb-week-d' + (d < today ? ' past' : '') + (d === today ? ' today' : '') + (off(d) ? ' is-off' : named(d) ? ' is-public' : '')} aria-pressed={on === d} aria-current={d === today ? 'date' : undefined} aria-label={`${longName(d)}, ${named(d) ? `${named(d)}, ` : ''}${many(its.length)}`} onClick={() => choose.current(d)}>
             <small className="ttb-week-w">{said(d, { weekday: 'narrow' })}</small><span className="ttb-num">{new Date(d).getDate()}</span><Strips of={its} />
           </button>
         );

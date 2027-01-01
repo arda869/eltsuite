@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Anchor } from './Pop';
 import type { GridEv } from './TimeGrid';
 import { carry, mayCarry } from '../../lib/touch';
-import { OffName } from './OffDays';
+import { OffName, useDayName } from './OffDays';
 import { heldMenu, LIFT, liftCard } from './liftCard';
 import { addDays, atMinutes, clock, isToday, minutesOf, startOfDay } from './dates';
 
@@ -26,7 +26,7 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const m = new Date(month).getMonth();
+  const m = new Date(month).getMonth(), named = useDayName();
   const lift = (e: React.PointerEvent<HTMLElement>, ev: GridEv) => {
     const at = minutesOf(ev.o.start), from = startOfDay(ev.o.start), when = (day: number) => `${said(day, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(atMinutes(day, at))}`;
     const { card, say } = liftCard(ev, when(from)), dayOf = (el: HTMLElement | null) => (el ? Number(el.dataset.day) : null);
@@ -74,7 +74,8 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
       <div className="ttb-month-days ttb-slide" key={month} data-dir={dir} style={{ gridTemplateRows: `repeat(${days.length / 7}, minmax(0, 1fr))` }}>
         {days.map((d, i) => {
           const list = evs.filter((e) => startOfDay(e.o.start) === d).sort((a, b) => a.o.start - b.o.start);
-          const shown = list.length > fit ? list.slice(0, fit - 1) : list;
+          const room = named(d) ? Math.max(1, fit - 1) : fit; // a day's name takes a line
+          const shown = list.length > room ? list.slice(0, room - 1) : list;
           const out = new Date(d).getMonth() !== m;
           return (
             <div

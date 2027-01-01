@@ -555,7 +555,7 @@ export const DATA = {
     ["Get started list","Notifications and tips","","Home checklist, show or hide"],
     ["Text toolbar","Writing lessons","","Formatting tools, toolbar order"],
     ["Spelling","Spelling","","British, American, spelling rules for answers"],
-    ["Calendar","Calendar","","Calendar feed, time zone"],
+    ["Calendar","Calendar","","Calendar feed, time zone, public holidays, country"],
     ["Picture quality","Pictures","","Pictures, quality, size"],
     ["Sound effects","Sounds","Your own sound effects for recordings and videos. You’ll find them in the Media Editor.","Your own sound effects"],
     ["Sound recordings","Sounds","","Accents, phonemic chart recordings, British, American"],
