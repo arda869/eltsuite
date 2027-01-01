@@ -253,6 +253,7 @@ function Week() {
     return { o, title: nameOf(o) || 'Untitled', lesson: !waits && itemOf(o)?.title !== nameOf(o) ? itemOf(o)?.title : undefined, color, sub: subOf(o), where: waits ? `${waits} waiting` : teachesOnline(o) ? 'Online' : o.s.place?.trim() || 'In person', online: teachesOnline(o), soon: next ? soonIn(o) : undefined, bare: phone && !meeting && o.end > Date.now() && !itemOf(o), deep: phone ? (next ? (meeting ? '#4f4a43' : theme(cls(o.s.classId)?.themeColor).text) : undefined) : (waits > 0 || isNow(o)) && o.s.kind === 'class' ? strongAccent(theme(cls(o.s.classId)?.themeColor).accent) : undefined, edit: mine(o), key: o.s.id + ':' + o.week };
   };
   const evs: GridEv[] = all.map(draw);
+  const after = Math.max(to, Date.now()), nextAfter = everything.length ? undefined : [...occurrences(sessions, after, after + 180 * 864e5), ...loneIn(after, after + 180 * 864e5)].filter((o) => o.start >= after).sort((a, b) => a.start - b.start)[0];
   // Their lessons as a learner, marked “Learning”. A click opens the class as its learner.
   const learningIn = (a: number, b: number): GridEv[] => learning.filter((c) => !hidden.includes(c.id)).flatMap((c) => {
     const its = c.items as unknown as Item[], lone = loneLessons(c.sessions, its, c.id, a, b)
@@ -709,7 +710,7 @@ function Week() {
           </header>}
           {phone && !endless && view !== 'month' && blank && <p className="ttb-none is-first"><b>Nothing here yet</b><span>Choose a time to add a class or a meeting.</span><Hills /></p>}
           <div ref={page} className="ttb-view" data-hold data-swiped="" key={view}>
-            {classes && !phone && !everything.length && !evs.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Choose a time, or drag across the hours, to add a class or a meeting.</p>}
+            {classes && !phone && !everything.length && !evs.length && view !== 'schedule' && <p className="ttb-nothing">{nextAfter ? `No lessons ${view === 'day' ? 'on this day' : view === 'three-days' ? 'on these days' : view === 'month' ? 'this month' : 'this week'}. The next one is on ${longDay(nextAfter.start)}.` : 'Nothing here yet.'} Choose a time, or drag across the hours, to add a class or a meeting.</p>}
             {view === 'day' || view === 'three-days' || view === 'week' ? (
               <TimeGrid strip={strips ? { evsIn, handle: strip, frame: page, starts: grab, passes: head.set, rests: restsAt, look: phone, nowSeen: (y) => nowSeen.set(y ? 1 : 0) } : undefined} days={days} evs={evs} reveal={reveal} hour={hour} onHour={setHour} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onEmptyMenu={onEmptyMenu} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
             ) : view === 'month' && phone ? (

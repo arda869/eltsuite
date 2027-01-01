@@ -1107,6 +1107,8 @@ export const CARD_DATA: AddCardData[] = [
   "onPaper": "Ruled lines.",
   "words": [
    "long answer",
+   "short answer",
+   "open question",
    "essay",
    "paragraph",
    "composition",

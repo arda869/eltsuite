@@ -1,6 +1,7 @@
 // The line a chat shows in the list and on Home: its last message in a few words. Changing or deleting that
 // message changes the line too, so nobody goes on reading words that were taken back.
 import { saidIn } from '../../functions/messaging/preview.js';
+import { firstSaid } from './teacherName';
 
 type Said = { text?: string; share?: { title: string } | null; file?: { title: string } | null; place?: { title: string } | null; blocks?: number; voice?: { secs: number } | null; mentions?: string[]; deleted?: boolean };
 export type LastLine = { id?: string; text: string; name: string; by: string; mentions?: string[]; deleted?: boolean };
@@ -10,7 +11,7 @@ export const previewOf = (m: Said) => (m.deleted ? DELETED : saidIn(m)).slice(0,
 
 /** The line in a list of chats, with who wrote it. A folded one (from someone this person blocked) names nobody. */
 export const listLine = (c: { kind: string; last?: LastLine; fromBlocked?: boolean }, me: string) => (!c.last ? 'No messages yet'
-  : c.last.by === me ? `You: ${lineOf(c.last)}` : c.kind === 'group' && !c.fromBlocked ? `${c.last.name.split(' ')[0]}: ${lineOf(c.last)}` : lineOf(c.last));
+  : c.last.by === me ? `You: ${lineOf(c.last)}` : c.kind === 'group' && !c.fromBlocked ? `${firstSaid(c.last.name)}: ${lineOf(c.last)}` : lineOf(c.last));
 /** The line as it is shown. One saved before addresses were left out still has them. */
 export const lineOf = (l?: { text?: string }) => saidIn({ text: l?.text });
 

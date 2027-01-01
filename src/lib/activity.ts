@@ -49,6 +49,7 @@ export async function fromAnswer(a: AnswerDoc, classId: string, items: Item[]): 
   const pct = a.checked && a.total && !(item?.type === 'exam' && answerNeeds(a, item).mark) ? Math.round(((a.score ?? 0) / a.total) * 100) : null;
   const where = item ? `${item.title} · ${task}` : task;
   const base = { where, itemId: a.itemId, taskId: a.taskId, classId, learnerId: a.learnerId, late: item ? stillLate(a, item.due) : !!a.late };
+  if (a.takenIn && !a.checked) return { ...base, at: a.takenIn, kind: 'submit', title: 'Answered in the lesson', pct: null };
   if (a.submittedAt) return { ...base, at: Math.max(a.submittedAt, ms(a.updatedAt)), kind: 'submit', title: 'Handed in', pct };
   if (a.checked) return { ...base, at: ms(a.updatedAt), kind: 'check', title: pct === null ? 'Checked their answers' : `Checked: ${a.score ?? 0} of ${a.total}`, pct };
   return { ...base, at: ms(a.updatedAt), kind: 'work', title: 'Worked on' };

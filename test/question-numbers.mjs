@@ -109,3 +109,17 @@ assert.doesNotMatch(change({ min: null, max: null }), /using the word/);
 const boxed = (label, ...content) => blocks(task({ type: 'textBox', attrs: { style: 'box', label }, content: [{ type: 'paragraph', content }] })).blocks.filter((b) => b.kind === 'callout').length;
 assert.deepEqual([boxed('Word box'), boxed('Word box', w(' ')), boxed('Word box', w('journey')), boxed('Glossary', w('remote'))], [0, 0, 1, 1]);
 console.log('one number a question: ok');
+
+// A place to write under its question: the number is in front of the question, on screen and on paper.
+{
+  const asks = task(text(w('Ann is '), g('ok')), text(w('Why did they talk until three?')), q('writing', 'wr', { points: 5 }));
+  const leads = R.questionLeads(asks);
+  assert.equal(leads.byParagraph.get(asks.content[1]), 'wr'); assert.ok(leads.following.has('wr'));
+  const lines = S.flattenWithSections([{ id: 't', kind: 'task', title: '', content: asks }])[0].task.blocks.filter((b) => b.kind === 'p');
+  assert.deepEqual(lines[1].runs.slice(0, 2).map((r) => r.num ?? r.t), [2, 'Why did they talk until three?']);
+  // The teacher's own number stays the only one in front, and an empty line has nothing to number.
+  assert.ok(!R.questionLeads(task(text(w('4. Why?')), q('writing', 'x'))).following.has('x'));
+  assert.ok(!R.questionLeads(task(text(), q('writing', 'y'))).following.has('y'));
+  assert.equal(paper(task(text(w('Why?')), q('writing', 'only', { points: 5 }))).nums.length, 0, 'the only question of a task has no number');
+  console.log('writing numbers: ok');
+}

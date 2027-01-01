@@ -96,7 +96,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   const signUp = useSignUp(), open = signUp?.open === true;
   const linked = start ? '' : codeInLink();
   const [mode, setMode] = useState<Mode>(start?.mode ?? (linked || (!start && codeWanted()) ? 'code' : 'signin'));
-  const [name, setName] = useState(start?.name ?? '');
+  const [name, setName] = useState(start?.name ?? ''), nameIn = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState(start?.email ?? '');
   const [typed, setTyped] = useState(linked);
   const [code, setCode] = useState<InviteCode | null>(null);
@@ -147,7 +147,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   }
 
   // Only the form for a new account asks about news and tips. Signing in anywhere else brings no choice with it.
-  const enter = <T extends { user: { uid: string } }>(signIn: () => Promise<T>) => { if (mode === 'create') return withNews(news, signIn); forgetNews(); return signIn(); };
+  const enter = <T extends { user: { uid: string } }>(signIn: () => Promise<T>) => { if (mode === 'create' && name.trim()) keepName(name); if (mode === 'create') return withNews(news, signIn); forgetNews(); return signIn(); };
   const google = () => run(async () => void (await enter(signInWithGoogle)));
   const apple = () => run(async () => void (await enter(signInWithApple)));
 
@@ -190,23 +190,16 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
     } else if (mode === 'signin') {
       run(async () => void (await enter(() => signInWithEmailAndPassword(auth, address, password))));
     } else if (mode === 'create') {
+      if (!name.trim()) { nameIn.current?.focus(); return setError('Type your name. Your learners will see it.'); }
       if (password.length < 8) return setError('Your password needs at least 8 characters.');
       if (code) {
         const problem = codeProblem(code, address);
         if (problem) return setError(problem);
       }
-      keepName(name);
       run(async () => {
         const cred = await enter(() => createUserWithEmailAndPassword(auth, address, password));
-        const displayName = name.trim();
-        if (displayName) {
-          // Profile creation is owned by AuthProvider. Never reset its onboarding progress here.
-          try {
-            await updateProfile(cred.user, { displayName });
-          } catch {
-            /* The typed name is already saved with the teacher profile. */
-          }
-        }
+        // Profile creation is owned by AuthProvider. Never reset its onboarding progress here.
+        await updateProfile(cred.user, { displayName: name.trim() }).catch(() => { /* The typed name is already saved with the teacher profile. */ });
       });
     } else if (mode === 'reset') {
       run(async () => {
@@ -288,7 +281,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
         {mode === 'create' && (
           <label className="field">
             Your name
-            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" autoCapitalize="words" enterKeyHint="next" placeholder="The name your learners will see" />
+            <input ref={nameIn} value={name} onChange={(e) => setName(e.target.value)} aria-required="true" autoComplete="name" autoCapitalize="words" enterKeyHint="next" placeholder="The name your learners will see" />
           </label>
         )}
 

@@ -461,6 +461,18 @@ export function useNextToTeach<C extends { id: string }, T extends Dated & Pick<
   const c = !on ? undefined : next ? classes.find((x) => x.id === next.classId) : classWithNext(classes, items), fromList = !!c && !next?.item, topics = useClassTopics(fromList ? c.id : undefined);
   return { c, item: next?.item ?? (c && topics ? suggested(items[c.id], topics) : undefined), fromList, loaded: !fromList || !!topics };
 }
+/** The same suggestion for each class that has a time without a lesson. A class is left out while its topics come in. */
+export function useSuggested<T extends Dated & Pick<Item, 'topicId'>>(classIds: string[], items: Record<string, T[] | undefined>): Record<string, T | undefined> {
+  const [topics, setTopics] = useState<Record<string, Topic[]>>({});
+  // Only a class whose lessons are in topics has to say in which order they come.
+  const key = classIds.filter((id) => items[id]?.some((i) => i.topicId)).sort().join(',');
+  useEffect(() => {
+    const offs = key.split(',').filter(Boolean).map((id) => onSnapshot(collection(db, 'classes', id, 'topics'),
+      (s) => { const list = s.docs.map((d) => ({ ...(d.data() as Topic), id: d.id })); setTopics((m) => ({ ...m, [id]: list })); }, () => setTopics((m) => ({ ...m, [id]: [] }))));
+    return () => offs.forEach((o) => o());
+  }, [key]);
+  return Object.fromEntries(classIds.map((id) => [id, items[id]?.some((i) => i.topicId) && !topics[id] ? undefined : suggested(items[id], topics[id] ?? [])]));
+}
 // On now, or starting within the next minutes: the time to start or join.
 export const isNow = (o: Occurrence, early = 10) => Date.now() >= o.start - early * 60000 && Date.now() <= o.end;
 

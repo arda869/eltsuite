@@ -12,6 +12,7 @@ import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {collectLearningEvidence} from './collect.js';
 import {keepSharedAnswers} from './shared-copy.js';
+import {takeIn} from './taken-in.js';
 import {generate} from '../ai/provider.js';
 import {canPlan} from '../ai/contract.js';
 import {reserveBudget,settleBudget} from '../ai/budget.js';
@@ -83,7 +84,7 @@ const RTDB='https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app
 // With an emulated Firestore and no emulated Realtime Database there are no copies: never look in the real one.
 const noCopies=()=>!!process.env.FIRESTORE_EMULATOR_HOST&&!process.env.FIREBASE_DATABASE_EMULATOR_HOST;
 // `endedAt` is asked for after that: the report takes in only what was saved by then.
-const lessonOver=async(db,classId,live,endedAt)=>{const kept=id(live.itemId)&&!noCopies()?await keepSharedAnswers(db,getDatabaseWithUrl(RTDB),classId,live.itemId):0;await queueProgress(db,classId,live,kept?Date.now():endedAt());};
+const lessonOver=async(db,classId,live,endedAt)=>{const kept=id(live.itemId)&&!noCopies()?await keepSharedAnswers(db,getDatabaseWithUrl(RTDB),classId,live.itemId):0;if(id(live.itemId))await takeIn(db,classId,live.itemId,{since:live.startedAt?.toMillis?.()??null});await queueProgress(db,classId,live,kept?Date.now():endedAt());};
 export const buildLearningReport=onDocumentCreated({document:'classes/{classId}/learningReports/{reportId}',region:'us-central1',secrets:[],timeoutSeconds:540,maxInstances:2},async event=>{
  const operationId=reportOperation(event.data.ref.path);
  await withCosts({uid:event.data.get('teacherUid'),classId:event.params.classId,feature:'coach',operationId},()=>prepareLearningReport(getFirestore(),event.data.ref,{apiKey:undefined,model:model.value()}));

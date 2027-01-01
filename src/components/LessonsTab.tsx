@@ -430,7 +430,7 @@ function NextLesson({ c, live, items, topics, sessions, edits }: { live: LiveSta
 // AI conversations whose feedback waits to be checked, on a line of their own: they open on their own page.
 function TalksLine({ talks }: { talks: Waiting[] }) {
   const n = talks.reduce((sum, t) => sum + t.n, 0);
-  return <Link className="cw-needs" to={talks[0].link}><b>{n}</b>{' '}<span>{n === 1 ? 'conversation to check' : 'conversations to check'} {talks.length === 1 ? `in “${talks[0].title}”` : `in ${talks.length} places`}</span><span className="cw-needs-go">Check them</span></Link>;
+  return <Link className="cw-needs" to={talks[0].link}><b>{n}</b>{' '}<span>{n === 1 ? 'conversation to check' : 'conversations to check'} {talks.length === 1 ? `in “${talks[0].title}”` : `in ${talks.length} places`}</span><span className="cw-needs-go">{n === 1 ? 'Check the conversation' : 'Check them'}</span></Link>;
 }
 
 // The one line for what waits for the teacher: answers to mark, corrections to look at, or both. It
@@ -452,7 +452,7 @@ function NeedsLine({ classId, answers, items, onMark }: { classId: string; answe
   </> : <>
     <b>{all.mark || all.corrections}</b>{' '}
     <span>{all.mark ? mark : fix}{all.mark && all.corrections ? ` and ${all.corrections} ${fix}` : ''}{held ? ` and ${held} ${heldWord(all)} to release` : ''} {where}</span>
-    <span className="cw-needs-go">{all.mark ? 'Mark them' : 'Look at them'}</span>
+    <span className="cw-needs-go">{all.mark ? (all.mark === 1 ? 'Mark the answer' : 'Mark them') : all.corrections === 1 ? 'Look at the correction' : 'Look at them'}</span>
   </>;
   return onMark && !exams
     ? <button type="button" className="cw-needs" onClick={onMark}>{words}</button>

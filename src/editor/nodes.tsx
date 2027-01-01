@@ -532,7 +532,9 @@ function ChoiceView(p: NodeViewProps) {
   const roomy = !!asking && display === 'radio';
   const [fresh, setFresh] = useState(filled.length === 0 && !justPasted() && !roomy);
   const [focused, setFocused] = useState(false);
-  const open = selected || fresh || focused || roomy;
+  // The option the cursor is on its way to. The question stays open until it is there.
+  const [goTo, setGoTo] = useState<{ at: number; made?: boolean } | null>(null);
+  const open = selected || fresh || focused || roomy || goTo !== null;
   const inputs = useRef<(HTMLElement | null)[]>([]);
   // Each option is a card editor field: the focus goes to its editable words.
   const field = (i: number) => inputs.current[i]?.querySelector<HTMLElement>('[contenteditable="true"]') ?? null;
@@ -546,8 +548,10 @@ function ChoiceView(p: NodeViewProps) {
     sel?.removeAllRanges();
     sel?.addRange(r);
   };
-  const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const clicked = useRef(false);
+  const chip = useRef<HTMLSpanElement>(null);
+  // The options as they are at this moment: the page can be drawn a letter behind somebody who types fast.
+  const optionsNow = (): string[] => { const at = typeof p.getPos === 'function' ? p.getPos() : undefined; return (typeof at === 'number' ? p.editor.state.doc.nodeAt(at)?.attrs.options as string[] | undefined : undefined) ?? options; };
 
   // Opening puts the cursor at the end of the option that was clicked (the first one otherwise).
   const opening = useRef(0);
@@ -570,15 +574,38 @@ function ChoiceView(p: NodeViewProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // Enter or Backspace moves the cursor to another option. One just made is an editor of its own, which takes a moment to be
+  // there and can be made twice: the cursor is put in it until it stays, for a second at most, and letters typed meanwhile
+  // wait for it. Somebody who clicks somewhere else keeps the cursor there.
   useEffect(() => {
-    if (focusIndex !== null) {
-      const at = focusIndex;
-      // A new option's field is made on this render; if it isn't there yet, wait a moment for it.
-      if (field(at)) focusEnd(field(at));
-      else window.setTimeout(() => focusEnd(field(at)), 16);
-      setFocusIndex(null);
-    }
-  }, [focusIndex, options.length]);
+    if (!goTo) return;
+    const old = field(goTo.at);
+    if (!goTo.made && old) { focusEnd(old); setGoTo(null); return; }
+    const from = document.activeElement;
+    let t = 0, tries = 0, held = 0, typed = '';
+    const wait = (e: KeyboardEvent) => {
+      if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      e.preventDefault(); e.stopImmediatePropagation(); typed += e.key;
+    };
+    const stop = () => { window.clearTimeout(t); window.removeEventListener('keydown', wait, true); };
+    const go = () => {
+      const el = field(goTo.at) as (HTMLElement & { editor?: typeof p.editor }) | null, now = document.activeElement;
+      if (el?.contains(now)) held++;
+      else if (now && now !== document.body && now !== from && !chip.current?.contains(now)) { stop(); setGoTo(null); return; }
+      else if (el) { held = 0; focusEnd(el); }
+      if (held > 2 || ++tries > 50) {
+        stop();
+        if (typed && el?.editor) el.editor.view.dispatch(el.editor.state.tr.insertText(typed));
+        setGoTo(null);
+        return;
+      }
+      t = window.setTimeout(go, 20);
+    };
+    window.addEventListener('keydown', wait, true);
+    go();
+    return stop;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goTo]);
 
 
   const removeOption = (i: number) => updateAttributes({
@@ -607,6 +634,7 @@ function ChoiceView(p: NodeViewProps) {
       {open ? (
         // The options are typed where they stand, in the sentence or the list, as learners will see them.
         <span
+          ref={chip}
           className="choice-chip is-editing"
           contentEditable={false}
           onFocus={() => setFocused(true)}
@@ -623,20 +651,20 @@ function ChoiceView(p: NodeViewProps) {
               <span className="c-opt-in-wrap" ref={(el) => { inputs.current[i] = el; }}>
                 <RichAttrField attrs={node.attrs} field={`options.${i}`} text={o} update={updateAttributes} className="c-opt-in"
                   label={`Option ${LETTERS[i]}`} name={`option ${LETTERS[i]}`} placeholder={`Option ${LETTERS[i]}`}
-                  set={(words, richWords) => updateAttributes({ options: options.map((x, k) => (k === i ? words : x)), richWords })}
+                  set={(words, richWords) => updateAttributes({ options: optionsNow().map((x, k) => (k === i ? words : x)), richWords })}
                   onKey={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
                       if (i === options.length - 1 && options.length < 8) {
-                        updateAttributes({ options: [...options, ''] });
-                        setFocusIndex(i + 1);
-                      } else if (i < options.length - 1) setFocusIndex(i + 1);
+                        updateAttributes({ options: [...optionsNow(), ''] });
+                        setGoTo({ at: i + 1, made: true });
+                      } else if (i < options.length - 1) setGoTo({ at: i + 1 });
                       return true;
                     }
                     if (e.key === 'Backspace' && !options[i] && options.length > 2) {
                       e.preventDefault();
                       removeOption(i);
-                      setFocusIndex(Math.max(0, i - 1));
+                      setGoTo({ at: Math.max(0, i - 1) });
                       return true;
                     }
                     return false;
@@ -647,10 +675,14 @@ function ChoiceView(p: NodeViewProps) {
               {roomy && <OptionGrip letter={LETTERS[i]} at={i} of={options.length} onMove={moveOption} onRemove={options.length > 2 ? () => removeOption(i) : undefined} />}
             </span>
           ))}
-          {roomy && options.length < 8 && <button type="button" className="c-add" onMouseDown={(e) => e.preventDefault()} onClick={() => { updateAttributes({ options: [...options, ''] }); setFocusIndex(options.length); }}><UiIcon name="plus" size={16} />Add an option</button>}
+          {roomy && options.length < 8 && <button type="button" className="c-add" onMouseDown={(e) => e.preventDefault()} onClick={() => { updateAttributes({ options: [...options, ''] }); setGoTo({ at: options.length, made: true }); }}><UiIcon name="plus" size={16} />Add an option</button>}
         </span>
       ) : (
-        <span className="choice-chip" contentEditable={false} onMouseDown={(e) => { clicked.current = true; opening.current = Number((e.target as HTMLElement).closest<HTMLElement>('[data-i]')?.dataset.i ?? 0) || 0; }} title="Click to type the options">
+        <span className="choice-chip" contentEditable={false} onMouseDown={(e) => {
+          // The circle (or the letter) is a control: one click marks the answer, and the question opens with it.
+          const own = e.button === 0 && !node.attrs.noCorrectAnswer && (e.target as HTMLElement).closest('.c-radio, .c-letter')?.closest<HTMLElement>('[data-i]');
+          if (own) mark(Number(own.dataset.i));
+          clicked.current = true; opening.current = Number((e.target as HTMLElement).closest<HTMLElement>('[data-i]')?.dataset.i ?? 0) || 0; }} title="Click to type the options">
           {summary}
         </span>
       )}

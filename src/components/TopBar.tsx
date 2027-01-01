@@ -14,7 +14,7 @@ const TILE_ICON: Record<string, string> = { settings: 'settings', notebook: 'not
 import { pathApp } from './routeApp';
 export { pathApp };
 import { ThemeChoice } from '../lib/theme';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Fragment } from 'react';
 import { useAuth } from '../lib/auth';
@@ -41,6 +41,8 @@ export function initials(name: string) {
   if (!parts.length) return '?';
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
+
+const StartGuide = lazy(() => import('../start/GetStarted').then((m) => ({ default: m.StartGuide })));
 
 // A place on the way to here: a word in the small line above the title, and where it goes.
 export type Crumb = { label: string; to: string; state?: unknown };
@@ -116,6 +118,7 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
         <AccountMenu />
       </div>
     </header>
+    {start && <Suspense fallback={null}><StartGuide /></Suspense>}
     {below && !here.noApps && <TeacherPlaces none={here.app === 'home' && pathname !== '/'} />}
   </>);
 }
@@ -207,7 +210,7 @@ export function AccountMenu() {
   const dot = statusOf(mine ? { ...mine, set } : undefined).dot;
   // Learners sign in with an address made for them: they see their name and class, not that address.
   const learnerAcct = isLearnerEmail(user?.email);
-  const name = (learnerAcct ? (profile as { displayName?: string } | null)?.displayName : '') || user?.displayName || (learnerAcct ? 'Learner' : user?.email?.split('@')[0]) || '';
+  const name = (learnerAcct ? (profile as { displayName?: string } | null)?.displayName : '') || user?.displayName || (learnerAcct ? 'Learner' : '');
 
   const menu = useRef<HTMLDivElement>(null), phone = usePhone(); // on a phone the sheet closes itself (PhoneSheet)
   useLeaving(menu, open && !phone);
@@ -239,16 +242,16 @@ export function AccountMenu() {
   return (
     <div className="account-anchor" ref={ref}>
         <button className="avatar" aria-label="Account" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {profile?.avatar ? <Avatar k={profile.avatar} size={32} /> : user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials(name)}
+          {profile?.avatar ? <Avatar k={profile.avatar} size={32} /> : user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials(name || user.email || '')}
           {isTeacher && mine && <span className={'pz pz-' + dot} aria-hidden="true" />}
         </button>
         {open && (
           <AccountPanel box={menu} className="account-menu" onClose={() => setOpen(false)}>
             {/* You: your name, address and picture, which open in Settings. */}
             <Link role="menuitem" className="menu-link menu-you" to="/settings#set-group-you" onClick={() => setOpen(false)}>
-              <span className="menu-face" aria-hidden="true">{profile?.avatar ? <Avatar k={profile.avatar} size={40} /> : user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials(name)}</span>
+              <span className="menu-face" aria-hidden="true">{profile?.avatar ? <Avatar k={profile.avatar} size={40} /> : user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials(name || user.email || '')}</span>
               <span>
-                <strong>{name}</strong>
+                <strong>{name || 'Add your name'}</strong>
                 <span className="hint">{learnerAcct ? 'Learner' : user?.email}</span>
               </span>
             </Link>

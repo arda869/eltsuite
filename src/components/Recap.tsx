@@ -17,6 +17,7 @@ import { tasksCol, type Task } from '../lib/tasks';
 import { useNotebook } from '../lib/notebook';
 import { useLessonResponses } from '../lib/survey';
 import { useAttendance, useClassAnswers, useKeptShared } from '../lib/reports';
+import { firstSaid, YOUR_TEACHER } from '../lib/teacherName';
 import { buildRecaps, parentLink, parentLinkSays, revokeParentLink, rosterWithUids, saveComment, saveRecaps, shareRecap, useRecaps, type Recap } from '../lib/recap';
 
 const dateText = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -35,7 +36,7 @@ export function RecapView({ r, learnerLinks, comment }: { r: Omit<Recap, 'uid' |
         <p>{dateText(r.date)} · for {r.name}{r.minutes != null ? ` · in class ${r.minutes} min` : ''}</p>
       </header>
       {(comment || r.comment) && <section className="recap-words">
-        <h2>From {r.teacherName}</h2>
+        <h2>From {r.teacherName === 'Teacher' || r.teacherName === YOUR_TEACHER ? 'your teacher' : r.teacherName}</h2>
         {comment ?? <p>{r.comment}</p>}
       </section>}
       {r.tasks.length > 0 && <section>
@@ -74,7 +75,7 @@ export function RecapView({ r, learnerLinks, comment }: { r: Omit<Recap, 'uid' |
 // Teacher: review the drafts, add a comment, share.
 export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: Item; items: Item[]; onClose: () => void }) {
   const { user } = useAuth();
-  const me = useMemo(() => (user ? { uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true } : null), [user]);
+  const me = useMemo(() => (user ? { uid: user.uid, name: firstSaid(user.displayName), teacher: true } : null), [user, user?.displayName]);
   const existing = useRecaps(c.id, item.id);
   useEffect(() => notice(['recap']), []);
   const answers = useClassAnswers(c.id);

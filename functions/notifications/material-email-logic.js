@@ -221,12 +221,14 @@ export async function emailMaterialFor({ db, auth, caller, data, send, from, lea
     tx.set(ref, { by: uid, to: states, expiresAt });
     tx.set(dayRef, { by: uid, count: MOST_A_DAY - left + mine.length, expiresAt });
   });
-  const by = line(profile.get('displayName'), 80) || reply.split('@')[0], sender = fromOf(from, by);
+  // Without a name, never part of the teacher's address.
+  const known = line(profile.get('displayName'), 80), byFor = (x) => known || (x.role === 'learner' ? 'Your teacher' : 'A teacher');
   const queue = [...mine], own = mine.length ? await publishedEmail(db, 'material') : null;
   let lost = 0;
   const work = async () => {
     for (let k = queue.shift(); k; k = queue.shift()) {
       const x = people[Number(k.slice(1))];
+      const by = byFor(x), sender = fromOf(from, by);
       const link = copy ? '' : (x.role === 'learner' ? learn : SITE) + thing.path;
       try {
         await send({ from: sender, to: { name: '', address: x.address }, replyTo: { name: by, address: reply }, ...materialEmail({ by, reply, subject, message, title: line(thing.title, 200) || 'Untitled', what: thing.what, link, files, to: x }, own), ...(files.length ? { attachments: files } : {}) });

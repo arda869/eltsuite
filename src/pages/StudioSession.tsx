@@ -51,7 +51,7 @@ export function StudioSession() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const me = useMemo(() => (user ? { uid: user.uid, name: user.displayName || user.email?.split('@')[0] || 'Teacher' } : null), [user]);
+  const me = useMemo(() => (user ? { uid: user.uid, name: user.displayName || 'A colleague' } : null), [user]);
   const [s, setS] = useState<Session | null | undefined>(undefined);
   const [peers, setPeers] = useState<Peer[]>([]);
   const [takes, setTakes] = useState<Take[]>([]);

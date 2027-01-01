@@ -19,6 +19,7 @@ import {teachFile,teachFromHub,sessionInNoList} from './session-class-ui.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
 import { visitorJourneys } from './visitor-journeys.mjs';
 import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
+import {firstDayJourneys} from './first-day-journeys.mjs';
 import { playerJourneys } from './player-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
 import { practiseJourneys } from './practise-again-journeys.mjs';
@@ -1692,6 +1693,8 @@ const J = {
     const [m, l] = [await card(mia), await card(leo)];
     if (m.slice(0, 6) === l.slice(0, 6)) throw Error(`Partners should get different versions; both have ${m}.`);
     // People says which task they are on, by its number in the list (no heading counts, and a version is its task).
+    // They stay on it while the teacher looks at another task, with Follow me off.
+    await T.getByRole('button', { name: 'Follow me', exact: true, pressed: true }).click();
     await main('Yesterday'); await T.locator('.live-panel').getByRole('tab', { name: 'People', exact: true }).click();
     for (const n of ['Mia', 'Leo']) await T.locator('.session-people .person', { hasText: n }).locator('.ptask', { hasText: /^Task 2$/ }).waitFor({ timeout: 10000 }).catch(async () => { throw Error(`${n} is on task 2; People says: ${await T.locator('.session-people').innerText()}`); });
     // Who needs you comes first, in words, and Seen takes it away on the learner's side too.
@@ -4440,9 +4443,12 @@ const J = {
     });
     await s.p.goto(BASE + '/?code=ABCD-EF23');
     await see(s.p, 'h1:has-text("Make your teacher account")', 'signup from invitation');
-    await s.p.getByRole('textbox', { name: 'Your name', exact: true }).fill('New Teacher');
     await s.p.getByRole('textbox', { name: 'Email', exact: true }).fill('new-teacher@example.com');
     await s.p.locator('input[type="password"]').fill('test-password-123');
+    // Learners see the name, so an account needs one.
+    await s.p.getByRole('button', { name: 'Create my account', exact: true }).click();
+    await see(s.p, 'text=Type your name. Your learners will see it.', 'an account needs a name');
+    await s.p.getByRole('textbox', { name: 'Your name', exact: true }).fill('New Teacher');
     await s.p.getByRole('button', { name: 'Create my account', exact: true }).click();
     if (await s.p.locator('.welcome,.hm').count()) throw Error('Teacher UI opened before account setup completed');
     await see(s.p, '.hm', 'signup opens the teacher home after setup');
@@ -7124,8 +7130,11 @@ const J = {
     const liveKey = `classes/${s.demo.classId}/live/state`;
     await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
     await p.keyboard.press('s'); await p.keyboard.press('t'); await p.waitForTimeout(400);
-    if (await p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey) || await tools.locator('.timer-menu').count()) throw Error('A letter still works the class');
-    await bar.getByRole('button', { name: 'Follow me', exact: true }).click();
+    if (await p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync !== true, liveKey) || await tools.locator('.timer-menu').count()) throw Error('A letter still works the class');
+    // It is on when a lesson starts. One press turns it off, and one more on again.
+    await bar.getByRole('button', { name: 'Follow me', exact: true, pressed: true }).click();
+    await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === false, liveKey, { timeout: 5000 }).catch(() => { throw Error('Follow me does not let the class go'); });
+    await bar.getByRole('button', { name: 'Follow me', exact: true, pressed: false }).click();
     await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('Follow me does not sync the class from the top bar'); });
     await bar.getByRole('button', { name: 'Follow me', exact: true, pressed: true }).waitFor();
     await tools.getByRole('button', { name: 'Timer', exact: true }).click();
@@ -7199,7 +7208,9 @@ const J = {
     }
     if (!await p.getByText(/^\d+ of \d+ here$/).isVisible()) throw Error('Full screen no longer says how many learners are in the lesson');
     const liveKey = `classes/${s.demo.classId}/live/state`;
-    await tools.getByRole('button', { name: 'Follow me', exact: true }).click();
+    await tools.getByRole('button', { name: 'Follow me', exact: true, pressed: true }).click();
+    await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === false, liveKey, { timeout: 5000 }).catch(() => { throw Error('Follow me does nothing in full screen'); });
+    await tools.getByRole('button', { name: 'Follow me', exact: true, pressed: false }).click();
     await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('Follow me does nothing in full screen'); });
     await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
     await tools.getByRole('button', { name: 'Class tools', exact: true }).click(); await tools.getByRole('button', { name: 'Timer', exact: true }).click();
@@ -12687,6 +12698,7 @@ const J = {
   ...Object.fromEntries(Object.entries(learnerSupport).map(([name, run]) => [name, async (b) => { const s = await session(b); await run(s, BASE, (p, what) => axe(p, what, A11Y_FOUND)); return s; }])),
   ...visitorJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
+  ...firstDayJourneys({ session, BASE }),
   ...playerJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...writingJourneys({ session, see, slash, BASE }),
   ...practiseJourneys({ session, axe, BASE, out: A11Y_FOUND }),

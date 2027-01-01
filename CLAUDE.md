@@ -354,6 +354,16 @@ organisation's call minutes. Daily's key must be a Firebase secret (`DAILY_API_K
 without it recording says it isn't set up. `src/components/LessonRecording.tsx` has the button and the
 notice, `Recordings.tsx` the lists. Check with `test/lesson-recording.mjs`.
 
+## A live lesson: Follow me, and its end
+
+Follow me is on when a lesson starts, and stays as the teacher last had it in that class (`follow` on
+`live/state`, `startsFollowing` in `src/lib/live.ts`). Join opens the task the teacher is on (`joinTo`). The end
+of a lesson takes in everything learners have answered (`functions/learning/taken-in.js`, from
+`reportEndedLesson`, and from each learner's page for their last words): `takenIn` on the answer, with what the
+teacher has in `handedIn`. It is never `checked` and uses up no try, so a learner can finish and hand in
+afterwards. A task counts as done by one rule, `unitDone` in `src/lib/lessonWork.ts`, on every screen and in the
+recap. Exams, self-practice, games and surveys are left alone.
+
 ## Search everything
 
 Ctrl+K (⌘K) or Search in the top bar (`src/search/`). `sources.ts` gathers what the person can see:

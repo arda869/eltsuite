@@ -1,4 +1,5 @@
 import { coverUntil } from '../lib/cover';
+import { useMyNameOnClasses } from '../lib/myNameOnClasses';
 import { fetchClassPage, fetchNextPage } from '../lib/fetchAhead';
 import { useNewHere } from '../lib/shortcuts';
 import { PageFrame } from '../components/PageFrame';
@@ -35,7 +36,7 @@ import { NewClassDialog } from '../components/NewClassDialog';
 import { LearnerActivity } from '../components/LearnerActivity';
 import { countWords } from '../lib/classList';
 import { dayAndTime, dayDiff, time } from '../lib/days';
-import { comingUp, FROM_LIST, NO_DATE, useNextToTeach, useNotWritten, WRITE_IT, useTeacherSessionsState, whenNext, type Coming } from '../lib/sessions';
+import { comingUp, FROM_LIST, NO_DATE, useNextToTeach, useSuggested, useNotWritten, WRITE_IT, useTeacherSessionsState, whenNext, type Coming } from '../lib/sessions';
 import { NextBanner, NextComing } from '../components/NextBanner';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
@@ -109,13 +110,7 @@ export function TeacherHome() {
   useNewHere([...(canCreate ? [{ label: 'Class', letter: 'C', icon: 'classes', run: () => setCreating(true) }] : []), { label: 'Join a class', letter: 'J', icon: 'person', run: () => setJoining(true) }]);
   const classes = mine.classes;
   const invites = useInvites(user?.email);
-  // Learners see their teacher's name in Messages.
-  useEffect(() => {
-    const n = user?.displayName;
-    if (!n) return;
-    for (const c of classes ?? []) if (c.teacherId === user?.uid && (c as ClassDoc & { teacherName?: string }).teacherName !== n) updateDoc(doc(db, 'classes', c.id), { teacherName: n }).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify((classes ?? []).map((c) => c.id))]);
+  useMyNameOnClasses(classes);
   // Keep the live database in step with the co-teacher list for the classes I own.
   useEffect(() => {
     for (const c of classes ?? []) if (c.teacherId === user?.uid && c.coTeachers && Object.keys(c.coTeachers).length) void syncLiveTeachers(c).catch((error) => console.error('Could not sync live classroom access', error));
@@ -169,6 +164,7 @@ export function TeacherHome() {
     if (!active.every((c) => items[c.id]) || (withCalendar && !loaded)) return null;
     return comingUp(withCalendar ? sessions.filter((s) => s.kind === 'class') : [], Object.fromEntries(active.map((c) => [c.id, items[c.id]]))).filter((x) => active.some((c) => c.id === x.classId));
   }, [active, items, sessions, loaded, withCalendar]);
+  const fromList = useSuggested(active.filter((c) => { const x = coming?.find((k) => k.classId === c.id); return !!x && !x.item; }).map((c) => c.id), items);
   const teach = useNextToTeach(active, items, coming?.[0], coming !== null);
   // The lesson to show at the top: one being taught now, or the next.
   const liveClass = active.find((c) => isLive(live[c.id]));
@@ -310,7 +306,7 @@ export function TeacherHome() {
                     <div className="ch-card-text">
                       <h2><Link to={`/class/${c.id}`}>{c.name}</Link>{c.level && c.level !== c.name && <span>{c.level}</span>}</h2>
                       <p>{c.learnerCount ?? 0} {(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}{coverUntil(c, user?.uid) ? ` · ${coverUntil(c, user?.uid)}` : shared ? ` · shared with you${c.coTeachers?.[user?.uid ?? '']?.role === 'viewer' ? ' (view only)' : ''}` : ''}{classDates(c) ? ` · ${classDates(c)}` : ''}</p>
-                      <p className="ch-card-next">{teaching ? <b>Teaching now</b> : next ? <><b>{dayAndTime(next.at)}</b> {next.item?.title ?? 'No lesson yet'}</> : !list ? 'One moment…' : countWords(list)}</p>
+                      <p className="ch-card-next">{teaching ? <b>Teaching now</b> : next ? <><b>{dayAndTime(next.at)}</b> {next.item?.title ?? fromList[c.id]?.title ?? 'No lesson yet'}</> : !list ? 'One moment…' : countWords(list)}</p>
                     </div>
                     {(waits.length > 0 || needs.length > 0 || toCheck.length > 0) && <div className="ch-card-foot">
                       {waits.map((w) => (

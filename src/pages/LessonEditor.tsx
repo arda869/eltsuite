@@ -1,4 +1,5 @@
 import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
+import { firstSaid } from '../lib/teacherName';
 import { useClassHere } from '../media/soundReady';
 import { MissedInTask } from '../media/CaughtUi';
 import { OwnScreen } from '../media/HearAlike';
@@ -139,7 +140,7 @@ import {
 } from '../lib/tasks';
 import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
-import { isLive, liveRef, revealable, revealedCount, revealedSingles, revealedSubset, setLive, toOpen, type LiveState, type Opened } from '../lib/live';
+import { isLive, liveRef, revealable, revealedCount, revealedSingles, revealedSubset, setLive, startsFollowing, toOpen, type LiveState, type Opened } from '../lib/live';
 import { serverNow } from '../lib/serverTime';
 import { TEXT_SCALE } from '../lib/auth';
 import { resolveSpelling } from '../spelling/model';
@@ -837,7 +838,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const nextTask = ti >= 0 && ti < taskList.length - 1 ? taskList[ti + 1] : undefined;
   // Who made the lesson's pictures, after its last task: as learners see it, and here while it is written.
   const lessonCredits = task && !nextTask ? <PictureCredits contents={creditedIn(taskList.map((t) => (t.id === task.id && draft ? { ...t, instrDoc: draft.instrDoc, content: draft.content } : t)))} /> : null;
-  const toggleSync = () => setLive(classId, live?.sync ? { sync: false, syncRoom: null, roomTask: null } : { sync: true, taskId: selected, ...(live?.syncRoom ? { roomTask: { [live.syncRoom]: selected } } : {}) });
+  const toggleSync = () => setLive(classId, live?.sync ? { sync: false, follow: false, syncRoom: null, roomTask: null } : { sync: true, follow: true, taskId: selected, ...(live?.syncRoom ? { roomTask: { [live.syncRoom]: selected } } : {}) });
   // The lesson board: one board with pages for the whole lesson. While teaching, learners follow the page.
   const boardPage = (teachingHere && live?.board?.page) || boardPageLocal || firstPage(item);
   const goBoardPage = (id: string) => {
@@ -848,6 +849,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setBoardView(on);
     if (teachingHere) setLive(classId, { board: on ? { open: true, page: boardPage } : null });
   };
+  // Groups work without following (startGroups). When they are back, Follow me is as the teacher chose it.
+  const grouped = useRef(false);
+  useEffect(() => {
+    const were = grouped.current;
+    grouped.current = teachingHere && !!live?.groupsOn;
+    if (were && teachingHere && live && !live.groupsOn && !live.sync && startsFollowing(live)) void setLive(classId, { sync: true, taskId: selected }).catch(() => {});
+  }, [teachingHere, !!live?.groupsOn]); // eslint-disable-line react-hooks/exhaustive-deps
   // With breakout rooms, sync can move one room with the teacher; other rooms stay where they are.
   const syncWho = (room: string | null) => setLive(classId, room ? { syncRoom: room, ...(live?.sync ? { roomTask: { ...(live?.roomTask ?? {}), [room]: selected } } : {}) } : { syncRoom: null, roomTask: null });
 
@@ -1312,7 +1320,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (session) return endSession();
     const others = live?.teacherUid && live.teacherUid !== user?.uid ? live.teacherName : '';
     const n = inLesson.length;
-    if ((n || others) && !(await ask(`End ${others ? `${others}’s live lesson` : 'the lesson'}? ${n ? `${n} ${n === 1 ? 'learner is' : 'learners are'} here. ` : ''}${live?.video || callOpen?.classId === classId ? 'The video ends for everyone too. ' : ''}Learners’ screens stop following yours and the live tools close. Their answers are saved.`, { ok: 'End the lesson' }))) return;
+    if ((n || others) && !(await ask(`End ${others ? `${others}’s live lesson` : 'the lesson'}? ${n ? `${n} ${n === 1 ? 'learner is' : 'learners are'} here. ` : ''}${live?.video || callOpen?.classId === classId ? 'The video ends for everyone too. ' : ''}Learners’ screens stop following yours and the live tools close. You get everything they’ve answered.`, { ok: 'End the lesson' }))) return;
     await endTeaching();
   }
   const [ending, setEnding] = useState(false);
@@ -1401,13 +1409,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       const opened = isFile || session ? null : toOpen(item);
       await setLive(classId, {
         opened,
-        sync: false,
+        sync: startsFollowing(live),
         groupsOn: null, compare: null, show: null, mics: null, notebook: null, taskTimer: null,
         teaching: true, video, // learners are told once: the lesson, with its video if the teacher is in it
         chat: videoHere && !isFile ? await chatForLesson(c) : null,
         itemId,
         taskId: selected,
-        teacherName: (user?.displayName || user?.email?.split('@')[0] || tr('Your teacher')).split(' ')[0],
+        teacherName: firstSaid(user?.displayName),
         teacherUid: user?.uid ?? '',
       });
       if (opened) showToast(opened.hidden ? 'This lesson was hidden. Your learners can see it now.' : 'This lesson was locked. Your learners can open it now.', true);
@@ -1703,7 +1711,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       const d = known.current.get(taskId)?.words;
       if (d && Date.now() - (lastVersion.current[taskId] ?? 0) > 3 * 60 * 1000) {
         lastVersion.current[taskId] = Date.now();
-        addVersion(classId, itemId, taskId, { title: d.title, instructions: d.instructions, instrDoc: d.instrDoc ?? null, content: d.content, by: user?.displayName || user?.email || '' }).catch(() => {});
+        addVersion(classId, itemId, taskId, { title: d.title, instructions: d.instructions, instrDoc: d.instrDoc ?? null, content: d.content, by: user?.displayName || 'A teacher' }).catch(() => {});
       }
       return true;
     } catch (e) {
@@ -1719,7 +1727,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   async function saveWith(p: { taskId: string; patch: Partial<Draft>; reworded?: boolean }): Promise<boolean> {
     const was = known.current.get(p.taskId);
     if (!was) throw new Error('This task isn’t open.');
-    const norm = asWritten(), by = user?.displayName || user?.email || '';
+    const norm = asWritten(), by = user?.displayName || 'A teacher';
     const sent: Words = { ...was.words, ...p.patch };
     let mine = sent, from = was;
     for (;;) {
@@ -2822,7 +2830,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     <span className="tb-teach" role="group" aria-label="Teaching tools">
       <button type="button" className={'tb-sync' + (live?.sync ? ' on' : '')} aria-pressed={!!live?.sync} aria-label="Follow me" onClick={toggleSync} data-tip={live?.sync ? `${followers} follows you to each task. Click to let them choose their own task` : 'Bring everyone to your task, and keep them with you'}>
         <UiIcon name={live?.sync ? 'check' : 'followMe'} size={16} />
-        <span className="tbar-label">Follow me</span>
+        <span className="tbar-label">Follow me: {live?.sync ? 'on' : 'off'}</span>
       </button>
       {whoFollows}
       {timerOn && !live?.timer?.up && !present && <button type="button" className="tb-more" aria-label="+1 minute" data-tip="Give everyone a minute more on the timer" onClick={() => addTime(60)}><UiIcon name="timer" size={16} />+1 min</button>}
@@ -3514,7 +3522,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     classId={media}
                     itemId={itemId}
                     taskId={task.id}
-                    boardMe={!preview && user ? { classId, taskId: task.id, itemId, uid: user.uid, name: (user.displayName || user.email?.split('@')[0] || 'Teacher').split(' ')[0], teacher: true, people: classmates, penPeople: inLesson.map((p) => ({ uid: p.id, name: p.name })) } : undefined}
+                    boardMe={!preview && user ? { classId, taskId: task.id, itemId, uid: user.uid, name: firstSaid(user.displayName), teacher: true, people: classmates, penPeople: inLesson.map((p) => ({ uid: p.id, name: p.name })) } : undefined}
                     onOpenTask={(id) => select(id)}
                     onOpenNotebook={(id) => (setNbFocus(id), setNbOpen(true))}
                     shared={preview ? undefined : sharedPicks}

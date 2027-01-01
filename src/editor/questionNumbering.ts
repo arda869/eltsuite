@@ -23,7 +23,7 @@ function decorate(doc: PMNode): DecorationSet {
     if (!j) return;
     const id = node.attrs?.id as string | undefined;
     if (id && q.numbers[id] !== undefined) {
-      const spec: NumberSpec = { qnN: q.numbers[id], qnListed: q.listed.has(id) };
+      const spec: NumberSpec = { qnN: q.numbers[id], qnListed: q.listed.has(id) || (node.type.name === 'writing' && leads.following.has(id)) };
       // The label goes on the node view's outer element; its question reads it as --qn.
       const label = questionLabel(q, id);
       decos.push(Decoration.node(pos, pos + node.nodeSize, { 'data-qn': label, style: `--qn: "${label}"` }, spec));

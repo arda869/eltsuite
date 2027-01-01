@@ -125,10 +125,12 @@ export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string)
   const work = item.type === 'exam' ? null : workDone(item, mine, learnerId ?? mine[0]?.learnerId);
   const handIn = item.type === 'exam' ? mine.find((a) => a.taskId === '__exam__') : undefined, examSubmittedAt = handIn?.examSubmittedMs, again = !!handIn?.examOpenAgain;
   const checked = mine.filter((a) => (a.checked || (a.kept && savedUnit(a, item))) && a.taskId !== '__exam__');
+  // What a lesson took in at its end. Teachers have it as handed in; on the learner's own pages it is sent, with no score.
+  const sent = mine.filter((a) => a.takenIn && !a.checked);
   const { score, total, blank } = pointsOf(checked);
   const tasksTotal = work ? work.of : item.taskCount ?? Math.max(mine.filter((a) => a.taskId !== '__exam__').length, 1);
   const started = mine.some((a) => a.checked || a.survey || a.spoken || Object.keys(a.responses ?? {}).length > 0);
-  const ended = item.type === 'practice' ? mine.filter((a) => a.checked || a.attempts).length : checked.length;
+  const ended = item.type === 'practice' ? mine.filter((a) => a.checked || a.attempts).length : checked.length + sent.length;
   const allIn = work?.of ? work.done >= work.of : ended > 0 && ended >= tasksTotal;
   const toMark = examSubmittedAt ? checked.filter((a) => answerNeeds(a, item).mark).length : 0;
   const marked = !toMark && allIn && checked.some((a) => Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).some((m) => m.score !== null) || Object.values(a.marks ?? {}).some((m) => m.given && m.fields));
@@ -139,7 +141,7 @@ export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string)
   const known = item.type !== 'exam' && pct !== null && checked.some((a) => a.first) && checked.every((a) => a.first || !((a.attempts ?? 1) > 1));
   const was = known ? pointsOf(checked.map((a) => (a.first ? { ...a, score: a.first.score, total: a.first.total } : a))) : null, wasOf = was ? was.total + was.blank : 0;
   const first = was && wasOf > 0 && (was.score !== score || wasOf !== outOf) ? { score: was.score, total: wasOf } : undefined;
-  return { again, held: !!handIn?.examHeld, toMark, status, score, total: outOf, pct: first ? percent(first) : pct, ...(first ? { first } : {}), late: mine.some((a) => stillLate(a, item.due)), tasksDone: work?.of ? work.done : ended, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
+  return { again, held: !!handIn?.examHeld, toMark, status, score, total: outOf, pct: first ? percent(first) : pct, ...(first ? { first } : {}), late: mine.some((a) => stillLate(a, item.due)), tasksDone: work?.of ? work.done : ended, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...[...checked, ...sent].map((a) => a.submittedAt ?? 0)) || undefined };
 }
 
 const percent = (r: { score: number; total: number }) => Math.round((r.score / r.total) * 100);
