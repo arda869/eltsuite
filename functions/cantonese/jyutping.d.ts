@@ -10,3 +10,4 @@ export type Piece = { text: string; han: boolean; /** Its Jyutping, when the cha
 export function pairUp(text: string, jyutping: string): { pieces: Piece[]; fits: boolean };
 export function soundsLike(a: string, b: string): 'same' | 'tone' | '';
 export function meaningsOf(english: string): { first: string; rest: string[] };
+export function splitOf(syllable: string): { start: string; vowel: string; end: string; tone: number } | null;

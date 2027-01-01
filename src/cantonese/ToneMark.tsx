@@ -3,14 +3,16 @@
 const HEIGHTS: Record<number, [number, number]> = { 1: [5, 5], 2: [2, 5], 3: [3, 3], 4: [2, 1], 5: [2, 3.2], 6: [2, 2] };
 export const TONE_WORDS: Record<number, string> = { 1: 'high and level', 2: 'rises to high', 3: 'middle and level', 4: 'falls to low', 5: 'low, rises a little', 6: 'low and level' };
 
-export function ToneMark({ tone, size = 26, label }: { tone: number; size?: number; label?: boolean }) {
+export function ToneMark({ tone, size = 26, label, ghost }: { tone: number; size?: number; label?: boolean; /** With a pale copy under it, so that it can fill as the voice says it (PhraseList). */ ghost?: boolean }) {
   const h = HEIGHTS[tone];
   if (!h) return null;
   const y = (v: number) => 17.5 - (v - 1) * 3.6, [a, b] = h;
+  const d = a === b ? `M5 ${y(a)}H23` : a < b ? `M5 ${y(a)}C11 ${y(a) + 0.8} 16 ${(y(a) + y(b)) / 2 + 1.5} 23 ${y(b)}` : `M5 ${y(a) - 1}C11 ${y(a) - 0.5} 17 ${y(b) - 0.6} 23 ${y(b)}`;
   return (
     <svg className="cy-tone" viewBox="0 0 28 20" width={size} height={(size * 20) / 28} {...(label ? { role: 'img', 'aria-label': `Tone ${tone}: ${TONE_WORDS[tone]}` } : { 'aria-hidden': true })}>
       <path className="cy-tone-stave" d="M2 3.1H26M2 10.3H26M2 17.5H26" />
-      <path className="cy-tone-line" d={a === b ? `M5 ${y(a)}H23` : a < b ? `M5 ${y(a)}C11 ${y(a) + 0.8} 16 ${(y(a) + y(b)) / 2 + 1.5} 23 ${y(b)}` : `M5 ${y(a) - 1}C11 ${y(a) - 0.5} 17 ${y(b) - 0.6} 23 ${y(b)}`} />
+      {ghost && <path className="cy-tone-line is-ghost" d={d} />}
+      <path className="cy-tone-line" pathLength={1} d={d} />
     </svg>
   );
 }

@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
-import { pairUp, partsOf, syllablesOf } from '../../functions/cantonese/jyutping.js';
+import { pairUp, partsOf, splitOf, syllablesOf } from '../../functions/cantonese/jyutping.js';
 import { UiIcon } from '../components/UiIcon';
 import { lessMotion } from '../lib/motion';
 import { HOP } from './pitch';
 import { shapeAt, type Sign } from './melody';
 import { coloursOf, line, open, ribbon, stave, wave, xOf, yOf, SIDE, type Column } from './draw';
-import { SIGN_WORDS, verdictOf, type Live, type Said, type Verdict } from './say';
-import type { Player, Sound } from './sound';
+import { partTurns, verdictOf, type Live, type Said, type Verdict } from './say';
+import { SIGN_WORDS, soundSign, soundWords } from './words';
+import type { Player, Sound, Turn } from './sound';
 import { ToneMark, TONE_WORDS } from './ToneMark';
 import './cantonese.css';
 
@@ -45,26 +46,38 @@ function rowsOf(cells: Cell[], sound: Sound | null, room: number, least: number)
 }
 
 const ARROW: Record<Sign, string> = { high: 'M12 5v13M6.5 12.5 12 18l5.5-5.5', low: 'M12 19V6M6.5 11.5 12 6l5.5 5.5', rise: 'M6 17 17 7M9.5 6.5H17.5V14.5', fall: 'M6 7 17 17M9.5 17.5H17.5V9.5', level: 'M5 12h13M13 6.5 18.5 12 13 17.5' };
-/** What to do with the voice next time, as an arrow and two words; a tick where it came through; nothing much where we can't tell. */
-export function SignOf({ v }: { v: Verdict }) {
-  if (v.kind === 'clear') return <span className="cy-sign is-clear"><UiIcon name="check" size={16} /><b>Matches</b></span>;
-  if (v.kind === 'unsure') return <span className="cy-sign is-unsure"><i aria-hidden="true" /><b>Couldn’t tell</b></span>;
-  if (v.kind === 'missing') return <span className="cy-sign is-off"><i className="cy-ring" aria-hidden="true" /><b>Not heard</b></span>;
-  if (v.kind === 'other') return <span className="cy-sign is-off"><i className="cy-ring" aria-hidden="true" /><b>{v.heardAs ? `Heard ${v.heardAs}` : 'Heard as another'}</b></span>;
-  return <span className="cy-sign is-off"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d={ARROW[v.sign!]} /></svg><b>{SIGN_WORDS[v.sign!]}</b></span>;
+/** Two signs under a syllable, never mixed: its sounds and its tone. A tick where it came through, a few words where it
+ *  didn't, and a quiet dot where we can't tell. */
+function Signs({ syllable, v }: { syllable: string; v: Verdict }) {
+  const ok = <UiIcon name="check" size={16} />, dot = <i />;
+  if (v.missing) return <span className="cy-signs" aria-hidden="true"><span className="cy-sign is-off is-two">Not heard</span></span>;
+  return (
+    <span className="cy-signs" aria-hidden="true">
+      <span className={'cy-sign is-' + v.sound.kind}>{v.sound.kind === 'clear' ? ok : v.sound.kind === 'unsure' ? dot : soundSign(syllable, v.sound)}</span>
+      <span className={'cy-sign is-' + v.tone.kind}>{v.tone.kind === 'clear' ? ok : v.tone.kind === 'unsure' ? dot : <><svg viewBox="0 0 24 24" width="13" height="13"><path d={ARROW[v.tone.sign!]} /></svg>{SIGN_WORDS[v.tone.sign!]}</>}</span>
+    </span>
+  );
 }
+/** A syllable in Jyutping, its tone raised. What was different is marked: a part of the letters, or the tone. */
+export function Jyut({ syllable, v }: { syllable: string; v?: Verdict | null }) {
+  const w = splitOf(syllable), off = v && !v.missing && v.sound.kind === 'off' ? v.sound.part ?? 'all' : null;
+  if (!w) return <span className="cy-jyut">{syllable}</span>;
+  return <span className="cy-jyut">{(['start', 'vowel', 'end'] as const).map((k) => (w[k] ? <span key={k} className={off === k || off === 'all' ? 'is-off' : undefined}>{w[k]}</span> : null))}<sup className={v?.tone.kind === 'off' ? 'is-off' : undefined}>{w.tone}</sup></span>;
+}
+/** What a screen reader says of it. */
+const spoken = (syllable: string, v: Verdict) => (v.missing ? 'Not heard.' : `Sound: ${v.sound.kind === 'clear' ? 'matches' : v.sound.kind === 'unsure' ? 'we couldn’t tell' : soundWords(syllable, v.sound).replace(/\.$/, '')}. Tone: ${v.tone.kind === 'clear' ? 'matches' : v.tone.kind === 'unsure' ? 'we couldn’t tell' : SIGN_WORDS[v.tone.sign!].toLowerCase()}.`);
 
 export type PictureProps = {
   text: string; jyutping: string; /** The characters are being learned: they lead. If not, the Jyutping does. */ learn: boolean;
   voice: Sound | null; said?: Said | null; live?: RefObject<Live | null>; recording?: boolean;
-  player: Player; slow?: boolean; /** Which syllable was pressed last, to say more about it. */ onPick?: (i: number) => void; picked?: number | null;
+  player: Player; /** A syllable was pressed, or several to hear over and over: what to play. */ onPart: (turns: Turn[], loop: boolean, i: number) => void; picked?: number | null;
   /** Smaller, for a card. */ small?: boolean; /** The words stay hidden: only what can be heard shows. */ blind?: boolean;
 };
 
-export function SoundPicture({ text, jyutping, learn, voice, said = null, live, recording = false, player, slow = false, onPick, picked = null, small = false, blind = false }: PictureProps) {
+export function SoundPicture({ text, jyutping, learn, voice, said = null, live, recording = false, player, onPart, picked = null, small = false, blind = false }: PictureProps) {
   const box = useRef<HTMLDivElement>(null), [room, setRoom] = useState(0), { cells, fits } = useMemo(() => cellsOf(text, jyutping), [text, jyutping]);
   useLayoutEffect(() => {
-    const el = box.current!, see = () => setRoom(el.clientWidth);
+    const el = box.current!, see = () => { const c = getComputedStyle(el); setRoom(el.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)); };
     see();
     const eye = new ResizeObserver(see); eye.observe(el);
     return () => eye.disconnect();
@@ -99,6 +112,8 @@ export function SoundPicture({ text, jyutping, learn, voice, said = null, live, 
         ribbon(c, colours, voice, r.cols, { ...place, wide: compare ? 17 : small ? 12 : 15, pale: compare ? (playsMe ? 0.24 : 0.4) : 0.2, full: compare ? (now?.who === 'voice' ? 1 : 0.44) : 1, upTo: playsMe || recording ? -Infinity : vx });
         wave(c, now?.who === 'voice' || !compare ? colours.low : colours.wave, voice.loud, r.cols, { middle, height: compare ? low : low, way: compare ? -1 : 0, upTo: vx });
         if (me && said) { line(c, colours, said.melody.mine, me, { ...place, lit: now && !playsMe ? 0.4 : 1 }); wave(c, colours.ink, said.sound.loud, me, { middle, height: low, way: 1, pale: 0.25, upTo: mx }); }
+        // Where the recording stops and the voice runs on: two short strokes on the line.
+        if (me && said && !said.checking) for (const i of said.melody.stops) { const q = r.cols[i - r.from]; if (!q) continue; const near = said.melody.mine.curve.slice(0, Math.ceil(me[i - r.from].to / HOP)).filter((v) => v !== null).at(-1) ?? 0, x = Math.min(r.width - 5, q.left + q.width), y = yOf(near, top, high); c.save(); c.lineCap = 'round'; for (const [col, w] of [[colours.paper, 7], [colours.ink, 2]] as const) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (const d of [-3, 3]) { c.moveTo(x + d, y - 9); c.lineTo(x + d, y + 9); } c.stroke(); } c.restore(); }
         if (lives?.points.length) drawLive(c, lives, r, rows, voice, colours, place, middle, low);
         const cols = now?.who === 'me' ? me : r.cols, x = now && cols && now.t >= cols[0].from && now.t < cols.at(-1)!.to ? xOf(cols, now.t) : null;
         if (x !== null && now && !still) {
@@ -119,14 +134,12 @@ export function SoundPicture({ text, jyutping, learn, voice, said = null, live, 
   useEffect(() => { if (!player.playing && !from.current) setChosen(null); }, [player.playing]);
   const at = (e: PointerEvent) => { const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-i]'); return el && box.current?.contains(el) ? Number(el.dataset.i) : null; };
   const playPart = (a: number, b: number) => {
-    const turns = [], cols = rows.flatMap((r) => r.cols);
-    if (voice && cols[a]) turns.push({ who: 'voice' as const, sound: voice, from: cols[a].from, to: cols[b].to });
     // After saying it, a press gives the voice and then the same part of the recording.
-    if (said && mineAt?.[a] && a === b) turns.push({ who: 'me' as const, sound: said.sound, from: mineAt[a].from, to: mineAt[b].to });
-    if (turns.length) player.play(turns, { slow, loop: a !== b });
+    const turns = partTurns(voice, said, a, b);
+    if (turns.length) onPart(turns, a !== b, a);
   };
-  const press = (i: number) => { setChosen([i, i]); onPick?.(i); playPart(i, i); };
-  const names = cells.map((c, i) => { const v = said && !said.checking ? verdictOf(said, i) : null; return `${c.syllable}${c.char ? `, ${c.char}` : ''}, tone ${c.tone}, ${TONE_WORDS[c.tone] ?? ''}${v ? `. ${v.kind === 'clear' ? 'Matches' : v.kind === 'tone' ? SIGN_WORDS[v.sign!] : v.kind === 'missing' ? 'Not heard' : v.kind === 'other' ? 'Heard as something else' : 'We couldn’t tell'}` : ''}`; });
+  const press = (i: number) => { setChosen([i, i]); playPart(i, i); };
+  const names = cells.map((c, i) => { const v = said && !said.checking ? verdictOf(said, i) : null; return `${c.syllable}${c.char ? `, ${c.char}` : ''}, tone ${c.tone}, ${TONE_WORDS[c.tone] ?? ''}${v ? `. ${spoken(c.syllable, v)}` : ''}`; });
 
   return (
     <div ref={box} className={'cy-pic' + (learn ? '' : ' by-sound') + (small ? ' is-small' : '') + (blind ? ' is-blind' : '')} role="group" aria-label="How the phrase sounds, syllable by syllable. Press a syllable to hear it.">
@@ -145,14 +158,14 @@ export function SoundPicture({ text, jyutping, learn, voice, said = null, live, 
                 <ToneMark tone={c.tone} size={small ? 24 : 30} />
                 {!blind && <>
                   {c.char && <span className="cy-char" lang="yue-Hant-HK">{c.before && <i className="cy-by is-before">{c.before}</i>}{c.char}{c.after.trim() && <i className="cy-by">{c.after.trim()}</i>}</span>}
-                  <span className="cy-jyut">{c.syllable.slice(0, -1)}<sup>{c.syllable.slice(-1)}</sup></span>
+                  <Jyut syllable={c.syllable} v={v} />
                 </>}
-                {said && !blind && (v ? <SignOf v={v} /> : <span className="cy-sign is-wait" aria-hidden="true"><i /></span>)}
-                {said?.melody.stops.includes(i) && v && <span className="cy-stop" title="You stopped here. The voice runs on.">Pause</span>}
+                {said && !blind && (v ? <Signs syllable={c.syllable} v={v} /> : <span className="cy-signs is-wait" aria-hidden="true"><span className="cy-sign"><i /></span><span className="cy-sign"><i /></span></span>)}
+                {said?.melody.stops.includes(i) && v && <span className={'cy-stop' + (j === r.cols.length - 1 ? ' is-last' : '')} style={{ top: top + high + gap + low / 2 }} title="You stopped here. The voice runs on.">Pause</span>}
               </button>
             );
           })}
-          {k === 0 && !small && <span className="cy-levels" aria-hidden="true">{([['High', 4.7], ['Middle', 0.7], ['Low', -5]] as const).map(([w, v]) => <i key={w} style={{ top: yOf(v, top, high) }}>{w}</i>)}</span>}
+          {!small && <span className="cy-levels" aria-hidden="true">{([['High', 4.7], ['Middle', 0.7], ['Low', -5]] as const).map(([w, v]) => <i key={w} style={{ top: yOf(v, top, high) }}>{w}</i>)}{said && !blind && !said.checking && <b><i>Sound</i><i>Tone</i></b>}</span>}
         </div>
       ))}
     </div>

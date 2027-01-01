@@ -35,6 +35,10 @@ export function voiceFrom(key: string, url: string, syllables: string[], spans?:
   return made;
 }
 
+let playersOn = 0;
+/** Whether a phrase is being played anywhere on the page (the log counts it as time in use). */
+export const soundOn = () => playersOn > 0;
+
 export type Who = 'voice' | 'me';
 export type Turn = { who: Who; sound: Sound; from: number; to: number };
 export type Playing = { who: Who; from: number; to: number; loop: boolean };
@@ -80,6 +84,8 @@ export function usePlayer() {
     if (t !== c.media) { c.media = t; c.seen = at; }
     return { who: c.who, t: Math.min(c.to, c.from + (t + (a.paused ? 0 : Math.min(0.2, (at - c.seen) / 1000))) * c.speed) };
   };
+  const on = !!playing;
+  useEffect(() => { if (!on) return; playersOn++; return () => { playersOn--; }; }, [on]);
   const latest = useRef({ play, stop, now });
   latest.current = { play, stop, now };
   return useMemo(() => ({ playing, failed, play: (t: Turn[], o?: { slow?: boolean; loop?: boolean }) => void latest.current.play(t, o), stop: () => latest.current.stop(), now: () => latest.current.now() }), [playing, failed]);

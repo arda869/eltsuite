@@ -8,5 +8,8 @@ export const levelOf = progress => (!progress?.seen ? 0 : progress.box >= 4 ? 3 
 export const DID = {
   opened: 'Opened the phrase', listened: 'Listened', said: 'Said it', 'flashcard-say': 'Flashcard: say it', 'flashcard-understand': 'Flashcard: understand it',
   'flashcard-read': 'Flashcard: read the characters', choice: 'Listened and chose the meaning', match: 'Matching',
+  'listened-slowly': 'Listened slowly', 'listened-back': 'Listened to my recording',
+  // These two are about a visit, not about one phrase.
+  visit: 'Opened the app', session: 'Finished a session',
 };
 export const didWords = event => DID[event?.did] ?? 'Practised';
