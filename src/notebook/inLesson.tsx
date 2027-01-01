@@ -46,13 +46,13 @@ export function useLearnerNotebook(live: LiveState | null, liveHere: boolean, sy
   return { open: may && (synced ? !!there : own), follow: synced ? there : null, teacherThere: !!there, toggle: () => setOwn((o) => !o), close: () => setOwn(false), back: () => { setOwn(false); toButton(); } };
 }
 
-export function LessonNotebook({ classId, me, item, archived, page, follow, onPage, onBack, pane, onPane }: {
-  classId: string; me: Me; item: { id: string; title: string; hidden?: boolean }; archived?: boolean; page?: string | null; follow?: string | null; onPage?: (pid: string | null) => void; onBack?: () => void; pane?: HTMLElement | null; onPane?: () => void;
+export function LessonNotebook({ classId, me, item, sees, archived, page, follow, onPage, onBack, pane, onPane }: {
+  classId: string; me: Me; item: { id: string; title: string; hidden?: boolean }; /** Who a shown page is for: one learner's first name, or the learners. */ sees?: string; archived?: boolean; page?: string | null; follow?: string | null; onPage?: (pid: string | null) => void; onBack?: () => void; pane?: HTMLElement | null; onPane?: () => void;
 }) {
   return (
     <section className="cnb-lesson" aria-label="Class notebook">
       <Suspense fallback={<Loader full label="Opening the notebook" />}>
-        <ClassNotebook classId={classId} me={me} lessons={[{ id: item.id, title: item.title || 'Untitled lesson', order: 0, hidden: !!item.hidden }]} archived={archived} only
+        <ClassNotebook classId={classId} me={me} lessons={[{ id: item.id, title: item.title || 'Untitled lesson', order: 0, hidden: !!item.hidden }]} archived={archived} only sees={sees}
           start={{ sid: `l-${item.id}`, pid: page }} follow={follow} onPlace={(p) => onPage?.(p.pid)} onBack={onBack} pane={pane} onPane={onPane} />
       </Suspense>
     </section>

@@ -127,7 +127,7 @@
 .pdff-th { display: block; width: 100%; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; }
 .pdff-th.on .pdf-thumb { box-shadow: none; outline: 2px solid var(--app-c, var(--accent)); outline-offset: 2px; border-radius: 2px; }
 .pdff-th-n { display: block; width: max-content; min-width: 20px; margin: 8px auto 0; padding: 0 6px; box-sizing: border-box; border-radius: 9px; color: var(--soft); font: 600 12px/18px var(--sans); text-align: center; }
-.pdff-th.on .pdff-th-n { background: var(--app-deep); color: #fff; }
+.pdff-th.on .pdff-th-n { background: var(--app-deep, #9c6644); color: #fff; }
 .pdff-th-more { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .25); opacity: 0; cursor: pointer; }
 .pds-th-i:hover .pdff-th-more, .pdff-th-more:focus-visible, .pdff-th-more[aria-expanded=true] { opacity: 1; }
 .pds-coms { display: grid; gap: 12px; }

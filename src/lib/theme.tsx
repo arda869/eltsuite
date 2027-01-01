@@ -71,7 +71,7 @@ export function ThemeChoice({ inMenu = false }: { inMenu?: boolean }) {
   const [p, set] = useThemePref();
   return (
     <span className="theme-choice" role={inMenu ? 'group' : 'radiogroup'} aria-label="Appearance">
-      <span className="hint">{inMenu && <UiIcon name="design" size={15} />}Appearance</span>
+      <span className="hint">{inMenu && <UiIcon name="design" size={16} />}Appearance</span>
       <span className="seg small-seg">
         {(
           [

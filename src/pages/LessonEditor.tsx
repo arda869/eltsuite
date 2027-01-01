@@ -3435,7 +3435,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {callDocked && phone && !popout && <div ref={setCallStrip} />}
           {backToVideo && <div className="rm-back">{videoStart}</div>}
           {callDocked && <div className="rm-center" ref={setCallCenter} hidden={callStage === 'task'} />}
-          {nb.open && canNotebook && <LessonNotebook classId={classId} me={{ uid: user.uid, name: profile?.displayName || user.displayName || 'Teacher', teacher: true }} item={item} archived={c?.status !== 'active'} page={nb.page} onPage={nb.setPage} onBack={nb.back} pane={nbPane} onPane={() => { if (!panels.right) panels.toggleRight(); }} />}
+          {nb.open && canNotebook && <LessonNotebook classId={classId} me={{ uid: user.uid, name: profile?.displayName || user.displayName || 'Teacher', teacher: true }} item={item} sees={classmates.length === 1 ? called(classmates[0].id) : tr('Your learners')} archived={c?.status !== 'active'} page={nb.page} onPage={nb.setPage} onBack={nb.back} pane={nbPane} onPane={() => { if (!panels.right) panels.toggleRight(); }} />}
           {planShown && planLesson && <main className="task-frame lplan-frame">
             <LessonPlanView key={`${classId}:${itemId}`} lesson={planLesson} canEdit={canEdit && !viewer} ai={!!aiPilot} selected={task?.id ?? ''} onBack={() => showPlan(false)} onPrint={() => setPlanPrint(true)}
               onOpenTask={(id) => void select(id).then(() => setPlanOpen(false))} />

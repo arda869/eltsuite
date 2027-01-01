@@ -1,6 +1,7 @@
 // Faults a learner met on an old phone, and a new PIN for a learner who chose their own: journeys of test/smoke.mjs.
 import assert from 'node:assert/strict';
 import { speakingMic } from './voice-mic.mjs';
+import { learner, lesson, teach } from './rooms-journeys.mjs';
 
 const until = async (p, what, f, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(200)) if (await f().catch(() => false)) return; assert.fail(what); };
 const pic = async (p, name) => { if (process.env.SMOKE_SHOTS) { await p.waitForTimeout(500); await p.screenshot({ path: `${process.env.SMOKE_SHOTS}/${name}.png` }); } };
@@ -196,6 +197,70 @@ async function newUntilOpened(s, BASE, axe) {
   await f.context().close();
 }
 
+const CHAT = (id, uid, mia, x) => [`chats/${id}`, { kind: 'dm', name: '', members: ['teacher1', mia], accounts: [uid], names: { teacher1: 'Arda', [mia]: 'Mia Chan' }, roles: { teacher1: 'teacher', [mia]: 'learner' }, createdBy: 'teacher1', createdAt: 1, seen: {}, ...x }];
+// In a live lesson on a computer: room to write in the class chat, and a quiet sign for what waits in Messages, but not in an exam.
+async function besideLive(s, BASE, axe) {
+  const { p } = s, d = await lesson(s, BASE); await teach(p, s.at); const l = await learner(s, BASE, 'Mia', false); l.setDefaultTimeout(30000); const uid = await l.evaluate(() => sessionStorage.mockuid), mia = d.ids.Mia;
+  await l.goto(`${BASE}/learn/${d.itemId}?task=meet-a`); const open = l.getByRole('button', { name: /^Class chat/ }); await open.waitFor();
+  assert.equal(await l.getByRole('link', { name: /^Messages/ }).count(), 0, 'Messages is there with nothing in it'); await l.evaluate(() => import('/src/editor/PicturePanels.tsx')); // a task made of pictures brings its own look
+  await open.click(); const pane = l.locator('.dock-chat'), box = pane.locator('.ProseMirror').first(); await box.waitFor(); await l.waitForTimeout(600);
+  const wide = (await box.boundingBox()).width, whole = (await pane.boundingBox()).width; assert.ok(wide > 180 && wide > whole * 0.5, `the writing box is ${wide} wide in a chat of ${whole}`);
+  await box.click(); await l.keyboard.type('Can I write the day only?'); await pane.locator('.chat-send').click(); await pane.locator('.bub.mine', { hasText: 'Can I write the day only?' }).waitFor(); await axe(l, 'The class chat beside a live lesson'); await pic(l, '06-fault-3-class-chat');
+  const note = (id, at) => l.evaluate(async ([path, data]) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, path), data); }, CHAT(id, uid, mia, { lastAt: at, last: { by: 'teacher1', name: 'Arda', text: 'Your PDF is ready' } }));
+  await note('dm-1', Date.now()); const sign = l.getByRole('link', { name: 'Messages, 1 new' }); await sign.waitFor(); await axe(l, 'A message waits during a live lesson'); await pic(l, '06-fault-4-message-waits');
+  await l.setViewportSize({ width: 390, height: 844 }); await l.reload(); await sign.waitFor(); assert.ok(await l.evaluate(() => document.documentElement.scrollWidth) <= 391, 'the bar is too wide for a phone'); await pic(l, '06-fault-4-on-a-phone');
+  await change(l, 'chats/dm-1', { [`seen.${mia}`]: Date.now() + 1000 }); await sign.waitFor({ state: 'detached' });
+  // The notebook says who can see the page, while it is shown.
+  await p.bringToFront(); await p.locator('.live-panel').getByRole('tab', { name: 'Tools', exact: true }).click(); await p.locator('.live-panel').getByRole('button', { name: /^Notebook/ }).click();
+  await p.locator('.cnb-sheet').waitFor({ timeout: 60000 }); await p.getByText('Your learners can see this page.').waitFor(); await axe(p, 'The notebook in a live lesson says who can see it'); await pic(p, '06-idea-3-who-can-see');
+  await change(p, `classCodes/${(await read(p, d.C)).classCode}`, { roster: [{ id: mia, name: 'Mia Chan' }] }); await p.getByText('Mia can see this page.').waitFor(); await pic(p, '06-idea-3-one-learner');
+  // An exam is quiet: nothing new is said until it is over.
+  await p.evaluate(({ C, id }) => { const fs = JSON.parse(localStorage.mockfs); fs[`${C}/items/test`] = { ...fs[`${C}/items/${id}`], title: 'Unit test', type: 'exam', order: 90, exam: { minutes: 20 } }; for (const k of Object.keys(fs)) if (k.startsWith(`${C}/items/${id}/tasks/`)) fs[k.replace(id, 'test')] = fs[k]; localStorage.mockfs = JSON.stringify(fs); }, { C: d.C, id: d.itemId });
+  await note('dm-1', Date.now() + 5000); await l.setViewportSize({ width: 1440, height: 900 }); await l.goto(`${BASE}/learn/test`); await sign.waitFor(); await l.getByRole('button', { name: 'Start the exam' }).click(); await sign.waitFor({ state: 'detached' }); await l.getByRole('link', { name: /^Messages/ }).waitFor();
+}
+
+// What is there for a learner says the same as the teacher's page, and nothing empty is offered.
+async function sameCount(s, BASE, axe) {
+  const { p, demo: d } = s, C = `classes/${d.classId}`; await practices(p, d, [{ id: 'empty', title: 'Nothing here yet' }, { id: 'trip', title: 'A weekend away' }]);
+  await p.evaluate((C) => {
+    const fs = JSON.parse(localStorage.mockfs); for (const k of Object.keys(fs)) if (k.startsWith(`${C}/items/empty/`)) delete fs[k]; delete fs[`${C}/items/empty`].taskCount; delete fs[`${C}/items/empty`].work;
+    const first = fs[`${C}/items/trip/tasks/t-trip`]; for (let n = 2; n <= 5; n++) { fs[`${C}/items/trip/tasks/t${n}`] = { ...first, title: `Postcard ${n}`, order: n }; fs[`${C}/items/trip/tasks/t${n}/private/key`] = fs[`${C}/items/trip/tasks/t-trip/private/key`]; }
+    fs[`${C}/items/trip/tasks/read`] = { ...first, title: 'Read about Lisbon', instructions: 'Read the text.', order: -1, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Lisbon is by the sea.' }] }] } };
+    fs[`${C}/items/trip`].taskCount = 6; delete fs[`${C}/items/trip`].work; localStorage.mockfs = JSON.stringify(fs);
+  }, C);
+  const f = await device(s, BASE, DESK, 'Mia'), uid = await uidOf(f, 'Mia Chan'); await f.goto(`${BASE}/`); await f.getByText('A weekend away').first().waitFor(); await f.waitForTimeout(1500); assert.equal(await f.getByText('Nothing here yet').count(), 0, 'a self-practice with no tasks is offered');
+  await f.goto(`${BASE}/learn/trip`); await f.getByText('0 of 5 tasks with answers are done').first().waitFor(); await axe(f, 'The tasks with answers'); await pic(f, '06-fault-12-learner');
+  await f.locator('.task-row', { hasText: 'Write a postcard' }).first().click(); await f.getByPlaceholder('Write your answer here').fill('Dear Sam, we are in Lisbon and the sea is blue.'); await f.getByRole('button', { name: 'Check my answers', exact: true }).or(f.getByRole('button', { name: 'Hand in', exact: true })).first().click();
+  await until(f, 'the writing isn’t handed in', async () => (await read(f, `${C}/answers/t-trip_${uid}`))?.checked); await f.getByText('1 of 5 tasks with answers is done').first().waitFor();
+  // The picture, and everything in the menu behind it, is in one line.
+  await f.goto(`${BASE}/`); await f.locator('.learner-top .right button').last().click(); const at = (sel) => f.locator(sel).first().evaluate((e) => Math.round(e.getBoundingClientRect().x)); await f.locator('.theme-choice').waitFor(); await f.waitForTimeout(400);
+  const look = await at('.theme-choice .hint svg'), rest = await f.locator('.menu .menu-link svg').evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().x))); assert.ok(rest.length && rest.every((x) => Math.abs(x - look) <= 1), `Appearance at ${look}, the others at ${rest}`); await pic(f, '06-fault-15-menu');
+  const ctx = await s.ctx.browser().newContext({ storageState: await f.context().storageState(), ...DESK }), T = await ctx.newPage(); T.setDefaultTimeout(30000); await f.context().close();
+  await T.goto(`${BASE}/dev.html?as=teacher`); await T.waitForFunction(() => window.__mockDone && sessionStorage.mockuid === 'teacher1'); await T.goto(`${BASE}/class/${d.classId}?tab=learners`); await T.getByText('Mia Chan').first().click();
+  await T.locator('.ld-item', { hasText: 'A weekend away' }).getByText('1 of 5 tasks with answers').waitFor(); await T.locator('.ld-item', { hasText: 'Present perfect: experiences' }).getByText('0 of 5 tasks with answers').waitFor(); await pic(T, '06-fault-12-teacher'); await until(T, 'the lesson doesn’t keep it', async () => (await read(T, `${C}/items/trip`)).work?.units?.length === 5); await ctx.close();
+}
+
+// Signing out leaves the front page whole, whatever was open before.
+async function outAgain(s, BASE, axe) {
+  const { p } = s; await p.goto(`${BASE}/classes`); await p.evaluate(() => import('/src/media/HearPart.tsx')); await p.getByRole('button', { name: 'Account', exact: true }).click(); await p.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+  const front = p.locator('.pub-design-home'); await front.waitFor({ timeout: 30000 }).catch(async () => { await p.evaluate(() => { history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate')); }); await front.waitFor(); });
+  await p.waitForTimeout(600); assert.equal(await front.evaluate((e) => getComputedStyle(e).display), 'block', 'the front page isn’t laid out as it is after a reload'); const h = await front.evaluate((e) => e.offsetWidth / innerWidth); assert.ok(h > 0.95, `the front page is ${h} of the window`); await axe(p, 'The front page after signing out'); await pic(p, '06-fault-1-after-signing-out');
+}
+
+// A PDF a learner may write in: nothing about an answer key. The teacher still has the switch.
+async function noKeySwitch(s, BASE, axe) {
+  const { p } = s, { PDFDocument } = await import('pdf-lib'), made = await PDFDocument.create(); made.addPage([595, 842]).drawText('The Tram Ride', { x: 60, y: 760, size: 24 });
+  const uid = await uidOf(p, 'Mia Chan'), id = await p.evaluate(async ({ b64, uid }) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), { openPdf, pageSizes, saveFilePdf } = await import('/src/pdf/pdfData.ts'), { newSharedDoc } = await import('/src/lib/sharedDocs.ts'), { doc, updateDoc } = await import('/test/mock/firestore.ts');
+    const id = await newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'pdf', 'The tram ride'); await saveFilePdf(id, bytes, await pageSizes(await openPdf(bytes))); await updateDoc(doc({}, `sharedDocs/${id}`), { members: { [uid]: { role: 'edit', name: 'Mia Chan', kind: 'learner' } }, memberIds: ['teacher1', uid] }); return id;
+  }, { b64: Buffer.from(await made.save()).toString('base64'), uid });
+  for (const [who, n] of [['Mia', 0], ['teacher', 1]]) {
+    const f = await device(s, BASE, DESK, who); await f.goto(`${BASE}/doc/${id}`); await f.locator('.pdf-pagewrap').first().waitFor({ timeout: 60000 }); await f.waitForTimeout(1500);
+    await f.getByRole('radio', { name: 'Text box', exact: true }).click(); const b = await f.locator('.pdf-pagewrap').first().boundingBox(); await f.mouse.click(b.x + b.width * 0.3, b.y + b.height * 0.3); await f.keyboard.type('Nice'); await f.getByRole('heading', { name: 'The box' }).waitFor(); await f.waitForTimeout(400);
+    assert.equal(await f.getByText('Part of the answer key').count(), n, `${who} sees ${n ? 'no' : 'a'} switch for the answer key`); if (!n) assert.equal(await f.locator('.pdf-keybtn:visible').count(), 0); await axe(f, `A box on a PDF, ${who}`); await pic(f, `06-fault-11-${who.toLowerCase()}`); await f.context().close();
+  }
+}
+
 export const learnerFaultJourneys = {
   'Learner faults: corrections stay under To do until one button sends them': corrections,
   'Learner faults: everything not done is on Home, and Back from a self-practice is its list': selfPractice,
@@ -206,4 +271,8 @@ export const learnerFaultJourneys = {
   'Learner faults: a teacher’s phone: what waits to be marked is first on Home, and the codes say what they mean': phoneMark,
   'Learner faults: what was just added says New until it is opened': newUntilOpened,
   'Learner faults: a teacher gives a new PIN to a learner who chose their own, and the learner is told': newPin,
+  'Learner faults: in a live lesson the class chat has room, a message shows, and the notebook says who can see it': besideLive,
+  'Learner faults: learner and teacher count the same tasks, and an empty self-practice isn’t offered': sameCount,
+  'Learner faults: the front page is whole after signing out': outAgain,
+  'Learner faults: a learner’s PDF says nothing about an answer key': noKeySwitch,
 };

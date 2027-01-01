@@ -15,7 +15,7 @@ export function HearPart({ at, taskId, teacher, n, said }: { at: HeardAt; taskId
   if (!teacher && !mayPlay) return null;
   const now = soundNow(), on = !!now && now.mediaId === at.media && now.rules.until === at.b && (now.st.playing || now.st.starting);
   return (
-    <button type="button" className="hp" aria-label={`${on ? 'Stop' : 'Hear the part'}, question ${said}, ${clock(Math.floor(at.a))}`} onClick={() => { const s = mine(); if (on) now!.pause(); else if (teacher) s?.playFrom(at.a, at.b); else s?.playApart(at.a, at.b); }}>
+    <button type="button" className="hear-part" aria-label={`${on ? 'Stop' : 'Hear the part'}, question ${said}, ${clock(Math.floor(at.a))}`} onClick={() => { const s = mine(); if (on) now!.pause(); else if (teacher) s?.playFrom(at.a, at.b); else s?.playApart(at.a, at.b); }}>
       <PlayIcon playing={on} size={12} />{n}<span>{on ? 'Stop' : 'Hear the part'}</span>
     </button>
   );

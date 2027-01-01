@@ -1,3 +1,4 @@
+import { useSaidWork } from '../lib/useSaidWork';
 import { canEdit } from '../lib/coteach';
 import { firstSaid } from '../lib/teacherName';
 import { lessonLink } from '../lib/site';
@@ -88,12 +89,14 @@ function Cell({ v, now, late, status, toMark, game }: { /** What a minigame's sc
   return <span className={'rp-cell' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%{now != null && <small>now {now}%</small>}{late && <small>late</small>}</span>;
 }
 
-export function Reports({ c, items: all, learners, moved = [], topics = [], initialItem, start, onLearner, onInside }: { /** On a phone: what is open over the class's tabs. */ onInside?: (x: Inside | null) => void; /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; /** Set work in a hidden or locked topic is closed too. */ topics?: Topic[]; learners: Learner[]; /** Moved to another class since: their work is still here, outside the averages. */ moved?: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
+export function Reports({ c, items: given, learners, moved = [], topics = [], initialItem, start, onLearner, onInside }: { /** On a phone: what is open over the class's tabs. */ onInside?: (x: Inside | null) => void; /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; /** Set work in a hidden or locked topic is closed too. */ topics?: Topic[]; learners: Learner[]; /** Moved to another class since: their work is still here, outside the averages. */ moved?: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
+  const { user } = useAuth();
   const kept = useClassAnswers(c.id);
   const attendance = useAttendance(c.id);
   // What the teacher wrote down for lessons that weren't taught live, and the calendar they were in.
   const registers = useRegisters(c.id, !c.session), sessions = useClassSessionsState(c.session ? undefined : c.id), who = useWho(c.id, learners);
   // Speaking leaves no answer to read or mark: it counts in the results only.
+  const all = useSaidWork(c.id, given, kept, canEdit(c, user?.uid));
   const spoken = useSpokenWork(c.id, all, attendance), answers = useMemo(() => withSpokenWork(kept, spoken), [kept, spoken]);
   const gameScore = useGameScores(c.id, kept);
   const mistakes = useMistakes(c.id, undefined, true);
@@ -114,7 +117,6 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
   const gone = moved.filter((l) => byLearner(l.authUid).length > 0).sort((a, b) => a.displayName.localeCompare(b.displayName));
   const mean = (uid: string) => averageOf(list.map((i) => itemResult(i, byLearner(uid)))), avg = (uid: string) => mean(uid).pct;
   // Writing that waits to be read, for the teachers who can mark in this class.
-  const { user } = useAuth();
   const canMark = !!user && canEdit(c, user.uid);
   useKeptShared(c.id, canMark);
   useWaitingInStep(c.id, kept, all, canMark);

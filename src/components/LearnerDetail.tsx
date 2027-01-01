@@ -1,3 +1,4 @@
+import { useSaidWork } from '../lib/useSaidWork';
 import { said } from '../lib/said';
 import { nearDay } from '../lib/days';
 import { tell } from '../lib/ask';
@@ -57,7 +58,8 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
   const [filter, setFilter] = useState('All');
   const first = learner.displayName.split(' ')[0];
 
-  const sortedItems = useMemo(() => [...items].sort((a, b) => a.order - b.order), [items]);
+  const said = useSaidWork(c.id, items, answers, canEdit(c, user?.uid));
+  const sortedItems = useMemo(() => [...said].sort((a, b) => a.order - b.order), [said]);
   // A lesson with printouts has nothing to report, unless it was taught on screen before.
   const results = sortedItems.filter(isWork).map((i) => ({ i, r: itemResult(i, answers.filter((a) => a.itemId === i.id), learner.id) })).filter(({ i, r }) => hasReports(modeOfItem(i)) || r.tasksDone > 0);
   const { pct: avg, n: scored } = averageOf(results.map((x) => x.r));
@@ -215,7 +217,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
                 <i style={{ width: `${r.tasksTotal ? Math.round((r.tasksDone / r.tasksTotal) * 100) : 0}%` }} />
               </span>
               <span className="hint">
-                {r.tasksDone} of {r.tasksTotal} tasks{r.first && ` · ${triesSay(r)}`}{r.late ? ' · late' : ''}
+                {r.tasksDone} of {r.tasksTotal} {(i.taskCount ?? 0) > r.tasksTotal ? 'tasks with answers' : 'tasks'}{r.first && ` · ${triesSay(r)}`}{r.late ? ' · late' : ''}
               </span>
             </Link>
           ))}

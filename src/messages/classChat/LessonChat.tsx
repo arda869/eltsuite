@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore, type CSSProperties, type Rea
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth } from '../../lib/auth';
 import { db } from '../../lib/firebase';
-import { useChats, type Chat } from '../../lib/chat';
+import { unreadIn, useChats, type Chat } from '../../lib/chat';
 import type { ClassDoc } from '../../lib/classes';
 import { isClassChat, messageRules, type LessonChat as Writes, type Shown } from '../../lib/classRules';
 import { useDirectory } from '../../lib/directory';
@@ -43,7 +43,8 @@ function useLessonChatNow(classId: string, live: LiveState | null | undefined, h
   useClassChats(on ? chats : null, on ? [classId] : []);
   // No sound or banner for this chat while the lesson has it beside it: the count on its tab is enough.
   useEffect(() => (on && chat ? besideLesson(chat.id) : undefined), [on, chat?.id]);
-  return on ? { chat, count: chat && me && (chat.last?.by ?? me) !== me ? fresh[chat.id] ?? 0 : 0 } : null;
+  const others = (chats ?? []).filter((c) => c.id !== chat?.id && !!me && unreadIn(c, me)).length;
+  return on ? { chat, others, count: chat && me && (chat.last?.by ?? me) !== me ? fresh[chat.id] ?? 0 : 0 } : null;
 }
 
 function Inside({ chat, top }: { chat?: Chat; top: ReactNode }) {
@@ -76,7 +77,7 @@ export function useLearnerLessonChat(classId: string, live: LiveState | null | u
   if (!now) return { bar: undefined, side: null, sheet: () => null };
   const close = () => setOpen(false), title = tr('Class chat');
   return {
-    bar: { open, count: open ? 0 : now.count, toggle: () => setOpen((o) => !o) },
+    bar: { open, count: open ? 0 : now.count, others: now.others, toggle: () => setOpen((o) => !o) },
     side: open && !narrow ? <aside className="lc-side" aria-label={title}><Inside chat={now.chat} top={<header className="lc-top"><b>{title}</b><button type="button" className="lc-x" aria-label="Close the class chat" onClick={close}><WinCloseIcon /></button></header>} /></aside> : null,
     /** `look`: the class's colours, because a sheet is drawn outside the page. */
     sheet: (look: CSSProperties) => open && narrow ? <PhoneSheet title={title} className="lc-sheet" style={look} onClose={close}><Inside chat={now.chat} top={null} /></PhoneSheet> : null,
