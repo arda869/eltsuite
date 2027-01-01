@@ -120,29 +120,35 @@
     },
     "collab": {
       "$doc": {
-        ".read": "auth != null && ((root.child('collabAccess').child($doc).child('read').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('read').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('read').child(auth.uid).val() > now)) || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))",
+        ".read": "auth != null && ((root.child('collabAccess').child($doc).child('comment').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('comment').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('comment').child(auth.uid).val() > now)) || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true) || (($doc.contains('~l') || $doc.contains('~g')) && (root.child('collabAccess').child($doc).child('read').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('read').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('read').child(auth.uid).val() > now))))",
         "u": {
+          ".read": "auth != null && ((root.child('collabAccess').child($doc).child('read').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('read').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('read').child(auth.uid).val() > now)) || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))",
           "$k": {
             ".write": "auth != null && (root.child('collabAccess').child($doc).child('edit').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('edit').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('edit').child(auth.uid).val() > now)) && (!newData.exists() || newData.child('by').val() === auth.uid || root.child('collab').child($doc).child('snap').exists())"
           }
         },
         "snap": {
+          ".read": "auth != null && ((root.child('collabAccess').child($doc).child('read').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('read').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('read').child(auth.uid).val() > now)) || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))",
           ".write": "auth != null && (root.child('collabAccess').child($doc).child('edit').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('edit').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('edit').child(auth.uid).val() > now))"
         },
         "aw": {
+          ".read": "auth != null && ((root.child('collabAccess').child($doc).child('read').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('read').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('read').child(auth.uid).val() > now)) || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))",
           "$c": {
             ".write": "auth != null && ((root.child('collabAccess').child($doc).child('read').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('read').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('read').child(auth.uid).val() > now)) || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))"
           }
         },
         "who": {
+          ".read": "auth != null && ((root.child('collabAccess').child($doc).child('read').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('read').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('read').child(auth.uid).val() > now)) || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))",
           "$uid": {
             ".write": "auth != null && auth.uid === $uid && ((root.child('collabAccess').child($doc).child('read').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('read').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('read').child(auth.uid).val() > now)) || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))"
           }
         },
         "ids": {
+          ".read": "auth != null && ((root.child('collabAccess').child($doc).child('read').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('read').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('read').child(auth.uid).val() > now)) || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))",
           ".write": false
         },
         "init": {
+          ".read": "auth != null && ((root.child('collabAccess').child($doc).child('read').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('read').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('read').child(auth.uid).val() > now)) || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))",
           ".write": "auth != null && !data.exists() && (root.child('collabAccess').child($doc).child('edit').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('edit').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('edit').child(auth.uid).val() > now))"
         },
         "c": {
@@ -202,6 +208,7 @@
           }
         },
         "versions": {
+          ".read": "auth != null && ((root.child('collabAccess').child($doc).child('read').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('read').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('read').child(auth.uid).val() > now)) || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))",
           "$version": {
             ".write": "auth != null && (root.child('collabAccess').child($doc).child('edit').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('edit').child(auth.uid).isNumber() && root.child('collabAccess').child($doc).child('edit').child(auth.uid).val() > now)) && !data.exists() && newData.child('by').val() === auth.uid",
             ".validate": "newData.hasChildren(['name', 'by', 'author', 'at', 'content', 'layout']) && newData.child('content').isString() && newData.child('content').val().length <= 500000 && newData.child('layout').isString() && newData.child('name').isString() && newData.child('name').val().length <= 100",

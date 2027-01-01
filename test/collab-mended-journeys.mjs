@@ -1,0 +1,50 @@
+// Collab as the people in it see it: who reads the comments, earlier versions, sections, writing together, handing in.
+const need = (ok, what) => { if (!ok) throw new Error(what); };
+
+const ready = async (p) => { await p.waitForFunction(() => document.querySelector('.cd-host .ProseMirror')?.editor && document.querySelector('.save-state, .cd-view, .cd-bar'), null, { timeout: 60000 }); await p.waitForTimeout(700); };
+const editor = (p, f, arg) => p.evaluate(`(${f})(document.querySelector('.cd-host .ProseMirror').editor, ${JSON.stringify(arg ?? null)})`);
+const T = (text) => ({ type: 'text', text }), P = (text) => ({ type: 'paragraph', content: text ? [T(text)] : [] }), H = (text, level = 1) => ({ type: 'heading', attrs: { level }, content: [T(text)] });
+const put = async (p, content) => { await editor(p, (e, c) => { e.commands.setContent({ type: 'doc', content: c }); }, content); await p.waitForTimeout(500); };
+/** The cursor (or a selection) in the text, by its words. */
+const at = (p, words, len = 0) => editor(p, (e, [w, n]) => { let to = -1; e.state.doc.descendants((x, pos) => { if (to < 0 && x.isText && x.text.includes(w)) to = pos + x.text.indexOf(w); }); if (to < 0) throw new Error('No “' + w + '” in the text'); e.commands.focus(); e.commands.setTextSelection({ from: to, to: to + n }); }, [words, len]);
+const newDoc = async (p, BASE, title) => { const id = await p.evaluate(async (title) => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Demo Teacher' }, 'doc', title), title); await p.goto(`${BASE}/doc/${id}`); await ready(p); return id; };
+const saved = (p) => p.waitForFunction(() => document.querySelector('.save-state')?.dataset.state === 'saved', null, { timeout: 15000 });
+const menu = async (p, top, ...path) => {
+  await p.getByRole('menuitem', { name: top, exact: true }).click();
+  for (const [i, name] of path.entries()) { const m = p.locator('.document-menu-popup').last(); await m.getByRole('menuitem', { name, exact: true }).or(m.getByRole('menuitemcheckbox', { name, exact: true })).or(m.getByRole('menuitemradio', { name, exact: true })).click(); if (i < path.length - 1) await p.locator('.document-submenu').nth(i).waitFor(); }
+};
+const share = (p, id, members) => p.evaluate(async ([id, members]) => { const f = await import('/test/mock/firestore.ts'); await f.updateDoc(f.doc({}, 'sharedDocs', id), { members, memberIds: Object.keys(members) }); }, [id, members]);
+const picture = async (p, name) => { if (process.env.PICTURES) { await p.waitForTimeout(500); await p.screenshot({ path: `${process.env.PICTURES}${name}.png` }); } };
+/** A learner of the demo class, in a tab of their own. */
+const learner = async (s, BASE, who = 'Mia') => { const m = await s.ctx.newPage(); await m.goto(`${BASE}/dev.html?as=${who}`); await m.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 60000 }); return m; };
+const SECRET = 'Ken may need more time. Ask Lena first.', OLDER = 'Settled last week';
+const comment = async (p, words, text) => { await at(p, words, words.length); await p.waitForTimeout(300); await p.getByRole('button', { name: 'Add a comment', exact: true }).click(); await p.locator('.cx-pop textarea').fill(text); await p.keyboard.press('Enter'); await p.waitForTimeout(500); await p.keyboard.press('Escape'); };
+
+export const collabMendedJourneys = ({ session, BASE }) => ({
+  'Collab: somebody who can only view sees no comments, and a class is told when it can read them': async (b) => {
+    const s = await session(b), { p, demo } = s, id = await newDoc(p, BASE, 'Spring plan');
+    await put(p, [H('Aims'), P('Week one is for introductions.'), P('Week two is about travel.')]);
+    await comment(p, 'introductions', SECRET); await comment(p, 'travel', OLDER);
+    await p.evaluate(() => { const t = JSON.parse(localStorage.mockrtdb); for (const d of Object.values(t.collab)) for (const c of Object.values(d.c ?? {})) if (c.text === 'Settled last week') Object.assign(c, { resolved: true, resolvedBy: 'teacher1', resolvedAt: Date.now() }); localStorage.mockrtdb = JSON.stringify(t); });
+    await saved(p); await p.reload(); await ready(p);
+    await p.locator('.cx-dot').first().waitFor(); need(await p.locator('.cx-dot').count() === 1, 'The teacher doesn’t see the open comment');
+    // Giving it to a class says so, only when learners could read them.
+    await p.getByRole('button', { name: 'Add to a class' }).click(); const win = p.locator('.wn:visible, [role=dialog]:visible').last(); await win.getByText('What learners do').waitFor();
+    const line = win.getByText('This document has comments, and learners can read them.'); need(await line.count() === 0, 'The line shows for “Only read it”');
+    await win.getByLabel('What learners do').click(); await p.getByRole('option', { name: 'Write in it', exact: true }).click();
+    await line.waitFor(); await picture(p, 'add-to-class-with-comments');
+    await p.keyboard.press('Escape');
+    // A learner who can only view: nothing beside the text, in the bar, in View or on the words.
+    await p.evaluate(async ([id, classId]) => { const f = await import('/test/mock/firestore.ts'); await f.updateDoc(f.doc({}, 'sharedDocs', id), { [`classes.${classId}`]: { role: 'view', name: 'Demo class' } }); }, [id, demo.classId]);
+    const m = await learner(s, BASE), uid = await m.evaluate(() => sessionStorage.getItem('mockuid'));
+    const look = async (role) => { await share(p, id, { [uid]: { role, name: 'Mia', kind: 'learner' } }); await m.goto(`${BASE}/doc/${id}`); await ready(m); await m.waitForTimeout(600); };
+    await look('view'); need((await m.locator('.cd-view').innerText()).includes('introductions'), 'The text isn’t there');
+    need(!(await m.locator('body').innerText()).includes('Ken may need') && await m.locator('.cm-mark:visible, .cx-dot, .cd-side:visible, .cd-cmt').count() === 0, 'Somebody who can only view is shown something of the comments'); await picture(m, 'view-only-no-comments');
+    await m.getByRole('menuitem', { name: 'View', exact: true }).click(); need(await m.getByText('Show comments and suggestions').count() === 0, 'View offers the comments'); await m.keyboard.press('Escape');
+    // Somebody who may comment sees them as before, and stops seeing them the moment they may only view.
+    await look('comment'); await m.locator('.cd-host .cm-mark').first().waitFor(); await m.locator('.cm-mark').first().click(); await m.locator('.cx-pop').getByText(SECRET).waitFor();
+    await share(p, id, { [uid]: { role: 'view', name: 'Mia', kind: 'learner' } }); await m.locator('.cd-view').waitFor(); await m.waitForTimeout(500);
+    need(!(await m.locator('body').innerText()).includes('Ken may need'), 'The comment stays on the page after they may only view');
+    return s;
+  },
+});
