@@ -109,10 +109,10 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
       const mark = pieces.find((x) => theirs(x, l) && x.item.id === item.id), read = mark || !user || !canEdit(c, user.uid) ? [] : answersToRead(answers, item, l);
       return mark ? () => setMarking(mark) : read.length ? () => setReading(read) : undefined;
     };
-    const phoneOnly = onInside ? { from, onInside, work, onMessage: opened ? () => void message(opened) : undefined } : {};
+    const phoneOnly = onInside ? { from, onInside, work } : {}, onMessage = opened ? () => void message(opened) : undefined;
     return <>
-      {left ? <LearnerDetail key={left.id} c={c} learner={left} items={items} movedTo={left.toName} portfolio={portfolio} onPortfolio={onPortfolio} onBack={close} {...phoneOnly} />
-        : <LearnerDetail key={l.id} c={c} learner={l} items={items} pin={pins[l.id]} portfolio={portfolio} onPortfolio={onPortfolio} onBack={close} {...phoneOnly} />}
+      {left ? <LearnerDetail key={left.id} c={c} learner={left} items={items} movedTo={left.toName} portfolio={portfolio} onPortfolio={onPortfolio} onBack={close} onMessage={onMessage} {...phoneOnly} />
+        : <LearnerDetail key={l.id} c={c} learner={l} items={items} pin={pins[l.id]} portfolio={portfolio} onPortfolio={onPortfolio} onBack={close} onMessage={onMessage} {...phoneOnly} />}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {reading && <Suspense fallback={null}><MarkWork c={c} pieces={reading} answers={answers} reading onClose={() => setReading(null)} /></Suspense>}
     </>;
