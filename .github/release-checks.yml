@@ -36,7 +36,7 @@ steps:
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-say "node test/pronunciation-rules.mjs"
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-lesson-topic "node test/lesson-topic-rules.mjs && node test/plays-rules.mjs && node test/caught-rules.mjs && node test/class-times-rules.mjs && node test/replays-rules.mjs && node test/lesson-deletion.mjs && node test/lesson-bin.mjs && node test/class-materials.mjs && node test/due-moved.mjs && node test/marking-again.mjs"
   - name: Learners’ new names and moves to another class
-    run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-learner-move "node test/learner-move.mjs"
+    run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-learner-move "node test/learner-move.mjs && node test/new-pin.mjs"
   - name: Release publishing prepared worksheets to the Resource Hub
     run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-hub-publish 'node test/hub-publish.mjs'
   - name: Standalone lesson live teaching journey (Firebase simulated)

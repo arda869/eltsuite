@@ -20,7 +20,7 @@ import { setDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth as mainAuth } from './firebase';
 import { useEffect, useState } from 'react';
-import { arrayRemove, arrayUnion, collection, doc, getDoc, increment, onSnapshot, runTransaction, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, collection, deleteField, doc, getDoc, updateDoc, increment, onSnapshot, runTransaction, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import { firebaseConfig } from './firebaseConfig';
 import type { ClassDoc } from './classes';
@@ -146,7 +146,11 @@ export async function changeMySecret(o: { classId: string; classCode: string; le
     catch (rollbackError) { console.error('Could not restore previous learner secret', o.learnerId, rollbackError); }
     throw error;
   }
+  // They have their own again: the line about the teacher's new PIN goes.
+  void newPinSeen(u.uid).catch(() => {});
 }
+/** When a teacher last gave them a new PIN in place of their own, until they have read it. Written by the server. */
+export const newPinSeen = (uid: string) => updateDoc(doc(db, 'users', uid), { newPin: deleteField() });
 
 export async function removeLearner(c: ClassDoc, learner: Learner, _pin: string) {
   // Server deletion is idempotent, so a failed Firestore batch can be retried
@@ -170,6 +174,8 @@ const ask = <T,>(name: string, data: object) => httpsCallable<object, T>(getFunc
 export const renameLearner = (classId: string, learnerId: string, name: string) => ask<{ name: string }>('renameLearner', { classId, learnerId, name });
 /** A place in another class, with a new PIN. Safe to ask again. */
 export const moveLearner = (classId: string, learnerId: string, toClassId: string) => ask<{ name: string; pin: string }>('moveLearner', { classId, learnerId, toClassId });
+/** A new PIN for a learner who chose their own. Only the server can: nobody else knows the old one (functions/learners/new-pin.js). */
+export const giveLearnerPin = (classId: string, learnerId: string) => ask<{ pin: string }>('giveLearnerPin', { classId, learnerId });
 /** Why the server said no, in its own words; empty when it couldn't be reached. */
 export const changeProblem = (e: unknown) => (/(already-exists|failed-precondition|resource-exhausted|invalid-argument|permission-denied|not-found)$/.test((e as { code?: string })?.code ?? '') && /[ .]/.test((e as Error).message) ? (e as Error).message : '');
 

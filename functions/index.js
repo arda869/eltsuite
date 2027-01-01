@@ -6,6 +6,7 @@ export { sessionInvitations, sessionChanged, tidyInvitedPeople } from './notific
 export { visitorDoor, answerVisitor } from './learning/visitors.js';
 export { deleteLearnerIdentity } from './learners/delete.js';
 export { renameLearner, moveLearner } from './learners/change.js';
+export { giveLearnerPin } from './learners/new-pin.js';
 export { deleteClass } from './learners/class.js';
 export { learningClass } from './learning/learning.js';
 export { organisationTeacher, organisationLeaver } from './orgs/index.js';

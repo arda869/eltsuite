@@ -15,13 +15,13 @@ export const NAME_MAX = 100;
 const ONLINE = 75_000, LIVE = 10 * 60_000;
 const validId = v => typeof v === 'string' && v.length > 0 && v.length < 150 && !v.includes('/');
 const say = (code, message) => new HttpsError(code, message);
-const stopped = message => say('failed-precondition', message);
-const isLesson = c => c.status === 'session' || 'session' in c; // a lesson file taught live: only the server makes these
-const teaches = (c, uid) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
-const newPin = () => String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000);
-const passwordFor = (code, pin) => `${String(code).toUpperCase()}#${pin}`;
+export const stopped = message => say('failed-precondition', message);
+export const isLesson = c => c.status === 'session' || 'session' in c; // a lesson file taught live: only the server makes these
+export const teaches = (c, uid) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
+export const newPin = () => String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000);
+export const passwordFor = (code, pin) => `${String(code).toUpperCase()}#${pin}`;
 
-async function teacherOf(db, auth, classId, learnerId) {
+export async function teacherOf(db, auth, classId, learnerId) {
   if (!auth?.uid) throw say('unauthenticated', 'Sign in first.');
   if (auth.token?.proxyBy) throw say('permission-denied', 'Leave the learner preview first.');
   if (!validId(classId) || !validId(learnerId)) throw say('invalid-argument', 'Choose a learner in a class.');
@@ -34,13 +34,13 @@ function checkClass(snap, uid) {
   if (isLesson(c) || c.status === 'deleted') throw stopped(`${c.name || 'This class'} is closed, so its learners can’t be changed.`);
   return c;
 }
-const uidOf = learner => {
+export const uidOf = learner => {
   const uid = learner.get('authUid');
   if (!validId(uid)) throw stopped('This learner has no valid sign-in account.');
   return uid;
 };
-const theirs = (profile, classId, learnerId) => profile.exists && profile.get('role') === 'learner' && profile.get('classId') === classId && profile.get('learnerId') === learnerId;
-const someoneElse = () => stopped('This sign-in account belongs to someone else.');
+export const theirs = (profile, classId, learnerId) => profile.exists && profile.get('role') === 'learner' && profile.get('classId') === classId && profile.get('learnerId') === learnerId;
+export const someoneElse = () => stopped('This sign-in account belongs to someone else.');
 
 /** A name kept with a post or an old lesson follows the new one in the way it was written: whole, first name, or first name and initial. */
 export function followName(kept, was, now) {

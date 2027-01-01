@@ -878,6 +878,13 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try { return { data: name === 'renameLearner' ? await renameLearnerIn(adminDb as never, auth as never, d as never) : await moveLearnerTo(adminDb as never, mockIdentities as never, auth as never, d as never) }; }
     catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + (e as { code?: string }).code }); }
   }
+  if (name === 'giveLearnerPin') {
+    if (sessionStorage.getItem('mockLearnerOffline')) throw Object.assign(new Error('internal'), { code: 'functions/internal' });
+    const [{ giveNewPin }, { adminDb }, { getAuth, mockIdentities }] = await Promise.all([import('../../functions/learners/new-pin.js'), import('./quiz-admin'), import('./auth')]);
+    const u = getAuth().currentUser;
+    try { return { data: await giveNewPin(adminDb as never, mockIdentities as never, (u ? { uid: u.uid, token: { email: u.email } } : null) as never, d as never) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal') }); }
+  }
   if (name === 'deletedLesson') {
     const [{ getAuth }, { deletedLesson }] = await Promise.all([import('./auth'), import('./beside')]);
     try { return { data: await deletedLesson(getAuth().currentUser?.uid, d) }; }
