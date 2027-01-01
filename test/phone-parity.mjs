@@ -38,7 +38,7 @@ function same(what, wide, narrow, onlyWide = []) {
 // teach is for a computer or a tablet: the phone has the row, and it says so (test/rooms-journeys.mjs).
 const WIDE_ONLY = ['Editing', 'Task list', 'Full screen', 'Keyboard shortcuts'];
 // Rename, type and delete are in the lesson’s menu in its class. The rest has another name on a phone, or another place.
-const NAMED = { 'Teacher’s notes': 'Your notes',  'Groups…': 'Groups', 'Move up': 'Move up', 'Duplicate task': 'Duplicate', 'Delete task': 'Delete', Download: 'Worksheet…', Print: 'Worksheet…', 'As a learner': 'As a learner' };
+const NAMED = { 'Teacher’s notes': 'Your notes',  'Groups…': 'Groups', 'Move up': 'Move up', 'Duplicate task': 'Duplicate', 'Delete task': 'Delete', 'Worksheet…': 'Print…', 'As a learner': 'As a learner' };
 
 async function menus(s, BASE) {
   const { p, demo: { classId, itemId } } = s, me = { uid: 'teacher1', name: 'Arda' };

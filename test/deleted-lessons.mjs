@@ -27,7 +27,7 @@ async function deleteAndBack(s, BASE) {
   // Again, from the lesson itself; back from Recently deleted.
   await p.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`); await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click({ timeout: 60000 });
   const parts = Object.keys(await kept(p, item)).sort();
-  await p.getByRole('menuitem', { name: 'Delete lesson' }).click(); await sure.getByRole('button', { name: 'Delete lesson' }).click(); await p.waitForURL(new RegExp(`/class/${d.classId}$`)); await p.locator('.undo-toast', { hasText: 'is deleted.' }).getByRole('button', { name: 'Close' }).click();
+  await p.getByRole('menuitem', { name: 'Delete', exact: true }).click(); await sure.getByRole('button', { name: 'Delete lesson' }).click(); await p.waitForURL(new RegExp(`/class/${d.classId}$`)); await p.locator('.undo-toast', { hasText: 'is deleted.' }).getByRole('button', { name: 'Close' }).click();
   await p.locator('.cw-tabs').waitFor(); assert.equal(await row.count(), 0);
   await p.getByRole('button', { name: 'Class actions' }).click(); await p.getByRole('menuitem', { name: 'Recently deleted' }).click();
   const bin = p.getByRole('dialog', { name: 'Recently deleted' }), line = bin.getByRole('listitem').filter({ hasText: 'Present perfect: experiences' });

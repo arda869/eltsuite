@@ -89,7 +89,7 @@ async function printing(s, BASE, axe) {
   // From Home, on the card of the next lesson.
   await p.goto(`${BASE}/`); await p.locator('.hm-acts').first().getByRole('link', { name: 'Print', exact: true }).waitFor(); await pic(p, 'new-print-home'); await p.locator('.hm-acts').first().getByRole('link', { name: 'Print', exact: true }).click(); await until(p, 'Print from Home', () => button.isEnabled()); await p.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' });
   // In the lesson: File, Print, and the window prints with its one main button.
-  await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click(); await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click(); await p.getByRole('menuitem', { name: /^Worksheet…/ }).click(); await button.waitFor(); await p.keyboard.press('Escape');
+  await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click(); await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print…', exact: true }).click(); await button.waitFor(); await p.keyboard.press('Escape');
   assert.equal((await read(p, `${C}/items/${d.itemId}`)).mode, 'online', 'it is still an online lesson');
   // Learners print only where the class allows it, as before.
   const m = await s.ctx.newPage(); await m.goto(`${BASE}/dev.html?as=Mia`); await m.waitForFunction(() => window.__mockDone); await m.goto(`${BASE}/learn/${d.itemId}`); await m.locator('.task-body, .ls-task, main').first().waitFor(); await m.waitForTimeout(1500); assert.equal(await m.getByRole('button', { name: /^Print/ }).count(), 0); await m.close();

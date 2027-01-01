@@ -199,9 +199,10 @@ const TRAVEL = [['itinerary', 'a plan of a journey'], ['boarding pass', 'the car
 // A lesson in the demo class with one task holding a flashcard set as a lesson element.
 const lessonWith = (s, set, title, use) => s.p.evaluate(async ({ set, classId, title, use }) => {
   const { takeDeck } = await import('/src/flash/deck.ts');
-  const { addItem } = await import('/src/lib/classes.ts');
+  const { addItem, updateItem } = await import('/src/lib/classes.ts');
   const { addTask } = await import('/src/lib/tasks.ts');
   const item = await addItem(classId, null, title, 0, 'lesson');
+  await updateItem(classId, item, { hidden: false }); // a new lesson is hidden until its teacher shows it
   const el = 'd' + Math.random().toString(36).slice(2, 9);
   await addTask(classId, item, 0, 'task', { title: 'Words for the trip', instructions: '', content: { type: 'doc', content: [{ type: 'flashDeck', attrs: { id: el, deck: await takeDeck(set), use } }, { type: 'paragraph' }] } });
   return { item, key: 'n_' + el };
