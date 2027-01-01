@@ -67,6 +67,31 @@ export const voiceJourneys = ({ session, BASE, axe, FOUND }) => {
       await p.goto(`${BASE}/people?c=${d.miaChat}&tab=shared`); await p.locator('.pp-thing', { hasText: `Voice note · ${secs}` }).waitFor();
       return quiet(s);
     },
+    'Voice notes: a misheard word is put right in a teacher’s note and only suggested in a learner’s': async (b) => {
+      const { s, p, d, btn } = await start(b), word = (t) => p.locator('.vn-words span', { hasText: new RegExp('^' + t + '$') }).last(), at = () => p.locator('.vn [role=slider]').last().getAttribute('aria-valuenow').then(Number);
+      const unsure = (x = p) => x.evaluate(() => { sessionStorage.setItem('mockVoiceUnsure', '["whether","walk"]'); sessionStorage.setItem('mockVoiceCheck', '{"whether":"weather","walk":"walked"}'); });
+      await says(p, 'Yesterday I walk to work and the whether was very cold'); await unsure(); await note(p, btn, 3000);
+      await p.locator('.vn-fixed', { hasText: 'weather' }).waitFor(); want((await word('walk').getAttribute('class')).includes('vn-unsure'), 'A learner’s kind of mistake lost its mark.');
+      // Pressing the word plays from there, and says what was heard first.
+      await word('weather').click(); await btn('Pause').waitFor(); want(await at() >= 1, 'It did not play from the word.'); await p.getByText('First heard: whether').waitFor(); await btn('Pause').click();
+      if (axe) await axe(p, 'A word put right in a voice note', FOUND);
+      await word('walk').click(); await p.getByText('First heard: whether').waitFor({ state: 'detached' }); await btn('Pause').click();
+      await word('weather').focus(); await p.keyboard.press('Enter'); await p.getByText('First heard: whether').waitFor(); await btn('Pause').click();
+      await p.getByRole('searchbox').first().fill('weather'); await p.locator('.pp-side').getByText(/weather/).first().waitFor(); await p.getByRole('searchbox').first().fill('');
+      await p.getByRole('button', { name: 'Put “whether” back in place of “weather”' }).click(); await word('whether').waitFor(); want(!await p.locator('.vn-fixed').count() && !await p.getByText('First heard').count(), 'The mark stays after the word was put back.');
+      // Mia's own note, on her phone: her words stay as she said them.
+      await quiet(s); const state = await p.evaluate(() => JSON.stringify({ ...localStorage })), ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), q = await ctx.newPage(), qb = by(q), errors = [];
+      try {
+        q.on('pageerror', (e) => errors.push(e.message)); await ctx.addInitScript(speakingMic); await ctx.addInitScript((x) => { if (!localStorage.getItem('mockfs')) for (const [k, v] of Object.entries(JSON.parse(x))) localStorage.setItem(k, v); }, state);
+        await q.goto(`${BASE}/dev.html?as=Mia`); await q.waitForFunction(() => window.__mockDone); await q.goto(`${BASE}/people?c=${d.miaChat}`); await qb('Record a voice note').waitFor();
+        await says(q, 'He go out because the whether is nice'); await unsure(q); await qb('Record a voice note').tap(); await qb('Pause').waitFor(); await q.waitForTimeout(2600); await qb('Send').tap();
+        const mine = q.locator('.vn-words').last(); await mine.filter({ hasText: 'whether' }).waitFor(); await mine.locator('.vn-unsure[role=button]').waitFor(); want((await mine.innerText()).trim() === 'He go out because the whether is nice', 'A learner’s words were changed.');
+        await mine.locator('.vn-unsure').tap(); await q.getByText('Perhaps: weather').waitFor(); await qb('Pause').waitFor(); await qb('Pause').tap(); want(!await q.getByText(/^Put/).count(), 'There is a button to change a learner’s word.');
+        if (axe) await axe(q, 'A word that may be wrong, on a phone', FOUND);
+        want(!errors.length, errors.join('; '));
+      } finally { await ctx.close(); }
+      return s;
+    },
     'Voice notes: thrown away, left half made or refused, nothing said is lost': async (b) => {
       const { s, p, btn } = await start(b), bar = p.locator('.vn-bar'), kept = p.locator('.vn-kept');
       // Escape throws it away, and Undo brings it back.

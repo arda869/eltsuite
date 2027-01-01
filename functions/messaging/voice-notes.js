@@ -156,7 +156,7 @@ async function checkWords(db, chatId, mid, { chat, msg, written, learners, ask }
   const chatRef = db.doc(`chats/${chatId}`), ref = chatRef.collection('voice').doc(mid), said = (await ref.get()).data(), places = said?.at === written ? placesIn(said.w, said.u, said.lang) : [];
   if (!places.length) return;
   // Only what was written by people who let AI read their words, and their first names.
-  const before = (await chatRef.collection('msgs').where('at', '<=', msg.at).orderBy('at', 'desc').limit(MOST.before + 1).get()).docs.filter((d) => d.id !== mid).map((d) => d.data())
+  const before = (await chatRef.collection('msgs').where('at', '<=', msg.at).orderBy('at', 'desc').limit(20).get()).docs.filter((d) => d.id !== mid).map((d) => d.data())
     .filter((m) => !m.deleted && !m.voice && typeof m.text === 'string' && m.text.trim() && m.at > Number(chat.hidden?.[msg.by] ?? 0));
   const people = [...new Set([msg.by, ...before.map((m) => m.by), ...chat.members.slice(0, MOST.names)])].filter(okId), yes = new Set();
   await Promise.all(people.map(async (by) => { if (by === msg.by || await wordsAllowed(db, chat, { by, role: chat.roles?.[by] ?? 'teacher' })) yes.add(by); }));

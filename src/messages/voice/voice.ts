@@ -16,7 +16,7 @@ import { scriptOf, WORDS_NOW } from '../../../functions/messaging/voice-words.js
 // (functions/messaging/voice-notes.js): the page only reads the words.
 
 export type Voice = NonNullable<Msg['voice']>;
-export type Said = { state: 'writing' | 'ready' | 'none' | 'off' | 'limit' | 'failed'; at?: number; tries?: number; w?: string[]; t?: number[]; /** Places of the words the service wasn’t sure of. */ u?: number[]; /** When it isn’t English. */ lang?: string; made?: number };
+export type Said = { state: 'writing' | 'ready' | 'none' | 'off' | 'limit' | 'failed'; at?: number; tries?: number; w?: string[]; t?: number[]; /** Places of the words the service wasn’t sure of. */ u?: number[]; /** A teacher’s misheard words that were put right, by place: what was heard first. */ first?: Record<string, string>; /** In a learner’s note nothing is changed: what an unsure word may have been, by place. */ maybe?: Record<string, string>; /** When it isn’t English. */ lang?: string; made?: number };
 const PIECE = 450 * 1024;
 
 /** Whether this person may send voice notes here: their organisation decides, and it is on unless it was turned off. */
@@ -92,3 +92,5 @@ export async function writeAgain(chatId: string, msgId: string): Promise<string>
   } catch (e) { console.error(e); return 'We couldn’t write the words again. Check your connection and try again. The older words are still here.'; }
 }
 export const askAgain = (chatId: string, msgId: string) => aiCallable('voiceNoteWords', { timeout: 240000 })({ chatId, msgId });
+/** What was first heard goes back in the place of a word we put right. */
+export const putBack = (chatId: string, msgId: string, place: number) => aiCallable('voiceNoteWords', { timeout: 20000 })({ chatId, msgId, putBack: place });

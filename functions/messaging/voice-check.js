@@ -28,9 +28,11 @@ function stem(w) {
   return w.replace(/([b-df-hj-np-tv-z])\1$/, '$1').replace(/[iye]$/, '');
 }
 const shared = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i; };
+/** The word and what it is without a regular ending: a learner's “sended” is a form of send, and so of sent. */
+const plainOf = (w) => [w, ...['s', 'es', 'd', 'ed', 'ing'].filter((e) => w.length - e.length >= 2 && w.endsWith(e)).map((e) => w.slice(0, -e.length))];
 /** Two forms of one word, or of one family: walk and walked, interested and interesting, advice and advise. */
 export function sameFamily(a, b) {
-  if (stem(a) === stem(b) || stem(stem(a)) === stem(stem(b)) || TOGETHER.some((g) => g.includes(a) && g.includes(b))) return true;
+  if (stem(a) === stem(b) || stem(stem(a)) === stem(stem(b)) || TOGETHER.some((g) => plainOf(a).some((x) => g.includes(x)) && plainOf(b).some((x) => g.includes(x)))) return true;
   // One is the other with a letter or two more at its end: an ending, whatever it is called.
   const [s, l] = a.length < b.length ? [a, b] : [b, a];
   if (l.startsWith(s) && /^(?:n?'?s|es|d|ed|t|n|en|ing|er|r|ers|y|ly)$/.test(l.slice(s.length))) return true;
