@@ -49,6 +49,9 @@ export async function recordMistakes(classId: string, me: { learnerUid: string; 
   }
 }
 
+/** The mistakes that can be practised now. One answered right comes back another day. */
+export const mistakesDue = (list: Mistake[], now = Date.now()) => list.filter((m) => !m.done && m.nextAt <= now);
+
 export function useMistakes(classId: string, uid?: string, all = false) {
   const [list, setList] = useState<Mistake[]>([]);
   useEffect(() => {

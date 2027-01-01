@@ -39,7 +39,7 @@ import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
 import { Practise, dueWordCount, useFlash } from '../components/Practise';
-import { useMistakes } from '../lib/mistakes';
+import { mistakesDue, useMistakes } from '../lib/mistakes';
 import { usePresenceBeat } from '../lib/presenceBeat';
 import { NoticeToasts } from '../components/NoticeToasts';
 import { AnnouncementCards } from '../components/AnnouncementCards';
@@ -292,14 +292,13 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     </>
   );
   const words = user && profile?.role === 'learner' && <MyWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} tagged={tagged} open={!!practising} onOpen={() => setPractising('cards')} onMistakes={() => setPractising('review')} />;
-  const talk = talks && <section className="lh-card">
+  const talk = talks && latestThreads.length > 0 && <section className="lh-card">
               <span className="row-between">
                 <h2>Discussion</h2>
                 <Link className="btn link small" to="/discuss">
                   Open{unreadThreads ? ` · ${unreadThreads} new` : ''}
                 </Link>
               </span>
-              {latestThreads.length ? (
                 <ul className="lh-threads">
                   {latestThreads.map((x) => (
                     <li key={x.id}>
@@ -312,9 +311,6 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                     </li>
                   ))}
                 </ul>
-              ) : (
-                <span className="hint">Nothing here yet.</span>
-              )}
             </section>;
   // On a phone the lessons have a place of their own, so Home has only the three newest.
   const latest = visible.filter((i) => i.type === 'lesson' && !lockedItem(i) && !onPaper(i)).sort((a, b) => madeAt(b) - madeAt(a) || b.order - a.order).slice(0, 3);
@@ -340,6 +336,8 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               <span className="lh-carry-go">{nextUp.i.type === 'exam' ? `Open the ${examWord(nextUp.i)}` : nextUp.status === 'in-progress' ? 'Carry on' : 'Start'}</span>
             </Link>
           ) : allDone && <p className="lh-alldone"><UiIcon name="check" size={20} />You’ve done everything for now. Well done.</p>;
+  // The one shown as What's next isn't in To do as well.
+  const otherTodo = nextCard && nextUp ? todo.filter((x) => x.i.id !== nextUp.i.id) : todo;
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text, ['--accent-strong' as string]: strongAccent(t.accent) }}>
       {toRead.map((i) => <ReadUnits key={i.id} classId={classId} item={i} learnerId={learnerId ?? ''} onRead={(id, units) => setRead((was) => ({ ...was, [id]: units }))} />)}
@@ -473,11 +471,11 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
-          {todo.length > 0 && (
+          {otherTodo.length > 0 && (
             <section className="todo">
               <h2 style={{ fontSize: 16 }}>To do</h2>
               <ul className="todo-list">
-                {todo.map(({ i, r }) => (
+                {otherTodo.map(({ i, r }) => (
                   <li key={i.id} className={'todo-item s-' + r.status + (lockedItem(i) ? ' is-locked' : '')}>
                     <ItemTile item={i} size="sm" label={!isAlone(i)} />
                     {lockedItem(i) ? (
@@ -599,7 +597,9 @@ function MyWords({ classId, uid, name, learnerId, sets, tagged, open, onOpen, on
   const { map } = useFlash(classId, uid);
   const phone = usePhone();
   const { total, due } = dueWordCount([...entries, ...tagged], mine, map);
-  const mistakes = useMistakes(classId, uid).filter((m) => !m.done).length;
+  const mistakes = mistakesDue(useMistakes(classId, uid)).length;
+  // Nothing to practise and no sets: there is no box until there is something in it.
+  if (!total && !mistakes && !sets.length) return null;
   return (
     <section className="lh-card lh-words" aria-label="My words">
       <h2>My words</h2>

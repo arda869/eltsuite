@@ -6,7 +6,7 @@ import { usePrepare } from '../lib/aiVoice';
 import { entrySays } from '../lib/sayWhat';
 import { SayButton } from './SayButton';
 import type { Entry, EntryData, MyNote } from '../lib/notebook';
-import { mistakeName, removeMistake, reviewMistake, useMistakes, type Mistake } from '../lib/mistakes';
+import { mistakeName, mistakesDue, removeMistake, reviewMistake, useMistakes, type Mistake } from '../lib/mistakes';
 
 // Learner practice: flashcards from the notebook (Leitner boxes) and the mistake review deck.
 
@@ -41,7 +41,7 @@ export function dueWordCount(entries: Entry[], mine: MyNote[], map: Record<strin
 export function Practise({ classId, uid, entries, mine, start = 'cards' }: { classId: string; uid: string; entries: Entry[]; mine: MyNote[]; start?: 'cards' | 'review' }) {
   const [mode, setMode] = useState<'cards' | 'review'>(start);
   const mistakes = useMistakes(classId, uid);
-  const due = mistakes.filter((m) => !m.done && m.nextAt <= Date.now());
+  const due = mistakesDue(mistakes);
   return (
     <div className="np-pr">
       <span className="seg small-seg" style={{ width: 300 }} role="tablist">
