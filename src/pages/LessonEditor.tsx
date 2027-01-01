@@ -758,8 +758,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       setParams({}, { replace: true });
       if (item && canPrint(lessonMode)) setWorksheet(true);
     }
+    // `params` too: a link with a task and teach=1 opens the task first. When that task is already the open one, nothing else changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, item, live !== undefined, !videoHere || teachingHere || !!(classDoc && sessions)]);
+  }, [params, selected, item, live !== undefined, !videoHere || teachingHere || !!(classDoc && sessions)]);
 
   // Sync and reveal while teaching.
   const qCount = useMemo(() => { if (!draft) return 0; const { content, key } = splitKey(draft.content); return revealable(key, questionIds(content)).length; }, [draft]);
