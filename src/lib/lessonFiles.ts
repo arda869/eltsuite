@@ -1,4 +1,6 @@
 import { atOnce, named, steps } from './atOnce';
+import { spaceOf } from './copy';
+import { carryMedia, remap } from './fullcopy';
 import type { JSONContent } from '@tiptap/react';
 import { collection, doc, getDoc, getDocs, orderBy, query, setDoc, updateDoc, writeBatch, type DocumentData } from 'firebase/firestore';
 import { addItem, type ClassDoc, type Item } from './classes';
@@ -40,7 +42,10 @@ export async function saveLessonToFiles(owner: { uid: string; name: string }, cl
 
 export async function addToClass(fileId: string, rows: LessonRow[], c: ClassDoc, title: string, type: Item['type'] = 'lesson', mode?: LessonMode, at?: (part: number) => void) {
   const contents = await ownDocuments(rows.map((r) => r.content));
-  rows = rows.map((r, i) => ({ ...r, content: contents[i] }));
+  // A lesson in My Files keeps its pictures and sounds with its owner, where the class's learners can't open them: the class gets copies.
+  const from = await spaceOf(`file:${fileId}`), words = (r: LessonRow) => [r.instrDoc, r.teacherNotesDoc];
+  const map = await carryMedia(from, c.id, [contents, rows.map(words)]);
+  rows = rows.map((r, i) => ({ ...r, content: remap(contents[i], map) as JSONContent, ...(r.instrDoc ? { instrDoc: remap(r.instrDoc, map) as JSONContent } : {}), ...(r.teacherNotesDoc ? { teacherNotesDoc: remap(r.teacherNotesDoc, map) as JSONContent } : {}) }));
   const itemId = doc(collection(db, 'classes', c.id, 'items')).id, step = steps(rows.length + 1, at);
   const ids: Record<string, string> = Object.fromEntries(rows.map((r) => [r.id, newId()])), linked = versionsIn(rows.map((r) => ({ id: r.id, data: r })), ids, 'another class');
   // The lesson itself is written last: until every task is in, it isn't in the class at all.
