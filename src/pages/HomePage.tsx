@@ -51,6 +51,7 @@ import { LookRound } from './FirstHome';
 import { useDemoClass } from '../lib/useDemoClass';
 import { OverPage } from '../components/AppError';
 import './home.css';
+import '../components/needs-line.css';
 
 const LearningOnHome = lazy(() => import('./LearningOnHome').then((m) => ({ default: m.LearningOnHome })));
 
@@ -307,6 +308,11 @@ export function HomePage() {
           </div>
           {phone ? <PhoneMain label="Make" onClick={making} /> : <button type="button" className="btn hm-make" aria-haspopup="menu" onPointerEnter={nearMake} onFocus={nearMake} onClick={making}><UiIcon name="plus" size={16} /> Make</button>}
         </div>
+
+        {/* On a phone the class cards are far down: what waits to be marked is said first, and opens the writing itself. */}
+        {phone && cards.map(({ c }) => ({ c, n: classNeeds(waiting[c.id] ?? [], items[c.id] ?? []).mark })).filter((x) => x.n).slice(0, 3).map(({ c, n }) => (
+          <Link key={c.id} className="cw-needs" to={`/class/${c.id}?mark`}><b>{n}</b>{' '}<span>{n === 1 ? 'answer' : 'answers'} to mark in {c.name}</span><span className="cw-needs-go">{n === 1 ? 'Mark the answer' : 'Mark them'}</span></Link>
+        ))}
 
         <div className={'hm-cols' + (ready && !onDesk ? ' is-one' : '') + (first ? ' is-first' : '')}>
           {!(ready && !onDesk) && <section className={'hm-desk' + (onDesk && !(classesError && classes === null) ? '' : ' plain')} style={colours(onDesk?.c)} aria-labelledby={onDesk ? 'hm-next' : undefined} aria-busy={!onDesk || undefined}>

@@ -4,6 +4,8 @@ import { usePicks } from '../lib/usePicks';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PersonFace } from '../components/avatars';
 import { UiIcon } from '../components/UiIcon';
+import { CodeKey } from '../components/CodeKey';
+import { usePhone } from '../lib/useMedia';
 import { moreRef, openMore, type MenuItem } from '../components/ContextMenu';
 import { FloatBy } from '../components/FloatBy';
 import { Emoji } from '../emoji/Emoji';
@@ -171,11 +173,14 @@ export const Swap = ({ change }: { change: { out: string; put: string } }) => <p
 
 /** The comment being written. Closing it keeps the words; Cancel lets them go. */
 export function Draft({ place, close, quote }: { place: Place; close: ReactNode; quote?: boolean }) {
+  const phone = usePhone();
   return (
     <div className="cx-talk is-new">
       <div className="cx-one cx-me"><span className="cx-face"><PersonFace id={place.me.id} name={place.me.name} size={32} /></span><div className="cx-by"><b>{place.me.name}</b></div><span className="cx-acts">{close}</span></div>
       {quote && place.draft?.quote && <p className="cx-quote">{place.draft.quote}</p>}
       {place.codes && <div className="cx-codes" role="group" aria-label="Correction codes">{place.codes.map((c) => <button key={c.code} type="button" className={c.code.length > 5 ? 'plain' : undefined} aria-label={c.meaning} data-tip={c.meaning} onMouseDown={(e) => e.preventDefault()} onClick={c.give}>{c.code}</button>)}</div>}
+      {/* On a phone there is nothing to point with, so what they mean is behind the same words as a learner has. */}
+      {phone && place.codes && <CodeKey codes={place.codes.filter((c) => c.code.length <= 5)} />}
       {place.extra?.('draft')}
       <Write place={place} note="draft" auto value={place.text} onChange={place.setText} label="Write a comment" sendLabel="Send" cancel onLeave={place.cancel} onEsc={place.shut} onSend={place.send} />
     </div>

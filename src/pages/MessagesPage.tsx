@@ -5,6 +5,7 @@ import { said } from '../lib/said';
 import { Chevron } from '../components/Chevron';
 import { lessMotion } from '../lib/motion';
 import { addPictureFiles } from '../editor/Picture';
+import { boxHas, boxSent } from '../messages/boxPhotos';
 import { PictureCredits } from '../components/PictureCredits';
 import { madeNow } from '../lib/motion';
 import { BeforeChange, endOf, Rolling, useChanged, useMoves } from '../messages/motion/moves';
@@ -393,7 +394,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   }, [content, tall]);
   const onType = (v: JSONContent) => {
     setContent(v);
-    if (!editing) keepDraft(v);
+    if (!editing) keepDraft(v), boxHas('chat:' + c.id, v);
     const now = Date.now();
     if (isEmptyContent(v)) return setTyping(c.id, me.key, false);
     if (now - typedAt.current > 2500) (typedAt.current = now), setTyping(c.id, me.key, true);
@@ -460,7 +461,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
       focusAfterSend.current = keepFocus;
       if (!editing) nearBottom.current = true, moves.sending(m.text); // back down to what was just sent
       if (editing) putBack();
-      else reset();
+      else boxSent('chat:' + c.id), voice.wait(), reset();
       // Not sent: the words return, above anything written since.
       const joined = (now: JSONContent | null): JSONContent => (!now || isEmptyContent(now) ? was.content : { type: 'doc', content: [...(was.content.content ?? []), ...(now.content ?? [])] });
       try {

@@ -76,7 +76,7 @@ function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: stri
   const [classes, setClasses] = useState<ClassDoc[] | null>(null);
   const [selected, setSelected] = useState<string[]>(() => rows.map(row => row.id));
   const chosen = rows.filter(row => selected.includes(row.id));
-  const taskCount = chosen.filter(row => row.kind === 'task').length, hides = (type ?? 'lesson') === 'lesson';
+  const taskCount = chosen.filter(row => row.kind === 'task').length, hides = type !== 'flashcards';
   // Nothing to do in it yet: learners would open an empty page.
   const empty = rows.every((row) => row.kind === 'section' || isBlankTask(row));
   useEffect(() => void (user && allTeacherClasses(user.uid).then((l) => setClasses(l.filter((c) => c.status === 'active' && mayEdit(c, user.uid))))), [user]);
@@ -201,7 +201,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onItems, phon
     report.current?.({ teach: rowsNow.filter(r => r.icon === 'present' || r.icon === 'history').map(item), format: rowsNow.filter(r => r.icon === 'design').map(item) });
   }, [liveBusy, hasTasks, standaloneLive, style, canEdit]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>
-    {!onItems && <IconBtn icon="more" label="More" className="lf-lesson-menu" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, rows)} />}
+    {!onItems && <IconBtn icon="more" label="More" className="lf-lesson-menu" data-called={d.title || 'Untitled lesson'} aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, rows)} />}
     {liveError && <span role="alert" className="rll-error">{liveError}</span>}
     {styling && <StyleDialog value={style} onClose={() => setStyling(false)} onSave={(v) => void updateDoc(doc(db, 'sharedDocs', d.id), { lessonStyle: v }).then(() => setStyling(false))} />}
   </>;

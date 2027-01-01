@@ -356,6 +356,8 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
       <span className={placing ? 'pic-placing' : ''} contentEditable={false} onClick={(e) => place(e) || select()} title={placing ? 'Click the picture to place the label' : undefined}>
         <PicFrame src={a.src} alt={a.alt} size={a.size} w={dragW ?? a.w} h={a.h} label={label} classId={classId} crop={a.crop} ar={a.ar} filter={a.filter} coverHint={hint} tags={tags} tagEdit={tagEdit} tagAttrs={node.attrs}>
           {editor.isEditable && (['nw', 'ne', 'sw', 'se'] as const).map((c) => <i key={c} className={'pic-corner c-' + c} onPointerDown={(e) => resize(e, c)} onClick={(e) => e.stopPropagation()} aria-hidden="true" />)}
+          {/* Waiting in a chat's writing box: the way out of it. */}
+          {editor.isEditable && classId?.startsWith('chat:') && <button type="button" className="pic-out" aria-label="Remove the photo" data-tip="Remove the photo" onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); const at = getPos(); if (typeof at === 'number') editor.view.dispatch(editor.state.tr.delete(at, at + node.nodeSize)); }}><span><UiIcon name="close" size={14} /></span></button>}
         </PicFrame>
       </span>
       <NodeViewContent as="span" contentEditable={editor.isEditable} role="textbox" aria-label="Picture description" className={'pic-caption' + (node.content.size ? ' has-text' : '')} data-placeholder={editor.isEditable ? 'Add description…' : undefined} />
