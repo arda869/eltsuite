@@ -55,7 +55,7 @@ export function MySecretDialog({ classId, classCode, learnerId, onClose }: { cla
               <input type="password" inputMode={kind === 'pin' ? 'numeric' : undefined} maxLength={kind === 'pin' ? 4 : 100} value={again} autoComplete="new-password" onChange={(e) => setAgain(kind === 'pin' ? e.target.value.replace(/\D/g, '') : e.target.value)} />
               {again && next !== again && <span className="error">They don’t match.</span>}
             </label>
-            <span className="hint">Your teacher can’t see it or reset it for you, so choose something you’ll remember.</span>
+            <span className="hint">Your teacher can’t see it. If you forget it, your teacher can give you a new PIN.</span>
             {msg && <span className="error" role="alert">{msg}</span>}
             <WinActions>
               <button type="button" className="btn" onClick={onClose}>

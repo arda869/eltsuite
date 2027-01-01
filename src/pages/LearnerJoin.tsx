@@ -82,10 +82,9 @@ export function LearnerJoin(_: { home?: boolean }) {
       const c = (err as { code?: string }).code ?? '';
       if (noMatch(c)) buzz('no');
       setError(joinProblem(c, usePassword));
-      setPin(NO_PIN);
-      setPassword('');
+      // The PIN stays: the name is wrong as often, and only what is wrong is typed again.
       setTried(false);
-      (usePassword ? passwordRef.current : pinRefs.current[0])?.focus();
+      if (noMatch(c)) { const box = document.getElementById('jn-name') as HTMLInputElement | null; box?.focus(); box?.select(); }
       setBusy(false);
     }
   }
@@ -98,14 +97,14 @@ export function LearnerJoin(_: { home?: boolean }) {
       <form className="jn-step" onSubmit={submit} noValidate>
         <CodeChip raw={code} onChange={again} />
         <h1>Hello. Who are you?</h1>
-        <NameField max={LEARNER_NAME_MAX} value={name} onChange={setName} hint="Use the name your teacher uses. For example: Mia Chan" error={missing.name} />
+        <NameField max={LEARNER_NAME_MAX} value={name} onChange={setName} hint="Type your full name, as your teacher writes it. For example: Mia Chan" error={missing.name} />
         <fieldset className="jn-field">
           <legend>{usePassword ? 'Your password' : 'Your PIN'}</legend>
           <div className="jn-pin-row">
             {usePassword ? <input ref={passwordRef} type="password" aria-label="Your password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} {...wrong('secret')} /> : <PinBoxes value={pin} onChange={setPin} boxes={pinRefs} wrong={wrong('secret')} />}
             <button type="button" className="jn-link" onClick={() => (setUsePassword((v) => !v), setError(''))}>{usePassword ? 'Use my PIN' : 'I use a password'}</button>
           </div>
-          {missing.secret ? <p id="lj-secret" className="jn-error">{missing.secret}</p> : <p>{usePassword ? 'No password?' : 'No PIN?'} Ask your teacher.</p>}
+          {missing.secret ? <p id="lj-secret" className="jn-error">{missing.secret}</p> : <p>Forgot your {usePassword ? 'password' : 'PIN'}? Your teacher can give you a new PIN.</p>}
         </fieldset>
         {error && <p className="jn-error" role="alert">{error}</p>}
         <button className="btn primary jn-go" aria-disabled={busy || undefined}>{busy ? 'Joining…' : 'Join'}</button>

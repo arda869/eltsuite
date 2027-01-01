@@ -54,9 +54,12 @@ import { examWord, GROUP_LABEL, GROUP_ONE, groupOf, GROUPS, isAlone, isWork, isS
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { useOf } from '../flash/deck';
 import { DEFAULT_DONE, learnerStatus, type LearnerRecord } from '../flash/classReport';
+import { toCorrect } from '../lib/toCorrect';
+import { reviewPlan } from '../flash/review';
 import { itemResult, learnerStatusText, isIn, nowPct, useMyAnswersState, type ItemResult, type Status } from '../lib/reports';
 import { says, tasksSay, type WorkUnit } from '../lib/lessonWork';
 import { UiIcon } from '../components/UiIcon';
+import { newHere } from '../lib/openedHere';
 import { learnerCount, lessonMark, useReadUnits, type LessonMark } from '../lib/learnerCount';
 import { shortDay } from '../pdf/given/words';
 import { answerPath } from '../surveys/store';
@@ -79,6 +82,9 @@ function ReadUnits({ classId, item, learnerId, onRead }: { classId: string; item
 
 /** “Done”, “3 of 5 done” or “New” beside a lesson. */
 const Mark = ({ m, late }: { m: LessonMark; late?: boolean }) => m.text ? <span className={`lh-mark is-${m.state}`}>{m.state === 'done' && <UiIcon name="check" size={14} />}{m.text}{late ? ' · late' : ''}</span> : null;
+
+/** More things to do than this are behind “Show all”. */
+const TODO_MOST = 6;
 
 export function LearnerHome({ classId, name }: { classId: string; name: string }) {
   const { user, profile } = useAuth();
@@ -133,10 +139,9 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // learner who answered it on screen before can still open their answers.
   const onPaper = (i: Item) => !learnersOpenIt(modeOfItem(i)) && !answers.some((a) => a.itemId === i.id) && !(isLive(live) && live!.itemId === i.id);
   const lockedItem = (i: Item) => i.locked || !!topics.find((tp) => tp.id === i.topicId)?.locked;
-  const [section, setPart] = useState<Group>('lesson');
-  // The games are in the address, so leaving one comes back to them.
-  const showGames = (on: boolean) => setParams((p) => { const n = new URLSearchParams(p); if (on) n.set('part', 'games'); else n.delete('part'); return n; }, { replace: true });
-  const setSection = (g: Group) => { setPart(g); if (onGames) showGames(false); };
+  // The open list is in the address, so leaving a self-practice or a game comes back to the list it is in.
+  const setPart = (part: Group | 'games') => setParams((p) => { const n = new URLSearchParams(p); if (part !== 'lesson') n.set('part', part); else n.delete('part'); return n; }, { replace: true });
+  const section = GROUPS.find((g) => g === params.get('part')) ?? 'lesson';
   const asks = useClassAsks(classId, visible.flatMap((i) => (i.tool === 'survey' && i.survey?.survey ? [i.survey.survey] : [])), profile?.role === 'learner');
   const tagged = useTaggedWords(classId, profile?.role === 'learner' ? user?.uid ?? '' : '');
   const [practising, setPractising] = useState<'cards' | 'review' | null>(null);
@@ -155,21 +160,34 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     ...[...topics].filter((tp) => !tp.hidden).sort((a, b) => a.order - b.order).map((tp) => ({ tp, list: inSection.filter((i) => i.topicId === tp.id).sort((a, b) => a.order - b.order) })),
     { tp: { id: '_none', name: 'Other', order: 9999 } as Topic, list: inSection.filter((i) => !i.topicId || !topics.some((tp) => tp.id === i.topicId)).sort((a, b) => a.order - b.order) },
   ].filter((g) => g.list.length > 0);
-  // Self-practice with a date (older homework without one too) and exams that still need doing,
-  // soonest first; done ones stay for a week, and practice and flashcards leave a week after their date.
-  const todo = visible
-    .filter((i) => !i.givenPdf && (i.type === 'homework' || i.type === 'exam' || (isSelfPractice(i.type) && !!i.due && i.due > Date.now() - 7 * 86400000)))
-    .map((i) => ({ i, r: itemResult(i, answers, learnerId) }))
-    .filter(({ i, r }) => r.status !== 'marked' && !(r.status === 'submitted' && (!i.due || Date.now() - i.due > 7 * 86400000) && i.type !== 'exam'))
-    .sort((a, b) => (a.i.due ?? Infinity) - (b.i.due ?? Infinity));
+  // Writing the teacher asked them to correct: it waits under To do until the corrections are sent.
+  const sentBack = answers.flatMap((a) => { const i = visible.find((x) => x.id === a.itemId && !lockedItem(x) && !onPaper(x)), qid = toCorrect(a)[0]; return i && qid ? [{ i, taskId: a.taskId, qid }] : []; });
+  const isBack = (i: Item) => sentBack.some((x) => x.i.id === i.id);
+  const decks = useMyDecks(classId, user?.uid, visible);
   // A PDF the teacher gave the class has its own card: what is still to do first, and what was handed in for a week.
   // One count for the lists, Carry on, To do and My progress, the same as the end of the lesson gives (lib/learnerCount).
   const [read, setRead] = useState<Record<string, WorkUnit[]>>({});
   const inWords = (i: Item) => i.type === 'exam' || i.type === 'flashcards' || !!i.givenPdf;
   const countOf = (i: Item) => (inWords(i) ? null : learnerCount(i, answers, learnerId ?? '', read[i.id]));
   // One thing on its own isn’t counted (“0 of 1 done”): it is started, and a game is played.
-  const markOf = (i: Item, r: ItemResult): LessonMark => { const m = lessonMark(r, countOf(i)), tool = toolOf(i); return tool && m.state === 'part' ? { ...m, text: 'Started' } : tool === 'minigame' && m.state === 'done' ? { ...m, text: 'Played' } : m; };
-  const finished = (i: Item, r: ItemResult) => (inWords(i) ? isIn(r.status) : markOf(i, r).state === 'done');
+  const markOf = (i: Item, r: ItemResult): LessonMark => {
+    if (isBack(i)) return { state: 'part', text: 'To correct' };
+    const m = lessonMark(r, countOf(i)), tool = toolOf(i);
+    // Nothing to answer in it: New until it is opened.
+    if (!m.text && r.status === 'not-started' && user && newHere(user.uid, classId, i)) return { state: 'new', text: 'New' };
+    return tool && m.state === 'part' ? { ...m, text: 'Started' } : tool === 'minigame' && m.state === 'done' ? { ...m, text: 'Played' } : m;
+  };
+  // A set to practise on your own says New until it is opened or started; how far it is, is said beside its name.
+  const newSet = (i: Item) => i.type === 'flashcards' && !!user && (!decks?.[i.id] || decks[i.id].status === 'not-started') && !i.due && newHere(user.uid, classId, i) && <Mark m={{ state: 'new', text: 'New' }} />;
+  const finished = (i: Item, r: ItemResult) => !isBack(i) && (inWords(i) ? isIn(r.status) : markOf(i, r).state === 'done');
+  // Every self-practice and exam that isn't done: the ones with a date first, soonest first, then the ones without one or more
+  // than a week late. What is finished is under Work you've done, late or not. Work sent back has a row of its own.
+  const dated = (i: Item) => !!i.due && (i.type === 'homework' || i.type === 'exam' || i.due > Date.now() - 7 * 86400000);
+  const todo = visible
+    .filter((i) => !i.givenPdf && !isBack(i) && (isSelfPractice(i.type) || i.type === 'exam') && (i.type === 'flashcards' ? !!i.due || !!decks?.[i.id] : i.taskCount !== 0 && countOf(i)?.of !== 0))
+    .map((i) => { const r = itemResult(i, answers, learnerId); return { i, r: i.type === 'flashcards' && decks?.[i.id] ? { ...r, status: decks[i.id].status } : r }; })
+    .filter(({ i, r }) => !finished(i, r))
+    .sort((a, b) => Number(dated(b.i)) - Number(dated(a.i)) || (dated(a.i) ? a.i.due! - b.i.due! : 0));
   const fromTeacher = visible.filter((i) => i.givenPdf && !lockedItem(i)).map((i) => ({ i, r: itemResult(i, answers, learnerId), at: answers.find((a) => a.itemId === i.id)?.updatedAt?.toMillis?.() ?? 0 }))
     .map((x) => ({ ...x, done: x.r.status === 'submitted' || x.r.status === 'marked' })).filter((x) => !x.done || Date.now() - x.at < 7 * 86400000)
     .sort((a, b) => Number(a.done) - Number(b.done) || (a.done ? b.at - a.at : (a.i.due ?? Infinity) - (b.i.due ?? Infinity)));
@@ -182,14 +200,14 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const past = visible
     .filter((i) => isWork(i) && !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards')
     .map((i) => ({ i, r: itemResult(i, answers, learnerId), at: lastAt(i.id) }))
-    .filter(({ i, r }) => isIn(r.status) || finished(i, r))
+    .filter(({ i, r }) => !isBack(i) && (isIn(r.status) || finished(i, r)))
     .sort((a, b) => b.at - a.at);
-  const [allPast, setAllPast] = useState(false);
+  const [allPast, setAllPast] = useState(false), [allTodo, setAllTodo] = useState(false);
   // The one thing to do next, from everything they can open and do on their own. A lesson planned for later waits for its day.
-  const decks = useMyDecks(classId, user?.uid, visible), madeAt = (i: Item) => i.schedule?.at ?? (i as { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0;
-  const work = visible.filter((i) => isWork(i) && !onPaper(i) && !lockedItem(i) && (i.type === 'flashcards' ? decks?.[i.id] : countOf(i)?.of !== 0 && i.taskCount !== 0)).map((i) => {
-    const r = itemResult(i, answers, learnerId), status = i.type === 'flashcards' ? decks![i.id] : finished(i, r) ? 'submitted' as const : r.status;
-    return { i, r, status, due: i.givenPdf || todo.some((t) => t.i.id === i.id) ? i.due : null, at: lastAt(i.id), made: madeAt(i) };
+  const madeAt = (i: Item) => i.schedule?.at ?? (i as { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0;
+  const work = visible.filter((i) => isWork(i) && !isBack(i) && !onPaper(i) && !lockedItem(i) && (i.type === 'flashcards' ? decks?.[i.id] : countOf(i)?.of !== 0 && i.taskCount !== 0)).map((i) => {
+    const r = itemResult(i, answers, learnerId), status = i.type === 'flashcards' ? decks![i.id].status : finished(i, r) ? 'submitted' as const : r.status;
+    return { i, r, status, due: i.givenPdf || dated(i) ? i.due : null, at: lastAt(i.id), made: madeAt(i) };
   });
   // A survey the class is asked is something to do too: in its own row, or one of its own when it was sent without one.
   const askOf = (i: Item) => (i.tool === 'survey' ? asks.find((a) => a.id === i.survey?.survey) : undefined);
@@ -198,7 +216,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const askMark = (i: Item): LessonMark | null => { const a = askOf(i); return a ? a.done ? { state: 'done', text: 'Done' } as LessonMark : { state: 'new', text: 'New' } as LessonMark : null; };
   for (const i of [...openRow, ...bare]) { const a = askOf(i); if (a && (a.open || a.done)) work.push({ i, r: itemResult(i, [], learnerId), status: a.done ? 'submitted' : 'not-started', due: null, at: 0, made: a.at }); }
   const nextUp = whatNext(work.filter((w) => w.status !== 'not-started' || w.i.type !== 'lesson' || !(w.i.schedule?.at && w.i.schedule.at > serverNow())));
-  const allDone = !nextUp && !!decks && work.some((w) => isIn(w.status));
+  const allDone = !nextUp && !sentBack.length && !!decks && work.some((w) => isIn(w.status));
   // The newest dozen begun and not saying what is in them: an older one is counted by its number of tasks.
   const toRead = visible.filter((i) => isWork(i) && !inWords(i) && !says(i) && !onPaper(i) && !lockedItem(i) && itemResult(i, answers, learnerId).status === 'in-progress').sort((a, b) => lastAt(b.id) - lastAt(a.id)).slice(0, 12);
   const latestThreads = threads.filter((x) => x.approved && !x.hidden).slice(0, 3);
@@ -229,12 +247,12 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               const n = [...visible.filter((i) => (isWork(i) || askOf(i)) && groupOf(i) === t), ...(t === 'lesson' ? bare : [])].length;
               if ((t === 'exam' || t === 'test') && !n) return null;
               return (
-                <button key={t} className={section === t && !onGames ? 'on' : ''} onClick={() => setSection(t)}>
+                <button key={t} className={section === t && !onGames ? 'on' : ''} onClick={() => setPart(t)}>
                   {GROUP_LABEL[t]} {n > 0 && <span className="count">{n}</span>}
                 </button>
               );
             })}
-            {shelf && <button className={onGames ? 'on' : ''} onClick={() => showGames(true)}>Games</button>}
+            {shelf && <button className={onGames ? 'on' : ''} onClick={() => setPart('games')}>Games</button>}
           </nav>
           {onGames ? <Suspense fallback={<p className="hint" role="status">One moment…</p>}><GamesShelf classId={classId} items={visible.filter((i) => isWork(i) && i.type !== 'exam' && i.type !== 'flashcards' && !i.givenPdf && !lockedItem(i) && !onPaper(i))} answers={answers} learnerId={learnerId ?? ''} look={miniLookOf(c)}
             me={learnerId && !isProxyTab() ? { key: learnerId, name, role: 'learner', classId, authUid: user?.uid } : null} /></Suspense> :
@@ -283,9 +301,11 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                             {i.type === 'lesson' && i.schedule?.at ? said(i.schedule.at, { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : '') : onPaper(i) ? 'On paper in class' : ''}
                             {isAlone(i) && ((i.type === 'practice' && r.pct !== null) || (inWords(i) && r.status !== 'not-started')) ? ' · ' : ''}
                             {i.type === 'practice' && r.pct !== null ? `Last: ${nowPct(r)}%` : inWords(i) && r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
-                            {i.due ? ` · ${dueText(i.due, serverNow())}` : ''}
                           </span>
-                          {toReadMark(i) || (!onPaper(i) && !lockedItem(i) && !inWords(i) && isWork(i) && <Mark m={markOf(i, r)} />)}
+                          {/* When it has to be in, in place of “New”, until it is done. */}
+                          {!!i.due && !onPaper(i) && !finished(i, i.type === 'flashcards' && decks?.[i.id] ? { ...r, status: decks[i.id].status } : r) && <span className="lh-due">{dueText(i.due, serverNow())}</span>}
+                          {toReadMark(i) || (!onPaper(i) && !lockedItem(i) && !inWords(i) && isWork(i) && !(i.due && markOf(i, r).state === 'new') && <Mark m={markOf(i, r)} />)}
+                          {!lockedItem(i) && !onPaper(i) && newSet(i)}
                           {!lockedItem(i) && askMark(i) && <Mark m={askMark(i)!} />}
                         </li>
                       );
@@ -297,7 +317,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           </section>}
     </>
   );
-  const words = user && profile?.role === 'learner' && <MyWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} tagged={tagged} open={!!practising} onOpen={() => setPractising('cards')} onMistakes={() => setPractising('review')} />;
+  const words = user && profile?.role === 'learner' && <MyWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} decks={decks} tagged={tagged} open={!!practising} onOpen={() => setPractising('cards')} onMistakes={() => setPractising('review')} />;
   const talk = talks && latestThreads.length > 0 && <section className="lh-card">
               <span className="row-between">
                 <h2>Discussion</h2>
@@ -495,11 +515,18 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
-          {otherTodo.length > 0 && (
+          {otherTodo.length + sentBack.length > 0 && (
             <section className="todo">
               <h2 style={{ fontSize: 16 }}>To do</h2>
               <ul className="todo-list">
-                {otherTodo.map(({ i, r }) => (
+                {sentBack.map(({ i, taskId, qid }) => (
+                  <li key={taskId} className="todo-item is-back">
+                    <ItemTile item={i} size="sm" label={!isAlone(i)} />
+                    <Link to={`/learn/${i.id}?task=${encodeURIComponent(taskId)}&see=${encodeURIComponent(qid)}`} className="title">Correct your writing</Link>
+                    <span className="todo-meta"><span className="hint">{i.title}</span><span className="lh-mark is-new">Not sent yet</span></span>
+                  </li>
+                ))}
+                {(allTodo ? otherTodo : otherTodo.slice(0, TODO_MOST)).map(({ i, r }) => (
                   <li key={i.id} className={'todo-item s-' + r.status + (lockedItem(i) ? ' is-locked' : '')}>
                     <ItemTile item={i} size="sm" label={!isAlone(i)} />
                     {lockedItem(i) ? (
@@ -520,6 +547,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                   </li>
                 ))}
               </ul>
+              {otherTodo.length > TODO_MOST && <button type="button" className="btn link small" aria-expanded={allTodo} onClick={() => setAllTodo((x) => !x)}>{allTodo ? 'Show fewer' : `Show all ${otherTodo.length}`}</button>}
             </section>
           )}
 
@@ -578,8 +606,10 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   );
 }
 
+/** `due`: the cards to review today. */
+type Decks = Record<string, { status: Status; due: number }>;
 /** How far the learner is with each flashcard set they study on their own, read once; null until it is known. */
-function useMyDecks(classId: string, uid: string | undefined, shown: Item[]): Record<string, Status> | null {
+function useMyDecks(classId: string, uid: string | undefined, shown: Item[]): Decks | null {
   const sets = shown.filter((i) => i.type === 'flashcards' && i.deck && useOf(i.deckUse).who === 'individual'), any = sets.length > 0;
   const [mine, setMine] = useState<Record<string, LearnerRecord> | null>(null);
   useEffect(() => {
@@ -592,8 +622,8 @@ function useMyDecks(classId: string, uid: string | undefined, shown: Item[]): Re
   }, [classId, uid, any]);
   if (!any) return {};
   return mine && Object.fromEntries(sets.map((i) => {
-    const s = learnerStatus(useOf(i.deckUse).done ?? DEFAULT_DONE, mine[`i_${i.id}`], i.deck!.cards.map((c) => c.id));
-    return [i.id, s === 'done' ? 'submitted' : s === 'started' ? 'in-progress' : 'not-started'];
+    const rec = mine[`i_${i.id}`], s = learnerStatus(useOf(i.deckUse).done ?? DEFAULT_DONE, rec, i.deck!.cards.map((c) => c.id));
+    return [i.id, { status: s === 'done' ? 'submitted' : s === 'started' ? 'in-progress' : 'not-started', due: reviewPlan(i.deck!.cards, rec?.cards ?? {}).due.length }];
   }));
 }
 
@@ -615,11 +645,10 @@ function useTaggedWords(classId: string, uid: string): Entry[] {
 type Who = { classId: string; uid: string; name: string; learnerId: string };
 
 // My words: the class flashcard sets and the notebook words due today.
-function MyWords({ classId, uid, name, learnerId, sets, tagged, open, onOpen, onMistakes }: Who & { tagged: Entry[]; sets: Item[]; open: boolean; onOpen: () => void; onMistakes: () => void }) {
+function MyWords({ classId, uid, name, learnerId, sets, decks, tagged, open, onOpen, onMistakes }: Who & { tagged: Entry[]; sets: Item[]; decks: Decks | null; open: boolean; onOpen: () => void; onMistakes: () => void }) {
   const entries = useNotebook(classId, { uid, name, learnerId, teacher: false });
   const mine = useMyNotes(classId, uid);
   const { map } = useFlash(classId, uid);
-  const phone = usePhone();
   const { total, due } = dueWordCount([...entries, ...tagged], mine, map);
   const mistakes = mistakesDue(useMistakes(classId, uid)).length;
   // Nothing to practise and no sets: there is no box until there is something in it.
@@ -636,7 +665,7 @@ function MyWords({ classId, uid, name, learnerId, sets, tagged, open, onOpen, on
           </button>
         </span>
       ) : (
-        <span className="hint">No new words yet. In your class notebook, write a word and {phone ? 'press Flashcard' : 'tag it “New word”'}.</span>
+        <span className="hint">No new words yet. Write a word in your class notebook and press Flashcard.</span>
       )}
       {mistakes > 0 && (
         <span className="lh-words-due">
@@ -653,7 +682,7 @@ function MyWords({ classId, uid, name, learnerId, sets, tagged, open, onOpen, on
             <li key={i.id}>
               <Link to={`/learn/${i.id}`}>
                 <span>{i.title}</span>
-                <span className="hint">{i.deck?.cards.length ?? 0} {(i.deck?.cards.length ?? 0) === 1 ? 'card' : 'cards'}</span>
+                {decks?.[i.id]?.due ? <span className="lh-mark is-new">{decks[i.id].due} to review today</span> : <span className="hint">{i.deck?.cards.length ?? 0} {(i.deck?.cards.length ?? 0) === 1 ? 'card' : 'cards'}</span>}
               </Link>
             </li>
           ))}

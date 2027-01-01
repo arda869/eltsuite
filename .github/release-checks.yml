@@ -28,7 +28,7 @@ steps:
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-resource-hub 'node test/resource-hub-access.mjs && SESSION_TEST_PROJECT=demo-resource-hub node test/lesson-session-access.mjs' && node --test test/resource-hub-metrics.mjs test/resource-lesson-live.mjs test/lesson-session.mjs test/hub-lesson-copy.test.mjs test/organisation-join.test.mjs
   - name: Lesson plan logic, AI draft and who may read it
     run: |
-      node --test test/lesson-plan.test.mjs test/lesson-check.test.mjs test/lesson-find.test.mjs test/live-timer.test.mjs test/ai/lesson-plan.test.mjs
+      node --test test/learner-faults.test.mjs test/lesson-plan.test.mjs test/lesson-check.test.mjs test/lesson-find.test.mjs test/live-timer.test.mjs test/ai/lesson-plan.test.mjs
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-lesson-plan "node test/lesson-plan-rules.mjs && node test/private-notes-rules.mjs"
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-give-pdf "node test/give-pdf-rules.mjs"
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-guides "node test/guides-rules.mjs && node test/schwa-rules.mjs && node test/errors-rules.mjs && node test/problem-reports.mjs && node test/email-studio.mjs && node test/own-emails.mjs"
@@ -36,7 +36,7 @@ steps:
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-say "node test/pronunciation-rules.mjs"
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-lesson-topic "node test/lesson-topic-rules.mjs && node test/plays-rules.mjs && node test/caught-rules.mjs && node test/class-times-rules.mjs && node test/replays-rules.mjs && node test/lesson-deletion.mjs && node test/lesson-bin.mjs && node test/class-materials.mjs && node test/due-moved.mjs && node test/marking-again.mjs"
   - name: Learners’ new names and moves to another class
-    run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-learner-move "node test/learner-move.mjs"
+    run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-learner-move "node test/learner-move.mjs && node test/new-pin.mjs"
   - name: Release publishing prepared worksheets to the Resource Hub
     run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-hub-publish 'node test/hub-publish.mjs'
   - name: Standalone lesson live teaching journey (Firebase simulated)

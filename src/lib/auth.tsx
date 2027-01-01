@@ -2,7 +2,7 @@ import { emojiForTeacher } from '../emoji/book';
 import { isGuestTab, isProxyTab } from './proxy';
 import { isLearningTab } from './learningTab';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { onAuthStateChanged, signOut, updateProfile, type User } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { keptProfile, sameProfile } from './keptProfile';
@@ -111,6 +111,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         if (!active()) return;
         if (u) setNotInvited('');
+        // The account lost the name its profile has: files, lessons and messages take the name from the account.
+        if (u && p?.role === 'teacher' && p.displayName?.trim() && !u.displayName?.trim()) void updateProfile(u, { displayName: p.displayName.trim() }).catch((e) => console.error('name', e));
         setUser(u);
         setProfile((was) => (sameProfile(was, p) ? was : p));
         setReady(true);

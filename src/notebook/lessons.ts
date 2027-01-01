@@ -9,15 +9,16 @@ export function lessonsInOrder(topics: Topic[], items: Item[]): Lesson[] {
     .map((i) => ({ id: i.id, title: i.title || 'Untitled lesson', order: Math.max(0, Math.round(i.order) || 0), hidden: !!i.hidden || !!topics.find((t) => t.id === i.topicId)?.hidden }));
 }
 
-/** On a computer the class page's tab is in its address, with the learner or discussion open in it, so a refresh and the browser's Back find them. */
-export function keepTab(tab: string, open: { learner?: string; thread?: string | null }) {
+/** On a computer the class page's tab is in its address, with the learner or discussion open in it, so a refresh and the browser's Back find them.
+ *  `go`: another tab or learner is a step of its own, so Back goes to the one before and not out of the class. Without it, the address of this step is changed. */
+export function keepTab(tab: string, open: { learner?: string; thread?: string | null }, go?: (to: string) => void) {
   try {
     const u = new URL(location.href), set = (k: string, v?: string | null) => (v ? u.searchParams.set(k, v) : u.searchParams.delete(k));
     set('tab', tab === 'lessons' ? '' : tab); set('learner', tab === 'learners' ? open.learner : ''); set('thread', tab === 'discussion' ? open.thread : '');
     if (tab !== 'notebook') { set('section'); set('page'); }
     if (tab !== 'reports') { set('item'); set('view'); }
     if (tab !== 'learners') set('add');
-    if (u.href !== location.href) window.history.replaceState(window.history.state, '', u);
+    if (u.href !== location.href) go ? go(u.pathname + u.search + u.hash) : window.history.replaceState(window.history.state, '', u);
   } catch { /* the address is a convenience */ }
 }
 

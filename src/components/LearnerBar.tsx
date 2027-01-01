@@ -17,6 +17,7 @@ import { AppSetupDialog } from './AppSetup';
 import { AvatarPicker } from './AvatarPicker';
 import { Avatar } from './avatars';
 import { newsSlot } from './LearnerNews';
+import { NewPinLine } from './NewPinLine';
 import { MySecretDialog } from './MySecretDialog';
 import { TextSizePanel } from './TextSizeControl';
 import { initials } from './TopBar';
@@ -109,6 +110,7 @@ export function LearnerBar({ classId, c: given, title, on = null, note, notebook
       { k: 'home', label: 'Home', icon: 'home', to: '/', count: fresh }, { k: 'lessons', label: 'Lessons', icon: 'classes', to: '/?show=lessons' },
       { k: 'notebook', label: 'Notebook', icon: 'notebook', to: '/notebook' }, { k: 'messages', label: 'Messages', icon: 'message', to: '/people', count: unread },
     ]} />}
+    {!inside && !guest && !isProxyTab() && !isLearningTab() && user && profile?.role === 'learner' && <NewPinLine uid={user.uid} classId={classId} classCode={c?.classCode} learnerId={profile.learnerId} />}
     <div className="news-slot" ref={newsSlot} style={colours} />
   </>);
 }

@@ -1,0 +1,6 @@
+/* What waits for the teacher. */
+.cw-needs { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; box-sizing: border-box; border-radius: 12px; background: color-mix(in srgb, var(--accent) 11%, var(--paper)); color: var(--ink); text-decoration: none; }
+.cw-needs:hover { background: color-mix(in srgb, var(--accent) 17%, var(--paper)); }
+.cw-needs b { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 8px; box-sizing: border-box; border-radius: 999px; background: var(--accent-text); color: var(--paper); font: 700 13px/1 var(--sans); }
+.cw-needs > span:not(.cw-needs-go) { flex: 1; min-width: 0; }
+.cw-needs-go { flex: none; color: var(--accent-text); font-weight: 700; }

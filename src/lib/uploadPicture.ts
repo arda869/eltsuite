@@ -1,4 +1,5 @@
 import { savePrivateActivityPicture } from '../communicative/privatePictures';
+import { boxAdded } from '../messages/boxPhotos';
 import { archiveAdd, resourceFolderForClass } from './archive';
 import { auth } from './firebase';
 import { isLearnerEmail } from './learners';
@@ -35,7 +36,7 @@ export async function uploadPicture(classId: string, file: File | Blob, quality:
   if (u && !isLearnerEmail(u.email)) {
     const destination = await resourceFolderForClass(u.uid,classId,folder);
     await turn?.();
-    await archiveAdd(u.uid, {
+    const kept = await archiveAdd(u.uid, {
       kind: 'image',
       name: (name ?? (file instanceof File ? file.name : '')).replace(/\.[a-z0-9]+$/i, '').trim() || 'Picture',
       folder: destination,
@@ -46,6 +47,7 @@ export async function uploadPicture(classId: string, file: File | Blob, quality:
       ...(credit ? { credit } : {}),
       // mustList: in My Files the entry is the picture, so one that wasn't kept is said, not passed over.
     }).catch((e) => { if (mustList) throw e; });
+    if (kept && classId.startsWith('chat:')) boxAdded(classId, r.src, kept);
   }
   return r.src;
 }

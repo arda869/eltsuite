@@ -7,6 +7,7 @@ import { examSays, partLabel, partResult, tidy } from '../lib/lessonEnd';
 import { pointsOf, useMyAnswersState } from '../lib/reports';
 import type { Task } from '../lib/tasks';
 import { tr } from '../lib/terms';
+import { toCorrect } from '../lib/toCorrect';
 import { EndPage } from './EndPage';
 
 /** A test or an exam once it is handed in, and once its results are shared. */
@@ -41,7 +42,7 @@ export function ExamEnd({ classId, uid, name, item, tasks, shared, young, late, 
           {late === 'cut' && <p>{tr('The last words you wrote here came too late to be saved. Tell your teacher.')}</p>}
           <p>{tr(`Your teacher has your ${word}. When your teacher shares the results, you will see them here.`)}</p>
         </> : <p>{view === 'wait' ? 'Getting your results…' : view === 'stuck' ? 'Your work is safe. Check your internet, then try again.' : tr(text)}</p>}
-        lists={view === 'ready' ? [{ title: 'Each part', rows: parts.map(({ t, i, r }) => ({ id: t.id, label: t.title.trim() || `Part ${i + 1}`, says: partLabel(r), to: `/learn/${item.id}?task=${encodeURIComponent(t.id)}` })) }] : []}
+        lists={view === 'ready' ? [{ title: 'Each part', rows: parts.map(({ t, i, r }) => ({ id: t.id, label: t.title.trim() || `Part ${i + 1}`, says: toCorrect(mine(t.id)).length ? 'Corrections not sent yet' : partLabel(r), to: `/learn/${item.id}?task=${encodeURIComponent(t.id)}` })) }] : []}
         acts={<>
           {view === 'stuck' && <button type="button" className="btn primary" onClick={() => window.location.reload()}>Try again</button>}
           {view !== 'wait' && back}

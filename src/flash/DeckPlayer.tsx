@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { addRows, type Card, type FlashConfig } from '../lib/flash';
 import { newSharedDoc } from '../lib/sharedDocs';
@@ -10,6 +10,7 @@ import { answersToCheck } from './scoring';
 import { deckDocId, mySets, takeDeck, useOf, whoLabel, type Deck, type DeckUse, type SetChoice } from './deck';
 import { DeckResults } from './ClassResults';
 import { DeckUseSettings } from './DeckUseSettings';
+import HowUsed from './HowUsed';
 import { bothSides } from './sides';
 import { PictureCredits } from './SetPage';
 import './modes.css';
@@ -32,7 +33,10 @@ export function splitCards(text: string): [string, string][] {
 
 const fmt = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
-export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | null; use: Partial<DeckUse> | null; onDeck: (d: Deck) => void; onUse: (u: DeckUse) => void }) {
+/** A new set being written in a window that has the name and the button: how many cards it has so far, and how to make it. */
+export type DeckDraft = { n: number; make: (name: string) => Promise<Deck> };
+/** `onDraft`: the window around it names and makes a new set, so neither is asked for here. */
+export function DeckSetup({ deck, use: useIn, onDeck, onUse, onDraft }: { deck: Deck | null; use: Partial<DeckUse> | null; onDeck: (d: Deck) => void; onUse: (u: DeckUse) => void; onDraft?: (d: DeckDraft | null) => void }) {
   const use = useOf(useIn);
   const [sets, setSets] = useState<SetChoice[] | null>(null);
   const { user } = useAuth();
@@ -43,20 +47,31 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   useEffect(() => { if (choosing && !sets) void mySets().then((l) => { setSets(l); if (!l.length) setHow('make'); }, () => setSets([])); }, [choosing, sets]);
-  const rows = splitCards(text);
+  const rows = splitCards(text), ready = useRef<{ text: string; made: Deck } | null>(null);
+  async function makeSet(title: string) {
+    if (!user) throw new Error('Nobody is signed in');
+    if (ready.current?.text === text) return ready.current.made;
+    const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, 'flash', title.trim());
+    await addRows(id, 0, rows.map(([word, meaning]) => ({ word, meaning })));
+    const made = await takeDeck(id);
+    // The window around it goes on to add it. If that fails, trying again adds this set and doesn't make a second one.
+    if (onDraft) return (ready.current = { text, made }).made;
+    setSets(null);
+    setName('');
+    setText('');
+    setHow('pick');
+    onDeck(made);
+    setChoosing(false);
+    return made;
+  }
+  const writing = choosing && how === 'make';
+  useEffect(() => onDraft?.(writing ? { n: rows.length, make: makeSet } : null), [writing, text, user]); // eslint-disable-line react-hooks/exhaustive-deps
   async function make() {
     if (!user || !rows.length || busy) return;
     setBusy('new');
     setError('');
     try {
-      const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, 'flash', name.trim());
-      await addRows(id, 0, rows.map(([word, meaning]) => ({ word, meaning })));
-      setSets(null);
-      setName('');
-      setText('');
-      setHow('pick');
-      onDeck(await takeDeck(id));
-      setChoosing(false);
+      await makeSet(name);
     } catch {
       setError('We couldn’t make the set. Check your connection and try again. Your cards are still here.');
     } finally {
@@ -100,17 +115,18 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
           </span>
           {how === 'make' ? (
             <div className="deck-make">
-              <label>Name of the set
+              {!onDraft && <label>Name of the set
                 <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder="For example: Phrasal verbs, unit 4" maxLength={120} />
-              </label>
+              </label>}
               <label>Cards
                 <span className="hint">One card on each line: the word, then a tab, a dash or a comma, then its meaning.</span>
                 <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={'take off - leave the ground\nlook after - take care of'} onKeyDown={(e) => e.stopPropagation()} />
               </label>
               <span className="deck-make-row">
                 <span className="hint">{rows.length ? `${rows.length} ${rows.length === 1 ? 'card' : 'cards'}. The set is saved in My Files, where you can add pictures and recordings.` : 'Your set is saved in My Files.'}</span>
-                <button type="button" className="btn primary small-btn" disabled={!rows.length || !!busy} onClick={() => void make()}>{busy === 'new' ? 'Making the set…' : 'Make and add the set'}</button>
+                {!onDraft && <button type="button" className="btn primary small-btn" disabled={!rows.length || !!busy} onClick={() => void make()}>{busy === 'new' ? 'Making the set…' : 'Make and add the set'}</button>}
               </span>
+              {onDraft && <HowUsed use={use} onUse={onUse} />}
             </div>
           ) : !sets ? <span className="hint">One moment…</span>
             : !sets.length ? <span className="hint">No flashcard sets yet. Make one here, and it’s saved in My Files too.</span>

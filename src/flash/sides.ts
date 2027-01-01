@@ -238,6 +238,13 @@ export function sidesOf(cfg: FlashConfig, card: Card): Sides {
   return out;
 }
 
+/** What one side of a card gives, for the words that ask for it: the expression (“word”), its meaning, or neither. */
+export type Wanted = 'word' | 'meaning' | 'answer';
+export function fieldIs(cfg: FlashConfig, field?: string): Wanted {
+  const r = rolesOf(cfg);
+  return !field ? 'answer' : field === r.target ? 'word' : field === r.meaning ? 'meaning' : 'answer';
+}
+
 export type Ask = 'back' | 'front';
 // The prompt shows one side; the answer is the other. With ask = 'front', learners answer with the front.
 export function promptOf(s: Sides, ask: Ask): Sides {

@@ -1,3 +1,4 @@
+import { openedHere } from '../lib/openedHere';
 import { allUnheard } from '../lib/pack';
 import { isMarked } from '../lib/needs';
 import { usePagePrint } from '../components/ContextMenu';
@@ -29,6 +30,9 @@ import { tr, useClassTerms } from '../lib/terms';
 import { ExamEnd } from '../lessons/ExamEnd';
 import { LessonOver } from '../lessons/LessonOver';
 import { useLessonMoves, useLessonOver } from '../lessons/useLessonOver';
+import { allSent, NOT_SENT, toCorrect } from '../lib/toCorrect';
+import { leadsTo, stepUp } from '../lib/phoneWay';
+import { pageBefore } from '../lib/backStep';
 import { ask, askChoice, tell } from '../lib/ask';
 import { InstrView } from '../editor/InstrEditor';
 import { IdentityMark, RefsContext, VersionName } from '../components/Identity';
@@ -132,7 +136,7 @@ import { useThreads } from '../lib/discussion';
 import { IconBtn, IconLink } from '../components/UiIcon';
 import { sendFeedback, useReceivedFeedback } from '../lib/feedback';
 import { deliver, keepWaiting, waitingFor } from '../lib/feedbackOutbox';
-import { isMaterial, isSelfPractice, opensAlone, toolOf } from '../lib/itemKind';
+import { isMaterial, isSelfPractice, opensAlone, SELF_PRACTICE, toolOf } from '../lib/itemKind';
 import { BesideLearner, besidePage } from '../beside/BesidePage';
 import { OpensWhole } from '../beside/opens';
 import '../lessons/lesson-alone.css';
@@ -217,6 +221,9 @@ export function LearnerLesson() {
   const outOfClass = c?.status === 'deleted';
   const item = useMemo(() => (!savedItem || outOfClass || shut === 'loading' || shut === 'hidden' ? null : shut === 'locked' ? { ...savedItem, locked: true } : savedItem), [savedItem, shut, outOfClass]);
   const itemLoadState = outOfClass ? 'missing' : savedLoadState !== 'ready' || !shut || shut === 'locked' ? savedLoadState : shut === 'hidden' ? liveKnown ? 'missing' : 'loading' : 'loading';
+  // It is opened, so it is no longer New in their lists.
+  const isOpen = itemLoadState === 'ready' && !!item && !item.locked && !!user;
+  useEffect(() => { if (isOpen) openedHere(user!.uid, classId, itemId); }, [isOpen, classId, itemId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!classId || !underTopic) return;
     // The database doesn't let a learner read a hidden topic, and says so instead of giving it.
@@ -619,7 +626,7 @@ export function LearnerLesson() {
   const phone = usePhone(), [flags, setFlags] = useState<string[]>([]);
   const seeAnswer = useRef(''); // the answer a link leads to, in the task it opens
   const [marks, setMarks] = useState<Record<string, Mark>>({});
-  const [corrections, setCorrections] = useState<Record<string, Correction>>({});
+  const [corrections, setCorrections] = useState<Record<string, Correction>>({}), [sending, setSending] = useState(false);
   const [toMark, setToMark] = useState<string[]>([]);
   const [work, setWork] = useState<AnswerDoc | null>(null);
   const anns = useAnnotations(classId, current, { teacher: false, uid: user?.uid });
@@ -628,16 +635,19 @@ export function LearnerLesson() {
   const annsNow = useMemo(() => anns.filter((n) => n.target !== 'answer' || !n.qid || notesNow([n], work, n.qid).length > 0), [work, anns]);
   const allThreads = useThreads(classId, user && profile?.role === 'learner' ? { uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false } : null);
   const discussions = allThreads.filter((t) => t.approved && !t.hidden && t.link?.itemId === itemId);
-  const resubmit = async (qid: string) => {
-    if (!base || !user) return;
+  const sendCorrections = async () => {
+    if (!base || !user || sending) return;
+    setSending(true); setCheckError('');
     window.clearTimeout(timer.current);
-    if (!(await saves.flush(base.taskId))) { setCheckError('We couldn’t save your answer. Save it again before you hand it in.'); return; }
+    if (!(await saves.flush(base.taskId))) { setSending(false); setCheckError('We couldn’t save your corrections, so they are not sent yet. Check your internet and try again.'); return; }
     try {
       await saveResponses(classId, base, responses, checked);
-      await resubmitCorrection(classId, base.taskId, qid);
+      for (const qid of toSend) await resubmitCorrection(classId, base.taskId, qid);
+      setHeard('Corrections sent. Your teacher will check them.');
     } catch {
-      setCheckError('We couldn’t hand in your answer again. Check your connection and try again.');
+      setCheckError('We couldn’t send your corrections. Your writing is still here. Check your internet and try again.');
     }
+    setSending(false);
   };
   // On a phone the whole task is marked to look at again, in the list of tasks, where its row says so.
   const [again, setAgain] = useState<Record<string, boolean>>({}), canLookAgain = phone && !!base && !!task && !task.locked && !checked && answerReady;
@@ -1116,6 +1126,19 @@ export function LearnerLesson() {
   if (liveHere) wasLive.current = true;
   useEffect(() => { if (user && !session && !wasLive.current && (ended || examEnd)) try { sessionStorage.setItem(`ll.pictureLater:${user.uid}`, '1'); } catch { /* it asks today */ } }, [user, session, ended, examEnd]);
   const canFinish = !!task && !nextOpen && !synced && scope?.kind !== 'item' && (!scope || examState !== 'running' && examState !== 'loading');
+  // Writing the teacher asked them to correct: until the corrections are sent, sending them is the one main button, and the lesson isn't finished.
+  const toSend = sealed || copies.shared || !answerReady ? [] : toCorrect({ checked, corrections });
+  const corrected = toSend.some((q) => textOf(responses[q] ?? '').replace(/\s+/g, ' ').trim() !== (corrections[q].before ?? '').replace(/\s+/g, ' ').trim());
+  // Leaving the lesson by a link at the top with corrections written and not sent: they are told first.
+  const tellBeforeLeaving = (e: React.MouseEvent) => {
+    const a = (e.target as HTMLElement).closest?.<HTMLAnchorElement>('.topbar a[href], .pho-back');
+    if (!corrected || ended || examEnd || !a || a.target === '_blank' || e.metaKey || e.ctrlKey || a.origin !== window.location.origin) return;
+    e.preventDefault(); e.stopPropagation();
+    const to = a.pathname + a.search;
+    void ask('Leave this lesson? Your corrections are not sent yet. What you wrote is saved, and you can send it later.', { cancel: 'Stay here', stay: true }).then((yes) => { if (yes && !stepUp(to)) leave(to); });
+  };
+  // Self-practice has a list of its own on the class page: back to that, unless Home itself was the page before.
+  const wayBack = isSelfPractice(item?.type) && !leadsTo('/', pageBefore()) ? { label: SELF_PRACTICE, to: '/?show=lessons&part=self' } : { label: 'Home', to: '/' };
   const savesItself = qs.length > 0 && !scope && (task?.afterCheck === 'none' || (!groupedChecking && qs.every((q) => q.type === 'reflect' || isGame(q))));
   // Sending a recording hands the task in when it is all there is in it (src/pronunciation/SayActivity.tsx).
   const sayAlone = !scope && !copies.shared && !checked && task?.afterCheck !== 'none' && qs.length === 1 && qs[0].type === 'pronunciation';
@@ -1176,7 +1199,7 @@ export function LearnerLesson() {
     };
     const isDone = (t: Task) => {
       if (wholeExam) return examIn || ['done', 'check'].includes(taskEnd({ ...t, exam: t.exam ?? { minutes: null } }, of(t.id)).state);
-      return handed.includes(t.id) || unitDone(units.find((u) => u.t.includes(t.id))!, stillDone(item, myWork));
+      return handed.includes(t.id) || unitDone(units.find((u) => u.t.includes(t.id))!, stillDone(item, allSent(myWork)));
     };
     const todo = open.filter((t) => units.some((u) => u.t.includes(t.id)));
     return { todo: new Set(todo.map((t) => t.id)), done: new Set(todo.filter(isDone).map((t) => t.id)) };
@@ -1249,10 +1272,10 @@ export function LearnerLesson() {
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
     <RefsContext.Provider value={refsValue}>
-    <div className="shell wide lesson-shell" data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
+    <div className="shell wide lesson-shell" onClickCapture={tellBeforeLeaving} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       {task && <a className="skip-task" href="#task" onClick={(e) => { e.preventDefault(); toTitle(); }}>Skip to the task</a>}
       <LearnerBar classId={classId} c={c} title={item?.title ?? '…'} note={liveHere ? <LiveLine classId={classId} itemId={itemId} teacherName={live?.teacherName} selfId={learnerId} /> : undefined}
-        inside back={{ label: 'Home', to: '/' }} noNotebook={!canNotebook} notebook={{ open: nb.open, there: nb.teacherThere, disabled: synced ? tr('Your teacher is moving the class') : undefined, toggle: nb.toggle }} chat={lessonChat.bar} print={printing.print ? () => setPrintOpen(true) : undefined}>
+        inside back={wayBack} noNotebook={!canNotebook} notebook={{ open: nb.open, there: nb.teacherThere, disabled: synced ? tr('Your teacher is moving the class') : undefined, toggle: nb.toggle }} chat={lessonChat.bar} print={printing.print ? () => setPrintOpen(true) : undefined}>
           {!session && hasVideoRoom(modeOfItem(item)) && c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
           {/* The row at the foot goes while the keyboard is open; the time doesn't. */}
           {phone && scope && examState === 'running' && left !== null && <span className={'exam-left' + (left < 60000 ? ' soon' : '')} role="timer" aria-label={`${fmt(left)} left`}>{fmt(left)}</span>}
@@ -1476,7 +1499,7 @@ export function LearnerLesson() {
                   flags={flags}
                   teacherMarks={sealed ? {} : marks}
                   versions={sealed || copies.shared ? undefined : versions}
-                  writingReview={{ anns: sealed ? [] : annsNow, corrections: sealed ? {} : corrections, codes: c?.codes ?? DEFAULT_CODES, onResubmit: resubmit }}
+                  writingReview={{ anns: sealed ? [] : annsNow, corrections: sealed ? {} : corrections, codes: c?.codes ?? DEFAULT_CODES }}
                   shared={shared}
                   pickTogether={interactionOf(familyOf(tasks, task)[0] ?? task) === 'class'}
                   classmates={classmates}
@@ -1504,7 +1527,7 @@ export function LearnerLesson() {
                 {checkSaid}
                 <SoundFoot itemId={itemId} onOpen={(id) => id !== current && go(id)} />
                 <span className="sr-only" role="status" data-heard="">{heard}</span>
-                {askingNow ? <span className="hint foot-status" role="status"><b>{numbered - answered} not answered.</b> {asked!.finish ? 'Finish anyway?' : handsIn(task.content, qs) ? 'Hand in anyway?' : 'Check now?'}</span> : scope && examState === 'running' ? (
+                {askingNow ? <span className="hint foot-status" role="status"><b>{numbered - answered} not answered.</b> {asked!.finish ? 'Finish anyway?' : handsIn(task.content, qs) ? 'Hand in anyway?' : 'Check now?'}</span> : toSend.length > 0 ? <span className="hint foot-status" role="status">{NOT_SENT}{notSaved}</span> : scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">
                     {phone && left !== null && numbered > 0 ? '' : left !== null ? `${fmt(left)} left` : sitting === 'test' ? 'Test' : 'Exam'}{numbered > 0 && `${phone && left !== null ? '' : ' · '}${answered} of ${numbered} answered`}
                   </span>{notSaved}</span>
@@ -1539,7 +1562,9 @@ export function LearnerLesson() {
                   <button type="button" className="btn primary" onClick={answerThem}>Go back</button>
                 </span> : <span className="foot-acts">
                   {!solo && <IconBtn icon="prev" label={synced ? tr('Your teacher is moving the class') : 'Previous task'} className="nav-arrow foot-prev" disabled={!prevOpen || synced} onClick={() => prevOpen && goOn(prevOpen.id)} />}
-                  {scope ? (
+                  {toSend.length > 0 ? (
+                    <button type="button" className="btn primary foot-send" disabled={sending} onClick={() => void sendCorrections()}>{sending ? 'Sending…' : 'Send my corrections'}</button>
+                  ) : scope ? (
                     examState === 'running' ? (
                       nextPart ? null : <button className="btn primary" disabled={submittingExam} onClick={() => submitNow()}>
                         {submittingExam ? 'One moment…' : scope.kind === 'item' ? `Hand in the ${sitting}` : 'Hand in'}
@@ -1567,11 +1592,11 @@ export function LearnerLesson() {
                         {busy ? 'One moment…' : handsIn(task.content, qs) ? 'Hand in' : (<span>Check{!phone && <span className="foot-long"> answers</span>}</span>)}
                       </button>
                     ))}
-                  {canFinish && (handInFirst || (solo && counted && !checked)) ? null : canFinish ? (
+                  {canFinish && (toSend.length > 0 || handInFirst || (solo && counted && !checked)) ? null : canFinish ? (
                     <button type="button" className={'btn foot-finish' + (finishNext && !someWrong ? ' primary' : '')} disabled={busy} onClick={() => onwards(finish)}>Finish</button>
-                  ) : examIn && !nextOpen && !synced ? (
+                  ) : toSend.length === 0 && examIn && !nextOpen && !synced ? (
                     <button type="button" className="btn primary foot-finish" onClick={() => setExamSeen('')}>{examState === 'released' ? 'See all my results' : 'Finish'}</button>
-                  ) : wideNext || nextPart ? (
+                  ) : toSend.length === 0 && (wideNext || nextPart) ? (
                     <button type="button" className="btn primary foot-on" onClick={() => onwards(() => goOn(nextOpen!.id))}>{nextPart ? 'Next part' : 'Next task'}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
                   ) : !solo && <IconBtn icon="next" label={synced ? tr('Your teacher is moving the class') : 'Next task'} className={'nav-arrow foot-next' + (checked || qs.length === 0 ? ' pulse' : '')} disabled={!nextOpen || synced} onClick={() => nextOpen && onwards(() => goOn(nextOpen.id))} />}
                 </span>}
