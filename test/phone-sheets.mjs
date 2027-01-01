@@ -3,6 +3,9 @@ import { calendarView } from './calendar-view.mjs';
 import assert from 'node:assert/strict';
 import { drag, phone, pic, until, wide } from './phone-files.mjs';
 
+/** An hour of the day with nothing in it: what is in the middle depends on the time of day. */
+const freeHour = (p) => p.locator('.ttb-scroll').evaluate((el) => { const b = el.getBoundingClientRect(), x = b.x + b.width / 2; for (let d = 0; d < b.height / 2 - 30; d += 6) for (const y of [b.y + b.height / 2 + d, b.y + b.height / 2 - d]) { const on = [-12, 0, 12].map((n) => document.elementFromPoint(x, y + n)); if (on.every((e) => e && el.contains(e) && !e.closest('.ttb-ev'))) return [x, y]; } return null; });
+
 /** Two sessions in the calendar, today at 18:00 and a meeting at 15:00. */
 export const sessions = (s) => s.p.evaluate(async (d) => {
   const { doc, setDoc } = await import('/test/mock/firestore.ts'), at = (h) => new Date().setHours(h, 0, 0, 0);
@@ -48,8 +51,8 @@ async function windows(s, BASE) {
     await p.goto(`${BASE}/timetable`); await calendarView(p, 'Schedule'); await p.locator('.ttb-view button').filter({ hasText: '18:00' }).first().tap(); const card = p.locator('.ttb-pop-sheet'); await card.waitFor(); await p.waitForTimeout(300);
     assert.equal((await stands(card)).foot, 0); assert.equal(await card.getByRole('heading').count(), 1, `the card says its name twice ${at}`); assert.equal(await card.getByRole('button', { name: 'Close', exact: true }).count(), 1); await card.getByRole('button', { name: 'Close', exact: true }).tap(); await card.waitFor({ state: 'detached' });
     // The end of the tap that opens a sheet doesn't close it: an hour of the day.
-    await calendarView(p, 'Day'); await p.waitForTimeout(500); // An hour with nothing in it: what is in the middle depends on the time of day.
-    const free = await p.locator('.ttb-scroll').evaluate((el) => { const b = el.getBoundingClientRect(), x = b.x + b.width / 2; for (let d = 0; d < b.height / 2 - 30; d += 6) for (const y of [b.y + b.height / 2 + d, b.y + b.height / 2 - d]) { const on = [-12, 0, 12].map((n) => document.elementFromPoint(x, y + n)); if (on.every((e) => e && el.contains(e) && !e.closest('.ttb-ev'))) return [x, y]; } return null; });
+    await calendarView(p, 'Day'); await p.waitForTimeout(500);
+    const free = await freeHour(p);
     assert.ok(free, `no hour is free ${at}`); await p.touchscreen.tap(...free);
     await p.waitForTimeout(700); assert.equal(await p.getByRole('dialog', { name: 'Add to the calendar' }).count(), 1, `a tap on an hour opens nothing ${at}`); assert.equal(await typing(p), false);
     await p.touchscreen.tap(w / 2, 8); await until(p, `a tap on the page behind doesn’t close it ${at}`, async () => !(await p.getByRole('dialog', { name: 'Add to the calendar' }).count()));
@@ -98,7 +101,7 @@ async function manners(s, BASE, axe) {
   await p.getByRole('button', { name: 'Clear the search' }).tap(); assert.equal(await find.inputValue(), ''); await p.getByRole('button', { name: 'Cancel', exact: true }).tap(); await find.waitFor({ state: 'detached' });
   // Calendar: a held session is called by its name and hour; a tap on an hour, then another time.
   await p.goto(`${BASE}/timetable`); const held = p.locator('.ttb-srow').filter({ hasText: 'Demo class' }).first(); await held.waitFor(); await held.dispatchEvent('contextmenu', { bubbles: true, cancelable: true }); await sheet.waitFor(); assert.match(await title(), /^Demo class, 18:00$/); await p.goBack(); await sheet.waitFor({ state: 'detached' });
-  await calendarView(p, 'Day'); await p.waitForTimeout(500); const b = await p.locator('.ttb-scroll').boundingBox(); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); const quick = p.getByRole('dialog', { name: 'Add to the calendar' }); await quick.waitFor();
+  await calendarView(p, 'Day'); await p.waitForTimeout(500); const free = await freeHour(p); assert.ok(free, 'no hour is free'); await p.touchscreen.tap(...free); const quick = p.getByRole('dialog', { name: 'Add to the calendar' }); await quick.waitFor();
   await quick.getByLabel('Starts').fill('07:35'); await quick.getByRole('button', { name: 'How long' }).tap(); await p.locator('.pick').getByRole('option', { name: '1 h 30' }).or(p.locator('.pick').getByRole('option', { name: /90|1½|1 h 30/ })).first().tap(); await quick.getByRole('button', { name: 'Save' }).tap(); await quick.waitFor({ state: 'detached' });
   const made = await p.evaluate(async () => { const { collection, getDocs } = await import('/test/mock/firestore.ts'); return (await getDocs(collection({}, 'sessions'))).docs.map((d) => d.data()).map((x) => [new Date(x.start).getHours(), new Date(x.start).getMinutes(), x.mins].join(':')); }); assert.ok(made.includes('7:35:90'), made.join());
   // Home: what comes later stays inside its card. Both times are at the end of the day, so this is the same at any hour.
