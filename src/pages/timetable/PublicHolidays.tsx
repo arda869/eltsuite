@@ -27,26 +27,23 @@ export function PublicHolidays({ pub, list, sessions, onAdd, onBack }: { pub: Pu
   const free = rows.filter((r) => r.free), chosen = free.filter((r) => picked.includes(r.key)), every = free.length > 0 && chosen.length === free.length;
   const total = coveredByEach(chosen.map((r) => asNew(r.d)), sessions).reduce((n, x) => n + countOf(x.times), 0);
   const days = new Set(chosen.flatMap(({ d }) => { const out: string[] = []; for (let t = Date.parse(d.from); t <= Date.parse(d.to); t += 864e5) out.push(new Date(t).toISOString().slice(0, 10)); return out; })).size;
-  // The day it was opened at is in sight, with the keys on it.
-  const shown = useRef(false), here = rows.find((r) => r.d.to >= at)?.key;
+  // The day it was opened at is in sight, with the keys on it (`initial`).
+  const shown = useRef(false), here = rows.find((r) => r.d.from <= at && r.d.to >= at)?.key;
   useEffect(() => {
     if (shown.current || !pub.days || !ul.current) return;
     shown.current = true;
-    if (!rows.some((r) => r.d.from <= at && r.d.to >= at)) return;
-    const row = ul.current.querySelector<HTMLElement>('[data-here]');
-    row?.scrollIntoView({ block: 'center' });
-    row?.querySelector('input')?.focus({ preventScroll: true });
-  }, [pub.days, rows, at]);
+    ul.current.querySelector('[data-here]')?.scrollIntoView({ block: 'center' });
+  }, [pub.days]);
   const add = async () => { setBusy(true); if (!(await onAdd(chosen.map((r) => asNew(r.d))))) setBusy(false); };
   const again = () => { setTries((n) => n + 1); pub.again(); };
   return (
-    <Window title="Add public holidays" steady className="pubh" up={onBack} onClose={pub.close} closeDisabled={busy} onSubmit={() => chosen.length && !busy && void add()}
+    <Window title="Add public holidays" steady className="pubh" initial="[data-here] input" up={onBack} onClose={pub.close} closeDisabled={busy} onSubmit={() => chosen.length && !busy && void add()}
       actions={<>
         <button type="button" className="btn" onClick={onBack} disabled={busy}>Back</button>
         <button type="submit" className="btn primary" disabled={!chosen.length || busy}>{busy ? 'Saving…' : days ? `Add ${days} ${days === 1 ? 'day' : 'days'} without lessons` : 'Add days without lessons'}</button>
       </>}>
       <div className="pubh-top">
-        <PublicCountry country={pub.country} region={pub.region} tries={tries} onChange={(country, region) => { setPicked([]); void pub.save({ country, region }); }} />
+        {pub.ready && <PublicCountry country={pub.country} region={pub.region} tries={tries} onChange={(country, region) => { setPicked([]); void pub.save({ country, region }); }} />}
         {free.length > 0 && <button type="button" className="btn small-btn" disabled={busy} onClick={() => setPicked(every ? [] : free.map((r) => r.key))}>{every ? 'Choose none' : 'Choose all'}</button>}
       </div>
       {!!c?.gaps && Number(to.slice(0, 4)) >= c.gaps && <p className="hint pubh-note">Some holidays in {c.n} have a new date every year, and a few of those aren’t in this list. Add them under Days without lessons.</p>}

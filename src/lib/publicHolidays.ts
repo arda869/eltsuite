@@ -77,9 +77,10 @@ export function usePublicHolidays(uid?: string) {
     return () => { on = false; };
   }, [country, region, tries]);
   const save = useCallback(async (more: PublicPrefs) => {
+    if (!prefs) return;
     const next = { country, region, show: prefs?.show ?? true, ...more };
     setPrefs(next); // at once, also without a connection
     await updateDoc(doc(db, 'users', uid!), { publicHolidays: next }).catch((e) => { console.error(e); void tell('We couldn’t save your choice of public holidays. Check your connection and try again.'); });
-  }, [uid, country, region, prefs?.show]);
-  return { /** The teacher's choice, or the guess; nothing when neither is known. */ country, region, show: prefs?.show ?? true, /** Nothing while they load. */ days, failed, again: () => { setFailed(false); setTries((n) => n + 1); }, save };
+  }, [uid, country, region, prefs]);
+  return { /** What the teacher chose has arrived. Until then no switch is shown and nothing is saved over it. */ ready: !!prefs, /** The teacher's choice, or the guess; nothing when neither is known. */ country, region, show: prefs?.show ?? true, /** Nothing while they load. */ days, failed, again: () => { setFailed(false); setTries((n) => n + 1); }, save };
 }

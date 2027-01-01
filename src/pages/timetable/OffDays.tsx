@@ -20,11 +20,12 @@ export function useDayName() {
 export function OffName({ day, inside }: { day: number; /** It is in a button already, which opens the list when this is pressed. */ inside?: boolean }) {
   const on = useDayName(), pub = useContext(PublicDays), name = on(day);
   if (!name) return null;
-  if (pub.on(day)) return inside ? <small className="ttb-off-name is-public" data-public="" title={name}>{name}</small> : <button type="button" className="ttb-off-name is-public" title={name} aria-label={`${name}. Open the public holidays`} onClick={() => pub.open(day)}>{name}</button>;
   const first = new Date(day).getDay() === 1 || on(addDays(day, -1)) !== name;
   let days = 1;
   while (first && new Date(addDays(day, days)).getDay() !== 1 && on(addDays(day, days)) === name) days++;
-  return <small className={'ttb-off-name' + (first ? ' is-first' : '')} title={name} style={{ ['--days' as string]: days } as CSSProperties}>{name}</small>;
+  const style = { ['--days' as string]: days } as CSSProperties;
+  if (pub.on(day)) return inside ? <small className={'ttb-off-name is-public' + (first && days === 1 ? '' : first ? ' is-run is-first' : ' is-run')} data-public="" title={name} style={style}>{name}</small> : <button type="button" className="ttb-off-name is-public" title={name} aria-label={`${name}. Open the public holidays`} onClick={() => pub.open(day)}>{name}</button>;
+  return <small className={'ttb-off-name' + (first ? ' is-first' : '')} title={name} style={style}>{name}</small>;
 }
 
 const lessons = (n: number) => `${n} ${n === 1 ? 'lesson' : 'lessons'}`;

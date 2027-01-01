@@ -8,7 +8,7 @@ export const PHONE_SHOWS = new Set([
   'search', 'dark', 'notifications', 'account', 'schwa', 'text-size', 'status', 'contact', 'problem', 'apps',
   'class-make', 'learners-add', 'learner-pin', 'pin-cards', 'message-learner', 'announcement', 'message-class', 'discussion', 'results', 'to-mark', 'attendance', 'mistakes',
   'lesson-make', 'self-practice', 'topic', 'lesson-hide', 'lesson-lock', 'lesson-date', 'lesson-delete', 'recap', 'shared', 'session',
-  'learners-join', 'notebook', 'report-download', 'class-look', 'meeting-link', 'class-archive',
+  'learners-join', 'notebook', 'report-download', 'class-look', 'meeting-link', 'class-archive', 'public-holidays',
 ]);
 /** An answer as a phone gives it: where a phone has the thing in another place, its own words and steps. */
 const OTHER: Record<string, Pick<Answer, 'a' | 'show'>> = {
@@ -20,6 +20,7 @@ const OTHER: Record<string, Pick<Answer, 'a' | 'show'>> = {
   notebook: { a: 'Open the class, then Notebook.', show: ['@class', 'button:Notebook'] },
   'report-download': { a: 'Open the class, then Reports. Press Download the report, under the learners.', show: ['@class', 'button:Reports', 'button:Download the report'] },
   session: { a: 'Open Calendar and press Add.', show: ['@calendar', 'button:Add'] },
+  'public-holidays': { a: 'Yes. Open Calendar and press the view at the top. Then press Days without lessons, and Add public holidays. Choose your country, tick the days you don’t teach and press Add. Nothing is cancelled until then.', show: ['@calendar', 'css:.ttb-top-view | Open the views and calendars.', 'button:Days without lessons', 'button:Add public holidays'] },
 };
 export const onPhone = (a: Known): Known => ({ ...a, ...OTHER[a.id] });
 /** Its place is a menu above a lesson or a file, which only a computer or a tablet has. */

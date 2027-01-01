@@ -340,6 +340,16 @@ larger is 720. A larger size is made only while a page asks for it. Faces that a
 a hidden tab aren't sent; voices always are, and a silent microphone sends almost nothing (`askFor`, `classSizes`,
 `quietWhenSilent` in `src/lib/ownCallPlan.ts`). `test/calls-data.mjs` measures the data; it isn't run at a release.
 
+## Public holidays
+
+The Calendar offers each country's public holidays as days without lessons (`src/pages/timetable/PublicHolidays.tsx`) and
+shows their names on its days. It never ticks or cancels one by itself. The dates are our own files in `public/holidays`, made by
+`scripts/public-holidays.mjs` from the package date-holidays (CC BY-SA 4.0; credited in `LICENSE.txt` beside them and on Services
+we use). Nobody's browser gets the package and no service is asked. Correct a date in the tables at the top of the script, never
+in a file, and run it again when the years run out. The country, its region and the switch are `users/{uid}.publicHolidays`; what
+is added is an ordinary day without lessons (`users/{uid}/holidays`). `src/lib/publicHolidays.ts` knows nothing about one teacher
+except its hook, so a school's list can use it.
+
 ## Recording an online lesson
 
 Off until a super admin turns it on (Super Admin → Apps, `admin/recording.on`; `solo` for teachers with no

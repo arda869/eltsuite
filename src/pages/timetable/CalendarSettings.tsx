@@ -115,6 +115,7 @@ function VideoRows({ uid, Row, googleOn }: { uid: string; Row: RowT; googleOn: b
 // The country whose public holidays Calendar offers, and whether their names are on its days.
 function PublicRows({ uid, Row, Toggle }: { uid: string; Row: RowT; Toggle: ToggleT }) {
   const p = usePublicHolidays(uid);
+  if (!p.ready) return null;
   return (
     <>
       <Row title="Your country" hint="For the public holidays in Calendar.">
