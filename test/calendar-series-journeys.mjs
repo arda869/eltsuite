@@ -61,9 +61,9 @@ export const calendarSeriesJourneys = {
     await clock('17:40'); await open(); await card.getByText('Old photographs').waitFor(); assert.equal(await video.count(), 0, 'too early');
     await clock('17:46'); await open(); await video.waitFor();
     assert.deepEqual(await go.getByRole('button').allInnerTexts(), ['Start teaching', 'Open the video', 'Edit']);
-    assert.match(await video.getAttribute('class'), /primary/); assert.equal(await go.locator('.primary').count(), 1);
+    assert.deepEqual(await go.locator('.primary').allInnerTexts(), ['Start teaching']);
     await p.goto(BASE + '/'); await p.locator('.hm-acts').getByRole('button', { name: 'Open the video' }).waitFor(); await p.locator('.hm-acts').getByRole('button', { name: 'Teach live' }).waitFor();
-    assert.equal(await p.locator('.hm-acts .primary').count(), 1);
+    assert.deepEqual((await p.locator('.hm-acts .primary').allInnerTexts()).map((t) => t.trim()), ['Teach live']);
 
     // A phone: the video, the lesson once, and where teaching live is.
     await phone(p); await open(); await video.waitFor();
