@@ -21,7 +21,7 @@ export function Marked({ given, right, fix, says = false }: { given: ReactNode; 
     <>
       <span className={right === null ? 'ans' : right ? 'ans right' : 'ans wrong'}>{given || '—'}</span>
       <span className="sr-only">{right === null ? (given ? 'Your teacher will check this one.' : 'No answer.') : right ? 'Right.' : 'Not right.'}{right === false && fix && !says ? ' The answer is' : ''}</span>
-      {right === true ? TICK : right === false && fix && <>{says && <TheAnswer />}<span className="fix">{fix}</span></>}
+      {right === true ? TICK : right === false && fix && (says ? <span className="fix-line"><TheAnswer /><span className="fix">{fix}</span></span> : <span className="fix">{fix}</span>)}
     </>
   );
 }

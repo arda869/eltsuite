@@ -4,6 +4,10 @@
 .the-answer.is-note { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .the-answer.is-note i { width: 24px; border-bottom: 2px dashed var(--ink); }
 
+/* A whole sentence put right has a line of its own, with the words beside it, never beside what the learner wrote. */
+.fix-line { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+.order-q > .fix-line { flex: 1 0 100%; }
+
 .gap-result .ans.none, .order-q .ans.none { padding: 0; }
 .opt.missed > span:nth-of-type(2) { color: var(--ink); font-weight: 600; }
 .opt.missed .letter { background: transparent; border: 1.5px dashed var(--ink); color: var(--ink); }
