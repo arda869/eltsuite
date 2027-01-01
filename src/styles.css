@@ -5876,7 +5876,7 @@ html:root .sx-bar .sx-yours .avatar { background: var(--studio-edge); color: var
 .dp-title:focus { outline: none; box-shadow: 0 0 0 2px var(--dp); }
 .dp-sub { font: 12.5px var(--sans); color: var(--muted); padding-left: 0; }
 .dp-acts { display: flex; gap: 8px; align-items: center; }
-.dp .btn.primary:is(.dp-share, .dp-add):not(:disabled) { background: var(--dp-deep); border-color: var(--dp-deep); color: #fff; }
+.dp .btn.primary:is(.dp-share, .dp-add, .lf-add-class):not(:disabled) { background: var(--dp-deep); border-color: var(--dp-deep); color: #fff; }
 .dp-main { flex: 1; display: flex; flex-direction: column; padding: 18px 18px 40px; }
 .dp-main > .cd, .dp-main > * > .cd { flex: 1; max-width: 1180px; width: 100%; margin: 0 auto; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
 .dp .cd-title { display: none; }

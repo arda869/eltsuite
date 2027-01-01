@@ -5,7 +5,7 @@ html:root .lesson-seen:hover { background: color-mix(in srgb, var(--ink) 13%, tr
 @media (max-width: 900px) { html:root .lesson-seen > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 .lesson-seen-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 4px 16px; border-bottom: 1px solid var(--hair); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); font: 500 14px/20px var(--sans); color: var(--ink); }
 .lesson-seen-line > span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-html:root .lesson-seen-line > .btn { min-height: 44px; border: 0; background: transparent; box-shadow: none; color: var(--accent-strong); font-weight: 600; }
+html:root .lesson-seen-line > .btn { min-height: 44px; border: 0; background: transparent; box-shadow: none; color: color-mix(in srgb, var(--accent-strong) 85%, black); font-weight: 600; }
 html:root[data-theme='dark'] .lesson-seen-line > .btn { color: var(--accent); }
 /* Where a lesson went, when it was added to several classes at once. */
 .lf-put { display: grid; margin: 0; padding: 0; list-style: none; }
