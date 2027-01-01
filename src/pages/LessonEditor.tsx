@@ -1178,8 +1178,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     notesPending.current = id ? () => void saveNotes(classId, itemId, id, text, doc).catch(() => {}) : null;
     notesTimer.current = window.setTimeout(flushNotes, 700);
   };
-  const notesEditor = (cls: string, placeholder: string) =>
-    task && notesFor === task.id ? <NotesEditor key={task.id} className={cls} doc={notesDoc} text={notes} onChange={changeNotes} placeholder={placeholder} /> : <span className="hint">Loading…</span>;
+  const notesEditor = (cls: string, placeholder: string, writeNow = false) =>
+    task && notesFor === task.id ? <NotesEditor key={task.id} className={cls} doc={notesDoc} text={notes} onChange={changeNotes} placeholder={placeholder} writeNow={writeNow} /> : <span className="hint">Loading…</span>;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Escape leaves As a learner, also from an answer box, unless it is closing something on top.
@@ -3596,18 +3596,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             )}
           </main>}
           {task && draft && !phone && !planShown && !viewer && !preview && !present && !boardView && (!nb.open || teachingHere) && (
-            <PresenterNotes pane={notesPane} hasNotes={!!notes.trim()}>
+            <PresenterNotes pane={notesPane} hasNotes={!!notes.trim()} done={teachingHere && !editWhileTeaching && notesEditing ? () => setNotesEditing(false) : undefined}>
               {teachingHere && !editWhileTeaching && !notesEditing ? (
                 <div className="pn-read" onClick={() => setNotesEditing(true)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setNotesEditing(true)} data-tip="Edit your notes">
                   {notes.trim() ? task && notesFor === task.id && <NotesView doc={notesDoc} text={notes} /> : <span className="pn-empty">Add notes</span>}
                 </div>
               ) : teachingHere && !editWhileTeaching ? (
-                <div className="pn-editing">
-                  {notesEditor('pn-editor', 'Add notes')}
-                  <button type="button" className="btn small-btn" onClick={() => setNotesEditing(false)}>
-                    Done
-                  </button>
-                </div>
+                notesEditor('pn-editor', 'Add notes', true)
               ) : (
                 notesEditor('pn-editor', 'Add notes')
               )}
