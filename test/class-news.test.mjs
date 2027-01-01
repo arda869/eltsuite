@@ -114,3 +114,22 @@ test('cancelled, and on again', () => {
   assert.equal(text([t(wed)], [...off([t(wed)]), t('2027-03-19T18:00')]), 'Our class on Wednesday 17 March has moved. It is now on Friday 19 March at 18:00.', 'made up');
   assert.equal(text([t(wed), t('2027-03-17T10:00')], [t('2027-03-17T10:00'), ...off([t(wed)])]), 'Our class on Wednesday 17 March at 18:00 is cancelled.');
 });
+
+test('a holiday on days the learners hadn’t heard of yet is named first', () => {
+  const mon = every('2027-03-22T18:00', 7, 10), off = (x, name = '') => ({ ...x, off: name });
+  const with1 = [...mon.slice(0, 1), off(mon[1], 'Bank holiday'), ...mon.slice(2)];
+  const fresh = text([t(wed)], with1), lines = fresh.split('\n');
+  assert.equal(lines[0], 'There is no class on Monday 29 March (Bank holiday).'); assert.match(fresh, /From Monday 22 March, there are classes on Mondays at 18:00\./); assert.ok(!/but not on/.test(fresh), 'said once');
+  // The days changed, with a holiday in between: one rule still, and the holiday before it.
+  const weds = every(wed, 7, 11), moved = every('2027-03-18T18:00', 7, 12).map((x, i) => (i === 2 ? off(x, 'School trip') : x));
+  assert.match(text(weds, moved), /^There is no class on Thursday 1 April \(School trip\)\.\nFrom Wednesday 17 March, our classes are on Thursdays at 18:00, not Wednesdays at 18:00\./);
+  // A class they knew that falls on a holiday, and another day for it: the holiday has its name.
+  assert.equal(text([t(wed)], [off(t(wed), 'Bank holiday'), t('2027-03-19T18:00')]).split('\n')[0], 'Our class on Wednesday 17 March is cancelled (Bank holiday).');
+  // On its own it is no news: nobody had that time.
+  assert.equal(m.classNews([t(wed)], [t(wed), off(t('2027-03-19T18:00'), 'Bank holiday')], at('2028-01-01'), at('2027-03-01')), null);
+});
+
+test('a class of one is greeted by name', () => {
+  const n = m.classNews([t(wed)], [t('2027-03-17T19:00')], NOW + m.AHEAD, NOW);
+  assert.match(m.newsText(n, false, 'Mia'), /^Hello Mia\.\n/); assert.match(m.newsText(n, true, 'Mia'), /^Hello Mia\. Please don’t use/); assert.match(m.newsText(n), /^Hello everyone\.\n/);
+});

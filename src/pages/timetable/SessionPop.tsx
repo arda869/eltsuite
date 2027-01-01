@@ -58,10 +58,10 @@ function Line({ icon, title, sub, act, onAct, actLabel }: { icon: string; title:
 }
 
 // What starting a session does here, on its card and in its right-click menu; nothing when it can't be started.
-export function sessionGo(s: Session, item: Item | undefined, online: boolean): { label: string; icon: string } | null {
+export function sessionGo(s: Session, item: Item | undefined): { label: string; icon: string } | null {
   if (s.kind !== 'class') return !s.online ? null : { label: joinUrl(s) ? joinText(s) : s.live ? 'Join' : 'Start now', icon: 'video' };
   if (item) return canTeachLive(modeOfItem(item)) && !onPhone() ? { label: 'Start teaching', icon: 'present' } : { label: 'Open the lesson', icon: 'task' };
-  return online ? { label: 'Start the class', icon: 'present' } : { label: 'Open the class', icon: 'classes' };
+  return { label: 'Open the class', icon: 'classes' };
 }
 
 type Props = {
@@ -108,7 +108,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
   // While the class is on, its video has a button here. Then the lesson opens from its own line; otherwise from the button. A class
   // with no lesson has nothing else to start.
   const video = videoWay(o, item, c), opens = !!item && !canTeachLive(modeOfItem(item)) || (!!item && phone);
-  const go = video && (opens || !item) ? null : sessionGo(s, item, online);
+  const go = video && (opens || !item) ? null : sessionGo(s, item);
   // One learner makes no groups.
   const alone = (c?.learnerCount ?? learners.length) === 1;
   return (
@@ -124,14 +124,14 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
           </span>
         </div>
         {!phone && <div className="ttb-card-tools">
-          {mine && !lone && <IconBtn icon="trash" label="Remove (Delete)" onClick={onDelete} />}
+          {mine && !lone && <IconBtn icon="trash" label="Remove from the calendar (Delete)" onClick={onDelete} />}
           <IconBtn icon="close" label="Close (Esc)" onClick={onClose} />
         </div>}
       </div>
       <ul className="ttb-lines">
         {onTell && <Line icon="announce" title="Your class doesn’t know about your change yet" act="Tell the class" onAct={onTell} />}
         {isClass && item && <Line icon="task" title={item.title} sub={[mode ? MODE_LABEL[mode] : null, tasks ? `${tasks} ${tasks === 1 ? 'task' : 'tasks'}` : 'No tasks yet'].filter(Boolean).join(' · ')} act={go && opens ? undefined : 'Open'} actLabel={`Open ${item.title}`} onAct={onOpenLesson} />}
-        {isClass && !item && <Line icon="task" title="No lesson chosen" sub="Choose one and it opens when you start" act={mine ? 'Choose' : undefined} actLabel="Choose a lesson" onAct={onLesson} />}
+        {isClass && !item && <Line icon="task" title="No lesson chosen" sub="Choose one and you can open it from here" act={mine ? 'Choose' : undefined} actLabel="Choose a lesson" onAct={onLesson} />}
         {isClass && !alone && <Line icon="groups" title={set ? (inUse ? `${set.name}, from last lesson` : set.name) : 'No groups yet'} sub={set ? groupsText(set, learners.length) : 'Make pairs or groups before you start'} act={mine ? (set ? 'Change' : 'Make') : undefined} actLabel={set ? 'Change the groups' : 'Make groups'} onAct={onGroups} />}
         {isClass && online && !external(s) && <Line icon="video" title={waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'learner is' : 'learners are'} waiting in the room` : noVideo ? VIDEO_USED : c?.video?.paused ? 'The video room is paused' : c?.video?.url ? 'No one is waiting yet' : 'The video room will be ready soon'} sub={waiting.length ? names(waiting) : noVideo ? `${startsAgain(noVideo)}. You can teach this lesson without video.` : c?.video?.paused ? 'Your organisation has used all its call minutes for this month' : c?.video?.url ? 'Learners can join 15 minutes before' : 'It’s ready within a few minutes'} />}
         {!online && <Line icon="classes" title={s.place?.trim() || 'In person'} sub={isClass ? 'Face to face, so there’s no video' : 'In person'} />}
@@ -182,7 +182,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
             </button>
           )}
           {onCancel && <button type="button" className="btn" onClick={onCancel}>Cancel this lesson</button>}
-          {phone && mine && !lone && <button type="button" className="btn" onClick={onDelete}>Remove</button>}
+          {phone && mine && !lone && <button type="button" className="btn" onClick={onDelete}>Remove from the calendar</button>}
         </div>
       )}
     </div>
@@ -200,18 +200,18 @@ export function OffPop({ o, name, madeUp, mine, onClose, onBack, onMake, onRemov
           <span className="ttb-card-when">{isToday(o.start) ? 'Today' : longDay(o.start)}, {clock(o.start)} to {clock(o.end)}</span>
         </div>
         {!phone && <div className="ttb-card-tools">
-          {mine && <IconBtn icon="trash" label="Remove (Delete)" onClick={onRemove} />}
+          {mine && <IconBtn icon="trash" label="Remove from the calendar (Delete)" onClick={onRemove} />}
           <IconBtn icon="close" label="Close (Esc)" onClick={onClose} />
         </div>}
       </div>
       <ul className="ttb-lines">
         {onTell && <Line icon="announce" title="Your class doesn’t know about your change yet" act="Tell the class" onAct={onTell} />}
-        <Line icon="calendar" title={o.off?.name ? `Cancelled: ${o.off.name}` : 'Cancelled'} sub={madeUp ? `Made up on ${longDay(madeUp)}, ${clock(madeUp)}` : 'Not made up yet'} />
+        <Line icon="calendar" title={o.off?.name ? `Cancelled: ${o.off.name}` : 'Cancelled'} sub={madeUp ? `The other day is ${longDay(madeUp)}, ${clock(madeUp)}` : 'No other day yet'} />
       </ul>
       {mine && <div className="ttb-card-go">
-        {!madeUp && <button type="button" className="btn primary ttb-go" onClick={onMake} data-autofocus>Make it up</button>}
+        {!madeUp && <button type="button" className="btn primary ttb-go" onClick={onMake} data-autofocus>Choose another day</button>}
         <button type="button" className="btn" onClick={onBack}>Put it back</button>
-        {phone && <button type="button" className="btn" onClick={onRemove}>Remove</button>}
+        {phone && <button type="button" className="btn" onClick={onRemove}>Remove from the calendar</button>}
       </div>}
     </div>
   );

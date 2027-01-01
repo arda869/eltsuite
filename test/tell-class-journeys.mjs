@@ -39,7 +39,7 @@ export const tellClassJourneys = {
 
     // Undone after it was sent: it says so, and the next message puts it right.
     await open('2027-03-31'); assert.equal(await card.getByRole('button', { name: 'Tell the class' }).count(), 0, 'they know already'); await p.keyboard.press('Escape');
-    await p.waitForTimeout(600); await box.first().click(); await card.getByRole('button', { name: 'Remove (Delete)' }).click(); await ask.getByRole('button', { name: 'Remove', exact: true }).click(); await tell.click(); assert.match(await words.inputValue(), /\nThere is no class on Wednesday 31 March at 19:30\./); await win.getByText(/^Goes to/).waitFor(); await win.getByRole('button', { name: 'Send', exact: true }).click(); await win.waitFor({ state: 'detached' });
+    await p.waitForTimeout(600); await box.first().click(); await card.getByRole('button', { name: 'Remove from the calendar (Delete)' }).click(); await ask.getByRole('button', { name: 'Remove', exact: true }).click(); await tell.click(); assert.match(await words.inputValue(), /\nThere is no class on Wednesday 31 March at 19:30\./); await win.getByText(/^Goes to/).waitFor(); await win.getByRole('button', { name: 'Send', exact: true }).click(); await win.waitFor({ state: 'detached' });
     assert.equal(await tell.count(), 0); await undo.click();
     await toast.getByText('Undone. Your message to the class is wrong now.').waitFor(); await toast.getByRole('button', { name: 'Tell them again' }).click();
     assert.match(await words.inputValue(), /Please don’t use the times in my last message\.\nThere is a class on Wednesday 31 March at 19:30\. It is online\./);
@@ -63,5 +63,17 @@ export const tellClassJourneys = {
     assert.equal((await all(p, '^chats/[^/]+/msgs/')).filter((m) => m.text?.startsWith('Hello everyone.')).length, 0);
     await toast.getByRole('button', { name: 'Undo', exact: true }).click(); await toast.getByText(/wrong now/).waitFor(); await toast.getByRole('button', { name: 'Tell them again' }).click();
     assert.match(await win.getByLabel('Message', { exact: true }).inputValue(), /There is a class on Wednesday 17 March at 18:00\. The place is Room 4\.$/);
+  },
+  'Calendar: a class of one is told by name, in the learner’s own chat with the teacher': async (s, BASE) => {
+    const { p } = s, d = await world(s, "for (const k of Object.keys(fs)) if (k.startsWith(C + '/learners/')) delete fs[k]; fs[C].learnerCount = 1; fs[C + '/learners/mia1'] = { displayName: 'Mia Novak', joinedAt: 1 };");
+    const toast = p.locator('.ttb-toast'), win = p.locator('.tell-class'), card = p.locator('.ttb-card');
+    await p.goto(`${BASE}/timetable?day=2027-03-17`); await p.locator('.ttb-ev').first().click(); await card.getByRole('button', { name: /^Remove/ }).click();
+    await p.locator('.ttb-scope').getByRole('button', { name: 'Remove', exact: true }).click(); await toast.getByRole('button', { name: 'Tell the class' }).click();
+    await win.getByText('Goes to your chat with Mia Novak.', { exact: true }).waitFor(); assert.match(await win.getByLabel('Message', { exact: true }).inputValue(), /^Hello Mia\.\nThere is no class on Wednesday 17 March at 18:00\./);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/class-of-one.png` });
+    await win.getByRole('button', { name: 'Send', exact: true }).click(); await win.waitFor({ state: 'detached' });
+    const [one, ...more] = (await all(p, '^chats/[^/]+/msgs/[^/]+$')).filter((m) => m.text?.startsWith('Hello ')); assert.equal(more.length, 0);
+    const [chat] = await all(p, '^' + one.path.split('/').slice(0, 2).join('/') + '$'); assert.deepEqual([...chat.members].sort(), ['mia1', 'teacher1']); assert.notEqual(chat.createdBy, 'class', 'not the class chat');
+    assert.equal((await all(p, `^${d.C}/announcements/`)).filter((a) => a.text?.startsWith('Hello ')).length, 0);
   },
 };

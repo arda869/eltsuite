@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type CSSProperties } from 'react';
+import { createContext, useContext, useState, type CSSProperties, type MouseEvent } from 'react';
 import { DateField } from '../../components/DateField';
 import { MultiSelect } from '../../components/Select';
 import { Window } from '../../components/Window';
@@ -9,23 +9,26 @@ import { addDays } from './dates';
 
 /** What a day without lessons is called, in the head of every view; nothing for the others. */
 export const OffDay = createContext<(day: number) => string>(() => '');
+/** Opens Days without lessons on what that day is. */
+export const OpenOff = createContext<(day: number) => void>(() => {});
 /** In the narrow week of a phone it is written once, over the days of that week that have it (--days). */
-export function OffName({ day }: { day: number }) {
-  const on = useContext(OffDay), name = on(day);
+export function OffName({ day, inside }: { day: number; /** It stands in the day's own button, where a press with the keyboard opens the day. */ inside?: boolean }) {
+  const open = useContext(OpenOff), on = useContext(OffDay), name = on(day);
   if (!name) return null;
   const first = new Date(day).getDay() === 1 || on(addDays(day, -1)) !== name;
   let days = 1;
   while (first && new Date(addDays(day, days)).getDay() !== 1 && on(addDays(day, days)) === name) days++;
-  return <small className={'ttb-off-name' + (first ? ' is-first' : '')} title={name} style={{ ['--days' as string]: days } as CSSProperties}>{name}</small>;
+  const look = { className: 'ttb-off-name' + (first ? ' is-first' : ''), title: name, style: { ['--days' as string]: days } as CSSProperties, onClick: (e: MouseEvent) => { e.stopPropagation(); open(day); } };
+  return inside ? <small {...look}>{name}</small> : <button type="button" aria-label={`${name}, open Days without lessons`} {...look}>{name}</button>;
 }
 
 const lessons = (n: number) => `${n} ${n === 1 ? 'lesson' : 'lessons'}`;
 /** Days without lessons: the ones there are, and one form for more and for changing one. It says what happens to the lessons before it is saved. */
-export function OffDays({ day, list, classes, sessions, onAdd, onEdit, onRemove, onClose }: { /** The day looked at. */ day: number; list: Holiday[]; classes: ClassDoc[]; sessions: Session[]; onAdd: (h: New) => Promise<boolean>; onEdit: (h: Holiday, next: New) => Promise<boolean>; onRemove: (h: Holiday) => Promise<boolean>; onClose: () => void }) {
-  const first = dayOf(day), [name, setName] = useState(''), [from, setFrom] = useState(first), [to, setTo] = useState(first), [who, setWho] = useState<string[]>([]), [busy, setBusy] = useState(false);
+export function OffDays({ day, start, list, classes, sessions, onAdd, onEdit, onRemove, onClose }: { /** The day looked at. */ day: number; /** Opened from its name in the calendar. */ start?: Holiday; list: Holiday[]; classes: ClassDoc[]; sessions: Session[]; onAdd: (h: New) => Promise<boolean>; onEdit: (h: Holiday, next: New) => Promise<boolean>; onRemove: (h: Holiday) => Promise<boolean>; onClose: () => void }) {
+  const first = dayOf(day), [name, setName] = useState(start?.name ?? ''), [from, setFrom] = useState(start?.from ?? first), [to, setTo] = useState(start?.to ?? first), [who, setWho] = useState<string[]>(!start || start.classes === 'all' ? [] : start.classes), [busy, setBusy] = useState(false);
   // The last day goes with the first one until the teacher sets it.
-  const [ends, setEnds] = useState(false);
-  const [edits, setEdits] = useState<Holiday | null>(null), whoOf = (x: Holiday | null) => (!x || x.classes === 'all' ? [] : x.classes);
+  const [ends, setEnds] = useState(!!start);
+  const [edits, setEdits] = useState<Holiday | null>(start ?? null), whoOf = (x: Holiday | null) => (!x || x.classes === 'all' ? [] : x.classes);
   /** The form, filled in with these days or empty for new ones. */
   const fill = (x: Holiday | null) => { setEdits(x); setName(x?.name ?? ''); setFrom(x?.from ?? first); setTo(x?.to ?? first); setWho(whoOf(x)); setEnds(!!x); };
   // Classes the list doesn't offer (one that has ended) stay with the days that have them.
@@ -34,7 +37,7 @@ export function OffDays({ day, list, classes, sessions, onAdd, onEdit, onRemove,
   const right = !!from && !!to && to >= from, changed = !edits || !same || h.name !== edits.name || from !== edits.from || to !== edits.to, ok = right && !!h.name && changed && !busy;
   const counts = new Map<string, number>();
   for (const { s, weeks } of right && !edits ? coveredBy(h, sessions) : []) counts.set(s.classId!, (counts.get(s.classId!) ?? 0) + weeks.length);
-  const total = [...counts.values()].reduce((a, b) => a + b, 0), each = classes.filter((c) => counts.has(c.id)).map((c) => `${c.name} ${counts.get(c.id)}`).join(', ');
+  const total = [...counts.values()].reduce((a, b) => a + b, 0), each = classes.filter((c) => counts.has(c.id)).map((c) => `${counts.get(c.id)} in ${c.name}`).join(', ');
   const coming = list.filter((x) => x.to >= dayOf(Date.now())), over = list.filter((x) => !coming.includes(x));
   const run = async (f: () => Promise<boolean>) => { setBusy(true); if (!(await f())) setBusy(false); };
   return (
@@ -62,7 +65,7 @@ export function OffDays({ day, list, classes, sessions, onAdd, onEdit, onRemove,
       {classes.length > 1 && <div className="field"><span>Classes</span><MultiSelect label="Classes" value={who} options={classes.map((c) => ({ v: c.id, label: c.name }))} onChange={(v) => setWho(v.length ? [...v, ...who.filter((id) => !classes.some((c) => c.id === id))] : [])} all="All my classes" foot="Without a tick, it is for all your classes." /></div>}
       <p className="hint" role="status">{!right ? 'Choose the first and the last day.'
         : edits ? (changed ? changeText(changesOf(edits, h, sessions, list)) : 'Change the name, the days or the classes. This line then says what happens to your lessons.')
-        : total ? `This cancels ${lessons(total)}${counts.size > 1 || classes.length > 1 ? ` (${each})` : ''}. Meetings stay. You can change the days or take them out later.` : 'No lessons to come on these days. The name still shows in your calendar.'}</p>
+        : total ? `This cancels ${lessons(total)}${counts.size > 1 || classes.length > 1 ? `: ${each}` : ''}. Meetings stay. You can change the days or take them out later.` : 'No lessons to come on these days. The name still shows in your calendar.'}</p>
     </Window>
   );
 }

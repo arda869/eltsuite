@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { dayAndTime, time } from './days';
 import { untouchedStart } from './blankTask';
 import { auth, db } from './firebase';
-import { cutSeries, firstTime, renumbered, type Off } from './series';
+import { cutSeries, dragDay, firstTime, keepSkips, renumbered, type Off, type Went } from './series';
 import { localZone, validZone } from './tz';
 import { eachTime, isSeries, repeatOf, type Repeat } from './repeat';
 import type { Item, Topic } from './classes';
@@ -63,8 +63,9 @@ const col = collection(db, 'sessions');
 const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 type New = Omit<Session, 'id'>;
 type Doc = Record<string, unknown>;
-/** Puts everything a change wrote back as it was: the sessions, and the dates of their lessons. */
-export type Undo = () => Promise<void>;
+/** Puts everything a change wrote back as it was: the sessions, and the dates of their lessons. `dated`: the planned
+ *  lessons whose date changed, or went (datedText). */
+export type Undo = (() => Promise<void>) & { dated?: { title: string; at: number | null }[] };
 
 // A lesson and its time go together: when a time moves, the lesson dated to it moves too, and when it goes, the date goes.
 // Every time of a series has its own lesson (lessonOf, below). A date the teacher set to another moment is left alone, and
@@ -80,10 +81,11 @@ const timesOf = (s: New) => {
 };
 const ruleOf = (s: New) => { const r = repeatOf(s); return r ? [r.freq, r.every, r.days?.length ?? 1, !!r.weekdays, r.by].join() : ''; };
 /** What a change to a session does to its times. In a series, the times that are over stay as they were taught. */
-export function movedTimes(from: New, to: New | null, now = Date.now()): Map<number, number | null> {
+export function movedTimes(from: New, into: New | New[] | null, now = Date.now()): Map<number, number | null> {
   const out = new Map<number, number | null>();
   if (from.kind !== 'class' || !from.classId) return out;
-  const next = to && to.kind === 'class' && to.classId === from.classId ? timesOf(to) : new Map<number, number>();
+  const list = [into ?? []].flat().filter((to) => to.kind === 'class' && to.classId === from.classId), to = list.length === 1 ? list[0] : null;
+  const next = to ? timesOf(to) : new Map(list.flatMap((x) => [...timesOf(x).values()]).sort((a, b) => a - b).map((t, i) => [i, t] as const));
   const same = !!to && ruleOf(from) === ruleOf(to), kept = new Set([...next.values()].map(minute)), used = new Set<number>();
   for (const [i, t] of timesOf(from)) {
     if (isSeries(from) && t < now - 2 * HOUR) continue;
@@ -103,7 +105,7 @@ type Dates = {
 };
 const lessonKey = (s?: Partial<Session> | null) => (s?.classId && s.itemId ? `${s.classId}/${s.itemId}` : '');
 async function lessonDates(was: New[], now: New[], { set = false, moves, own, instead }: Dates) {
-  const out: { ref: DocumentReference; from: unknown; to: unknown }[] = [];
+  const out: Dated1[] = [];
   const done = new Set<string>();
   const classId = moves?.classId ?? instead?.o.s.classId;
   if (classId && (moves?.to.size || instead)) {
@@ -116,7 +118,7 @@ async function lessonDates(was: New[], now: New[], { set = false, moves, own, in
       if (shown?.id === i.id && instead!.id !== i.id) to = null;
       if (to === undefined) continue;
       done.add(`${classId}/${i.id}`);
-      out.push({ ref: doc(db, 'classes', classId, 'items', i.id), from: i.schedule, to: to === null ? null : { ...i.schedule, at: to } });
+      out.push({ ref: doc(db, 'classes', classId, 'items', i.id), from: i.schedule, to: to === null ? null : { ...i.schedule, at: to }, title: i.title });
     }
   }
   for (const key of new Set([...was, ...now].map(lessonKey).filter(Boolean))) {
@@ -134,7 +136,7 @@ async function lessonDates(was: New[], now: New[], { set = false, moves, own, in
     const at = coming.length ? Math.min(...coming) : first(after), had = first(before);
     const ours = from?.at != null && (from.at === had || before.some((s) => s.start === from.at));
     if (at === (from?.at ?? null) || !(ours || ((set === 'new' ? !before.length : set) && at !== null && at !== had))) continue;
-    out.push({ ref, from, to: at === null ? null : { ...from, at } });
+    out.push({ ref, from, to: at === null ? null : { ...from, at }, title: item.title as string });
   }
   return out;
 }
@@ -151,7 +153,7 @@ export async function hideNames(c: { id: string; name: string }, item: Pick<Item
   const named = await getDocs(query(col, where('classId', '==', c.id), where('itemId', '==', item.id)));
   await Promise.all(named.docs.filter((d) => d.data().title === item.title).map((d) => updateDoc(d.ref, { title: c.name })));
 }
-type Dated1 = { ref: DocumentReference; from: unknown; to: unknown };
+type Dated1 = { ref: DocumentReference; from: unknown; to: unknown; title?: string };
 /** Something else in the same write; `back`: when the change is undone. */
 export type Also = (batch: WriteBatch, back: boolean) => void;
 type Step = { id: string; from: Session | null; to: Session | null };
@@ -188,7 +190,8 @@ async function change(asked: Step[], how: Dates | null = {}, more?: () => Promis
     });
   };
   await go(steps, false);
-  return () => go(steps.map(({ id, from, to }) => ({ id, from: to, to: from })), true);
+  const at = (x: unknown) => (x as Item['schedule'])?.at ?? null;
+  return Object.assign(() => go(steps.map(({ id, from, to }) => ({ id, from: to, to: from })), true), { dated: dates.filter((d) => d.title && at(d.from) !== null && at(d.from) !== at(d.to)).map((d) => ({ title: d.title!, at: at(d.to) })) });
 }
 
 export async function addSession(s: New) {
@@ -244,7 +247,7 @@ const turnOff = (why: Why): One => ({ s, weeks }, at, items, dates) => {
     const item = at.has(w) ? lessonOf({ s, start: at.get(w)! }, items) : undefined;
     if (!item) continue;
     had[w] = { id: item.id, ...(item.schedule?.url ? { url: item.schedule.url } : {}) };
-    if (item.schedule?.at) dates.push({ ref: itemRef(s, item.id), from: item.schedule, to: null });
+    if (item.schedule?.at) dates.push({ ref: itemRef(s, item.id), from: item.schedule, to: null, title: item.title });
   }
   return { ...s, ...(isSeries(s) ? {} : { itemId: null }), skip: [...new Set([...(s.skip ?? []), ...weeks])].sort((a, b) => a - b), off: withOff(s, why, weeks, had) };
 };
@@ -293,25 +296,96 @@ const byMe = (s: New): New => (auth.currentUser && auth.currentUser.uid !== s.ow
 export type Cut = { before: Session; after: New };
 /** own, className: the lesson the series names, and its class. That lesson is for one time only, and goes with it. */
 export function cutAt(s: Session, week: number, own?: Pick<Item, 'title' | 'schedule'>, className?: string): Cut {
-  const { before, after } = cutSeries(s, week), { id, at: _a, gcal: _g, cancelled: _c, ...rest } = s;
+  const { before, after } = cutSeries(s, week);
   const when = own?.schedule?.at, far = (t: number) => Math.abs(t - when!);
   const later = when != null && ([...timesOf({ ...s, skip: [] })].sort((a, b) => far(a[1]) - far(b[1]))[0]?.[0] ?? 0) >= week;
   // The part without the lesson isn't named after it either (titleOf).
-  const without = { itemId: null, title: own && className && own.title === s.title ? className : s.title };
+  const without = noLesson(s, own, className);
   return {
     before: { ...s, ...before, ...(later ? without : {}) },
-    after: { ...rest, ...after, ...(later ? {} : without), tz: zoneOf(s), weeks: 1, live: null, gone: [], ...(s.guests ? { guests: s.guests.map(({ email, name }) => ({ email, ...(name ? { name } : {}) })) } : {}), from: id },
+    after: { ...likeIt(s), ...after, ...(later ? {} : without) },
   };
+}
+const noLesson = (s: New, own?: Pick<Item, 'title'>, className?: string) => ({ itemId: null, title: own && className && own.title === s.title ? className : s.title });
+/** A session of its own, for some of the times of another: the same people, who haven't been told about it yet. */
+function likeIt(s: Session): New {
+  const { id, at: _a, gcal: _g, cancelled: _c, ...rest } = s;
+  return { ...rest, tz: zoneOf(s), weeks: 1, live: null, gone: [], ...(s.guests ? { guests: s.guests.map(({ email, name }) => ({ email, ...(name ? { name } : {}) })) } : {}), from: id };
 }
 /** This time and the ones after: the series ends before it, and what comes instead (none: it was taken out) starts in the
  *  same write, with the later lessons. */
-export async function changeFrom(s: Session, cut: Cut, to: New | null): Promise<{ id: string; undo: Undo }> {
-  const ref = doc(col);
+export async function changeFrom(s: Session, cut: Cut, to: New | New[] | null, went?: Went): Promise<{ id: string; undo: Undo }> {
+  const list = [to ?? []].flat().map((x) => ({ x, ref: doc(col) }));
   const undo = await change([
     { id: s.id, from: s, to: cut.before },
-    ...(to ? [{ id: ref.id, from: null, to: { ...byMe(to), from: s.id, at: Date.now(), id: ref.id } }] : []),
-  ], { set: 'new', moves: moves(s, movedTimes(cut.after, to)) });
-  return { id: ref.id, undo };
+    ...list.map(({ x, ref }) => ({ id: ref.id, from: null, to: { ...byMe(x), from: s.id, at: Date.now(), id: ref.id } })),
+  ], { set: 'new', moves: moves(s, went ? stillTo(went) : movedTimes(cut.after, list[0]?.x ?? null)) });
+  return { id: list[0]?.ref.id ?? '', undo };
+}
+const stillTo = (went: Went) => new Map(went.filter(([a, b]) => a >= Date.now() - 2 * HOUR && minute(a) !== minute(b)).map(([a, b]) => [minute(a), b]));
+/** A repeating session was dragged from a to b, or made longer: with `cut` from there on, else every time. In a week of
+ *  several days only the day that was dragged changes. When the others can't stay in one rule with it, that day gets a
+ *  session of its own. own, className: as for cutAt. */
+export async function dragFrom(s: Session, a: number, b: number, mins: number, cut?: Cut, own?: Pick<Item, 'title' | 'schedule'>, className?: string): Promise<Undo> {
+  const base = cut ? cut.after : s, { moved, rest, went } = dragDay(base, a, b, mins !== s.mins);
+  if (!rest) return cut ? (await changeFrom(s, cut, { ...base, ...moved, mins }, went)).undo : change([{ id: s.id, from: s, to: { ...s, ...moved, mins } }], { moves: moves(s, stillTo(went)) });
+  // The lesson the series names goes with its own day.
+  const at = own?.schedule?.at, near = at == null ? undefined : [...went].sort((x, y) => Math.abs(x[0] - at) - Math.abs(y[0] - at))[0], without = noLesson(base, own, className);
+  const goes = !!near && [...timesOf({ ...base, ...moved, skip: [] }).values()].some((t) => minute(t) === minute(near[1]));
+  const day: New = { ...(cut ? base : likeIt(s)), ...moved, mins, ...(base.itemId && !goes ? without : {}) }, others = { ...base, ...rest, ...(goes ? without : {}) };
+  if (cut) return (await changeFrom(s, cut, [day, others], went)).undo;
+  const ref = doc(col);
+  return change([{ id: s.id, from: s, to: { ...others, id: s.id } }, { id: ref.id, from: null, to: { ...byMe(day), from: s.id, at: Date.now(), id: ref.id } }], { set: 'new', moves: moves(s, stillTo(went)) });
+}
+// ------------------------------------------------------------------ a series and what was split off it
+/** A series with its parts: what “This one and the ones after” made of it, and the times that were moved on their own. */
+export function partsOf(s: Session, list: Session[]): Session[] {
+  const all = list.some((x) => x.id === s.id) ? list : [...list, s], keys = new Set([s.id, ...(s.from ? [s.from] : [])]);
+  for (let n = 0; n !== keys.size; ) { n = keys.size; for (const x of all) if (x.from && (keys.has(x.id) || keys.has(x.from))) keys.add(x.id).add(x.from); }
+  return all.filter((x) => keys.has(x.id) && x.kind === s.kind && (x.classId ?? null) === (s.classId ?? null) && !x.cancelled);
+}
+/** Its times that haven't started, those that are cancelled too. */
+const ahead = (s: Session, now: number) => { const off = new Set((s.off ?? []).flatMap((o) => o.weeks)); return [...timesOf({ ...s, skip: (s.skip ?? []).filter((w) => !off.has(w)) })].filter(([, t]) => t > now); };
+/** The lessons of a series that were moved on their own, and haven't been taught: none that another series here had. */
+export const movedByHand = (s: Session, list: Session[], from = Date.now()) => {
+  const parts = partsOf(s, list), others = new Set(parts.filter((x) => x.id !== s.id && isSeries(x) && occurrences([x], Date.now(), Date.now() + 400 * DAY).length).map((x) => x.id));
+  return parts.filter((x) => x.id !== s.id && !isSeries(x) && !x.off?.length && x.start >= from && x.start > Date.now() && !others.has(x.from ?? '')).sort((a, b) => a.start - b.start);
+};
+/** The times of a class from `day` on are these now: the series ends before them, and what it had cancelled or taken out on a
+ *  day that is still one of its days stays so. `moved` goes too, and its lessons take the nearest new time. */
+export function newTimes(s: Session, from: number, list: Pick<Session, 'start' | 'mins' | 'tz' | 'repeat'>[], more: Partial<Session>, moved: Session[], own?: Pick<Item, 'title' | 'schedule'>, className?: string, off: (x: Session) => Session = (x) => x): Promise<Undo> {
+  const first = [...timesOf({ ...s, skip: [] })].find(([, t]) => t >= from)?.[0], over = first === undefined;
+  // All its times come before that day: they stay, and the new ones are added.
+  const cut = over ? { before: s, after: { ...likeIt(s), ...noLesson(s, own, className), skip: [], off: undefined } } : first ? cutAt(s, first, own, className) : undefined, base: New = cut ? cut.after : s;
+  // The day a lesson was moved from has its lesson again.
+  const at = timesOf({ ...base, skip: [] }), cancelled = new Set((base.off ?? []).flatMap((o) => o.weeks)), back = new Set<number>(), left = new Map<string, number>();
+  for (const x of moved) { const w = (base.skip ?? []).filter((i) => !cancelled.has(i) && !back.has(i) && Math.abs((at.get(i) ?? 0) - x.start) < 7 * DAY).sort((a, b) => Math.abs(at.get(a)! - x.start) - Math.abs(at.get(b)! - x.start))[0]; if (w !== undefined) { back.add(w); left.set(x.id, at.get(w)!); } }
+  const was = { ...base, skip: (base.skip ?? []).filter((i) => !back.has(i)) }, lesson = own?.schedule?.at;
+  const near = list.map((x) => Math.min(...[...timesOf({ ...base, ...x, skip: [] } as New).values()].map((t) => Math.abs(t - (lesson ?? 0))))), named = lesson == null ? 0 : near.indexOf(Math.min(...near));
+  const to = list.map((x, i): New => ({ ...(i || cut ? { ...base, ...(cut ? {} : likeIt(s)) } : s), ...x, ...keepSkips(was, x, 0), ...more, ...(i === named ? {} : noLesson(s, own, className)) })).map((x) => off({ ...x, id: '' }));
+  const ids = to.map((_, i) => (i || cut ? doc(col).id : s.id)), went = over ? new Map<number, number | null>() : movedTimes({ ...base, skip: was.skip }, to), used = new Set([...went.values()]);
+  // A lesson that was moved goes where the time it left goes now, or to the nearest new time that nobody else has.
+  for (const x of moved) {
+    const from = left.get(x.id), there = from === undefined ? undefined : went.has(minute(from)) ? went.get(minute(from)) : from;
+    const next = there ?? to.flatMap((n) => [...timesOf(n).values()]).filter((t) => Math.abs(t - x.start) < 3.5 * DAY).sort((a, b) => Math.abs(a - x.start) - Math.abs(b - x.start)).find((t) => !used.has(t));
+    went.set(minute(x.start), next ?? null); if (next) used.add(next);
+  }
+  return change([
+    ...(cut ? [{ id: s.id, from: s, to: cut.before }] : []),
+    ...to.map((x, i) => (ids[i] === s.id ? { id: s.id, from: s, to: { ...x, id: s.id } as Session } : { id: ids[i], from: null, to: { ...byMe(x), from: s.id, at: Date.now(), id: ids[i] } as Session })),
+    ...moved.map((x) => ({ id: x.id, from: x, to: null })),
+  ], { set: 'new', moves: moves(s, went) });
+}
+/** Every lesson still to come of these sessions goes, in one write. What was taught stays. */
+export function endSessions(list: Session[], ownOf: (s: Session) => Pick<Item, 'title' | 'schedule'> | undefined = () => undefined, className?: string, now = Date.now()): Promise<Undo> {
+  const gone = new Map<number, null>(), steps: Step[] = [];
+  for (const s of list) {
+    const to = ahead(s, now);
+    if (!to.length) continue;
+    for (const [, t] of to) gone.set(minute(t), null);
+    steps.push({ id: s.id, from: s, to: [...timesOf(s).values()].some((t) => t <= now) ? cutAt(s, to[0][0], ownOf(s), className).before : null });
+  }
+  return change(steps, { moves: list[0] ? moves(list[0], gone) : undefined });
 }
 /** How many of its times are over already, from its time number `from` on. */
 export const timesOver = (s: Session, from = 0, now = Date.now()) => [...timesOf(s)].filter(([i, t]) => i >= from && t + s.mins * 60000 <= now).length;
@@ -502,6 +576,11 @@ export const nextLessonAt = (sessions: Session[], now = Date.now()) => occurrenc
 export function useNextLesson(classId?: string) {
   const sessions = useClassSessions(classId);
   return useMemo(() => nextLessonAt(sessions), [sessions]);
+}
+/** A class's sessions and lessons as they are saved now. */
+export async function classNow(classId: string): Promise<{ sessions: Session[]; items: Item[] }> {
+  const [sessions, items] = await Promise.all([getDocs(query(col, where('classId', '==', classId))), getDocs(collection(db, 'classes', classId, 'items'))]);
+  return { sessions: sessions.docs.map((d) => ({ ...(d.data() as Omit<Session, 'id'>), id: d.id })).filter((x) => !x.cancelled), items: items.docs.map((d) => ({ ...(d.data() as Item), id: d.id })) };
 }
 /** The same, null until they are in (none, when they can't be read). */
 export function useClassSessionsState(classId?: string) {

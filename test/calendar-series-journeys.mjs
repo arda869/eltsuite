@@ -18,13 +18,13 @@ export const calendarSeriesJourneys = {
     const undo = async () => { await p.getByRole('button', { name: 'Undo', exact: true }).click(); await p.locator('.ttb-toast').waitFor({ state: 'detached' }); await p.waitForTimeout(200); assert.deepEqual(await sessions(p), was, 'Undo puts everything back'); assert.equal(await lesson(p, d, 'job'), at('2027-03-17T18:00')); };
 
     // The first time: from here on would be every time.
-    await open('2027-02-17'); await card.getByRole('button', { name: 'Remove (Delete)' }).click(); await ask.waitFor();
+    await open('2027-02-17'); await card.getByRole('button', { name: 'Remove from the calendar (Delete)' }).click(); await ask.waitFor();
     assert.deepEqual(await choices(), ['Only this one', 'Every time']); await ask.getByRole('button', { name: 'Cancel' }).click();
 
-    await open('2027-03-17'); await card.getByRole('button', { name: 'Remove (Delete)' }).click(); await ask.waitFor();
+    await open('2027-03-17'); await card.getByRole('button', { name: 'Remove from the calendar (Delete)' }).click(); await ask.waitFor();
     assert.deepEqual(await choices(), ['Only this one', 'This one and the ones after', 'Every time']);
     assert.ok(await ask.getByRole('radio', { name: /^Only this one/ }).isChecked(), 'the smallest choice is the one made');
-    await ask.getByRole('radio', { name: /^Every time.*This also removes the 3 sessions already taught\.$/ }).waitFor();
+    await ask.getByRole('radio', { name: /^Every time.*All 9 lessons still to come, on Wednesdays\. The ones you’ve taught stay\.$/ }).waitFor();
     await ask.getByRole('radio', { name: /^This one and the ones after/ }).click(); await ask.getByRole('button', { name: 'Remove', exact: true }).click();
     await p.locator('.ttb-toast', { hasText: 'and the ones after' }).waitFor();
     let now = await sessions(p); assert.equal(now.length, 1); assert.deepEqual([now[0].start, now[0].repeat.count], [at('2027-02-17T18:00'), 4]);
@@ -34,7 +34,7 @@ export const calendarSeriesJourneys = {
     // In the form: the later ones are longer and an hour later.
     await open('2027-03-17'); await card.getByRole('button', { name: 'Edit', exact: true }).click();
     await ask.getByRole('radio', { name: /^This one and the ones after/ }).click(); await ask.getByRole('button', { name: 'Change', exact: true }).click();
-    const form = p.locator('.ttb-dialog'); await form.getByText('The sessions before Wed 17 Mar stay as they are.').waitFor();
+    const form = p.locator('.ttb-dialog'); await form.getByText('The lessons before Wed 17 Mar stay as they are.').waitFor();
     assert.equal(await form.getByLabel('How many times').inputValue(), '8');
     await form.locator('input[type=time]').fill('19:00'); await form.getByRole('button', { name: 'Save', exact: true }).click(); await form.waitFor({ state: 'detached' });
     now = await sessions(p); const [old, later] = [now.find((x) => x.id === 'w'), now.find((x) => x.id !== 'w')];
@@ -45,11 +45,40 @@ export const calendarSeriesJourneys = {
     // Dragged an hour later.
     await p.goto(`${BASE}/timetable?day=2027-03-17`); await box.first().waitFor(); await p.waitForTimeout(700);
     const b = await box.first().boundingBox(); await p.mouse.move(b.x + 60, b.y + 14); await p.mouse.down(); await p.mouse.move(b.x + 60, b.y + 30, { steps: 4 }); await p.mouse.move(b.x + 60, b.y + 14 + 48, { steps: 6 }); await p.mouse.up();
-    await ask.getByRole('radio', { name: /^Every time.*This also moves the 3 sessions already taught\.$/ }).waitFor();
+    await ask.getByRole('radio', { name: /^Every time.*This also moves the 3 lessons already taught\.$/ }).waitFor();
     await ask.getByRole('radio', { name: /^This one and the ones after/ }).click(); await ask.getByRole('button', { name: 'Move', exact: true }).click();
     await p.locator('.ttb-toast', { hasText: 'and the ones after' }).waitFor();
     now = await sessions(p); assert.equal(now.length, 2); assert.equal(now.find((x) => x.id !== 'w').start, at('2027-03-17T19:00'));
     await undo();
+  },
+  'Calendar: in a week of two days only the one that is dragged goes, and Every time removes all that is still to come': async (s, BASE) => {
+    const { p } = s;
+    // Mondays and Wednesdays at 18:00 since 1 March. It is Wednesday 10 March.
+    const d = await world(s, "Object.assign(fs['sessions/w'], { start: +new Date('2027-03-01T18:00') }); fs['sessions/w'].repeat = { freq: 'week', every: 1, days: [1, 3], end: 'count', count: 14 }; fs[C + '/items/job'].schedule = { at: +new Date('2027-03-22T18:00') };");
+    const box = p.locator('.ttb-ev'), ask = p.locator('.ttb-scope'), card = p.locator('.ttb-card'), toast = p.locator('.ttb-toast');
+    const starts = async () => p.evaluate(async () => { const { occurrences } = await import('/src/lib/sessions.ts'), fs = JSON.parse(localStorage.mockfs); return occurrences(Object.entries(fs).filter(([k, v]) => /^sessions\/[^/]+$/.test(k) && v.kind === 'class').map(([k, v]) => ({ ...v, id: k.slice(9) })), 0, +new Date('2028-01-01')).map((o) => new Date(o.start).toLocaleString('sv').slice(5, 16)); });
+    const was = await starts(); assert.equal(was.length, 14);
+    // The Monday of 22 March is dragged to the Tuesday, in the week.
+    await p.goto(`${BASE}/timetable?day=2027-03-22`); await p.getByRole('radio', { name: 'Week', exact: true }).click(); await box.nth(1).waitFor(); await p.waitForTimeout(700);
+    const a = await box.nth(0).boundingBox(), b = await box.nth(1).boundingBox(), step = (b.x - a.x) / 2;
+    await p.mouse.move(a.x + 30, a.y + 14); await p.mouse.down(); await p.mouse.move(a.x + 50, a.y + 16, { steps: 4 }); await p.mouse.move(a.x + 30 + step, a.y + 14, { steps: 8 }); await p.mouse.up();
+    await ask.getByRole('radio', { name: /^This one and the ones after ?From Mon 22 Mar on, Mondays become Tuesdays: 4 lessons\. Wednesdays stay as they are\.$/ }).click();
+    if (process.env.SMOKE_SHOTS) await p.screenshot({ path: `${process.env.SMOKE_SHOTS}/choices-move.png` });
+    await ask.getByRole('button', { name: 'Move', exact: true }).click(); await toast.getByText(/and the ones after\. “A job interview” is now on Tue 23 March, 18:00\.$/).waitFor();
+    const now = await starts(); assert.deepEqual(now, was.map((t) => ({ '03-22 18:00': '03-23 18:00', '03-29 18:00': '03-30 18:00', '04-05 18:00': '04-06 18:00', '04-12 18:00': '04-13 18:00' })[t] ?? t));
+    // From a part that was split off: everything still to come goes, and what was taught stays.
+    await p.goto(`${BASE}/timetable?day=2027-03-23`); await box.first().click(); await card.getByRole('button', { name: 'Remove from the calendar (Delete)' }).click();
+    await ask.getByRole('radio', { name: /^Every time ?All 11 lessons still to come, on Mondays, Tuesdays and Wednesdays\. The ones you’ve taught stay\.$/ }).click();
+    if (process.env.SMOKE_SHOTS) await p.screenshot({ path: `${process.env.SMOKE_SHOTS}/choices-remove.png` });
+    await ask.getByRole('button', { name: 'Remove', exact: true }).click(); await toast.getByText(/from Wed 10 Mar on\. “Old photographs” and “A job interview” have no date now\.$/).waitFor();
+    assert.deepEqual(await starts(), was.slice(0, 3)); await toast.getByRole('button', { name: 'Undo', exact: true }).click(); await toast.waitFor({ state: 'detached' }); await p.waitForTimeout(200); assert.deepEqual(await starts(), now);
+    assert.ok(d.classId);
+  },
+  'Calendar: a month looks the same after going forward and back': async (s, BASE) => {
+    const { p } = s; await world(s, "fs['sessions/two'] = { ...fs['sessions/w'], repeat: null, weeks: 1, start: +new Date('2027-03-24T20:00') };");
+    await p.goto(`${BASE}/timetable?day=2027-03-24`); await p.getByRole('radio', { name: 'Month', exact: true }).click(); const chips = p.locator('.ttb-chip'); await chips.first().waitFor(); await p.waitForTimeout(500); const n = await chips.count(); assert.equal(await p.locator('.ttb-more').count(), 0);
+    await p.locator('.ttb-arrow').nth(1).click(); await p.waitForTimeout(500); await p.locator('.ttb-arrow').nth(0).click(); await p.waitForTimeout(500);
+    assert.deepEqual([await chips.count(), await p.locator('.ttb-more').count()], [n, 0]);
   },
   'Calendar and Home: an online class opens its video from a quarter of an hour before, beside its lesson, and a phone starts no lesson': async (s, BASE) => {
     const { p } = s, d = await world(s, "fs[C].video = { url: 'mock:class?n=1', room: 'c-demo' };");

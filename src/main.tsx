@@ -108,6 +108,7 @@ const SchwaHost = lazy(() => import('./schwa/SchwaHost').then((m) => ({ default:
 const LiveStartWatch = lazy(() => import('./components/LiveVideo').then((m) => ({ default: m.LiveStartWatch })));
 const CallPage = lazy(() => import('./pages/CallPage').then((m) => ({ default: m.CallPage })));
 const CallHost = lazy(() => import('./components/Rooms').then((m) => ({ default: m.CallHost })));
+const TellHost = lazy(() => import('./pages/timetable/tellHost').then((m) => ({ default: m.TellHost })));
 const ChatDock = lazy(() => import('./components/ChatDock').then((m) => ({ default: m.ChatDock })));
 const TeacherTags = lazy(() => import('./components/NoticeToasts').then((m) => ({ default: m.TeacherTags })));
 const UsageWatch = lazy(() => import('./lib/usage').then((m) => ({ default: m.UsageWatch })));
@@ -562,7 +563,7 @@ createRoot(document.getElementById('root')!).render(
         </Suspense>
         </RouteErrorBoundary>
         {/* Each on its own: one that can't be loaded (offline) takes neither the page nor the others with it. */}
-        {(onDevice ? [LiveStartWatch] : [ChatDock, TeacherTags, UsageWatch, StartGuide, ShortcutRunner, CallHost, LiveStartWatch, SchwaHost]).map((Part, i) => (
+        {(onDevice ? [LiveStartWatch] : [ChatDock, TeacherTags, UsageWatch, StartGuide, ShortcutRunner, CallHost, LiveStartWatch, SchwaHost, TellHost]).map((Part, i) => (
           <OverPage key={i}><Suspense fallback={null}><Part /></Suspense></OverPage>
         ))}
         <SearchHost />

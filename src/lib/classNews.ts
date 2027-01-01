@@ -6,7 +6,7 @@ import { cityOf, fromWall, localZone, sameClock, wallOf } from './tz';
 // times, and a change that was undone isn't in it.
 
 export type ClassTime = { start: number; end: number; online: boolean; place: string; tz: string; /** It is cancelled: what the days off are called, or nothing. */ off?: string };
-export type ClassNews = { gone: ClassTime[]; came: ClassTime[]; other: ClassTime[]; /** What was at those times before. */ was: ClassTime[]; now: ClassTime[]; until: number };
+export type ClassNews = { gone: ClassTime[]; came: ClassTime[]; other: ClassTime[]; /** Cancelled before the learners knew of them, and new times come around them: a holiday in a new week plan. */ never?: ClassTime[]; /** What was at those times before. */ was: ClassTime[]; now: ClassTime[]; until: number };
 const DAY = 864e5, minute = (t: ClassTime) => Math.floor(t.start / 60000);
 const where = (t: ClassTime) => (t.online ? 'online' : t.place);
 /** How far ahead we look: a series without an end goes on past it. */
@@ -20,7 +20,8 @@ export function classNews(before: ClassTime[], now: ClassTime[], until: number, 
   // What is gone is cancelled, or not there at all; what came may have been cancelled before.
   const gone = was.filter((t) => !fresh.has(minute(t))).map((t) => ({ ...t, off: offNow.get(minute(t)) })), came = is.filter((t) => !old.has(minute(t))).map((t) => ({ ...t, off: offThen.get(minute(t)) }));
   const other = is.filter((t) => { const o = old.get(minute(t)); return o && (o.online !== t.online || where(o) !== where(t) || o.end !== t.end); });
-  return gone.length || came.length || other.length ? { gone, came, other, was: other.map((t) => old.get(minute(t))!), now: is, until } : null;
+  const knew = new Set(before.map(minute)), never = came.length ? now.filter((t) => t.off !== undefined && t.start > at && t.start < until && !knew.has(minute(t))).sort((a, b) => a.start - b.start) : [];
+  return gone.length || came.length || other.length ? { gone, came, other, ...(never.length ? { never } : {}), was: other.map((t) => old.get(minute(t))!), now: is, until } : null;
 }
 
 const list = (w: string[]) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
@@ -55,8 +56,8 @@ function dates(l: ClassTime[], tz: string, clocks = true) {
   return (!clocks || one ? list(some.map((t) => day(t, short))) + (clocks ? ` at ${clock(some[0])}` : '') : list(some.map((t) => `${day(t, short)} at ${clock(t)}`))) + more;
 }
 
-/** The message, in few words that a B1 learner knows. `again`: they have had one that isn't right any more. */
-export function newsText({ gone, came, other, was, now, until }: ClassNews, again = false): string {
+/** The message, in few words that a B1 learner knows. `again`: they have had one that isn't right any more. `to`: the name, in a class of one. */
+export function newsText({ gone, came, other, never = [], was, now, until }: ClassNews, again = false, to = 'everyone'): string {
   const tz = (came[0] ?? other[0] ?? gone[0]).tz, { clock, date, day } = words(tz), out: string[] = [];
   const on = new Map(now.map((t) => [minute(t), t])), changed = new Set([...came, ...other].map(minute)), many = (l: ClassTime[]) => l.length > 1;
   const sameDay = (a: ClassTime, b: ClassTime) => day(a.start) === day(b.start);
@@ -75,13 +76,16 @@ export function newsText({ gone, came, other, was, now, until }: ClassNews, agai
   };
   const ends = (l: ClassTime[], old: ClassTime[]) => (l.every((t, i) => length(t) === length(old[i])) || !one(l, (t) => clock(t.end)) ? '' : ` ${many(l) ? 'They finish' : 'It finishes'} at ${clock(l[0].end)}.`);
 
-  const alike = (l: ClassTime[]) => [...new Set(l.map((t) => t.off))].map((off) => ({ off, l: l.filter((t) => t.off === off) }));
-  if (gone.length && gone.length === came.length && came.every((t) => t.off === undefined)) {
+  // The ones with a name (a holiday) come first.
+  const alike = (l: ClassTime[]) => [...new Set(l.map((t) => t.off))].sort((a, b) => +!!b - +!!a).map((off) => ({ off, l: l.filter((t) => t.off === off) }));
+  for (const { off, l } of alike(never)) out.push(`There ${many(l) ? 'are no classes' : 'is no class'} on ${dates(l, tz, false)}${off && ` (${off})`}.`);
+  const told1 = new Set(never.map(minute));
+  if (!gone.some((t) => t.off) && gone.length && gone.length === came.length && came.every((t) => t.off === undefined)) {
     const a = weekly(gone, tz), b = weekly(came, tz), same = gone.every((t, i) => sameDay(t, came[i])), oneClock = one(gone, (t) => clock(t.start)) && one(came, (t) => clock(t.start));
     const s = a && stays(a, gone), rest = place(came, gone) + ends(came, gone);
     if (same && oneClock && a && s && !s.between) out.push(`${from(came, s.after)}, our ${list(a.days.map((d) => WEEK[d]))} classes start at ${clock(came[0].start)}, not ${clock(gone[0].start)}.${rest}`);
     else if (same && oneClock) out.push(`${many(came) ? 'Our classes' : 'Our class'} on ${dates(came, tz, false)} ${many(came) ? 'are' : 'is'} now at ${clock(came[0].start)}, not ${clock(gone[0].start)}.${rest}`);
-    else if (a && b && s && !s.between && a.every === b.every && !b.gaps.some((t) => !on.has(Math.floor(t / 60000)))) {
+    else if (a && b && s && !s.between && a.every === b.every && !b.gaps.some((t) => !on.has(Math.floor(t / 60000)) && !told1.has(Math.floor(t / 60000)))) {
       const start = gone[0].start < came[0].start ? gone : came;
       out.push(`${from(start, s.after)}, our classes are on ${onDays(b)}, not ${onDays(a)}.${start === came ? '' : ` The first one is on ${day(came[0].start)}.`}${rest}`);
     } else out.push(many(came) ? `Our classes on ${dates(gone, tz)} have moved. They are now on ${dates(came, tz)}.${rest}` : `Our class on ${dates(gone, tz, now.some((t) => sameDay(t, gone[0])))} has moved. It is now on ${dates(came, tz)}.${rest}`);
@@ -97,7 +101,7 @@ export function newsText({ gone, came, other, was, now, until }: ClassNews, agai
     for (const { off, l: came1 } of alike(came)) {
       const came = came1;
       if (off !== undefined) { out.push(`${many(came) ? 'Our classes' : 'Our class'} on ${dates(came, tz, false)} ${many(came) ? 'are' : 'is'} on again${one(came, (t) => clock(t.start)) ? `, at ${clock(came[0].start)}` : ''}.`); continue; }
-      const b = weekly(came, tz), not = (b?.gaps ?? []).filter((t) => !on.has(Math.floor(t / 60000))), last = came[came.length - 1].start;
+      const b = weekly(came, tz), not = (b?.gaps ?? []).filter((t) => !on.has(Math.floor(t / 60000)) && !told1.has(Math.floor(t / 60000))), last = came[came.length - 1].start;
       if (b && not.length < 5) out.push(`${from(came, false)}, there are classes on ${onDays(b)}${b.every === 14 ? ', every two weeks' : ''}${not.length ? `, but not on ${list(not.map(date))}` : ''}.${until - last > 32 * DAY ? ` The last one is on ${day(last)}.` : ''}${place(came)}`);
       else out.push((many(came) ? `There are classes on ${dates(came, tz)}.` : `There is a class on ${dates(came, tz)}.`) + place(came));
     }
@@ -114,7 +118,7 @@ export function newsText({ gone, came, other, was, now, until }: ClassNews, agai
   for (const e of new Set(other.filter((t) => how(t).end).map(ending))) out.push(is(other.filter((t) => how(t).end && ending(t) === e), ['now finishes', 'now finish'], `at ${e}`));
   // Learners who join from anywhere, or a teacher who is somewhere else: whose clock it is.
   if ([...came, ...other, ...gone].some((t) => t.online) || !sameClock(tz, localZone())) out.push(/^(UTC|GMT|Etc\b|[A-Z]{3,4}$)/.test(tz) ? 'This is your teacher’s time.' : `This is ${cityOf(tz)} time.`);
-  return [`Hello everyone.${again ? ' Please don’t use the times in my last message.' : ''}`, ...out].join('\n');
+  return [`Hello ${to}.${again ? ' Please don’t use the times in my last message.' : ''}`, ...out].join('\n');
 }
 
 // What each class's learners know, until they are told: kept on this device for a day, apart for each person who signs in.
@@ -130,7 +134,7 @@ export function beforeChange(uid: string, classId: string, times: ClassTime[], n
   write(uid, classId, k ? { ...k, at: now } : { times, until: now + AHEAD, at: now, said: [] });
 }
 /** They were told: what is in the calendar now is what they know. */
-export const told = (uid: string, classId: string, times: ClassTime[], { came, other, gone }: ClassNews, now = Date.now()) => write(uid, classId, { times, until: now + AHEAD, at: now, said: [...came, ...other, ...gone].map(minute) });
+export const told = (uid: string, classId: string, times: ClassTime[], { came, other, gone, never = [] }: ClassNews, now = Date.now()) => write(uid, classId, { times, until: now + AHEAD, at: now, said: [...came, ...other, ...gone, ...never].map(minute) });
 /** What they haven't been told, and whether a time in the last message is wrong now. */
 export function untold(uid: string, classId: string | null | undefined, times: () => ClassTime[]): { news: ClassNews; again: boolean } | null {
   const k = classId ? read(uid, classId) : undefined, news = k ? classNews(k.times, times(), k.until) : null;

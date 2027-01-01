@@ -10,10 +10,11 @@ import { MainNav } from './ColleaguesPage';
 import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails } from './TeacherHome';
 import { theme } from '../lib/themes';
-import { addSession, cancelledIn, cancelTimes, changeFrom, cutAt, forgetOff, giveLesson as giveTime, isNow, lessonHad, lessonOf, loneLessons, occurrences, placeIn, putBack, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionZone, skipWeek, timesOver, titleOf, useTeacherSessions, weeksFrom, whenText, zoneOf, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
+import { addSession, cancelledIn, cancelTimes, changeFrom, dragFrom, endSessions, cutAt, forgetOff, giveLesson as giveTime, isNow, lessonHad, lessonOf, loneLessons, occurrences, partsOf, placeIn, putBack, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionZone, skipWeek, titleOf, useTeacherSessions, weeksFrom, whenText, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
 import { fromFields, localZone } from '../lib/tz';
 import { isSeries } from '../lib/repeat';
-import { dragSeries } from '../lib/series';
+import { datedText, scopeWords } from '../lib/scopeWords';
+import { timesOfClass } from './timetable/tellHost';
 import { useGcalSetting, useGcalSync } from '../lib/gcal';
 import { external, joinUrl, useVideoPrefs, videoLabel } from '../lib/meetings';
 import { startSession, videoWay } from '../lib/startSession';
@@ -40,8 +41,8 @@ import { EndlessSchedule, MiniMonth, Schedule } from './timetable/Schedule';
 import { MoreList, QuickCreate } from './timetable/Cards';
 import { useOpenLearning } from '../lib/learning';
 import { learningPath } from '../lib/learningTab';
-import { addHoliday, changeHoliday, countOf, inHolidays, namesOn, removeHoliday, useHolidays } from '../lib/holidays';
-import { OffDay, OffDays } from './timetable/OffDays';
+import { addHoliday, changeHoliday, countOf, inHolidays, holidaysOn, namesOn, removeHoliday, useHolidays, type Holiday } from '../lib/holidays';
+import { OffDay, OffDays, OpenOff } from './timetable/OffDays';
 import { LessonCount } from './timetable/LessonCount';
 import { OffPop, SessionPop, sessionGo } from './timetable/SessionPop';
 import { CallPerson } from './timetable/CallPerson';
@@ -54,7 +55,7 @@ import { useGroupSets } from '../lib/groups';
 import { GroupsDialog } from '../components/GroupsDialog';
 import { strongAccent } from '../lib/lessonStyle';
 import { clashLine } from './timetable/clash';
-import { AHEAD, beforeChange, told, untold, type ClassNews, type ClassTime } from '../lib/classNews';
+import { beforeChange, told, untold, type ClassNews, type ClassTime } from '../lib/classNews';
 import { TellClass } from './timetable/TellClass';
 import { SessionDialog, type Changing } from './timetable/SessionDialog';
 import { Pop, ScopeAsk, ToastBar, type Anchor, type Scope, type ScopeReq, type Toast } from './timetable/Pop';
@@ -147,7 +148,7 @@ function Week() {
   const [drawer, setDrawer] = useState(false);
   const [hidden, setHidden] = useState<string[]>(() => (store.get('hidden') ?? '').split(',').filter(Boolean));
   const [lastClass, setLastClass] = useState(() => store.get('class'));
-  const [pending, setPending] = useState<{ start: number; end: number; at: Anchor; title?: string } | null>(null);
+  const [pending, setPending] = useState<{ start: number; end: number; at: Anchor; title?: string; /** The time typed in its card since. */ at2?: { start: number; end: number } } | null>(null);
   const [reveal, setReveal] = useState<number | null>(null);
   const [hold, setHold] = useState<{ key: string; start: number; mins: number } | null>(null);
   const [picked, setPicked] = useState<{ ev: GridEv; at: Anchor } | null>(null);
@@ -293,8 +294,9 @@ function Week() {
   };
   const page = useRef<HTMLDivElement>(null);
   usePageSwipe(page, !strips, { can: () => true, go, arrives: true }, `${view} ${strips}`);
+  const chosen = useRef(0); // the day the teacher chose, by a press and not by going past it
   const jump = (d: number) => {
-    closeAll(); setDir(d === anchor ? 0 : d > anchor ? 1 : -1); setAnchor(startOfDay(d)); setLeft(null); head.set(endless ? startOfDay(d) : null); setAgain((n) => n + 1);
+    chosen.current = startOfDay(d); closeAll(); setDir(d === anchor ? 0 : d > anchor ? 1 : -1); setAnchor(startOfDay(d)); setLeft(null); head.set(endless ? startOfDay(d) : null); setAgain((n) => n + 1);
     if (narrowNow()) setDrawer(false);
     if (strips) { strip.current?.to(view === 'week' ? mondayOf(d) : startOfDay(d)); if (isToday(d)) strip.current?.start?.(); } // today is now
   };
@@ -302,10 +304,11 @@ function Week() {
   const restsAt = (day: number) => {
     head.set(day);
     // The chosen day stays the chosen one for as long as it is there.
-    setAnchor((a) => (view === 'week' && a >= day && a < addDays(day, 7) ? a : day));
+    const now = startOfDay(Date.now());
+    setAnchor((a) => (view !== 'week' ? day : a >= day && a < addDays(day, 7) ? a : now >= day && now < addDays(day, 7) ? now : day));
     if (view === 'week') setLeft(day);
   };
-  const restsAtMonth = (month: number) => { head.set(month); setAnchor((a) => (monthStart(a) === month ? a : addMonths(a, monthDiff(a, month)))); };
+  const restsAtMonth = (month: number) => { head.set(month); setAnchor((a) => (monthStart(a) === month ? a : monthStart(Date.now()) === month ? startOfDay(Date.now()) : addMonths(a, monthDiff(a, month)))); };
   const grab = () => { if (pending || picked || more || phoning) closeAll(); };
   const toggleSide = () => (narrowNow() ? setDrawer((x) => !x) : setSide((x) => (store.set('side', x ? '0' : '1'), !x)));
   const toggleHidden = (k: string) => setHidden((h) => {
@@ -320,7 +323,7 @@ function Week() {
     if (id) setToast({ id: Date.now(), text: 'Undone. Your message to the class is wrong now.', tell: id, more, again: true });
   }) });
   // A class's times, as its learners have them, for “Tell the class” (lib/classNews.ts).
-  const timesFor = (id: string): ClassTime[] => { const a = Date.now(), b = a + AHEAD; const own = sessions.filter((s) => s.kind === 'class' && s.classId === id); return [...occurrences(own, a, b), ...cancelledIn(own, a, b), ...loneIn(a, b).filter((o) => o.s.classId === id)].map((o) => ({ start: o.start, end: o.end, online: !!teachesOnline(o), place: o.s.place?.trim() ?? '', tz: zoneOf(o.s), ...(o.off ? { off: o.off.name ?? '' } : {}) })); };
+  const timesFor = (id: string): ClassTime[] => timesOfClass(sessions, items[id], id);
   const learnersIn = (id: string) => cls(id)?.learnerCount ?? rosterOf(id).length;
   // On the card of a session that changed, or the class's next one when some are gone, until the class is told (a day at most).
   const untoldFor = (o: Occurrence) => {
@@ -341,9 +344,11 @@ function Week() {
   };
   const newFor = () => (lastClass && cls(lastClass) ? lastClass : active[0]?.id) ?? null;
   const lookedAt = () => (endless ? head.now() ?? anchor : anchor); // the day a new one is for
+  /** Where a new one starts: never on a day that is over, unless the teacher chose that day. */
+  const newDay = () => { const d = startOfDay(lookedAt()), now = startOfDay(Date.now()); return d >= now || d === chosen.current ? d : now; };
   const fresh = (): Partial<Session> => {
     const classId = newFor();
-    return { kind: active.length ? 'class' : 'meeting', start: offered(lookedAt(), classId), mins: 60, weeks: 1, online: !classId || meetsOnline(classId), classId };
+    return { kind: active.length ? 'class' : 'meeting', start: offered(newDay(), classId), mins: 60, weeks: 1, online: !classId || meetsOnline(classId), classId };
   };
   const addNew = () => (closeAll(), setIsNew(true), setEditing(fresh()));
   // Just added: Undo takes it out again. A lesson it was made for goes back to the date it had.
@@ -354,9 +359,9 @@ function Week() {
       if (s.classId && s.itemId && had) await updateItem(s.classId, s.itemId, { schedule: had });
     }, tell);
   };
-  const askScope = (verb: ScopeReq['verb'], ev: GridEv) => new Promise<Scope | null>((resolve) => {
-    const { s, week } = ev.o, { first, last } = placeIn(ev.o);
-    setScope({ verb, title: ev.title, day: shortDay(ev.o.start), ends: verb === 'Cancel' ? last : first || last, over: { later: timesOver(s, week), all: timesOver(s) }, meeting: s.kind === 'meeting', resolve });
+  const askScope = (verb: ScopeReq['verb'], ev: GridEv, to?: { start: number; mins: number }) => new Promise<Scope | null>((resolve) => {
+    const { first, last } = placeIn(ev.o), day = shortDay(ev.o.start);
+    setScope({ verb, title: ev.title, day, long: longDay(ev.o.start), ends: verb === 'Cancel' ? last : first || last, says: scopeWords(verb, ev.o, day, sessions, to), resolve });
   });
   const cut = (o: Occurrence) => cutAt(o.s, o.week, named(o.s), cls(o.s.classId)?.name);
   const asIs = (ev: GridEv) => ({ itemId: itemOf(ev.o)?.id ?? null, title: nameOf(ev.o) });
@@ -402,18 +407,17 @@ function Week() {
       let which: Scope = 'all';
       if (isSeries(s)) {
         setHold({ key: ev.key, start, mins });
-        const r = await askScope(moved ? 'Move' : 'Change', ev);
+        const r = await askScope(moved ? 'Move' : 'Change', ev, { start, mins });
         if (!r) return setHold(null);
         which = r;
       }
       const id = noteFor(o, isSeries(s) ? which : 'one');
       if (which === 'all') {
-        const undo = await saveSession({ ...s, mins, ...(moved ? dragSeries(s, o.start, start) : {}) });
-        say(isSeries(s) ? done + ', every time' : done, undo, id);
+        const undo = isSeries(s) ? await dragFrom(s, o.start, start, mins, undefined, named(s), cls(s.classId)?.name) : await saveSession({ ...s, start, mins });
+        say(isSeries(s) ? `${done}, every time.${datedText(undo)}` : done, undo, id);
       } else if (which === 'later') {
-        const from = cut(o);
-        const { undo } = await changeFrom(s, from, { ...from.after, mins, ...(moved ? dragSeries(from.after, o.start, start) : {}) });
-        say(done + ', and the ones after', undo, id);
+        const undo = await dragFrom(s, o.start, start, mins, cut(o), named(s), cls(s.classId)?.name);
+        say(`${done}, and the ones after.${datedText(undo)}`, undo, id);
       } else {
         const replacement = { ...copyOf(s, asIs(ev)), start, mins, weeks: 1 };
         const { undo } = await replaceOccurrence(s, o.week, replacement);
@@ -456,15 +460,21 @@ function Week() {
         if (!r) return;
         if (r === 'one') {
           const id = noteFor(ev.o), undo = await skipWeek(s, ev.o.week);
-          return say(`Removed ${shortDay(ev.o.start)}`, undo, id);
+          return say(`Removed ${shortDay(ev.o.start)}.${datedText(undo)}`, undo, id);
         }
         if (r === 'later') {
           const id = noteFor(ev.o, r), { undo } = await changeFrom(s, cut(ev.o), null);
-          return say(`Removed ${shortDay(ev.o.start)} and the ones after`, undo, id);
+          return say(`Removed ${shortDay(ev.o.start)} and the ones after.${datedText(undo)}`, undo, id);
+        }
+        // Every one still to come, in the parts split off it too. With none to come, the ones that are over go.
+        const parts = partsOf(s, sessions), coming = occurrences(parts, Date.now(), Date.now() + 9e14).filter((x) => x.start > Date.now());
+        if (coming.length) {
+          const id = noteFor({ ...ev.o, end: Infinity }, r), undo = await endSessions(parts, named, cls(s.classId)?.name);
+          return say(`Removed “${cls(s.classId)?.name ?? s.title}” from ${shortDay(coming[0].start)} on.${datedText(undo)}`, undo, id);
         }
       }
       const id = noteFor(ev.o, isSeries(s) ? 'all' : 'one'), undo = await removeSession(s);
-      say(`Removed “${s.title}”`, undo, id);
+      say(`Removed “${s.title}”.${datedText(undo)}`, undo, id);
     } catch (e) {
       console.error(e);
       void tell('We couldn’t remove the session. Try again.');
@@ -480,7 +490,7 @@ function Week() {
       const which = isSeries(s) && !placeIn(ev.o).last ? await askScope('Cancel', ev) : 'one';
       if (!which) return;
       const id = noteFor(ev.o, which), undo = await cancelTimes([{ s, weeks: which === 'one' ? [week] : weeksFrom(s, week) }]);
-      say(`Cancelled ${shortDay(start)}${which === 'one' ? '' : ' and the ones after'}`, undo, id);
+      say(`Cancelled ${shortDay(start)}${which === 'one' ? '' : ' and the ones after'}.${datedText(undo)}`, undo, id);
     } catch (e) {
       console.error(e);
       void tell('We couldn’t cancel the lesson. Check your connection and try again.');
@@ -505,7 +515,7 @@ function Week() {
     changed.current = noteFor({ ...o, end: Infinity });
     setEditing({ kind: 'class', classId: s.classId, itemId: had && !had.schedule?.at ? had.id : null, start: offered(addDays(Math.max(today, startOfDay(o.start)), 1), s.classId), mins: s.mins, weeks: 1, online: s.online, video: s.video, place: s.place, makesUp: o.start });
   };
-  const [offDays, setOffDays] = useState(false), [counting, setCounting] = useState(false);
+  const [offDays, setOffDays] = useState<boolean | Holiday>(false), [counting, setCounting] = useState(false);
   const lessons = (n: number) => `${n} ${n === 1 ? 'lesson' : 'lessons'}`;
   // Days without lessons, in and out again. Each class that loses or gets back a lesson can be told, one after another.
   const setDays = async <R extends Awaited<ReturnType<typeof addHoliday>>>(run: () => Promise<R>, text: (n: number, done: R) => string) => {
@@ -562,12 +572,12 @@ function Week() {
   const sessionMenu = (ev: GridEv): MenuItem[] => {
     if (asLearner(ev)) return [{ label: 'Open the class', icon: 'classes', onClick: () => navigate(asLearner(ev)) }];
     if (ev.off) return !mine(ev.o) ? [] : [
-      ...(madeUp(ev.o) ? [] : [{ label: 'Make it up', icon: 'plus', onClick: () => makeUp(ev.o) }]),
+      ...(madeUp(ev.o) ? [] : [{ label: 'Choose another day', icon: 'plus', onClick: () => makeUp(ev.o) }]),
       { label: 'Put it back', icon: 'history', onClick: () => void back(ev.o, 'back') },
       'sep',
       { label: 'Remove', icon: 'trash', hint: hintOf('remove'), danger: true, onClick: () => void back(ev.o, 'remove') },
     ];
-    const go = sessionGo(ev.o.s, itemOf(ev.o), teachesOnline(ev.o)), video = videoWay(ev.o, itemOf(ev.o), cls(ev.o.s.classId));
+    const go = sessionGo(ev.o.s, itemOf(ev.o)), video = videoWay(ev.o, itemOf(ev.o), cls(ev.o.s.classId));
     return [
       ...(video ? [{ label: 'Open the video', icon: 'video', onClick: () => (closeAll(), video()) }] : []),
       ...(go && !(video && !itemOf(ev.o)) ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
@@ -661,9 +671,9 @@ function Week() {
       <GcalStatus sync={sync} />
     </>
   );
-  const offDay = useCallback((d: number) => namesOn(holidays, d), [holidays]);
+  const offDay = useCallback((d: number) => namesOn(holidays, d), [holidays]), openOff = useCallback((d: number) => setOffDays(holidaysOn(holidays, d)[0] ?? true), [holidays]);
   return (
-    <OffDay.Provider value={offDay}>
+    <OffDay.Provider value={offDay}><OpenOff.Provider value={openOff}>
     <div className={'shell ttb-shell' + (side ? '' : ' no-side')} onContextMenu={onMenu}>
       <TopBar>
         <MainNav on="home" />
@@ -709,11 +719,11 @@ function Week() {
           </header>}
           {phone && !endless && view !== 'month' && blank && <p className="ttb-none is-first"><b>Nothing here yet</b><span>Choose a time to add a class or a meeting.</span><Hills /></p>}
           <div ref={page} className="ttb-view" data-hold data-swiped="" key={view}>
-            {classes && !phone && !everything.length && !evs.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Choose a time, or drag across the hours, to add a class or a meeting.</p>}
+            {classes && !phone && !pending && !everything.length && !evs.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Choose a time, or drag across the hours, to add a class or a meeting.</p>}
             {view === 'day' || view === 'three-days' || view === 'week' ? (
-              <TimeGrid strip={strips ? { evsIn, handle: strip, frame: page, starts: grab, passes: head.set, rests: restsAt, look: phone, nowSeen: (y) => nowSeen.set(y ? 1 : 0) } : undefined} days={days} evs={evs} reveal={reveal} hour={hour} onHour={setHour} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onEmptyMenu={onEmptyMenu} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
+              <TimeGrid strip={strips ? { evsIn, handle: strip, frame: page, starts: grab, passes: head.set, rests: restsAt, look: phone, nowSeen: (y) => nowSeen.set(y ? 1 : 0) } : undefined} days={days} evs={evs} reveal={reveal} hour={hour} onHour={setHour} pending={pending?.at2 ? { ...pending, ...pending.at2 } : pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onEmptyMenu={onEmptyMenu} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
             ) : view === 'month' && phone ? (
-              <PhoneMonth day={anchor} evsIn={evsIn} picked={pickedKey} handle={strip} frame={page} starts={grab} passes={head.set} rests={restsAtMonth} onSelect={(d) => (closeAll(), setAnchor(d))} onPick={onPick} onMove={(ev, st) => void change(ev, st, Math.round((ev.o.end - ev.o.start) / 60000))} />
+              <PhoneMonth day={anchor} evsIn={evsIn} picked={pickedKey} handle={strip} frame={page} starts={grab} passes={head.set} rests={restsAtMonth} onSelect={(d) => (closeAll(), (chosen.current = startOfDay(d)), setAnchor(d))} onPick={onPick} onMove={(ev, st) => void change(ev, st, Math.round((ev.o.end - ev.o.start) / 60000))} />
             ) : view === 'month' ? (
               <MonthGrid days={days} month={monthStart(anchor)} evs={evs} hold={hold} picked={pickedKey} dir={dir} onDay={(d) => (jump(d), setView('day'))} onCreate={(d, at) => { const st = offered(d, newFor()); onCreate(st, st + 3600e3, at); }} onEmptyMenu={(e, d, at) => { const st = offered(d, newFor()); onEmptyMenu(e, st, st + 3600e3, at); }} onPick={onPick} onMore={(day, list, at) => (setPicked(null), setPending(null), setMore({ day, list, at }))} onMove={(ev, st) => void change(ev, st, Math.round((ev.o.end - ev.o.start) / 60000))} />
             ) : endless ? (
@@ -751,6 +761,7 @@ function Week() {
               setEditing(init);
             }}
             onTitle={(title) => setPending((p) => (p ? { ...p, title } : p))}
+            onTime={(start, end) => setPending((p) => (p ? { ...p, at2: { start, end } } : p))}
           />
         </Pop>
       )}
@@ -805,8 +816,8 @@ function Week() {
           me={me}
           of={of ?? undefined}
           onlineFor={editing.id || of ? undefined : meetsOnline}
-          clash={(s, classId) => lines(editing.makesUp && `This makes up for ${longDay(editing.makesUp)}.`, clash(s, editing, of), !editing.id && !of && inHolidays(holidays, classId, s))}
-          startFor={isNew ? (classId) => offered(lookedAt(), classId) : undefined}
+          clash={(s, classId) => lines(editing.makesUp && `This is instead of the lesson on ${longDay(editing.makesUp)}.`, clash(s, editing, of), !editing.id && !of && inHolidays(holidays, classId, s))}
+          startFor={isNew ? (classId) => offered(newDay(), classId) : undefined}
           onClose={() => (setEditing(null), setOf(null), setIsNew(false), (changed.current = undefined))}
           onSaved={(t, st, s, undo) => {
             sync.wake();
@@ -814,12 +825,12 @@ function Week() {
             if (st < from || st >= to) jump(startOfDay(st));
             setReveal(st);
             if (editing.classId) (setLastClass(editing.classId), store.set('class', editing.classId));
-            if (undo) say(`Changed “${t}”` + (of ? { one: ', this time only', later: ', this one and the ones after', all: ', every time' }[of.which] : ''), undo, changed.current);
+            if (undo) say(`Changed “${t}”` + (of ? { one: ', this time only', later: ', this one and the ones after', all: ', every time' }[of.which] : '') + (of && of.which !== 'one' && undo.dated?.length ? `.${datedText(undo)}` : ''), undo, changed.current);
             else added(t, s, changed.current);
           }}
         />
       )}
-      {offDays && <OffDays day={Math.max(today, lookedAt())} list={holidays} classes={active} sessions={sessions.filter((s) => cls(s.classId))} onClose={() => setOffDays(false)}
+      {offDays && <OffDays start={offDays === true ? undefined : offDays} day={Math.max(today, lookedAt())} list={holidays} classes={active} sessions={sessions.filter((s) => cls(s.classId))} onClose={() => setOffDays(false)}
         onAdd={(h) => setDays(() => addHoliday(uid, h, sessions.filter((s) => cls(s.classId))), (n) => (n ? `${h.name}: ${lessons(n)} cancelled` : `${h.name} is in your calendar`))}
         onEdit={(h, next) => setDays(() => changeHoliday(uid, h, next, sessions.filter((s) => cls(s.classId)), holidays), (_n, { back, off }) => [`Changed ${next.name}`, [countOf(back) && `${lessons(countOf(back))} back`, countOf(off) && `${lessons(countOf(off))} cancelled`].filter(Boolean).join(', ')].filter(Boolean).join(': '))}
         onRemove={(h) => setDays(() => removeHoliday(uid, h, sessions.filter((s) => cls(s.classId)), holidays), (n) => `Removed ${h.name}${n ? `. ${lessons(n)} back in your calendar` : ''}`)} />}
@@ -830,11 +841,11 @@ function Week() {
         onSent={() => {
           told(uid, telling.c, timesFor(telling.c), telling.news);
           // The next class, when days without lessons changed more than one.
-          const [c, ...more] = (telling.toast?.more ?? []).filter((id) => cls(id)), u = c ? untold(uid, c, () => timesFor(c)) : null, toast = telling.toast && { ...telling.toast, id: Date.now(), tell: c ?? telling.toast.tell, more };
-          setToast(toast?.undo ? toast : null); setTelling(u ? { c: c!, ...u, toast } : null);
+          const [c, ...more] = (telling.toast?.more ?? []).filter((id) => cls(id)), u = c ? untold(uid, c, () => timesFor(c)) : null, toast = { ...(telling.toast?.undo ? telling.toast : { text: '' }), sent: cls(telling.c)!.name, again: false, id: Date.now(), tell: c ?? telling.toast?.tell, more };
+          setToast(toast); setTelling(u ? { c: c!, ...u, toast } : null);
         }} />}
     </div>
-    </OffDay.Provider>
+    </OpenOff.Provider></OffDay.Provider>
   );
 }
 

@@ -240,6 +240,17 @@ export async function copyInvitations({ db, id }) {
 const guestsOf = (s, inv) => [...new Set((s?.kind === 'meeting' ? s.guests ?? [] : inv?.guests ?? []).map((g) => String(g?.email ?? '').trim().toLowerCase()))].filter((a) => isAddress(a) && !madeUp(a)).slice(0, MOST_PEOPLE);
 const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
 
+/** What a meeting's guest link may say about its times: the days and hours, never who is coming. */
+const TIMES = ['start', 'mins', 'tz', 'repeat', 'weeks', 'skip'];
+/** Keeps the times on a meeting's link right, so its page can say when to come. Meetings split from one another share a link. */
+export async function timesOnLink(db, code) {
+  if (typeof code !== 'string' || !/^[a-z0-9]{6,24}$/.test(code)) return;
+  const ref = db.doc(`callLinks/${code}`), [link, found] = await Promise.all([ref.get(), db.collection('sessions').where('guest', '==', code).get()]);
+  if (!link.exists) return;
+  const when = found.docs.map((d) => d.data()).filter((s) => s.kind === 'meeting' && !s.cancelled).sort((a, b) => a.start - b.start).map((s) => Object.fromEntries(TIMES.flatMap((k) => (s[k] === undefined || s[k] === null ? [] : [[k, s[k]]]))));
+  if (JSON.stringify(when) !== JSON.stringify(link.get('when') ?? null)) await ref.update({ when });
+}
+
 /** Brings everyone invited to one session up to date: new invitations, changes and cancellations. Safe to run at any time and
  *  as often as wanted. Answers with how many went, how many wait, and why. */
 export async function deliverSession({ db, auth, send, from, id, now = Date.now() }) {
@@ -355,7 +366,7 @@ export async function deliverWaiting({ db, auth, send, from, now = Date.now(), a
   const meetings = (await db.collection('sessions').where('hasGuests', '==', true).get()).docs.map((d) => d.id);
   const tally = { sessions: 0, sent: 0, errors: 0 };
   for (const id of new Set([...due, ...meetings])) {
-    try { const r = await deliverSession({ db, auth, send, from, id, now }); tally.sessions += 1; tally.sent += r.sent; }
+    try { await timesOnLink(db, (await db.doc(`sessions/${id}`).get()).get('guest')); const r = await deliverSession({ db, auth, send, from, id, now }); tally.sessions += 1; tally.sent += r.sent; }
     catch (e) { tally.errors += 1; console.error('Calendar invitations could not be checked', e?.code ?? 'unknown'); }
   }
   return tally;

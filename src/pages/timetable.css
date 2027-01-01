@@ -355,7 +355,7 @@
 .ttb-gcal.off:hover { color: var(--ink); background: var(--surface); }
 @keyframes ttb-blink { 50% { opacity: .35; } }
 .ttb-video { display: flex; flex-direction: column; gap: 8px; }
-.ttb-video .sel { max-width: 340px; }
+.ttb-video .sel { max-width: 340px; } html[data-phone] .ttb-video .sel { max-width: none; width: 100%; }
 .ttb-keep { align-self: flex-start; }
 
 /* Guests: a meeting's link for people without ELT Suite */
@@ -386,6 +386,8 @@ html:root .wn .ttb-rep-row .df input { width: 168px; height: 36px; }
 .ttb-rep-row input[type='number'] { padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
 .ttb-rep-row .df input { padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
 .ttb-rep-box .seg { flex-wrap: wrap; }
+html[data-phone] .ttb-rep-row > .seg { flex: 1 0 100%; display: grid; grid-auto-flow: column; grid-auto-columns: auto; box-sizing: border-box; }
+html[data-phone] .ttb-rep-row > .seg button { white-space: nowrap; }
 /* Guests from outside, by email. */
 .ttb-guests { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .ttb-guests-l { font-size: 13px; font-weight: 600; color: var(--ink); }

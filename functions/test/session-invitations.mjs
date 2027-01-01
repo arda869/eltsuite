@@ -250,7 +250,11 @@ fail = Object.assign(Error('down'), { code: 'ECONNECTION' }); await quiet(() => 
 await deliver('w3'); assert.equal(emptied().length, 1); await deliver('w3'); assert.equal(emptied().length, 0);
 // Both parts of a meeting have one guest link: it stays while one of them is left.
 const met = { ...weekly, kind: 'meeting', classId: null, guest: 'together', guests: [{ email: 'sam@example.org' }], start: start + 21 * DAY };
-await put('callLinks/together', { by: 'arda' }); await put('sessions/g1', met); await put('sessions/g2', { ...met, from: 'g1' }); await deliver('g1'); await deliver('g2');
+await put('callLinks/together', { by: 'arda' }); await put('sessions/g1', met); await put('sessions/g2', { ...met, start: met.start + HOUR, from: 'g1' });
+// The link's page says when to come: the times of both, kept right when one moves or goes, and nothing about who is coming.
+await L.timesOnLink(db, 'together'); let on = (await get('callLinks/together')).when; assert.deepEqual(on.map((w) => w.start), [met.start, met.start + HOUR]); assert.ok(on.every((w) => w.mins === 60 && Object.keys(w).every((k) => ['start', 'mins', 'tz', 'repeat', 'weeks', 'skip'].includes(k))));
+await db.doc('sessions/g1').update({ start: met.start - HOUR }); await L.timesOnLink(db, 'together'); assert.equal((await get('callLinks/together')).when[0].start, met.start - HOUR); await db.doc('sessions/g1').update({ start: met.start }); await L.timesOnLink(db, 'nolink2'); await L.timesOnLink(db, undefined);
+await deliver('g1'); await deliver('g2');
 await db.doc('sessions/g2').update({ cancelled: now }); await deliver('g2'); assert.equal(await get('sessions/g2'), undefined); assert.ok(await get('callLinks/together'));
 await db.doc('sessions/g1').update({ cancelled: now }); await deliver('g1'); assert.equal(await get('callLinks/together'), undefined);
 emptied(); now = then;

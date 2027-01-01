@@ -148,7 +148,26 @@ async function look(s, BASE, axe) {
 }
 const pic = async (p, name) => process.env.LOOK_SHOTS && p.screenshot({ path: `${process.env.LOOK_SHOTS}/${name}.png` });
 
+/** Journey tester 02: the week that holds today comes back with today chosen, + Add isn't in the past by itself, and the second of two
+ *  quick taps on Add lands on nothing under the sheet. */
+async function backToToday(s, BASE) {
+  const { p, f } = await open(s, BASE), sheet = p.locator('.ttb-dialog'), add = p.locator('.pho-main'), now = new Date(), startsOn = () => sheet.getByLabel('Day', { exact: true }).first().inputValue();
+  const said = (d) => sheet.getByLabel('Day', { exact: true }).first().evaluate((e, t) => [e.value, new Date(t).getDate(), new Date(t).getMonth()], +d);
+  await view(p, 'Week'); await rested(p);
+  for (const dx of [-280, -280, 280, 280]) { await f.down(dx < 0 ? 340 : 50, 480); await f.by(dx, 0, 120); await f.up(); await rested(p); }
+  assert.ok((await seen(p)).days.includes(name(+now)), 'this week is back');
+  await add.tap(); await sheet.waitFor(); let [v, d] = await said(now); const next = new Date(now); next.setDate(next.getDate() + 1); assert.ok([d, next.getDate()].some((n) => new RegExp(`(^|\\D)0?${n}(\\D|$)`).test(v)), `it starts on ${v}`); assert.ok(await startsOn());
+  // Two taps, a fifth of a second apart, where Add is.
+  const title = sheet.getByLabel(/^Title/); await title.fill('Twice'); await title.evaluate((e) => e.blur()); const go = sheet.getByRole('button', { name: 'Add', exact: true }), b = await go.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  for (const gap of [170, 0]) { await f.down(x, y); await f.up(40); await p.waitForTimeout(gap); }
+  await sheet.waitFor({ state: 'detached' }); await p.waitForTimeout(700); assert.match(p.url(), /\/timetable/, 'the second tap left the calendar'); await until(p, 'it was added once', async () => (await p.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => k.startsWith('sessions/') && v.title === 'Twice').length)) === 1);
+  // A day that is over, chosen on purpose, stays the day.
+  await view(p, 'Day'); await rested(p); const past = new Date(now); past.setDate(past.getDate() - 1); if (past.getDay() !== 0) { await p.locator('.ttb-week-d').filter({ hasText: new RegExp(`(^|\\D)${past.getDate()}$`) }).first().tap(); await rested(p); await add.tap(); await sheet.waitFor(); [v] = await said(past); assert.match(v, new RegExp(`(^|\\D)0?${past.getDate()}(\\D|$)`)); }
+  await p.context().close();
+}
+
 export const calendarStripJourneys = {
+  'The calendar on a phone: swiped back to this week, today is chosen, a new lesson isn’t in the past, and two taps on Add stay in the calendar': backToToday,
   'The calendar’s days go on without an end: the next day is there in mid-drag, a flick rests on a day, and forty days have no gap': days,
   'The calendar’s three days and week rest on any day, a flick crosses several, and a finger stops it': several,
   'The calendar on a phone: a session is carried over the edge, months side by side, and a schedule that goes on': others,

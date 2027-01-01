@@ -388,7 +388,7 @@ const DayHead = memo(function DayHead({ past, ...o }: OfDay & { past: boolean })
     <button type="button" data-dir={dir} {...inert(out)} style={placeOf(o)} className={'ttb-head-day' + (dir === undefined ? '' : ' ttb-slide') + (today ? ' today' : '') + (past ? ' past' : '')} onClick={() => acts.current.onDay(d)} aria-label={said(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
       <b>{said(d, { weekday: 'short' })}</b>
       <i>{new Date(d).getDate()}</i>
-      <OffName day={d} />
+      <OffName day={d} inside />
     </button>
   );
 });

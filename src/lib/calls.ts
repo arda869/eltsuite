@@ -8,6 +8,7 @@ import { app, auth, db } from './firebase';
 import { chatTitle, sendMsg, type Chat, type Person } from './chat';
 import { currentOrg, limitMessage, orgHasRoom } from './admin';
 import { LimitError } from './limitError';
+import type { Session } from './sessions';
 
 // Calls: audio and video calls. A call takes one of the ready rooms (scripts/video.mjs keeps a
 // stock of them), so it starts at once; class lessons use the class's own room.
@@ -265,7 +266,8 @@ export function takeHandoff(): OpenCall | null {
 
 // The call's own link. Anyone with it can open eltsuite.com/call/<code> and join; nobody can list
 // the links. It points at the call room only while the call is on.
-export type CallLink = { url: string; title: string; kind: CallKind; by: string; byName: string; at: number; chatId?: string | null; sessionId?: string | null };
+export type CallLink = { url: string; title: string; kind: CallKind; by: string; byName: string; at: number; chatId?: string | null; sessionId?: string | null; /** A meeting's times. The server keeps them right when it moves (timesOnLink). */ when?: LinkTimes[] };
+export type LinkTimes = Pick<Session, 'start' | 'mins' | 'tz' | 'repeat' | 'weeks' | 'skip'>;
 const CODE = 'abcdefghjkmnpqrstuvwxyz23456789';
 export async function makeCallLink(l: Omit<CallLink, 'by' | 'at'>): Promise<string> {
   const code = [...crypto.getRandomValues(new Uint8Array(10))].map((b) => CODE[b % CODE.length]).join('');
@@ -275,10 +277,10 @@ export async function makeCallLink(l: Omit<CallLink, 'by' | 'at'>): Promise<stri
 export const callLinkUrl = (code: string) => `${siteOrigin()}/call/${code}`;
 // A meeting's link for people without an account: made once, kept on the session, and pointed at
 // the meeting's room each time it starts. Until then the link waits for it.
-export async function guestLink(s: { id: string; title: string; guest?: string; live?: { url: string; at: number } | null }, byName: string): Promise<string> {
+export async function guestLink(s: { id: string; title: string; guest?: string; live?: { url: string; at: number } | null } & LinkTimes, byName: string): Promise<string> {
   if (s.guest) return s.guest;
   const live = s.live && Date.now() - s.live.at < 8 * 3600e3 ? s.live.url : '';
-  const code = await makeCallLink({ url: live, title: s.title, kind: 'video', byName, sessionId: s.id });
+  const code = await makeCallLink({ url: live, title: s.title, kind: 'video', byName, sessionId: s.id, when: [{ start: s.start, mins: s.mins, tz: s.tz, repeat: s.repeat, weeks: s.weeks, skip: s.skip }] });
   await updateDoc(doc(db, 'sessions', s.id), { guest: code });
   return code;
 }

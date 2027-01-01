@@ -45,7 +45,7 @@ export function cutSeries(s: Series, week: number): { before: Pick<Moved, 'repea
 }
 
 // by: how many days a weekly time moved; only: just the times on this weekday did.
-function keepSkips(was: Series, now: Series, by: number, only?: number): Pick<Moved, 'skip' | 'off'> {
+export function keepSkips(was: Series, now: Series, by: number, only?: number): Pick<Moved, 'skip' | 'off'> {
   const a = repeatOf(was), b = repeatOf(now);
   if (!was.skip?.length || !a || !b) return { skip: [], ...withOff(was, () => undefined) };
   const ztA = zone(was), ztB = zone(now);
@@ -73,6 +73,35 @@ export function dragSeries(s: Series, a: number, b: number): Moved {
   const repeat: Repeat = { ...r, ...(r.freq === 'week' && r.days?.length ? { days: r.days.map((d) => wrap(d + by)).sort((x, y) => x - y) } : {}), ...(r.end === 'until' && r.until ? { until: plusDays(r.until, by) } : {}) };
   const start = timeAt({ start: from, repeat }, tz, 0) ?? from;
   return { start, repeat, ...keepSkips(s, { start, repeat, tz }, small(by)) };
+}
+
+/** Where its times went, from each one to its new one: for the lessons that are dated to them. */
+export type Went = [from: number, to: number][];
+/** One time of a weekly series was dragged from a to b: only the times on its weekday go, and the other days stay where they
+ *  are. One rule still says it when they all keep the hour; otherwise that day gets a series of its own, and `rest` is the
+ *  others. `apart`: in any case (it has another length now). */
+export function dragDay(s: Series, a: number, b: number, apart = false): { moved: Moved; rest?: Moved; went: Went } {
+  const tz = zone(s), r = repeatOf(s), times: [number, number][] = [];
+  eachTime(s, tz, (i, t) => void times.push([i, t]));
+  const day = weekday(dayNo(a, tz)), by = dayNo(b, tz) - dayNo(a, tz), { h, mi } = wallOf(b, tz), goes = (t: number) => weekday(dayNo(t, tz)) === day;
+  const to = (t: number) => fromWall({ ...ymd(dayNo(t, tz) + by), h, mi }, tz);
+  const others = times.filter(([, t]) => !goes(t));
+  if (r?.freq !== 'week' || !others.length) { const moved = dragSeries(s, a, b), at = new Map<number, number>(); eachTime({ ...s, ...moved }, tz, (i, t) => void at.set(i, t)); return { moved, went: times.flatMap(([i, t]) => (at.has(i) ? [[t, at.get(i)!] as [number, number]] : [])) }; }
+  const mine = times.filter(([, t]) => goes(t)).map(([i, t]): [number, number] => [i, to(t)]), went = times.map(([, t]): [number, number] => [t, goes(t) ? to(t) : t]);
+  const on = [...new Set(others.map(([, t]) => weekday(dayNo(t, tz))))], next = wrap(day + by);
+  const part = (list: [number, number][], days: number[], until?: string): Moved => {
+    const no = new Map(list.map(([i], n) => [i, n])), { until: _u, count: _c, ...rule } = r;
+    const end = r.end === 'count' ? { count: list.length } : r.end === 'until' ? { until } : {};
+    return { start: list[0][1], repeat: { ...rule, days: [...days].sort((x, y) => x - y), ...end }, skip: (s.skip ?? []).flatMap((i) => no.get(i) ?? []).sort((x, y) => x - y), ...withOff(s, (w) => no.get(w)) };
+  };
+  if (!apart && !on.includes(next)) {
+    const all = [...mine, ...others].sort((x, y) => x[1] - y[1]), one = part(all, [...on, next], r.until), now: number[] = [];
+    eachTime({ start: one.start, repeat: one.repeat }, tz, (_i, t) => void now.push(t));
+    // One without an end is only looked at so far: its last weeks can't be compared.
+    const n = r.end === 'never' ? all.length - 14 : Math.max(all.length, now.length);
+    if (Array.from({ length: n }, (_, i) => i).every((i) => all[i]?.[1] === now[i])) return { moved: one, went };
+  }
+  return { moved: part(mine, [next], r.until && plusDays(r.until, by)), rest: part(others, on, r.until), went };
 }
 
 /** Every time was changed in the form, opened on the time at `a`: it now happens at `b`, by this rule. */

@@ -25,7 +25,7 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
     const ro = new ResizeObserver(() => setFit(Math.max(1, Math.floor((el.clientHeight - 30) / ROW))));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [month, days.length]); // another month has other days: the one that was measured is gone
   const m = new Date(month).getMonth();
   const lift = (e: React.PointerEvent<HTMLElement>, ev: GridEv) => {
     const at = minutesOf(ev.o.start), from = startOfDay(ev.o.start), when = (day: number) => `${said(day, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(atMinutes(day, at))}`;
