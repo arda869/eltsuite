@@ -37,7 +37,7 @@ export async function board({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   if (shots) await T.screenshot({ path: `${shots}/noughts-pane.png` });
   // Alone it is the best of three games.
   for (let i = 0; i < 30 && !(await M.locator('.mini-stars').count()); i++) {
-    await until(M, 'the learner’s turn does not come', async () => (await M.locator('.mini-stars').count()) > 0 || /Your turn/.test(await plate(M)));
+    await until(M, 'the learner’s turn does not come', async () => (await M.locator('.mini-stars').count()) > 0 || /Your turn/.test(await plate(M))).catch(async (e) => { throw Error(`${e.message}, turn ${i}: “${await plate(M).catch(String)}”, ${await open(M).count()} squares open, ${await ask(M).count()} asked`); });
     if (await M.locator('.mini-stars').count()) break;
     await open(M).first().click(); await answer(M);
     await M.waitForTimeout(500);
