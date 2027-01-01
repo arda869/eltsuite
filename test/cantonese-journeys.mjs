@@ -90,7 +90,9 @@ async function nobodyElse(s, BASE) {
   /** The apps, and what searching for the name finds. */
   const places = async () => {
     await p.goto(`${BASE}/`); await p.getByRole('button', { name: 'All apps' }).first().click(); await menu.waitFor(); await p.waitForTimeout(600); const apps = await menu.innerText(); assert.match(apps, /Collab/); await p.keyboard.press('Escape');
-    await p.keyboard.press('Control+k'); await p.keyboard.type('Cantonese'); await p.waitForTimeout(1500); const found = await p.getByRole('dialog', { name: 'Search ELT Suite' }).getByRole('option', { name: /Cantonese/ }).count(); await p.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached' }); await p.keyboard.press('Control+k'); const search = p.getByRole('dialog', { name: 'Search ELT Suite' }), box = search.locator('input').first(), options = search.getByRole('option');
+    // Something everybody finds comes first, so that the search has read its list.
+    await box.fill('Collab'); await options.filter({ hasText: 'Collab' }).first().waitFor(); await box.fill('Cantonese'); await p.waitForTimeout(1500); const found = await options.filter({ hasText: 'Cantonese' }).count(); await p.keyboard.press('Escape');
     return [/Cantonese/.test(apps), found > 0];
   };
   for (const boss of [false, true]) {

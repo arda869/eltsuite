@@ -6,6 +6,7 @@
 :root[data-theme='dark'] :is(.cy, .cy-pic, .cy-time) { --cy-high: #ffa9a8; --cy-low: #d0567a; --cy-stave: rgba(236, 231, 223, 0.3); --cy-wave: #6d4450; --cy-tint: #33262a; --cy-deep: #f09cae; }
 .cy [lang='yue-Hant-HK'] { font-family: var(--cy-han); }
 .cy { font-size: 15px; }
+.cy .cy-switch input { --tick: var(--app-deep, #b4435c); }
 .cy button:focus-visible, .cy input:focus-visible, .cy textarea:focus-visible { outline: 2px solid var(--cy-deep); outline-offset: 2px; }
 
 /* ---- the page: a list, and a phrase beside it on a computer */
