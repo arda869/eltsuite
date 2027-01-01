@@ -9,7 +9,7 @@ import { useStudies } from './log';
 import { Choice, LevelMark, Meaning, Tags } from './parts';
 import { readyIn, type Kind } from './plan';
 import { useRowSounds } from './rowSounds';
-import { ToneMark } from './ToneMark';
+import { isShort, ToneMark } from './ToneMark';
 import './cantonese.css';
 
 /** One box for everything new: a phrase, or several with each on its own line, in English or Cantonese. */
@@ -82,7 +82,7 @@ export function PhraseList({ uid, book, tags, tag, onTag, open, onOpen, onPracti
               <button type="button" className="cy-item" aria-current={(open === p.id && !chosen) || undefined} aria-pressed={chosen ? picked : undefined} onClick={() => (chosen ? flip(p.id) : onOpen(p.id))}>
                 {!p.jyutping ? <><span className="cy-itext"><b>{p.text || p.typed}</b></span><span className="cy-quiet">{p.state === 'failed' ? 'We couldn’t fill this in. Open it to try again.' : 'Filling in the rest…'}</span></>
                   : <>
-                    <span className="cy-imarks" aria-hidden="true">{syllablesOf(p.jyutping).slice(0, 14).map((s, i) => <ToneMark key={i} tone={toneOf(s)} size={18} ghost />)}</span>
+                    <span className="cy-imarks" aria-hidden="true">{syllablesOf(p.jyutping).slice(0, 14).map((s, i) => <ToneMark key={i} tone={toneOf(s)} size={18} short={isShort(s)} ghost />)}</span>
                     <span className="cy-itext">{p.learn ? <b lang="yue-Hant-HK">{p.text}</b> : <b>{p.jyutping}</b>}{p.learn ? <small>{p.jyutping}</small> : <small lang="yue-Hant-HK">{p.text}</small>}</span>
                     <Meaning as="span" english={p.english} />
                   </>}

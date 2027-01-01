@@ -12,7 +12,7 @@ export type Span = { start: number; end: number };
 /** What to do about a tone that sounded like another one: it was too high or too low, or it should rise, fall or stay level. */
 export type Sign = 'high' | 'low' | 'rise' | 'fall' | 'level';
 /** verdict: 'clear', 'like' (it sounded more like tone `as`, when one tone is clearly the nearest) or 'unsure'. start and end: where it was said in the recording, in seconds. */
-export type ToneResult = { syllable: string; tone: number; verdict: 'clear' | 'like' | 'unsure'; as?: number; sign?: Sign; start: number; end: number };
+export type ToneResult = { syllable: string; tone: number; verdict: 'clear' | 'like' | 'unsure'; as?: number; sign?: Sign; /** It started too high or too low. */ begin?: 'high' | 'low'; /** How far it was from the tone, in semitones. */ by?: number; start: number; end: number };
 /** One syllable of a melody: semitones from the speaker's middle at even steps through it, null where there is no pitch. */
 export type Line = (number | null)[];
 export type Range = { mid: number; wide: number };
@@ -148,10 +148,17 @@ function signOf(line: Line, tone: number): Sign {
   return off > 0 ? 'high' : 'low';
 }
 
+function beginOf(line: Line, tone: number): { begin?: 'high' | 'low' } {
+  const a = heardIn(line.slice(0, 3)), off = a.length ? median(a) - shapeAt(tone, 0.12) : 0;
+  return Math.abs(off) > 2 ? { begin: off > 0 ? 'high' : 'low' } : {};
+}
+
 /** voiceSpans: when each syllable is said in the voice's sound, if the service gave it. mineSpans: the same for the recording,
  *  from speech to text (null where it heard nothing). own: this speaker's middle and width from earlier recordings. */
 type Given = { voice: Float32Array; mine: Float32Array; rate: number; syllables: string[]; voiceSpans?: Span[]; mineSpans?: (Span | null)[]; own?: Range };
 
+/** How near to the voice's line, in semitones, counts as lying on it. */
+const ON_LINE = 1.25;
 /** Two recordings of one phrase, side by side. */
 export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, own }: Given): Melody {
   const n = syllables.length, tones = syllables.map((s) => partsOf(s)?.tone ?? 0), known = voiceSpans?.length === n, spans = known ? voiceSpans! : splitUp(voice, rate, n);
@@ -169,7 +176,7 @@ export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, 
   const set = (s: Said, r: { mid: number | null; wide: number }): Line => s.line.map((v) => (v === null || r.mid === null ? null : (v - r.mid) / r.wide));
   const lv = sv.map((s) => set(s, rv));
 
-  const results = syllables.map((syllable, i): ToneResult => {
+  const measured = new Set<number>(), results = syllables.map((syllable, i): ToneResult => {
     const tone = tones[i], base = { syllable, tone, start: found[i].start, end: found[i].end }, unsure: ToneResult = { ...base, verdict: 'unsure' }, me = sm[i];
     if (!tone || astray[i]) return unsure;
     const r = rangeOf(sm, tones, i, own);
@@ -180,6 +187,7 @@ export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, 
       return tone === 4 && me.rough > 0.3 && (low === null || (low - r.mid) / r.wide < -2.5) ? { ...base, verdict: 'clear' } : unsure;
     }
     if (r.mid === null || r.from < 2) return unsure;
+    measured.add(i);
     const line = set(me, r), model = lv[i], lean = meanOf(model);
     // What the voice does here beyond the plain shape: a phrase sinks towards its end, and a tone leans on the one beside it.
     const short = cut(syllable);
@@ -192,12 +200,19 @@ export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, 
     // Less is claimed when the syllables' places were only guessed, and with little else in the phrase to measure against.
     const careful = (known ? 0 : 0.35) + (r.from < 4 ? 0.4 : 0);
     if (expected <= 2.1 && expected <= other.d + 0.45) return { ...base, verdict: 'clear' };
-    if (other.d + 1.15 + careful < expected && other.d < 2.4) return { ...base, verdict: 'like', ...(others[1].d - other.d > 0.4 ? { as: other.k } : {}), sign: signOf(line, tone) };
+    if (other.d + 1.15 + careful < expected && other.d < 2.4) return { ...base, verdict: 'like', ...(others[1].d - other.d > 0.4 ? { as: other.k } : {}), sign: signOf(line, tone), by: expected, ...beginOf(line, tone) };
     return expected < 1.5 ? { ...base, verdict: 'clear' } : unsure;
   });
 
   // The recording is drawn against the tones that came through: a wrong one would stretch the whole line.
-  const good = rangeOf(sm, tones.map((t, i) => (results[i].verdict === 'like' ? 0 : t)), -1, own), fair = good.mid === null ? rm : good;
+  const fairNow = () => { const good = rangeOf(sm, tones.map((t, i) => (results[i].verdict === 'like' ? 0 : t)), -1, own); return good.mid === null ? rm : good; };
+  // The picture and the words never disagree: where the line that is drawn lies on the voice's, the tone came through. Left out
+  // of its own measure, a right tone can look wrong beside one that is far out. It can change the line, so it is done twice.
+  let fair = fairNow();
+  for (let go = 0; go < 2; go++) {
+    results.forEach((t, i) => { if (t.verdict !== 'clear' && measured.has(i) && heardIn(lv[i]).length >= 5 && distance(set(sm[i], fair), (x) => lv[i][Math.round(x * (STEPS - 1))] ?? shapeAt(t.tone, x), cut(t.syllable)) < ON_LINE) results[i] = { syllable: t.syllable, tone: t.tone, start: t.start, end: t.end, verdict: 'clear' }; });
+    fair = fairNow();
+  }
 
   // A stop is silence between two syllables where the voice runs on. Running syllables together is how people speak: nothing is said about it.
   const quiet = (t: Track, a: number, b: number) => {

@@ -1,5 +1,14 @@
 export const LEVELS: string[];
-export function levelOf(progress: { box: number; seen: number } | undefined): 0 | 1 | 2 | 3;
-export type Did = 'opened' | 'listened' | 'said' | 'flashcard-say' | 'flashcard-understand' | 'flashcard-read' | 'choice' | 'match' | 'listened-slowly' | 'listened-back' | 'visit' | 'session';
+type Known = { box: number; seen: number } | undefined;
+type Saying = { at: number; good: boolean; spoken: boolean };
+type Kept = { box: number; due: number; seen: number; right: number; wrong: number; last?: number; said?: string[] };
+export function levelOf(progress: Known): 0 | 1 | 2 | 3;
+export const SAID_DAYS: number;
+export function sayLevel(progress: (NonNullable<Known> & { said?: string[] }) | undefined): 0 | 1 | 2 | 3;
+export function bothLevel(say: (NonNullable<Known> & { said?: string[] }) | undefined, hear: Known): 0 | 1 | 2 | 3;
+export function sayingFrom(old: Kept | undefined, sayings: Saying[], day?: (at: number) => string): Kept | undefined;
+export function sayingsIn(events: { at: number; did: string; result: string }[]): Saying[];
+export function sayingsOf(phrase: { tries?: { at: number; clear: boolean }[] } | undefined): Saying[];
+export type Did = 'opened' | 'met' | 'listened' | 'said' | 'flashcard-say' | 'flashcard-understand' | 'flashcard-read' | 'choice' | 'match' | 'listened-slowly' | 'listened-back' | 'visit' | 'session';
 export const DID: Record<Did, string>;
 export function didWords(event: { did: string }): string;

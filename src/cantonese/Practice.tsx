@@ -11,7 +11,7 @@ import { LevelMark, Meaning } from './parts';
 import { askAgain, othersFor, planOf, readyIn, type Item, type Kind, type Way } from './plan';
 import { SayIt } from './SayIt';
 import { Matching } from './Matching';
-import { ToneMark } from './ToneMark';
+import { isShort, ToneMark } from './ToneMark';
 import './cantonese.css';
 
 // Practice: what is due first, in several short ways. Saying a phrase and hearing one move the same spacing on; reading its
@@ -125,7 +125,7 @@ function Over({ book, from, did, seconds, kind, onDone, onMore }: { book: Book; 
       <h1>{more ? 'Done for now' : 'All done for now'}</h1>
       <p>{done.length ? `${done.length === 1 ? '1 card' : `${done.length} cards`} in ${m < 1 ? 'less than a minute' : m === 1 ? 'a minute' : `${m} minutes`}. ` : ''}{more ? 'There is more if you want it.' : ready.next ? `More comes back ${whenLabel(ready.next)}.` : ''}</p>
       <div className="cy-overdo"><button type="button" className="btn primary" onClick={onDone}>Back to your phrases</button>{(more || kind === 'match') && <button type="button" className="btn" onClick={onMore}>Practise more</button>}</div>
-      <ul className="cy-overlist">{done.map(({ id, set, reading }) => { const p = book.phrases.find((x) => x.id === id); return p && <li key={id + reading}><span className="cy-imarks" aria-hidden="true">{syllablesOf(p.jyutping).slice(0, 10).map((s, i) => <ToneMark key={i} tone={toneOf(s)} size={18} />)}</span><b lang={reading ? 'yue-Hant-HK' : undefined}>{reading ? p.text : p.jyutping}</b><span>{meaningsOf(p.english).first}</span><LevelMark of={set.progress[id]} when /></li>; })}</ul>
+      <ul className="cy-overlist">{done.map(({ id, set, reading }) => { const p = book.phrases.find((x) => x.id === id); return p && <li key={id + reading}><span className="cy-imarks" aria-hidden="true">{syllablesOf(p.jyutping).slice(0, 10).map((s, i) => <ToneMark key={i} tone={toneOf(s)} size={18} short={isShort(s)} />)}</span><b lang={reading ? 'yue-Hant-HK' : undefined}>{reading ? p.text : p.jyutping}</b><span>{meaningsOf(p.english).first}</span><LevelMark of={set.progress[id]} when /></li>; })}</ul>
     </div>
   );
 }

@@ -51,6 +51,27 @@ test('in a short phrase, one wrong tone does not make the right ones look wrong'
   }
 });
 
+test('what is said about a tone agrees with the picture: a syllable whose line lies on the voice’s is never faulted or left unsure', () => {
+  const middleOf = (d, s) => { const v = d.curve.slice(Math.round(s.start / HOP), Math.round(s.end / HOP)).filter(x => x !== null).sort((a, b) => a - b); return v[v.length >> 1]; };
+  for (const middle of [95, 130, 180]) for (const [p, at, as] of [['m4 sai2 haak3 hei3', 1, 4], ['m4 sai2 haak3 hei3', 1, 1], ['ngo5 teng1 m4 ming4', 1, 4], ['ngo5 teng1 m4 ming4', 1, 5], ['ngo5 teng1 m4 ming4', 1, 6]]) {
+    const tones = []; tones[at] = as;
+    const { tones: got, voice, mine } = try1(p, { middle, tones });
+    got.forEach((t, i) => {
+      if (i === at) assert.notEqual(t.verdict, 'clear', `${middle} ${p}: ${t.syllable} said as ${as}`);
+      else if (Math.abs(middleOf(mine, t) - middleOf(voice, voice.spans[i])) < 1) assert.equal(t.verdict, 'clear', `${middle} ${p}, ${at} said as ${as}: ${t.syllable} lies on the line`);
+    });
+  }
+});
+
+test('a tone that started too high says so, and how far off each one was', () => {
+  const bad = (p, at, as) => { const tones = []; tones[at] = as; return try1(p, { tones }).tones[at]; };
+  assert.equal(bad('mou5 man6 tai4', 0, 1).begin, 'high');
+  assert.equal(bad('gam1 jat6 tin1 hei3 hou2 jit6', 4, 1).begin, 'high');
+  assert.equal(bad('gam1 jat6 tin1 hei3 hou2 jit6', 4, 6).begin, undefined);
+  const far = bad('gam1 jat6 tin1 hei3 hou2 jit6', 2, 4), near = bad('gam1 jat6 tin1 hei3 hou2 jit6', 2, 3);
+  assert.ok(far.by > near.by, `${far.by} ${near.by}`);
+});
+
 test('a noisy room makes it say less, not wrong things', () => {
   for (const noise of [0.01, 0.04, 0.12]) for (const p of PHRASES) for (const t of try1(p, { noise }).tones) assert.notEqual(t.verdict, 'like', `${noise} ${p}: ${t.syllable} as ${t.as}`);
 });
