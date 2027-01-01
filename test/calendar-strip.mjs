@@ -52,7 +52,8 @@ async function days(s, BASE) {
   // A flick is one day; a button, the same; and up and down is the hours.
   await f.down(300, 500); await f.by(-110, 0, 110); await f.up(); n = await rested(p); assert.deepEqual(n.days, [name(day(1))], 'a flick is one day'); assert.equal(await p.locator('.ttb-pop-sheet').count(), 0, 'a swipe adds nothing');
   await p.keyboard.press('ArrowLeft'); n = await rested(p); assert.deepEqual(n.days, [name(day(0))]);
-  await p.locator('.ttb-scroll').first().evaluate((e) => { e.scrollTop = 300; }); n = await rested(p); // in the evening the day opens at its end, with nothing left to scroll
+  // From the middle of the day: in the evening the day opens at its last hours, with nothing left below them.
+  await p.locator('.ttb-scroll').evaluate((e) => { e.scrollTop = (e.scrollHeight - e.clientHeight) / 2; }); n = await rested(p);
   await f.down(200, 600); await f.by(20, -160, 250); await f.by(-120, -20, 200); await f.up(200); const down = await seen(p); assert.ok(down.top > n.top + 60, 'the hours don’t scroll'); assert.ok(Math.abs(down.off) < 1, 'it goes sideways as well');
   // Forty days on, and forty back, without a gap in any picture.
   await watched(p); const many = async (by) => { for (let i = 0; i < 40; i++) { await f.down(by < 0 ? 310 : 110, 500); await f.by(by * 100, 0, 90, 4); await f.up(); await p.waitForTimeout(470); } return rested(p); };

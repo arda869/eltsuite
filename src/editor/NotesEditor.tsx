@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
 import { useQuickUnmount } from './quickUnmount';
+import { useSmoothTyping } from '../typing/smooth';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import Link from '@tiptap/extension-link';
@@ -28,6 +29,7 @@ export function NotesEditor({ doc, text, onChange, placeholder, className = '', 
     onUpdate: ({ editor }) => onChange(editor.getJSON(), editor.getText({ blockSeparator: '\n' })),
   });
   useQuickUnmount(editor);
+  useSmoothTyping(editor);
   // A different task: load its notes.
   useEffect(() => {
     if (!editor) return;

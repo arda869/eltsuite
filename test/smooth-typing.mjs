@@ -223,11 +223,12 @@ async function calm(s, BASE) {
     // While the letters come, not at the first pause.
     await p.keyboard.type(' and more and more words here and there', { delay: 60 }); assert.equal(await on(), true, `${where}: it didn’t calm`); await settled();
     // The bars soften and can still be read and found; the handles at the sides go.
-    const bars = await opacity(bar); assert.ok(bars.length && bars.every((o) => o >= .7 && o < 1), `${where}: the bar is at ${bars}`); assert.ok((await opacity('.suite-menus')).every((o) => o >= .7));
-    assert.ok((await opacity('.panel-toggle')).every((o) => o === 0), `${where}: the handles`); assert.ok((await opacity('.mode-go, .dp-share, .suite-title')).every((o) => o === 1), `${where}: what matters stays`);
+    const bars = await opacity(bar); assert.ok(bars.length && bars.every((o) => o >= .45 && o < .7), `${where}: the bar is at ${bars}`); assert.ok((await opacity('.suite-menus')).every((o) => o >= .45));
+    assert.ok((await opacity('.panel-toggle')).every((o) => o === 0), `${where}: the handles`); const sides = await opacity('.task-list, .task-side, .dn'); assert.ok(sides.length >= 2 && sides.every((o) => o >= .25 && o <= .4), `${where}: the lists and settings are at ${sides}`);
+    assert.ok((await opacity('.mode-menu, .dp-share, .dp-add')).every((o) => o >= .3 && o <= .5), `${where}: the buttons`); assert.ok((await opacity('.suite-title, .task-frame, .cd-host')).every((o) => o === 1), `${where}: the name and the writing stay`);
     const bold = p.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: 'Bold', exact: true }); assert.ok(await bold.isEnabled());
     // As it is drawn: something laid out as though it weren’t there fades nothing in it.
-    const drawn = await bold.evaluate((e) => { let o = 1; for (let x = e; x; x = x.parentElement) if (getComputedStyle(x).display !== 'contents') o *= +getComputedStyle(x).opacity; return o; }); assert.ok(drawn >= .7 && drawn < 1, `${where}: Bold is drawn at ${drawn}`);
+    const drawn = await bold.evaluate((e) => { let o = 1; for (let x = e; x; x = x.parentElement) if (getComputedStyle(x).display !== 'contents') o *= +getComputedStyle(x).opacity; return o; }); assert.ok(drawn >= .45 && drawn < 1, `${where}: Bold is drawn at ${drawn}`);
     // Back with the pointer, Escape, a key for the menus and when a key goes somewhere else.
     await p.mouse.move(640, 470); await p.mouse.move(660, 460); await until(p, `${where}: back with the pointer`, async () => !(await on()), 1000); await settled(); assert.ok((await opacity('.panel-toggle, ' + bar)).every((o) => o === 1));
     assert.equal(await p.evaluate(() => document.documentElement.hasAttribute('data-calm')), false);
@@ -237,6 +238,10 @@ async function calm(s, BASE) {
     await p.keyboard.press('End'); await p.keyboard.type(' again and again', { delay: 60 }); await p.waitForTimeout(700); assert.equal(await on(), false, `${where}: writing the title`);
     await into(p, 'Some', 2); await p.evaluate(() => { const e = document.createElement('span'); e.className = 'save-state problem'; e.id = 'not-saved'; document.body.append(e); }); await write(); await write(); assert.equal(await on(), false, `${where}: faded while it isn’t saved`); await p.evaluate(() => document.getElementById('not-saved').remove());
   }
+  // The notes of a lesson calm the page as the task does, and stay as they are themselves.
+  await openLesson(p, BASE, d); const notes = p.locator('.pn-editor .ProseMirror'); await notes.click(); await p.mouse.move(600, 300); await write(' Ask them about their last holiday and write it on the board'); await write();
+  assert.equal(await on(), true, 'the notes don’t calm the page'); await settled(); assert.deepEqual(await opacity('.pn'), [1]); assert.ok((await opacity('.task-list, .task-side')).every((o) => o < .5)); await p.keyboard.press('Escape');
+  await openDoc(p, BASE, d); await put(p, [para('Some words')]);
   // A comment being written is not the page to fade.
   await into(p, 'Some', 2); await p.keyboard.press('Shift+End'); await p.getByRole('button', { name: 'Comment on the selection', exact: true }).first().click(); 
   await until(p, 'the comment’s own box', () => p.evaluate(() => !!document.activeElement?.matches('textarea, input, [contenteditable="true"]') && !document.activeElement.closest('.cd-host .ProseMirror'))); await p.keyboard.type('This comment is being written', { delay: 45 }); await p.waitForTimeout(700); assert.equal(await on(), false, 'a comment being written');

@@ -16,9 +16,12 @@
 .words-in { animation: words-in var(--t-move) var(--e-out); }
 @keyframes words-in { from { color: var(--muted); opacity: .6; } }
 
-/* The page while somebody writes (calm.ts): the bars soften and stay readable, the handles and what nobody writes with step back. */
-:root[data-calm] :is(.lesson-tools-row > *, .lesson-tools-row__host > *, .cd-bar > *, .suite-menus, .topbar-right > :is(.sw-spot, .cnb-open, .as-learner-btn), .dp-acts > .sw-spot, .suite-topbar .right, .dp-acts > :is(.pml, .apps-grid-anchor, .account-anchor), .panel-toggle, .pane-resizer, .pg-zoom, .dn-close, .dn-add, .aid-add, .pn-grip) { transition: opacity var(--t-move) var(--e-move); }
-:root[data-calm=''] :is(.lesson-tools-row > *, .lesson-tools-row__host > *, .cd-bar > *, .suite-menus) { opacity: .78; }
-:root[data-calm=''] :is(.topbar-right > :is(.sw-spot, .cnb-open, .as-learner-btn), .dp-acts > .sw-spot, .suite-topbar .right, .dp-acts > :is(.pml, .apps-grid-anchor, .account-anchor), .pg-zoom, .dn-close, .dn-add, .aid-add) { opacity: .45; }
+/* The page while somebody writes (calm.ts): only what is written and its name stay as they are. The bars, the buttons, the lists and
+   the settings step back and can still be found; the handles go. Comments stay readable: people write with them beside the text. */
+:root[data-calm] :is(.lesson-tools-row > *, .lesson-tools-row__host > *, .cd-bar > *, .suite-menus, .lesson-seen, .topbar-right > .sw-spot, .topbar-right > .cnb-open, .topbar-right > .as-learner-btn, .topbar-right > .mode-menu, .suite-topbar .right, .dp-acts > .sw-spot, .dp-acts > .dp-slot, .dp-acts > .dp-share, .dp-acts > .dp-add, .dp-acts > .pml, .dp-acts > .apps-grid-anchor, .dp-acts > .account-anchor, .task-list, .task-side, .dn, .cd-side, .pn, .panel-toggle, .pane-resizer, .pg-zoom, .pn-grip) { transition: opacity var(--t-move) var(--e-move); }
+:root[data-calm=''] :is(.lesson-tools-row > *, .lesson-tools-row__host > *, .cd-bar > *, .suite-menus) { opacity: .5; }
+:root[data-calm=''] :is(.lesson-seen, .topbar-right > .sw-spot, .topbar-right > .cnb-open, .topbar-right > .as-learner-btn, .topbar-right > .mode-menu, .suite-topbar .right, .dp-acts > .sw-spot, .dp-acts > .dp-slot, .dp-acts > .dp-share, .dp-acts > .dp-add, .dp-acts > .pml, .dp-acts > .apps-grid-anchor, .dp-acts > .account-anchor, .pg-zoom) { opacity: .4; }
+:root[data-calm=''] .task-list, :root[data-calm=''] .task-side, :root[data-calm=''] .dn, :root[data-calm=''] .cd-side, :root[data-calm=''] .pn:not(:focus-within) { opacity: .3; }
+:root[data-calm=''] .task-side:has(.cx-row), :root[data-calm=''] .cd-side:has(.cx-row) { opacity: .7; }
 :root[data-calm=''] :is(.panel-toggle, .pane-resizer, .pn-grip) { opacity: 0; }
 :root[data-calm=''] :is(.block-handle, .line-add, .line-add-guide, .tbl-handle) { opacity: 0; transition: opacity var(--t-move) var(--e-move); }
