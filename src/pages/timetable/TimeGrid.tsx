@@ -1,22 +1,28 @@
 import { said } from '../../lib/said';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject, type RefObject } from 'react';
 import type { Occurrence } from '../../lib/sessions';
 import { byTouch, carry, mayCarry, pinch } from '../../lib/touch';
 import { UiIcon } from '../../components/UiIcon';
 import type { Anchor } from './Pop';
-import { addDays, atMinutes, clock, clockRange, hourLabel, isToday, lengthText, minutesOf, snap, snapDown, SNAP, startOfDay } from './dates';
+import { addDays, atMinutes, clock, clockRange, dayDiff, hourLabel, isToday, lengthText, minutesOf, mondayOf, snap, snapDown, SNAP, startOfDay } from './dates';
 import { buzz, within } from '../../lib/buzz';
 import { heldMenu, LIFT, liftCard } from './liftCard';
+import { useStrip, type StripHandle } from './strip';
+import { T } from '../../lib/motion';
 
 // The Day and Week views: hours down the side, a column a day. Drag across empty time to add a
 // session over it; drag a session to move it, or its lower edge to make it longer or shorter.
 // Everything snaps to 15 minutes and shows where it will land while you drag. With a finger, a session
 // held for a moment is lifted and moved; held still, it opens its menu.
+// On a touch screen the days are one strip without an end (strip.ts): a few more than are seen are drawn, each side.
 
 export const HOUR = 48; // px an hour is tall, until two fingers make it taller or shorter
 export const HOURS_FROM = 32, HOURS_TO = 112;
 export const hourFits = (px: number) => Math.max(HOURS_FROM, Math.min(HOURS_TO, px));
 const LEAST = 20; // px: the shortest a session is drawn, so its name can be read and clicked
+/** Days drawn ready on each side, and how a flick goes: one day at a time in Day, several where several are seen. */
+const READY: Record<number, number> = { 1: 2, 3: 3, 7: 4 };
+const EDGE_OF = 30, EDGE_WAIT = 600; // px from the side where what is carried waits, and for how many ms, before the days move on
 const LEAN = 4; // px a pointer moves before a press becomes a drag
 
 export type GridEv = { o: Occurrence; title: string; lesson?: string; color: string; sub: string; where: string; online: boolean; deep?: string; edit: boolean; key: string };
@@ -25,6 +31,8 @@ type Drag =
   | { kind: 'move'; ev: GridEv; dd: number; dm: number; moved: boolean; finger?: boolean }
   | { kind: 'resize'; ev: GridEv; mins: number; moved: boolean };
 
+/** What a touch screen needs for days without an end. */
+export type DayStrip = { /** The sessions of any days. */ evsIn: (from: number, to: number) => GridEv[]; handle: MutableRefObject<StripHandle | null>; frame: RefObject<HTMLElement>; starts: () => void; /** It passes this day, at the left. */ passes: (day: number) => void; rests: (day: number) => void };
 export function TimeGrid({
   days,
   evs,
@@ -40,7 +48,9 @@ export function TimeGrid({
   reveal,
   hour = HOUR,
   onHour,
+  strip,
 }: {
+  strip?: DayStrip;
   days: number[];
   evs: GridEv[];
   pending: { start: number; end: number; title?: string } | null;
@@ -58,7 +68,27 @@ export function TimeGrid({
 }) {
   const PX = hour / 60;
   const scroll = useRef<HTMLDivElement | null>(null);
-  const cols = useRef<(HTMLDivElement | null)[]>([]);
+  const cols = useRef(new Map<number, HTMLDivElement>());
+  const see = days.length, [origin] = useState(days[0]), ready = READY[see] ?? 3;
+  // The days drawn, counted from the first one there was: with no strip, the ones that are seen.
+  const [drawn, setDrawn] = useState({ a: -ready, b: see - 1 + ready, at: 0 });
+  const grid = useRef<HTMLDivElement>(null), win = useRef<HTMLDivElement>(null), rails = useRef<(HTMLDivElement | null)[]>([]);
+  const carried = useRef<number | null>(null); // the day something was taken from: it stays there as long as the finger has it
+  const dayAt = (i: number) => addDays(origin, i);
+  const stripOn = !!strip;
+  const moves = useStrip(stripOn, {
+    el: grid,
+    draw: (at) => rails.current.map((el) => [el, `${(-at * 100) / see}% 0`]),
+    wide: () => (win.current?.getBoundingClientRect().width ?? 0) / see,
+    throws: see === 1 ? 180 : 320, most: see === 1 ? 3 : 2 * see + 1, longest: see === 1 ? T.pane * 2 : T.pane * 3.5, near: Math.max(3, 2 * see),
+    need: (first, last) => setDrawn((d) => (first - 1 >= d.a && last + see <= d.b ? d : { ...d, a: first - ready, b: last + see - 1 + ready })),
+    starts: () => { strip!.frame.current?.setAttribute('data-moving', ''); strip!.starts(); },
+    passes: (at) => strip!.passes(dayAt(Math.round(at))),
+    rests: (at) => { if (at === drawn.at) strip!.frame.current?.removeAttribute('data-moving'); setDrawn((d) => (d.at === at && d.a === at - ready && d.b === at + see - 1 + ready ? d : { at, a: at - ready, b: at + see - 1 + ready })); strip!.rests(dayAt(at)); },
+  });
+  useLayoutEffect(() => { if (strip) strip.handle.current = { to: (t) => moves.to(dayDiff(origin, t)), step: (n) => moves.to(moves.goal() + n) }; return () => { if (strip) strip.handle.current = null; }; });
+  // What was said about the days that were left is gone once the page has the new ones.
+  useEffect(() => { strip?.frame.current?.removeAttribute('data-moving'); }, [drawn.at, days[0]]); // eslint-disable-line react-hooks/exhaustive-deps
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const eat = useRef(false); // the click after a drag is not a click
@@ -124,19 +154,19 @@ export function TimeGrid({
     if (y < el.scrollTop || y > el.scrollTop + el.clientHeight - hour) el.scrollTo({ top: Math.max(0, y - hour), behavior: 'smooth' });
   }, [reveal]);
   const set = (d: Drag | null) => ((dragRef.current = d), setDrag(d));
+  /** The day under this point, or the nearest one that is seen. */
   const colAt = (x: number) => {
-    let best = 0;
-    cols.current.forEach((c, i) => {
-      if (c && x >= c.getBoundingClientRect().left) best = i;
-    });
+    const r = win.current?.getBoundingClientRect(), at = r ? Math.max(r.left + 1, Math.min(r.right - 1, x)) : x;
+    let best = days[0], left = -Infinity;
+    for (const [d, c] of cols.current) { const l = c.getBoundingClientRect().left; if (at >= l && l > left) (best = d, left = l); }
     return best;
   };
-  const minsAt = (col: number, y: number) => {
-    const c = cols.current[col];
+  const minsAt = (day: number, y: number) => {
+    const c = cols.current.get(day);
     return c ? Math.max(0, Math.min(1440, (y - c.getBoundingClientRect().top) / PX)) : 0;
   };
-  const anchorFor = (col: number, a: number, b: number): Anchor => {
-    const r = cols.current[col]!.getBoundingClientRect();
+  const anchorFor = (day: number, a: number, b: number): Anchor => {
+    const r = cols.current.get(day)!.getBoundingClientRect();
     return { left: r.left, right: r.right, top: r.top + a * PX, bottom: r.top + b * PX };
   };
   // Near the top or bottom while dragging, the hours scroll along.
@@ -159,16 +189,16 @@ export function TimeGrid({
     const m0 = minsAt(col, y0);
     set(touch ? null : d);
     if (!touch) edge.current = { y: y0, raf: requestAnimationFrame(roll) };
-    let last = d;
+    let last = d, went = touch && !!strip?.frame.current?.hasAttribute('data-moving'); // a finger that has been somewhere, or that stopped the days, adds nothing
     const move = (ev: PointerEvent) => {
-      if (touch) return;
+      if (touch) { went ||= Math.abs(ev.clientX - x0) > 8 || Math.abs(ev.clientY - y0) > 8; return; }
       if (edge.current) edge.current.y = ev.clientY;
       const far = Math.abs(ev.clientX - x0) > LEAN || Math.abs(ev.clientY - y0) > LEAN;
       if (!last.moved && !far) return;
       const c = last.kind === 'create' || last.kind === 'resize' ? col : colAt(ev.clientX);
       const m = minsAt(c, ev.clientY);
       if (last.kind === 'create') last = { ...last, b: m, moved: true };
-      else if (last.kind === 'move') last = { ...last, dd: c - col, dm: snap(m - m0), moved: true };
+      else if (last.kind === 'move') last = { ...last, dd: dayDiff(col, c), dm: snap(m - m0), moved: true };
       else {
         const st = minutesOf(last.ev.o.start);
         last = { ...last, mins: Math.max(SNAP, Math.min(1440 - st, snap(m) - st)), moved: true };
@@ -182,11 +212,11 @@ export function TimeGrid({
       window.removeEventListener('contextmenu', cancel, true);
       if (edge.current) cancelAnimationFrame(edge.current.raf), (edge.current = null);
       set(null);
-      if (touch && (Math.abs(ev.clientX - x0) > 8 || Math.abs(ev.clientY - y0) > 8)) return;
+      if (touch && (went || Math.abs(ev.clientX - x0) > 8 || Math.abs(ev.clientY - y0) > 8)) return;
       if (last.kind === 'create') {
         const a = snapDown(Math.min(last.a, last.moved ? last.b : last.a));
         const b = last.moved ? Math.max(a + SNAP, snapDown(Math.max(last.a, last.b)) + SNAP) : Math.min(1440, a + 60);
-        onCreate(atMinutes(days[col], a), atMinutes(days[col], b), anchorFor(col, a, b));
+        onCreate(atMinutes(col, a), atMinutes(col, b), anchorFor(col, a, b));
         return;
       }
       if (!last.moved) return;
@@ -217,9 +247,29 @@ export function TimeGrid({
   const startOf = (d: Extract<Drag, { kind: 'move' }>) => atMinutes(addDays(startOfDay(d.ev.o.start), d.dd), Math.max(0, Math.min(1440 - SNAP, minutesOf(d.ev.o.start) + d.dm)));
   const lift = (e: React.PointerEvent<HTMLElement>, ev: GridEv, col: number) => {
     const el = e.currentTarget, box = scroll.current!, o = ev.o, long = o.end - o.start, m0 = minsAt(col, e.clientY);
-    const when = (start: number) => `${days.length > 1 ? said(start, { weekday: 'short' }) + ', ' : ''}${clockRange(start, start + long)}`;
+    const when = (start: number) => `${see > 1 || startOfDay(start) !== startOfDay(o.start) ? said(start, { weekday: 'short' }) + ', ' : ''}${clockRange(start, start + long)}`;
     const { card, say } = liftCard(ev, when(o.start));
-    let start = o.start;
+    let start = o.start, at = { x: e.clientX, y: e.clientY }, wait = 0, side = 0, again = 0;
+    const look = (place: boolean) => {
+      const c = colAt(at.x), d = { kind: 'move' as const, ev, dd: dayDiff(col, c), dm: snap(minsAt(c, at.y) - m0), moved: true, finger: true }, now = place ? startOf(d) : o.start;
+      const had = dragRef.current;
+      if (!place) { if (had) set(null); } else if (had?.kind !== 'move' || had.dd !== d.dd || had.dm !== d.dm) set(d);
+      if (now === start) return;
+      start = now;
+      say(when(now));
+      buzz('tick');
+    };
+    // At the side it waits a little, and the days move on by one; still there, by one more.
+    const along = (to: number) => {
+      if (to === side) return;
+      side = to; window.clearTimeout(wait);
+      if (!to) return;
+      const on = () => { strip!.handle.current?.step(to); again = window.setTimeout(() => look(true), T.pane * 1.6); wait = window.setTimeout(on, EDGE_WAIT + T.pane); };
+      wait = window.setTimeout(on, EDGE_WAIT);
+    };
+    const over = () => { along(0); window.clearTimeout(again); carried.current = null; window.removeEventListener('pointerup', over); window.removeEventListener('pointercancel', over); };
+    carried.current = col;
+    window.addEventListener('pointerup', over); window.addEventListener('pointercancel', over);
     carry(e, {
       hold: LIFT,
       card,
@@ -227,36 +277,52 @@ export function TimeGrid({
       menu: heldMenu(el),
       onto: (x, y) => { const r = box.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? box : null; },
       move: (place, x, y) => {
-        const c = colAt(x), d = { kind: 'move' as const, ev, dd: c - col, dm: snap(minsAt(c, y) - m0), moved: true, finger: true }, now = place ? startOf(d) : o.start;
-        set(place ? d : null);
-        if (now === start) return;
-        start = now;
-        say(when(now));
-        buzz('tick');
+        at = { x, y };
+        look(!!place);
+        if (!strip) return;
+        const r = win.current!.getBoundingClientRect();
+        along(!place ? 0 : x > r.right - EDGE_OF ? 1 : x < r.left + EDGE_OF / 2 ? -1 : 0);
       },
-      drop: (place) => { set(null); if (place && start !== o.start) onChange(ev, start, Math.round(long / 60000)); },
+      drop: (place) => { if (place && again) look(true); over(); set(null); if (place && start !== o.start) onChange(ev, start, Math.round(long / 60000)); },
     });
   };
 
   // While "This one, or every week?" is asked, the session waits where it was dropped.
-  const placed = hold ? evs.map((e) => (e.key === hold.key ? { ...e, o: { ...e.o, start: hold.start, end: hold.start + hold.mins * 60000 } } : e)) : evs;
-  const cs = { gridTemplateColumns: `56px repeat(${days.length}, minmax(0, 1fr))` };
-  const now = Date.now();
+  const shown = strip ? Array.from({ length: drawn.b - drawn.a + 1 }, (_, i) => dayAt(drawn.a + i)) : days;
+  if (carried.current !== null && !shown.includes(carried.current)) shown.push(carried.current);
+  const all = strip ? [...new Map([...new Set(shown.map(mondayOf))].flatMap((w) => strip.evsIn(w, addDays(w, 7))).map((e) => [e.key, e])).values()] : evs;
+  const placed = hold ? all.map((e) => (e.key === hold.key ? { ...e, o: { ...e.o, start: hold.start, end: hold.start + hold.mins * 60000 } } : e)) : all;
+  const byDay = new Map<number, GridEv[]>(shown.map((d) => [d, []]));
+  for (const e of placed) for (let d = startOfDay(e.o.start), one = true; one || d < e.o.end; d = addDays(d, 1), one = false) byDay.get(d)?.push(e); // and what goes on past midnight
+  // The same list as before when nothing in it has changed: then that day isn't drawn again.
+  const lists = useRef(new Map<number, GridEv[]>());
+  for (const [d, l] of byDay) { const had = lists.current.get(d); if (had && had.length === l.length && had.every((e, i) => e === l[i])) byDay.set(d, had); }
+  lists.current = byDay;
+  const cs = { gridTemplateColumns: strip ? '56px minmax(0, 1fr)' : `56px repeat(${days.length}, minmax(0, 1fr))` };
+  const now = Date.now(), minute = Math.floor(now / 60000);
   const ghost = drag?.kind === 'create' ? { day: drag.day, a: snapDown(Math.min(drag.a, drag.moved ? drag.b : drag.a)), b: drag.moved ? Math.max(snapDown(Math.min(drag.a, drag.b)) + SNAP, snapDown(Math.max(drag.a, drag.b)) + SNAP) : snapDown(drag.a) + 60 } : null;
   const wait = !ghost && pending ? { day: startOfDay(pending.start), a: minutesOf(pending.start), b: minutesOf(pending.start) + (pending.end - pending.start) / 60000 } : null;
-  const block = (g: { day: number; a: number; b: number } | null) => (g ? { top: g.a * PX, height: Math.max(LEAST, (g.b - g.a) * PX - 2) } : null);
+  const moving = drag?.kind === 'move' && drag.moved ? drag : null, sizing = drag?.kind === 'resize' && drag.moved ? drag : null;
+  const landsOn = moving && addDays(startOfDay(moving.ev.o.start), moving.dd);
+  // What a day does is always what it does now, without drawing it again.
+  const acts = useRef<Acts>(null!);
+  acts.current = { PX, minsAt, anchorFor, begin, lift, setOver: (o) => setOver((was) => (was?.day === o?.day && was?.a === o?.a ? was : o)), still: () => !dragRef.current, pick: (ev, at) => { if (!eat.current) onPick(ev, at); }, onEmptyMenu, onDay };
+  const put = (d: number) => (strip ? { width: `${100 / see}%`, left: `${(dayDiff(origin, d) * 100) / see}%` } : undefined);
+  // Out of sight it can't be reached or read. Not the day something is carried from: its finger is still on it.
+  const out = (d: number) => !!strip && (dayDiff(origin, d) < drawn.at || dayDiff(origin, d) >= drawn.at + see) && carried.current !== d;
+  const heads = shown.map((d) => <DayHead key={d} d={d} today={isToday(d)} past={d < startOfDay(now)} dir={strip ? undefined : dir} left={put(d)?.left} width={put(d)?.width} out={out(d)} acts={acts} />);
+  const columns = shown.map((d) => {
+    const list = byDay.get(d)!, g = ghost?.day === d ? ghost : wait?.day === d ? wait : null, has = (key?: string | null) => (key && list.some((e) => e.key === key) ? key : null);
+    return <DayCol key={d} d={d} list={list} hour={hour} minute={minute} today={isToday(d)} dir={strip ? undefined : dir} left={put(d)?.left} width={put(d)?.width} out={out(d)} acts={acts}
+      cols={cols} picked={has(picked)} lifted={has(moving?.ev.key)} landing={landsOn === d ? moving : null} sizing={sizing && has(sizing.ev.key) ? sizing : null} a={g?.a} b={g?.b} title={(!ghost && pending?.title) || ''} over={over?.day === d && !drag && !pending && !picked ? over.a : null} />;
+  });
   return (
-    <div className={'ttb-grid' + (drag?.moved ? ' dragging' : '')} data-cols={days.length}>
+    <div ref={grid} className={'ttb-grid' + (drag?.moved ? ' dragging' : '')} data-cols={days.length} data-strip={strip ? '' : undefined} data-swiped={strip ? '' : undefined}>
       <div className="ttb-heads" style={{ ...cs, paddingRight: sbw }}>
         <span className="ttb-tz" />
-        {days.map((d) => (
-          <button key={d} type="button" data-dir={dir} className={'ttb-head-day ttb-slide' + (isToday(d) ? ' today' : '') + (d < startOfDay(now) ? ' past' : '')} onClick={() => onDay(d)} aria-label={said(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
-            <b>{said(d, { weekday: 'short' })}</b>
-            <i>{new Date(d).getDate()}</i>
-          </button>
-        ))}
+        {strip ? <div className="ttb-win"><div className="ttb-rail" data-swiped="" ref={(el) => (rails.current[1] = el)}>{heads}</div></div> : heads}
       </div>
-      <div className="ttb-scroll" ref={(el) => { scroll.current = el; mayCarry(el); }} tabIndex={0} role="region" aria-label="Calendar times">
+      <div className="ttb-scroll" data-swiped={strip ? '' : undefined} ref={(el) => { scroll.current = el; mayCarry(el); }} tabIndex={0} role="region" aria-label="Calendar times">
         <div className="ttb-body" style={{ ...cs, height: 24 * hour, ['--hour' as string]: `${hour}px` }}>
           <div className="ttb-hours" aria-hidden="true">
             {Array.from({ length: 23 }, (_, i) => (
@@ -265,76 +331,100 @@ export function TimeGrid({
               </span>
             ))}
           </div>
-          {days.map((d, col) => {
-            const mine = placed.filter((e) => startOfDay(e.o.start) === d || (e.o.start < d && e.o.end > d)); // and what goes on past midnight
-            const today = isToday(d);
-            const moving = drag?.kind === 'move' && drag.moved ? drag : null;
-            const landing = moving && dayIndex(days, moving.ev.o.start) + moving.dd === col ? moving : null;
-            const g = ghost && ghost.day === d ? block(ghost) : wait && wait.day === d ? block(wait) : null;
-            return (
-              <div
-                key={d}
-                ref={(el) => (cols.current[col] = el)}
-                data-dir={dir}
-                data-swiped=""
-                className={'ttb-col ttb-slide' + (today ? ' today' : '')}
-                onPointerMove={(e) => {
-                  const a = e.pointerType === 'mouse' && !dragRef.current && !(e.target as HTMLElement).closest('.ttb-ev') ? snapDown(minsAt(col, e.clientY)) : -1;
-                  if (a < 0) setOver(null);
-                  else if (over?.day !== d || over.a !== a) setOver({ day: d, a });
-                }}
-                onPointerLeave={() => setOver(null)}
-                onContextMenu={(e) => {
-                  if ((e.target as HTMLElement).closest('.ttb-ev')) return;
-                  const a = snapDown(minsAt(col, e.clientY)), b = Math.min(1440, a + 60);
-                  e.currentTarget.dataset.called = `${said(d, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(atMinutes(d, a))}`;
-                  onEmptyMenu(e, atMinutes(d, a), atMinutes(d, b), anchorFor(col, a, b));
-                }}
-                onPointerDown={(e) => {
-                  if ((e.target as HTMLElement).closest('.ttb-ev')) return;
-                  if (e.pointerType !== 'touch') e.preventDefault();
-                  const m = minsAt(col, e.clientY);
-                  begin(e, { kind: 'create', day: d, a: m, b: m, moved: false }, col);
-                }}
-              >
-                {lanes(mine, PX).map(({ ev, lane, of }) => {
-                  const o = ev.o;
-                  const resizing = drag?.kind === 'resize' && drag.moved && drag.ev.key === ev.key ? drag : null;
-                  const on = o.start < d; // the rest of one that began the day before
-                  const mins = on ? (o.end >= addDays(d, 1) ? 1440 : minutesOf(o.end)) : resizing ? resizing.mins : (Math.min(o.end, addDays(d, 1)) - o.start) / 60000;
-                  const st = on ? 0 : minutesOf(o.start);
-                  const style = { top: st * PX, height: Math.max(LEAST, mins * PX - 2), left: `calc(${(lane / of) * 100}% + 2px)`, width: `calc(${100 / of}% - ${of > 1 ? 3 : 8}px)`, ['--ev' as string]: ev.color } as CSSProperties;
-                  const lifted = moving?.ev.key === ev.key;
-                  return <Block key={ev.key} ev={ev} on={on} style={style} mins={mins} start={o.start} cls={(lifted ? ' lifted' : '') + (resizing ? ' sizing' : '') + (picked === ev.key ? ' picked' : '') + (o.end < now ? ' past' : '')} onDown={(e, kind) => ev.edit && (e.pointerType === 'touch' ? lift(e, ev, col) : begin(e, kind === 'resize' ? { kind, ev, mins: Math.round((o.end - o.start) / 60000), moved: false } : { kind: 'move', ev, dd: 0, dm: 0, moved: false }, col))} onClick={(el) => !eat.current && onPick(ev, el)} />;
-                })}
-                {landing && (() => {
-                  const o = landing.ev.o;
-                  const mins = (o.end - o.start) / 60000;
-                  const st = Math.max(0, Math.min(1440 - SNAP, minutesOf(o.start) + landing.dm));
-                  const start = atMinutes(d, st);
-                  return <Block ev={landing.ev} preview style={{ top: st * PX, height: Math.max(LEAST, Math.min(mins, 1440 - st) * PX - 2), left: '2px', width: 'calc(100% - 8px)', ['--ev' as string]: landing.ev.color } as CSSProperties} mins={mins} start={start} cls={' landing' + (landing.finger ? ' by-finger' : '')} />;
-                })()}
-                {over?.day === d && !drag && !pending && !picked && (
-                  <div className="ttb-slot" style={{ top: over.a * PX, height: Math.min(60, 1440 - over.a) * PX - 2 }} aria-hidden="true">
-                    <UiIcon name="plus" size={14} /> Add
-                  </div>
-                )}
-                {g && (
-                  <div className="ttb-ghost" style={g}>
-                    <b>{(!ghost && pending?.title) || '(No title)'}</b>
-                    <span>{clockRange(atMinutes(d, (ghost ?? wait)!.a), atMinutes(d, (ghost ?? wait)!.b))}</span>
-                  </div>
-                )}
-                {today && <span className="ttb-now" style={{ top: minutesOf(now) * PX }} aria-hidden="true" />}
-              </div>
-            );
-          })}
+          {strip ? <div className="ttb-win" ref={win}><div className="ttb-rail" data-swiped="" ref={(el) => (rails.current[0] = el)}>{columns}</div></div> : columns}
         </div>
       </div>
     </div>
   );
 }
-const dayIndex = (days: number[], t: number) => days.indexOf(startOfDay(t));
+
+type Acts = {
+  PX: number;
+  minsAt: (day: number, y: number) => number;
+  anchorFor: (day: number, a: number, b: number) => Anchor;
+  begin: (e: React.PointerEvent, d: Drag, day: number) => void;
+  lift: (e: React.PointerEvent<HTMLElement>, ev: GridEv, day: number) => void;
+  setOver: (o: { day: number; a: number } | null) => void;
+  /** Nothing is being dragged. */ still: () => boolean;
+  pick: (ev: GridEv, at: Anchor) => void;
+  onEmptyMenu: (e: React.MouseEvent, start: number, end: number, at: Anchor) => void;
+  onDay: (day: number) => void;
+};
+type OfDay = { d: number; today: boolean; dir?: number; left?: CSSProperties['left']; width?: CSSProperties['width']; out: boolean; acts: MutableRefObject<Acts> };
+const placeOf = ({ left, width }: OfDay): CSSProperties | undefined => (left === undefined ? undefined : { left, width });
+const inert = (out: boolean) => (out ? ({ inert: '' } as object) : {}); // React 18 knows it only as an attribute
+
+/** A day's name and number over its column. */
+const DayHead = memo(function DayHead({ past, ...o }: OfDay & { past: boolean }) {
+  const { d, today, dir, out, acts } = o;
+  return (
+    <button type="button" data-dir={dir} {...inert(out)} style={placeOf(o)} className={'ttb-head-day' + (dir === undefined ? '' : ' ttb-slide') + (today ? ' today' : '') + (past ? ' past' : '')} onClick={() => acts.current.onDay(d)} aria-label={said(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
+      <b>{said(d, { weekday: 'short' })}</b>
+      <i>{new Date(d).getDate()}</i>
+    </button>
+  );
+});
+
+/** A day, with its sessions. */
+const DayCol = memo(function DayCol({ list, hour, minute, cols, picked, lifted, landing, sizing, a, b, title, over, ...o }: OfDay & {
+  list: GridEv[]; hour: number; /** Now: what is over, and the line. */ minute: number; cols: MutableRefObject<Map<number, HTMLDivElement>>; picked: string | null; lifted: string | null;
+  landing: Extract<Drag, { kind: 'move' }> | null; sizing: Extract<Drag, { kind: 'resize' }> | null; /** From and to, in minutes: what is being added. */ a?: number; b?: number; title: string; /** The empty time under the mouse. */ over: number | null;
+}) {
+  const { d, today, dir, out, acts } = o, PX = hour / 60, now = minute * 60000;
+  return (
+    <div
+      ref={(el) => void (el ? cols.current.set(d, el) : cols.current.delete(d))}
+      data-dir={dir}
+      data-swiped=""
+      {...inert(out)}
+      style={placeOf(o)}
+      className={'ttb-col' + (dir === undefined ? '' : ' ttb-slide') + (today ? ' today' : '')}
+      onPointerMove={(e) => acts.current.setOver(e.pointerType === 'mouse' && acts.current.still() && !(e.target as HTMLElement).closest('.ttb-ev') ? { day: d, a: snapDown(acts.current.minsAt(d, e.clientY)) } : null)}
+      onPointerLeave={() => acts.current.setOver(null)}
+      onContextMenu={(e) => {
+        if ((e.target as HTMLElement).closest('.ttb-ev')) return;
+        const a = snapDown(acts.current.minsAt(d, e.clientY)), b = Math.min(1440, a + 60);
+        e.currentTarget.dataset.called = `${said(d, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(atMinutes(d, a))}`;
+        acts.current.onEmptyMenu(e, atMinutes(d, a), atMinutes(d, b), acts.current.anchorFor(d, a, b));
+      }}
+      onPointerDown={(e) => {
+        if ((e.target as HTMLElement).closest('.ttb-ev')) return;
+        if (e.pointerType !== 'touch') e.preventDefault();
+        const m = acts.current.minsAt(d, e.clientY);
+        acts.current.begin(e, { kind: 'create', day: d, a: m, b: m, moved: false }, d);
+      }}
+    >
+      {lanes(list, PX).map(({ ev, lane, of }) => {
+        const o = ev.o;
+        const resizing = sizing?.ev.key === ev.key ? sizing : null;
+        const on = o.start < d; // the rest of one that began the day before
+        const mins = on ? (o.end >= addDays(d, 1) ? 1440 : minutesOf(o.end)) : resizing ? resizing.mins : (Math.min(o.end, addDays(d, 1)) - o.start) / 60000;
+        const st = on ? 0 : minutesOf(o.start);
+        const style = { top: st * PX, height: Math.max(LEAST, mins * PX - 2), left: `calc(${(lane / of) * 100}% + 2px)`, width: `calc(${100 / of}% - ${of > 1 ? 3 : 8}px)`, ['--ev' as string]: ev.color } as CSSProperties;
+        return <Block key={ev.key} ev={ev} on={on} style={style} mins={mins} start={o.start} cls={(lifted === ev.key ? ' lifted' : '') + (resizing ? ' sizing' : '') + (picked === ev.key ? ' picked' : '') + (o.end < now ? ' past' : '')} onDown={(e, kind) => ev.edit && (e.pointerType === 'touch' ? acts.current.lift(e, ev, d) : acts.current.begin(e, kind === 'resize' ? { kind, ev, mins: Math.round((o.end - o.start) / 60000), moved: false } : { kind: 'move', ev, dd: 0, dm: 0, moved: false }, d))} onClick={(el) => acts.current.pick(ev, el)} />;
+      })}
+      {landing && (() => {
+        const o = landing.ev.o;
+        const mins = (o.end - o.start) / 60000;
+        const st = Math.max(0, Math.min(1440 - SNAP, minutesOf(o.start) + landing.dm));
+        const start = atMinutes(d, st);
+        return <Block ev={landing.ev} preview style={{ top: st * PX, height: Math.max(LEAST, Math.min(mins, 1440 - st) * PX - 2), left: '2px', width: 'calc(100% - 8px)', ['--ev' as string]: landing.ev.color } as CSSProperties} mins={mins} start={start} cls={' landing' + (landing.finger ? ' by-finger' : '')} />;
+      })()}
+      {over !== null && (
+        <div className="ttb-slot" style={{ top: over * PX, height: Math.min(60, 1440 - over) * PX - 2 }} aria-hidden="true">
+          <UiIcon name="plus" size={14} /> Add
+        </div>
+      )}
+      {a !== undefined && b !== undefined && (
+        <div className="ttb-ghost" style={{ top: a * PX, height: Math.max(LEAST, (b - a) * PX - 2) }}>
+          <b>{title || '(No title)'}</b>
+          <span>{clockRange(atMinutes(d, a), atMinutes(d, b))}</span>
+        </div>
+      )}
+      {today && <span className="ttb-now" style={{ top: minutesOf(now) * PX }} aria-hidden="true" />}
+    </div>
+  );
+});
 
 function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { ev: GridEv; style: CSSProperties; mins: number; start: number; cls: string; preview?: boolean; on?: boolean; onDown?: (e: React.PointerEvent<HTMLElement>, kind: 'move' | 'resize') => void; onClick?: (at: Anchor) => void }) {
   const o = ev.o;

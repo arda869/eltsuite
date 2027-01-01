@@ -1,5 +1,5 @@
 import { said } from '../../lib/said';
-import { useState, type CSSProperties } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { usePhone } from '../../lib/useMedia';
 import { UiIcon } from '../../components/UiIcon';
 import type { Anchor } from './Pop';
@@ -38,30 +38,96 @@ export function Schedule({ from, to, evs, picked, dir, onPick, onDay }: { from: 
             <span className="hint">{phone ? 'Add a class or a meeting with + Add.' : 'Drag across the hours in the Day or Week view to add a class.'}</span>
           </div>
         )}
-        {days.map((d, i) => {
-          const list = byDay.get(d) ?? [];
-          const newMonth = i === 0 || new Date(days[i - 1]).getMonth() !== new Date(d).getMonth();
-          return (
-            <div key={d}>
-              {newMonth && <h2 className="ttb-sched-m">{said(d, { month: 'long', year: 'numeric' })}</h2>}
-              <section className={'ttb-sday' + (isToday(d) ? ' today' : '')}>
-                <button type="button" className="ttb-sday-d" onClick={() => onDay(d)} aria-label={said(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
-                  <i>{new Date(d).getDate()}</i>
-                  <span>
-                    {said(d, { weekday: 'short' })}
-                    <span className="ttb-sday-mo"><br />{said(d, { month: 'short' })}</span>
-                  </span>
-                </button>
-                <div className="ttb-sday-l">
-                  {!list.length && <span className="ttb-sday-none">Nothing today</span>}
-                  {list.map((ev) => (
-                    <SessionRow key={ev.key} ev={ev} picked={picked === ev.key} onPick={onPick} />
-                  ))}
-                </div>
-              </section>
-            </div>
-          );
-        })}
+        {days.map((d, i) => <ScheduleDay key={d} d={d} list={byDay.get(d) ?? []} month={i === 0 || new Date(days[i - 1]).getMonth() !== new Date(d).getMonth()} today={isToday(d)} picked={picked} onPick={onPick} onDay={onDay} />)}
+      </div>
+    </div>
+  );
+}
+
+function ScheduleDay({ d, list, month, today, picked, onPick, onDay }: { d: number; list: GridEv[]; /** The first of its month. */ month: boolean; today: boolean; picked: string | null; onPick: (ev: GridEv, at: Anchor) => void; onDay: (d: number) => void }) {
+  return (
+    <div data-sday={d}>
+      {month && <h2 className="ttb-sched-m">{said(d, { month: 'long', year: 'numeric' })}</h2>}
+      <section className={'ttb-sday' + (today ? ' today' : '')}>
+        <button type="button" className="ttb-sday-d" onClick={() => onDay(d)} aria-label={said(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
+          <i>{new Date(d).getDate()}</i>
+          <span>
+            {said(d, { weekday: 'short' })}
+            <span className="ttb-sday-mo"><br />{said(d, { month: 'short' })}</span>
+          </span>
+        </button>
+        <div className="ttb-sday-l">
+          {!list.length && <span className="ttb-sday-none">Nothing today</span>}
+          {list.map((ev) => (
+            <SessionRow key={ev.key} ev={ev} picked={picked === ev.key} onPick={onPick} />
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+const sameList = (a: GridEv[], b: GridEv[]) => a.length === b.length && a.every((e, i) => e === b[i]);
+// What a tap does is looked up when it is tapped, so a new one doesn't draw every day again.
+const KeptDay = memo(ScheduleDay, (a, b) => a.d === b.d && a.month === b.month && a.today === b.today && sameList(a.list, b.list) && (a.picked === b.picked || ![...a.list].some((e) => e.key === a.picked || e.key === b.picked)));
+
+const PART = 28, YEAR = 13; // days added at a time; and how many such parts are looked through for one with something in it
+/** The Schedule on a touch screen: it goes on as far as there are sessions, down and up. Earlier days are put in above only
+    while nothing moves, so what is being read stays where it is. */
+export function EndlessSchedule({ from, evsIn, picked, onPick, onDay, passes }: { from: number; evsIn: (from: number, to: number) => GridEv[]; picked: string | null; onPick: (ev: GridEv, at: Anchor) => void; onDay: (d: number) => void; /** This day is at the top. */ passes: (day: number) => void }) {
+  const [parts, setParts] = useState({ a: -1, b: 1 }); // from `from`, in parts
+  const box = useRef<HTMLDivElement>(null), later = useRef<HTMLDivElement>(null), tall = useRef<{ a: number; height: number } | null>(null);
+  const at = (n: number) => addDays(from, n * PART), part = (n: number) => evsIn(at(n), at(n + 1)).filter((e) => e.o.start >= at(n) && e.o.start < at(n + 1));
+  const byDay = new Map<number, GridEv[]>();
+  for (let n = parts.a; n < parts.b; n++) for (const e of part(n)) { const d = startOfDay(e.o.start), l = byDay.get(d); if (l) l.push(e); else byDay.set(d, [e]); }
+  for (const l of byDay.values()) l.sort((a, b) => a.o.start - b.o.start);
+  const none = !byDay.size, today = startOfDay(Date.now());
+  if (today >= at(parts.a) && today < at(parts.b) && !byDay.has(today)) byDay.set(today, []);
+  const days = [...byDay.keys()].sort((a, b) => a - b);
+  const now = useRef({ onPick, onDay, more: (_: 1 | -1) => {}, passes });
+  const more = (way: 1 | -1) => {
+    for (let i = 0; i < YEAR; i++) { const n = way > 0 ? parts.b + i : parts.a - 1 - i; if (part(n).length) return setParts((p) => (way > 0 ? { ...p, b: Math.max(p.b, n + 1) } : { ...p, a: Math.min(p.a, n) })); }
+  };
+  now.current = { onPick, onDay, more, passes };
+  const pick = useRef((ev: GridEv, a: Anchor) => now.current.onPick(ev, a)).current, open = useRef((d: number) => now.current.onDay(d)).current;
+
+  useLayoutEffect(() => {
+    const el = box.current!, was = tall.current;
+    later.current!.style.minHeight = `${el.clientHeight}px`; // the day it opens at can be at the top, however little comes after it
+    if (!was) el.scrollTop = later.current!.offsetTop - el.offsetTop; else if (was.a !== parts.a) el.scrollTop += el.scrollHeight - was.height;
+    tall.current = { a: parts.a, height: el.scrollHeight };
+  });
+  useEffect(() => {
+    const el = box.current!;
+    let frame = 0, rest = 0, held = false;
+    const look = () => {
+      frame = 0;
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < el.clientHeight * 2) now.current.more(1);
+      const top = el.getBoundingClientRect().top + 24, first = [...el.querySelectorAll<HTMLElement>('[data-sday]')].find((d) => d.getBoundingClientRect().bottom > top);
+      if (first) now.current.passes(Number(first.dataset.sday));
+    };
+    const still = () => { window.clearTimeout(rest); rest = window.setTimeout(() => { if (!held && el.scrollTop < el.clientHeight * 2) now.current.more(-1); }, 200); };
+    const moved = () => { if (!frame) frame = requestAnimationFrame(look); still(); };
+    const finger = (e: TouchEvent) => { held = e.touches.length > 0; if (!held) still(); };
+    el.addEventListener('scroll', moved, { passive: true });
+    for (const k of ['touchstart', 'touchend', 'touchcancel'] as const) el.addEventListener(k, finger, { passive: true });
+    look(); still();
+    return () => { cancelAnimationFrame(frame); window.clearTimeout(rest); el.removeEventListener('scroll', moved); for (const k of ['touchstart', 'touchend', 'touchcancel'] as const) el.removeEventListener(k, finger); };
+  }, [parts, evsIn]);
+
+  const row = (d: number, i: number) => <KeptDay key={d} d={d} list={byDay.get(d)!} month={i === 0 || new Date(days[i - 1]).getMonth() !== new Date(d).getMonth()} today={d === today} picked={picked} onPick={pick} onDay={open} />;
+  const first = days.findIndex((d) => d >= from), cut = first < 0 ? days.length : first;
+  return (
+    <div className="ttb-sched is-endless" ref={box}>
+      <div className="ttb-sched-in">{days.slice(0, cut).map((d, i) => row(d, i))}</div>
+      <div className="ttb-sched-in" ref={later}>
+        {none && (
+          <div className="ttb-empty">
+            <UiIcon name="calendar" size={28} />
+            <b>Nothing in the calendar yet</b>
+            <span className="hint">Add a class or a meeting with + Add.</span>
+          </div>
+        )}
+        {days.slice(cut).map((d, i) => row(d, cut + i))}
       </div>
     </div>
   );

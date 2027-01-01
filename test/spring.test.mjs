@@ -49,3 +49,12 @@ test('a press is the same few px on a small button and a wide row', () => {
   assert.equal(m.pressedSize(44, 44), 0.985); assert.equal(m.pressedSize(120, 40), 0.985);
   for (const wide of [250, 358, 800]) assert.ok(Math.abs((1 - m.pressedSize(wide, 60)) * wide - 2) < 1e-6);
 });
+
+test('thrown over several places it keeps its own speed, never passes the end, and is there within the longest time', () => {
+  for (const far of [3, 110, 390, 1400]) for (const speed of [0, 0.3, 1, 3, 20]) {
+    const longest = m.T.pane * 3.5, s = m.coast(far, speed, longest);
+    let was = 0;
+    for (let t = 0; t <= s.ms; t += 4) { const x = far * s.at(t); assert.ok(x <= far + 0.01 && x >= was - 0.01, `${far} at ${speed}: ${x} after ${was}`); was = x; }
+    assert.ok(s.ms <= longest + 1, `${far} at ${speed} takes ${s.ms} ms`); assert.equal(s.at(s.ms), 1);
+  }
+});

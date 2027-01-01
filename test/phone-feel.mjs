@@ -40,7 +40,7 @@ export async function finger(p) {
 const slow = (p, by) => p.evaluate((n) => { window.slow = n; window.glides.length = 0; }, by), glides = (p) => p.evaluate(() => window.glides);
 const top = (l) => l.evaluate((e) => e.getBoundingClientRect().top), left = (l) => l.evaluate((e) => e.getBoundingClientRect().left);
 
-async function teacher(s) {
+export async function teacher(s) {
   const kept = await s.p.evaluate(() => [{ ...localStorage }, { ...sessionStorage }]);
   // As tall as a large phone: the longest menu fits without scrolling.
   const ctx = await s.ctx.browser().newContext({ viewport: { width: 390, height: 932 }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });

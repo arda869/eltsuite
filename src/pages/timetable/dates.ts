@@ -56,8 +56,8 @@ export const atMinutes = (day: number, mins: number) => {
 export const snap = (mins: number, to = SNAP) => Math.round(mins / to) * to;
 export const snapDown = (mins: number, to = SNAP) => Math.floor(mins / to) * to;
 
-// The days a view shows, and the time it covers.
-export function span(view: View, anchor: number) {
+// The days a view shows, and the time it covers. `free`: a week a finger left where it is, from any day.
+export function span(view: View, anchor: number, free = false) {
   if (view === 'three-days') {
     const from = startOfDay(anchor);
     return { from, to: addDays(from, 3), days: Array.from({ length: 3 }, (_, i) => addDays(from, i)) };
@@ -67,7 +67,7 @@ export function span(view: View, anchor: number) {
     return { from, to: addDays(from, 1), days: [from] };
   }
   if (view === 'week') {
-    const from = mondayOf(anchor);
+    const from = free ? startOfDay(anchor) : mondayOf(anchor);
     return { from, to: addDays(from, 7), days: Array.from({ length: 7 }, (_, i) => addDays(from, i)) };
   }
   if (view === 'month') {
@@ -87,12 +87,14 @@ export function step(view: View, anchor: number, dir: number) {
   if (view === 'month') return addMonths(anchor, dir);
   return addDays(anchor, SCHEDULE_DAYS * dir);
 }
+/** How many months from the month of `a` to the month of `b`. */
+export const monthDiff = (a: number, b: number) => { const x = new Date(a), y = new Date(b); return (y.getFullYear() - x.getFullYear()) * 12 + y.getMonth() - x.getMonth(); };
 const f = (t: number, o: Intl.DateTimeFormatOptions) => said(t, o);
 // On the smallest phones a range is on two lines, and only between its dates: a day stays with its month, and the dash with the first.
 const whole = (range: string) => range.replace(/(\d) (?=\p{L})/gu, '$1\u00a0').replace(/\s–/, '\u00a0–');
 // The heading for what is on screen.
-export function spanTitle(view: View, anchor: number, short = false) {
-  const { from, to } = span(view, anchor);
+export function spanTitle(view: View, anchor: number, short = false, free = false) {
+  const { from, to } = span(view, anchor, free);
   // A narrow screen has no room for a year beside a date. Within half a year nobody needs it; further away it is on a line of its own.
   const far = Math.abs(anchor - Date.now()) > 183 * 864e5 ? `\n${new Date(anchor).getFullYear()}` : '';
   if (view === 'day') return short ? f(anchor, { weekday: 'short', day: 'numeric', month: 'short' }) + far : f(anchor, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });

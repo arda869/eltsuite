@@ -20,6 +20,18 @@ export function spring(far: number, speed: number, leaves = false): Spring {
   return { ms, at: (t) => (t >= ms ? 1 : (1 - left(t)) / (1 - near)) };
 }
 
+const QUIET = T.pane * 1.4; // let go without speed, or by a button
+/** The same over a longer way (days, months): a quick finger's own speed fades until it is there, in `longest` ms at most. */
+export function coast(far: number, speed: number, longest: number): Spring {
+  const v = far > 0 ? Math.max(-AWAY, Math.min(FAST, speed)) / far : 0, ends = -Math.log(NEAR);
+  const most = QUIET + (Math.max(QUIET, longest) - QUIET) * Math.max(0, Math.min(1, speed));
+  let w = v;
+  // At its own speed it would take too long: as little quicker as gets it there in time.
+  if (ends / Math.max(v, 1e-9) > most) for (let low = Math.max(0, v), high = 1, i = 0; i < 30; i++) { w = (low + high) / 2; if ((1 + (w - v) * most) * Math.exp(-w * most) > NEAR) low = w; else high = w; }
+  const b = w - v, left = (t: number) => (1 + b * t) * Math.exp(-w * t), ms = Math.max(1, Math.ceil(Math.min(most, ends / Math.max(v, 1e-9))));
+  return { ms, at: (t) => (t >= ms ? 1 : (1 - left(t)) / (1 - NEAR)) };
+}
+
 type Numbers = Record<string, string | number | null | undefined>;
 const PART = /(-?(?:\d*\.)?\d+(?:e[-+]?\d+)?)([a-z%]*)/gi;
 const numbers = (s: string) => [...s.matchAll(PART)].map((m) => ({ n: Number(m[1]), unit: m[2] }));

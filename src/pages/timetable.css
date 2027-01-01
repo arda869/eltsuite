@@ -98,6 +98,11 @@
 .ttb-head-day.today i { background: var(--accent-text); color: var(--paper); }
 .ttb-head-day.past i { color: var(--muted); }
 .ttb-grid[data-cols='1'] .ttb-head-day { flex-direction: row; justify-content: flex-start; gap: 12px; padding-left: 14px; }
+/* It holds its own place when earlier days are put in above. */
+.ttb-sched.is-endless { overflow-anchor: none; }
+/* Days or months side by side without an end (timetable/strip.ts): each in the same cell, moved to its own place beside the others. */
+.ttb-win { min-width: 0; clip-path: inset(0 0 0 -7px); } .ttb-rail { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; will-change: translate; } .ttb-rail > .ttb-head-day, .ttb-rail > .ttb-col { position: relative; grid-area: 1 / 1; min-width: 0; contain: layout style; }
+.ttb-view[data-moving] > .ttb-nothing { visibility: hidden; }
 .ttb-scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
 .ttb-body { position: relative; display: grid; }
 .ttb-hours { position: relative; }
@@ -460,4 +465,9 @@ html[data-phone] :is(.ttb-toast button, .ttb-toast .ttb-toast-x) { min-width: 44
 .ttb-pm-list { flex: 1; min-height: 0; padding: 16px 16px 96px; overflow-y: auto; overscroll-behavior: contain; } .ttb-pm-list h3 { margin: 0 0 8px; font: 600 16px/1.4 var(--sans); } .ttb-pm-list p { margin: 0; color: var(--muted); font: 15px/1.45 var(--sans); } .ttb-pm-list .ttb-srow { width: 100%; }
 html[data-phone] .ttb-views button { padding: 0 2px; font-size: clamp(13px, 3.7vw, 15px); }
 html[data-phone] .ttb-grid[data-cols='7'] :is(.ttb-heads, .ttb-body) { grid-template-columns: 40px repeat(7, minmax(0, 1fr)) !important; } html[data-phone] .ttb-grid[data-cols='7'] .ttb-ev :is(b, .ttb-ev-line) { font-size: 13px; } html[data-phone] .ttb-grid[data-cols='7'] .ttb-head-day b { font-size: 13px; letter-spacing: 0; }
+html[data-phone] .ttb-grid[data-strip][data-cols='7'] :is(.ttb-heads, .ttb-body) { grid-template-columns: 40px minmax(0, 1fr) !important; }
+/* Months side by side: the one beside it may be a row longer, and the list under them goes down with it. */
+.ttb-pm-win { --cell: 48px; height: calc(var(--rows) * var(--cell)); clip-path: inset(0 -8px -96px); } .ttb-rail > .ttb-pm-days { position: relative; grid-area: 1 / 1; align-content: start; contain: layout style; }
+.ttb-pm[data-strip] .ttb-pm-month { border-bottom: 0; } .ttb-pm[data-strip] .ttb-pm-list { position: relative; z-index: 1; border-top: 1px solid var(--hair); background: var(--paper); will-change: translate; }
+@media (orientation: landscape) and (max-height: 500px) { .ttb-pm-win { --cell: 44px; } .ttb-pm[data-strip] .ttb-pm-list { border-top: 0; } }
 @media (orientation: landscape) and (max-height: 500px) { .ttb-pm { flex-direction: row; } .ttb-pm-month { width: 48%; overflow-y: auto; border: 0; border-right: 1px solid var(--hair); } .ttb-pm-days button { height: 44px; } }

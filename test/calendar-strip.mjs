@@ -1,0 +1,118 @@
+// The calendar on a phone is one strip of days (or months) without an end: what is beside is there while a finger moves, a flick
+// carries on and rests exactly on a day, and everything else a finger does there still works. Real touches, by CDP, with motion on.
+// Journeys of test/smoke.mjs; the numbers of the movement are in test/spring.test.mjs.
+import assert from 'node:assert/strict';
+import { finger, teacher } from './phone-feel.mjs';
+
+const HOUR = 36e5, DAY = 24 * HOUR;
+const until = async (p, what, f, ms = 15000) => { let last; for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(50)) { last = await f().catch((e) => String(e)); if (last === true) return; } assert.fail(`${what}: ${JSON.stringify(last)}`); };
+/** A term of classes and meetings, the same every week, from a year ago. */
+export const term = (p, classId) => p.evaluate(async (classId) => {
+  const { doc, setDoc, getDocs, collection } = await import('/test/mock/firestore.ts'), tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const other = (await getDocs(collection({}, 'classes'))).docs.find((d) => d.id !== classId && d.data().name === 'B2 Evening')?.id ?? classId;
+  const from = new Date(); from.setDate(from.getDate() - 364 - ((from.getDay() + 6) % 7)); from.setHours(0, 0, 0, 0);
+  const at = (day, hour) => { const d = new Date(from); d.setDate(d.getDate() + day); d.setHours(0, hour * 60); return +d; };
+  const add = (id, kind, title, days, hour, mins, more = {}) => setDoc(doc({}, 'sessions', 'term-' + id), { owner: 'teacher1', ownerName: 'Arda', kind, title, mins, tz, online: false, live: null, weeks: 1, start: at(days[0] - 1, hour), repeat: { freq: 'week', every: 1, days: days.map((d) => d % 7), end: 'never' }, ...more });
+  await add('a', 'class', 'B1 Mornings', [1, 3, 5], 9, 90, { classId }); await add('b', 'class', 'B2 Evening', [2, 4], 18, 90, { classId: other, online: true });
+  await add('c', 'class', 'Exam practice', [2, 4], 11, 60, { classId }); await add('d', 'meeting', 'Staff meeting', [1], 13, 45, { attendees: [] }); await add('e', 'meeting', 'Observation with Lena', [3], 14, 60, { attendees: [] });
+  await add('f', 'class', 'Speaking club', [5], 12, 60, { classId: other }); await add('g', 'class', 'Saturday workshop', [6], 10, 120, { classId }); await add('h', 'meeting', 'Plan the week', [7], 17, 30, { attendees: [] });
+}, classId);
+/** The days at the left and right edges of the strip, and how far the left one is from it. */
+export const seen = (p) => p.evaluate(() => {
+  const w = document.querySelector('.ttb-body .ttb-win').getBoundingClientRect(), say = (l) => [...l].map((e) => ({ r: e.getBoundingClientRect(), e })).filter(({ r }) => r.right > w.left + 1 && r.left < w.right - 1).sort((a, b) => a.r.left - b.r.left);
+  const cols = say(document.querySelectorAll('.ttb-col')), heads = say(document.querySelectorAll('.ttb-head-day'));
+  let end = w.left, hole = 0; for (const { r } of cols) { hole = Math.max(hole, r.left - Math.max(end, w.left)); end = Math.max(end, r.right); }
+  return { off: cols[0] ? cols[0].r.left - w.left : NaN, hole: Math.max(hole, w.right - end), n: cols.length, days: heads.map(({ e }) => e.getAttribute('aria-label').replace(', open the day', '')), apart: Math.max(...heads.map(({ r }, i) => Math.max(Math.abs(r.left - (cols[i]?.r.left ?? 1e9)), Math.abs(r.top - heads[0].r.top), Math.abs(cols[i].r.top - cols[0].r.top)))), evs: cols.map(({ e }) => e.querySelectorAll('.ttb-ev').length), reach: cols.filter(({ e }) => !e.inert).length, inert: document.querySelectorAll('.ttb-col[inert]').length, title: document.querySelector('.ttb-title').innerText, top: document.querySelector('.ttb-scroll').scrollTop, hours: document.querySelector('.ttb-hours').getBoundingClientRect().left };
+});
+/** From here on, in every picture: the widest gap between the days that are seen, and how far the strip has ever gone back. */
+const watched = (p) => p.evaluate(() => {
+  window.worst = 0; window.pictures = 0; const end = (window.watching = {});
+  const look = () => { if (window.watching !== end) return; const w = document.querySelector('.ttb-body .ttb-win')?.getBoundingClientRect(); if (w) { let at = w.left; for (const r of [...document.querySelectorAll('.ttb-col')].map((c) => c.getBoundingClientRect()).sort((a, b) => a.left - b.left)) { if (r.left > w.right || r.right < w.left) continue; window.worst = Math.max(window.worst, r.left - at); at = Math.max(at, r.right); } window.worst = Math.max(window.worst, w.right - at); window.pictures++; } requestAnimationFrame(look); };
+  look();
+});
+const view = async (p, name) => { await p.getByRole('radio', { name, exact: true }).tap(); await p.waitForTimeout(400); };
+const rested = async (p) => { let was = ''; await until(p, 'it doesn’t come to rest', async () => { const n = JSON.stringify(await seen(p)), same = n === was; was = n; return same && !(await p.locator('.ttb-view[data-moving]').count()); }); const n = await seen(p); assert.ok(Math.abs(n.off) < 1 && n.hole < 1 && n.apart < 1, `it rests beside an edge: ${JSON.stringify(n)}`); assert.equal(n.reach, n.n, 'a day in sight can’t be reached'); return n; };
+const name = (t) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(t).replace(',', '');
+const day = (n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return +d; };
+
+async function open(s, BASE) {
+  const p = await teacher(s); await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/timetable`); await p.getByRole('radio', { name: 'Day', exact: true }).waitFor(); await term(p, s.demo.classId); await p.waitForTimeout(500);
+  return { p, f: await finger(p) };
+}
+
+async function days(s, BASE) {
+  const { p, f } = await open(s, BASE);
+  await view(p, 'Day'); let n = await rested(p); assert.deepEqual(n.days, [name(day(0))]); assert.ok(n.inert >= 4, 'the days beside it can be reached, or aren’t there');
+  // In mid-drag the next day is beside it, under its own name, with its sessions; the hours stay where they are.
+  const hours = n.hours; await f.down(320, 500); await f.by(-170, 0, 300); n = await seen(p);
+  assert.deepEqual(n.days, [name(day(0)), name(day(1))]); assert.ok(Math.abs(n.off + 160) < 12 && n.hole < 1 && n.apart < 1 && n.evs[1] > 0 && n.hours === hours, JSON.stringify(n));
+  await f.by(150, 0, 300); await f.rest(200); await f.up(100); n = await rested(p); assert.deepEqual(n.days, [name(day(0))], 'let go early it is the same day');
+  await f.down(320, 500); await f.by(-100, 0, 200); await f.by(100, 0, 200); await f.rest(150); await f.up(100); await rested(p); await p.waitForTimeout(300); assert.equal(await p.locator('.ttb-pop-sheet').count(), 0, 'there and back again adds something');
+  // A flick is one day; a button, the same; and up and down is the hours.
+  await f.down(300, 500); await f.by(-110, 0, 110); await f.up(); n = await rested(p); assert.deepEqual(n.days, [name(day(1))], 'a flick is one day'); assert.equal(await p.locator('.ttb-pop-sheet').count(), 0, 'a swipe adds nothing');
+  await p.getByRole('button', { name: 'The day before' }).tap(); n = await rested(p); assert.deepEqual(n.days, [name(day(0))]);
+  await f.down(200, 600); await f.by(20, -160, 250); await f.by(-120, -20, 200); await f.up(200); const down = await seen(p); assert.ok(down.top > n.top + 60, 'the hours don’t scroll'); assert.ok(Math.abs(down.off) < 1, 'it goes sideways as well');
+  // Forty days on, and forty back, without a gap in any picture.
+  await watched(p); const many = async (by) => { for (let i = 0; i < 40; i++) { await f.down(by < 0 ? 310 : 110, 500); await f.by(by * 100, 0, 90, 4); await f.up(); await p.waitForTimeout(470); } return rested(p); };
+  n = await many(-1); assert.deepEqual(n.days, [name(day(40))]); n = await many(1); assert.deepEqual(n.days, [name(day(0))]);
+  const [worst, pictures] = await p.evaluate(() => { const was = [window.worst, window.pictures]; window.watching = null; return was; }); assert.ok(worst < 1 && pictures > 200, `a gap of ${worst} px in ${pictures} pictures`);
+  // Far away it goes straight there.
+  await p.goto(`${BASE}/timetable?day=2027-06-09`); await rested(p); await p.getByRole('button', { name: 'Today' }).tap(); n = await rested(p); assert.deepEqual(n.days, [name(day(0))]);
+  await p.context().close();
+}
+
+async function several(s, BASE) {
+  const { p, f } = await open(s, BASE);
+  // Three days may begin on any day, and so may a week: where the finger leaves them.
+  await view(p, '3 days'); let n = await rested(p); assert.equal(n.n, 3);
+  const toWed = ((3 - new Date().getDay() + 7) % 7) || 7, w = (334 / 3); for (let left = toWed; left > 0; left -= Math.min(2, left)) { await f.down(330, 500); await f.by(-Math.min(2, left) * w - 8, 0, 500); await f.rest(250); await f.up(200); await rested(p); }
+  n = await rested(p); assert.deepEqual(n.days, [0, 1, 2].map((i) => name(day(toWed + i))), 'it doesn’t rest on a Wednesday'); assert.match(n.title, new RegExp(String(new Date(day(toWed)).getDate())));
+  // A flick goes on over several days, and the title goes with it.
+  await p.evaluate(() => { window.titles = new Set(); new MutationObserver(() => window.titles.add(document.querySelector('.ttb-title').innerText)).observe(document.querySelector('.ttb-title'), { childList: true, subtree: true, characterData: true }); });
+  await f.down(310, 500); await f.by(-130, 0, 90); await f.up(); n = await rested(p); const went = Array.from({ length: 8 }, (_, i) => i).find((i) => n.days[0] === name(day(toWed + i))); assert.ok(went >= 3 && went <= 7, `a flick goes ${went} days`); assert.ok((await p.evaluate(() => window.titles.size)) >= 2, 'the title waits');
+  // A finger put down stops it where it is, and then it rests on a day all the same.
+  await p.evaluate(() => { const animate = Element.prototype.animate; window.slowed = []; Element.prototype.animate = function (k, o) { const a = animate.call(this, k, o); if (this.classList.contains('ttb-rail')) { a.playbackRate = 0.1; } return a; }; });
+  await f.down(310, 500); await f.by(-130, 0, 90); await f.up(); await p.waitForTimeout(350); await f.down(250, 500); const at = await seen(p); await p.waitForTimeout(250); const still = await seen(p); assert.deepEqual([still.days, still.off], [at.days, at.off], 'it goes on under the finger'); assert.notEqual(Math.round(at.off), 0);
+  await f.up(200); await p.waitForTimeout(400); assert.equal(await p.locator('.ttb-pop-sheet').count(), 0, 'the finger that stops it adds something'); await p.reload(); await rested(p);
+  // A week, from any day too; its arrows go a week, Today is this week.
+  await view(p, 'Week'); n = await rested(p); assert.equal(n.n, 7); assert.match(n.days[0], /^Monday/); await f.down(300, 500); await f.by(-2 * (350 / 7) - 8, 0, 400); await f.rest(250); await f.up(200); n = await rested(p); assert.match(n.days[0], /^Wednesday/); const left = n.days[0];
+  await p.getByRole('button', { name: 'The week after' }).tap(); await rested(p); await p.getByRole('button', { name: 'The week before' }).tap(); n = await rested(p); assert.equal(n.days[0], left); await p.getByRole('button', { name: 'Today' }).tap(); n = await rested(p); assert.match(n.days[0], /^Monday/); assert.ok(n.days.includes(name(day(0))));
+  // With less movement asked for it is there at once.
+  await p.emulateMedia({ reducedMotion: 'reduce' }); await p.getByRole('button', { name: 'The week after' }).tap(); n = await seen(p); assert.ok(Math.abs(n.off) < 1 && !n.days.includes(name(day(0)))); await f.down(300, 500); await f.by(-90, 0, 90); await f.up(); await p.waitForTimeout(60); assert.ok(Math.abs((await seen(p)).off) < 1);
+  await p.context().close();
+}
+
+async function others(s, BASE) {
+  const { p, f } = await open(s, BASE); const start = (id) => p.evaluate((k) => JSON.parse(localStorage.mockfs)[`sessions/${k}`]?.start, id);
+  const at = new Date(day(1)); at.setHours(10, 0, 0, 0); await p.evaluate(async ([at, classId]) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'sessions', 'one'), { owner: 'teacher1', ownerName: 'Arda', kind: 'class', title: 'Book club', classId, start: at, mins: 60, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, online: false, live: null, weeks: 1 }); }, [+at, s.demo.classId]);
+  // Held at the side, what is carried goes to the next day, and the one after; the day it was taken from can be far behind.
+  await view(p, 'Day'); await p.getByRole('button', { name: 'The day after' }).tap(); await rested(p); await p.locator('.ttb-scroll').evaluate((e) => { e.scrollTop = 7 * 48; }); const ev = p.locator('.ttb-ev:not(.landing)', { hasText: 'Book club' }), b = await ev.boundingBox();
+  await f.down(b.x + 60, b.y + 20); await p.waitForTimeout(520); await f.by(365 - b.x - 60, 48, 400); await until(p, 'the days don’t move on', async () => (await seen(p)).days[0] === name(day(3)));
+  await f.by(-120, 0, 200); await p.waitForTimeout(500); assert.match(await p.locator('.ttb-lift').innerText(), /11:00/); assert.equal(await p.locator('.ttb-ev.landing').count(), 1); const to = (await seen(p)).days[0]; await f.up();
+  const want = (() => { const d = new Date(at); while (name(d) !== to) d.setDate(d.getDate() + 1); return d.setHours(11, 0, 0, 0); })(); await until(p, 'it isn’t where it was left', async () => (await start('one')) === want || [await start('one'), want]); assert.equal((await rested(p)).days[0], to);
+  // A tap opens it, Back closes it; a tap on an empty time adds there. Two fingers make the hours taller.
+  await p.waitForTimeout(500); await ev.tap(); await p.locator('.ttb-pop-sheet').waitFor(); await p.goBack(); await p.locator('.ttb-pop-sheet').waitFor({ state: 'detached' }); await p.waitForTimeout(300);
+  await p.touchscreen.tap(330, 700); await p.locator('.ttb-pop-sheet').waitFor(); await p.goBack(); await p.locator('.ttb-pop-sheet').waitFor({ state: 'detached' }); await p.waitForTimeout(300);
+  const tall = () => p.locator('.ttb-body').evaluate((e) => e.offsetHeight), was = await tall(), c = await p.context().newCDPSession(p), two = (d) => [{ x: 200, y: 500 - d, id: 1 }, { x: 205, y: 500 + d, id: 2 }];
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: two(40) }); for (let d = 45; d <= 80; d += 5) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: two(d) }); await p.waitForTimeout(16); } await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(300); assert.ok((await tall()) > was * 1.4); assert.equal((await rested(p)).days[0], to);
+
+  // Months: the next one is beside it, one a flick, and the chosen day is the same one of its month.
+  await view(p, 'Month'); const title = p.locator('.ttb-title'), edge = () => p.evaluate(() => { const w = document.querySelector('.ttb-pm-win').getBoundingClientRect(); return [...document.querySelectorAll('.ttb-pm-days')].map((m) => ({ left: Math.round(m.getBoundingClientRect().left - w.left), dots: m.querySelectorAll('i > b').length, out: m.inert })).filter((m) => m.left > -w.width && m.left < w.width); });
+  const first = await title.innerText(), list = () => p.locator('.ttb-pm-list').evaluate((e) => e.getBoundingClientRect().top), lasts = p.locator('.ttb-pm-days:not([inert]) button').last(), under = async () => (await list()) - (await lasts.boundingBox()).y - 48;
+  assert.ok(Math.abs(await under()) < 12); await f.down(310, 320); await f.by(-150, 0, 250); const two_ = await edge(); assert.equal(two_.length, 2); assert.ok(two_.every((m) => m.dots > 20), 'the month beside it is empty'); await f.by(-30, 0, 40); await f.up();
+  await until(p, 'the month doesn’t come', async () => (await title.innerText()) !== first && (await edge()).length === 1 && (await edge())[0].left === 0 && !(await edge())[0].out); await p.waitForTimeout(150); assert.ok(Math.abs(await under()) < 12, 'the list isn’t under the days');
+  assert.equal(await p.locator('.ttb-pm-days:not([inert]) [aria-pressed="true"]').count(), 1); await p.getByRole('button', { name: 'The month before' }).tap(); await until(p, 'and back', async () => (await title.innerText()) === first && (await edge()).length === 1);
+
+  // The schedule goes on, down and up, and what is read stays where it is.
+  await p.getByRole('button', { name: 'Today' }).tap(); await view(p, 'Schedule'); const box = p.locator('.ttb-sched'), dates = () => p.evaluate(() => [...document.querySelectorAll('[data-sday]')].map((e) => Number(e.dataset.sday))), firsts = () => box.evaluate((el) => { const t = el.getBoundingClientRect().top, e = [...el.querySelectorAll('[data-sday]')].find((x) => x.getBoundingClientRect().bottom > t + 24); return [Number(e.dataset.sday), Math.round(e.getBoundingClientRect().top - t)]; });
+  assert.equal(new Date((await firsts())[0]).toDateString(), new Date().toDateString(), 'it opens at today');
+  for (let i = 0; i < 8; i++) { await box.evaluate((e) => { e.scrollTop += 2500; }); await p.waitForTimeout(150); } const l = await dates(); assert.ok(l.at(-1) > Date.now() + 90 * DAY, 'it ends'); assert.equal(new Set(l).size, l.length); assert.deepEqual(l, [...l].sort((a, b) => a - b)); assert.notEqual(await title.innerText(), first);
+  await p.getByRole('button', { name: 'Today' }).tap(); await p.waitForTimeout(400); await box.evaluate((e) => { e.scrollTop = 300; }); const here = await firsts(), n = (await dates())[0]; await until(p, 'no earlier days', async () => (await dates())[0] < n); assert.deepEqual(await firsts(), here, 'the list jumps'); assert.ok((await box.evaluate((e) => e.scrollTop)) > 600);
+  await p.context().close();
+}
+
+export const calendarStripJourneys = {
+  'The calendar’s days go on without an end: the next day is there in mid-drag, a flick rests on a day, and forty days have no gap': days,
+  'The calendar’s three days and week rest on any day, a flick crosses several, and a finger stops it': several,
+  'The calendar on a phone: a session is carried over the edge, months side by side, and a schedule that goes on': others,
+};

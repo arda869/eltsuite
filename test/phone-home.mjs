@@ -72,17 +72,17 @@ async function calendar(s, BASE, axe) {
   for (const [w, h] of [[390, 844], [320, 640], [844, 390]]) {
     const p = await phone(s, w, h), where = `at ${w} px`; await p.goto(`${BASE}/timetable`);
     // The month: a dot for each session, and the chosen day's sessions under the days.
-    await p.getByRole('radio', { name: 'Month', exact: true }).tap(); const today = p.locator('.ttb-pm-days [aria-current=date]'), row = p.locator('.ttb-pm-list .ttb-srow').filter({ hasText: 'Team planning' }); await row.waitFor(); assert.match(await today.getAttribute('aria-label'), /2 sessions/); assert.equal(await today.getAttribute('aria-pressed'), 'true');
+    await p.getByRole('radio', { name: 'Month', exact: true }).tap(); const today = p.locator('.ttb-pm-days:not([inert]) [aria-current=date]'), row = p.locator('.ttb-pm-list .ttb-srow').filter({ hasText: 'Team planning' }); await row.waitFor(); assert.match(await today.getAttribute('aria-label'), /2 sessions/); assert.equal(await today.getAttribute('aria-pressed'), 'true');
     await roomy(p, '.ttb-views button, .ttb-pm-list button, .ttb-arrow', `the month ${where}`); const low = await p.locator('.ttb-pm-days button').evaluateAll((l) => l.filter((e) => e.offsetHeight < 44).length); assert.equal(low, 0); await axe(p, `The month ${where}`); await pic(p, `month-${w}`); await wide(p, `the month ${where}`);
     if (w === 390) {
-      const next = p.locator('.ttb-pm-days button').filter({ hasNotText: 'x' }), i = await next.evaluateAll((l) => l.findIndex((e) => e.getAttribute('aria-current'))), other = next.nth(i > 6 ? i - 7 : i + 7), to = Number(await other.getAttribute('data-day'));
+      const next = p.locator('.ttb-pm-days:not([inert]) button').filter({ hasNotText: 'x' }), i = await next.evaluateAll((l) => l.findIndex((e) => e.getAttribute('aria-current'))), other = next.nth(i > 6 ? i - 7 : i + 7), to = Number(await other.getAttribute('data-day'));
       await carried(p, await middle(row), await middle(other), { shot: 'month-carry' }); await until(p, 'the session is on the other day', async () => (await store(p, 'sessions/s3')).start === new Date(to).setHours(15)); await p.locator('.ttb-toast').getByRole('button', { name: 'Undo' }).tap(); await until(p, 'Undo', async () => (await store(p, 'sessions/s3')).start === at);
       await other.tap(); await p.getByText('Nothing on this day').waitFor(); await p.getByRole('button', { name: 'Today' }).tap(); await row.waitFor();
       // How long it is, from its own menu.
       await row.dispatchEvent('contextmenu', { bubbles: true, cancelable: true }); await p.getByRole('menuitem', { name: 'How long…' }).tap(); await p.locator('.pick').getByRole('option', { name: /^1 h/ }).first().tap(); await until(p, 'it is an hour', async () => (await store(p, 'sessions/s3')).mins === 60); await p.locator('.ttb-toast').getByRole('button', { name: 'Undo' }).tap(); await until(p, 'Undo', async () => (await store(p, 'sessions/s3')).mins === 30);
     }
-    await p.getByRole('radio', { name: 'Week', exact: true }).tap(); await p.locator('.ttb-grid[data-cols="7"]').waitFor(); assert.equal(await p.locator('.ttb-col').count(), 7); await axe(p, `The week ${where}`); await pic(p, `week-${w}`); await wide(p, `the week ${where}`);
-    const ev = p.locator('.ttb-ev').filter({ hasText: 'Demo class' }).first(); await ev.evaluate((e) => e.scrollIntoView({ block: 'center' })); await ev.tap(); await p.locator('.ttb-pop-sheet').waitFor(); await p.context().close();
+    await p.getByRole('radio', { name: 'Week', exact: true }).tap(); await p.locator('.ttb-grid[data-cols="7"]').waitFor(); assert.equal(await p.locator('.ttb-col:not([inert])').count(), 7); await axe(p, `The week ${where}`); await pic(p, `week-${w}`); await wide(p, `the week ${where}`);
+    const ev = p.locator('.ttb-col:not([inert]) .ttb-ev').filter({ hasText: 'Demo class' }).first(); await ev.evaluate((e) => e.scrollIntoView({ block: 'center' })); await ev.tap(); await p.locator('.ttb-pop-sheet').waitFor(); await p.context().close();
   }
 }
 
