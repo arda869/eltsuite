@@ -160,7 +160,7 @@ const placeIn = (search: string): Place => {
   return { section, folder: section === 'media' ? p.get('in') ?? '' : '', recent: v === 'recent', starred: v === 'starred', library: p.get('library') ?? '' };
 };
 // What the mark on a file says when it was opened from a place that isn’t a folder.
-const PLACE_NAME: Record<string, string> = { recent: 'Recent', starred: 'Starred', shared: 'Shared with me', folders: 'Shared folders', docs: 'In my classes', bin: 'Recycle bin' };
+const PLACE_NAME: Record<string, string> = { recent: 'Recent', starred: 'Starred', shared: 'Shared with me', folders: 'Shared folders', docs: 'In my classes', bin: 'Recently deleted' };
 const addressOf = (x: Place) => {
   if (x.section === 'home') return '/my-files';
   if (x.section === 'library') return '/my-files?library=' + encodeURIComponent(x.library);
@@ -1144,7 +1144,7 @@ export function MediaArchive() {
     { k: 'shared', label: 'Shared', icon: 'groups', on: section === 'shared' || section === 'folders', go: () => pick('shared') },
     { k: 'recent', label: 'Recent', icon: 'timer', on: section === 'media' && recent, go: () => goTo({ section: 'media', folder: '', recent: true, starred: false }) },
     { k: 'starred', label: 'Starred', icon: 'star', on: section === 'media' && starredView, count: starred.length || null, go: () => goTo({ section: 'media', folder: '', recent: false, starred: true }) },
-    { k: 'bin', label: 'Recycle bin', icon: 'trash', on: section === 'bin', go: () => pick('bin') },
+    { k: 'bin', label: 'Recently deleted', icon: 'trash', on: section === 'bin', go: () => pick('bin') },
   ];
   // The places are one row on a phone: the one you are in is always in sight.
   const placesRow = useRef<HTMLElement>(null), placeOn = PLACES.find((x) => x.on)?.k;
@@ -1158,7 +1158,7 @@ export function MediaArchive() {
     { label: 'Recordings', bytes: uses.recordings + uses.videos, colour: '#3f7a50' },
     { label: 'Pictures', bytes: uses.pictures, colour: '#6d5bd0' },
     { label: 'Other files', bytes: uses.documents + uses.pdfs + uses.others, colour: '#a9a49d' },
-    { label: 'Recycle bin', bytes: uses.bin, colour: 'var(--muted)' },
+    { label: 'Recently deleted', bytes: uses.bin, colour: 'var(--muted)' },
   ];
 
   const cutOff = (key: string) => cutIds.includes(key);

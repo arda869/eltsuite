@@ -107,7 +107,7 @@ export async function oneList(s, base, axe, out) {
   const lesson = await p.evaluate(({ classId, itemId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}`].title, demo);
   await menu('At the café'); await item(p, 'Delete').click();
   const ask = p.locator('.ask-scrim'); await ask.getByText(lesson).waitFor();
-  assert.match(await ask.innerText(), /Delete “At the café”\?[\s\S]*recycle bin in My Files for 30 days[\s\S]*that lesson too/);
+  assert.match(await ask.innerText(), /Delete “At the café”\?[\s\S]*Recently deleted in My Files for 30 days[\s\S]*that lesson too/);
   await axe(p, 'Delete a recording that a lesson uses', out);
   await ask.getByRole('button', { name: 'Delete recording' }).click(); await row(p, 'At the café').waitFor({ state: 'detached' });
   await p.getByRole('button', { name: 'Undo' }).click(); await row(p, 'At the café').waitFor();
