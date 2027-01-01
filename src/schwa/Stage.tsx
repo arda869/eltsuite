@@ -9,6 +9,8 @@ import { placeNow } from '../lib/shortcuts';
 import { startersFor } from './starters';
 import { WinCloseIcon } from '../components/Window';
 import { UiIcon } from '../components/UiIcon';
+import { SUITE_APPS } from '../components/AppGrid';
+import { useAppSwitches } from '../lib/admin';
 import { db } from '../lib/firebase';
 import { lessMotion } from '../lib/motion';
 import { Schwa, type Moving, type SchwaState } from './engine.js';
@@ -19,6 +21,7 @@ import { STAYS } from './limits';
 import { entryOf, match, related, type Known } from './match';
 import { useGiveWay } from './giveWay';
 import { needsWide, onPhone, PHONE_SHOWS } from './phone';
+import { offFor } from './places';
 import { rest, setSchwa, useSchwa, type About } from './store';
 import { TIPS, type TipId } from './tips';
 import { Tour } from './Tour';
@@ -96,7 +99,10 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
   const [away, setAway] = useState(false);
   const [side, setSide] = useState<number>(0);
   const box = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), turn = useRef(0);
-  const phone = usePhone(), today = phone ? null : saidToday(), first = startersFor(location.pathname, placeNow()).map((id) => entryOf(id)!);
+  const { of, org } = useAppSwitches(), phone = usePhone(), today = phone ? null : saidToday();
+  // What an app that is off makes can't be shown: Schwa says so, and doesn't offer it first.
+  const offOf = (a: Known) => (a.id.startsWith('mini-') && !of('minigames').on ? 'minigames' : offFor(a.show, (k) => of(k).on));
+  const first = startersFor(location.pathname, placeNow()).map((id) => entryOf(id)!).filter((a) => !offOf(a));
   const close = (back = true) => { rest(); if (back) window.setTimeout(() => spot.querySelector<HTMLElement>('.sw-btn')?.focus({ preventScroll: true })); };
   const report = () => { close(false); openProblem(); };
   useLayoutEffect(() => {
@@ -149,6 +155,7 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
   const tell = (x: Said, ids = x.answer ? [x.answer.id] : []) => { before.current = { question: x.q, ids }; setSaid(priced(x) ? { ...x, text: 'Your plan, and what it gives you, is in Settings, under Plan and usage.' } : x); };
   const open = (a: Known) => { turn.current++; tell({ q: a.q, kind: 'answer', answer: a }); };
   useEffect(() => { if (ask) void put(ask); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const off = said?.answer ? offOf(said.answer) : '';
   const say = (a: Known) => (phone ? onPhone(a) : a);
   const show = (a: Known) => setSchwa({ now: { mode: 'show', title: a.q, steps: say(a).show, about: HERE() } });
   const state: SchwaState = !said ? 'wake' : said.kind === 'answer' || said.kind === 'write' ? 'found' : said.kind === 'waiting' ? 'think' : said.kind === 'near' ? 'unsure' : 'rest';
@@ -191,7 +198,8 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
               <button type="button" className="btn small-btn" onClick={report}>Report a problem</button></>}
             {(said.kind === 'answer' || said.kind === 'write') && <><p>{said.text ?? say(said.answer!).a}</p>
               {phone && said.answer && needsWide(said.answer) && <p className="hint">These steps need a computer or a tablet.</p>}
-              {!!said.answer?.show.length && (!phone || PHONE_SHOWS.has(said.answer.id)) && <button type="button" className="btn primary" onClick={() => show(said.answer!)}>Show me</button>}
+              {off && <p className="hint">{SUITE_APPS.find((x) => x.k === off)?.name} is off {of(off).from === 'org' && org ? `for ${org.name}. If you need this app, ask one of your organisation’s admins.` : 'for you now.'}</p>}
+              {!off && !!said.answer?.show.length && (!phone || PHONE_SHOWS.has(said.answer.id)) && <button type="button" className="btn primary" onClick={() => show(said.answer!)}>Show me</button>}
               {said.answer?.id === 'problem' && <button type="button" className="btn primary" onClick={report}>Report a problem</button>}</>}
             {said.kind === 'near' && <><p>{said.note}{said.near?.length ? ' These answers are the closest:' : ''}</p>
               {list(said.unsure ? [...said.near!.filter((a) => a.id !== 'contact'), ...these(['contact'])] : said.near!)}</>}

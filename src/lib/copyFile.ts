@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { readState, writeState, copyState } from '../collab/provider';
 import { fileLesson, loadPlan, placePlan } from './lessonPlanStore';
@@ -21,11 +21,13 @@ export async function copyFile(d: SharedDoc, me: { uid: string; name: string }, 
   // A document is read first: if that fails there is no copy, rather than an empty one that looks like it.
   const words = d.kind === 'doc' ? await readState(d.docKey, true) : null;
   const lessonOrigin = d.kind === 'lesson' ? { standaloneLesson: d.standaloneLesson === true, originClassId: d.originClassId, originItemId: d.originItemId } : undefined;
-  const id = to ? await newDocInFolder(to, me, d.kind, { ltype: d.ltype, title, ...lessonOrigin }) : await newSharedDoc(me, d.kind, title, '', lessonOrigin);
-  const made = (await getDoc(doc(db, 'sharedDocs', id))).data() as SharedDoc;
   const src = d as SharedDoc & { flash?: unknown; pd?: unknown; citeStyle?: string; size?: number };
   const extra = Object.fromEntries(Object.entries({ flash: src.flash, mini: d.mini, survey: d.survey, dash: d.dash, tool: d.tool, pd: src.pd, citeStyle: src.citeStyle, ltype: d.ltype, mode: d.mode, lessonStyle: d.lessonStyle, density: d.density, start: d.start, size: src.size, file: src.file }).filter(([, v]) => v !== undefined));
-  if (Object.keys(extra).length) await updateDoc(doc(db, "sharedDocs", id), extra as Record<string, string>);
+  // In a folder the file belongs to the folder's owner, so it starts with all of this. A PDF or a file is in the lists once it has its size.
+  const whole = WHOLE.includes(d.kind === 'file' ? 'blob' : d.kind), full = Math.max(1, Number(src.size) || 1);
+  const id = to ? await newDocInFolder(to, me, d.kind, { ltype: d.ltype, title, ...lessonOrigin, more: { ...extra, ...(whole ? { uploadStatus: 'ready', size: 0 } : {}) } }) : await newSharedDoc(me, d.kind, title, '', lessonOrigin);
+  const made = (await getDoc(doc(db, 'sharedDocs', id))).data() as SharedDoc;
+  if (!to && Object.keys(extra).length) await updateDoc(doc(db, "sharedDocs", id), extra as Record<string, string>);
   // The comments stay with the original, so their marks do too.
   if (words) await writeState(made.docKey, (await import('../collab/commentPlaces')).withoutComments(words));
   else if (d.kind !== 'doc') await copyState(d.docKey, made.docKey).catch(() => false);
@@ -45,6 +47,7 @@ export async function copyFile(d: SharedDoc, me: { uid: string; name: string }, 
     await Promise.all((rows?.docs ?? []).filter((r) => p !== 'pdf' || !/^v\d/.test(r.id)).map((r) => setDoc(doc(db, 'sharedDocs', id, p, r.id), r.data())));
   } } catch (e) { void removeSharedDoc(id).catch(() => {}); throw e; }
   // Everything is there now, so it shows in lists and in Search like any uploaded file.
+  if (to && whole) await updateDoc(doc(db, 'sharedDocs', id), { size: full, updatedAt: serverTimestamp() });
   if (made.uploadStatus === 'uploading') await updateDoc(doc(db, 'sharedDocs', id), { uploadStatus: 'ready' });
   // Its tasks keep their ids, so the plan's stages find them.
   if (own) await placePlan(await loadPlan(...fileLesson(d.id)), ...fileLesson(id), Object.fromEntries((await getDocs(collection(db, 'sharedDocs', id, 'tasks'))).docs.map((t) => [t.id, t.id])), d.owner === me.uid ? 'other' : 'colleague');

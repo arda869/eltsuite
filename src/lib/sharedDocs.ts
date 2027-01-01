@@ -120,6 +120,9 @@ function justMade(id: string, data: Record<string, unknown>) {
 export { looksOf };
 const seen = (d: SharedDoc) => { looksOf.set(d.id, { kind: d.kind, sub: d.kind === 'lesson' ? d.mode ?? d.ltype : undefined }); return d; };
 
+/** A file that isn't all there yet is in no list. In a shared folder its size says so: that is the last thing written, and the
+ *  one thing the teacher who adds it may still change, because the file belongs to the folder's owner (firestore.rules). */
+export const uploaded = (d: Pick<SharedDoc, 'kind' | 'uploadStatus' | 'folder'> & { size?: number }) => (d.kind !== 'file' && d.kind !== 'pdf') || (d.uploadStatus !== 'uploading' && !(d.folder && d.size === 0));
 export function useMyDocs(uid?: string, includeDeleted = false) {
   const [mine, setMine] = useState<SharedDoc[] | null>(() => lastKnown(`files own ${uid}`) ?? null);
   const [withMe, setWithMe] = useState<SharedDoc[] | null>(() => lastKnown(`files shared ${uid}`) ?? null);
@@ -141,8 +144,7 @@ export function useMyDocs(uid?: string, includeDeleted = false) {
     return () => (a(), b());
   }, [uid, round]);
   const retry = useCallback(() => setRound((n) => n + 1), []);
-  const ready = (d: SharedDoc) => (d.kind !== 'file' && d.kind !== 'pdf') || d.uploadStatus !== 'uploading';
-  return useMemo(() => ({ mine: includeDeleted ? mine : mine?.filter((d) => !d.deletedAt && ready(d)) ?? null, withMe: withMe?.filter((d) => !d.deletedAt && ready(d)) ?? null, failed, retry }), [mine, withMe, includeDeleted, failed, retry]);
+  return useMemo(() => ({ mine: includeDeleted ? mine : mine?.filter((d) => !d.deletedAt && uploaded(d)) ?? null, withMe: withMe?.filter((d) => !d.deletedAt && uploaded(d)) ?? null, failed, retry }), [mine, withMe, includeDeleted, failed, retry]);
 }
 
 // One listener for each file, however many parts of the page read it, and it stays a moment after the last one has gone.
@@ -287,14 +289,14 @@ export function useFolderDocs(f?: SharedFolder | null, uid?: string) {
     if (!folderId || !uid) return;
     return onSnapshot(
       own ? query(col, where('owner', '==', uid), where('folder', '==', folderId)) : query(col, where('memberIds', 'array-contains', uid), where('folder', '==', folderId)),
-      (s) => setList(s.docs.map((d) => seen({ id: d.id, ...(d.data() as Omit<SharedDoc, 'id'>) })).filter((d) => !d.deletedAt)),
+      (s) => setList(s.docs.map((d) => seen({ id: d.id, ...(d.data() as Omit<SharedDoc, 'id'>) })).filter((d) => !d.deletedAt && uploaded(d))),
       () => setList([]),
     );
   }, [folderId, uid, own]);
   return list;
 }
 // A new file in a folder belongs to the folder's owner and is shared with everyone in it.
-export async function newDocInFolder(f: SharedFolder, me: { uid: string; name: string }, kind: DocKind, extra: { ltype?: SharedDoc['ltype']; mode?: SharedDoc['mode']; title?: string; standaloneLesson?: boolean; originClassId?: string; originItemId?: string; toOpen?: boolean } = {}) {
+export async function newDocInFolder(f: SharedFolder, me: { uid: string; name: string }, kind: DocKind, extra: { ltype?: SharedDoc['ltype']; mode?: SharedDoc['mode']; title?: string; standaloneLesson?: boolean; originClassId?: string; originItemId?: string; toOpen?: boolean; /** What it starts with: a teacher who can edit in someone else’s folder can’t add these afterwards. */ more?: Record<string, unknown> } = {}) {
   const members = giveByFolder({ kind, owner: f.owner }, f.members ?? {}, f.id);
   if (me.uid !== f.owner) members[me.uid] ??= { role: 'edit', name: me.name, kind: 'teacher' };
   const r = doc(col), data = {
@@ -311,6 +313,7 @@ export async function newDocInFolder(f: SharedFolder, me: { uid: string; name: s
     ...(extra.originClassId ? { originClassId: extra.originClassId } : {}),
     ...(extra.originItemId ? { originItemId: extra.originItemId } : {}),
     ...(extra.ltype ? { ltype: extra.ltype } : {}),
+    ...extra.more,
     docKey: 'f' + newId() + newId(),
     members,
     memberIds: Object.keys(members),

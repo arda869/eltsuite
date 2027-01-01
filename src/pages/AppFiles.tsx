@@ -72,11 +72,12 @@ import { waysOfMini } from '../lib/playWays';
 import { worldOf } from '../minigames/worlds';
 import { asksFirst, makeLabel, useMake } from '../startPages/useMake';
 import type { StartTemplate } from '../startPages/types';
+import { schoolToClass } from '../lib/newFileMenu';
 import { addName, FEEDBACK_WORD, isFeedback, standsAlone, usedLine, type ToolKind } from '../tools/model';
 import { feedbackWays, FeedbackStart, LateToCheck, useToCheck } from '../feedback/FeedbackStart';
 import { newsIsIn, useToolNews } from '../tools/news';
 import { AddToLesson } from '../tools/AddToLesson';
-import { AddDoc, AddMedia } from '../beside/Adds';
+import { AddDoc, AddMedia, AddSchoolFile } from '../beside/Adds';
 import { newsOf, stateLine, useMySurveys } from '../surveys/store';
 import './app-files.css';
 const RecordTogether = lazy(() => import('./StudioSession').then((m) => ({ default: m.RecordTogether })));
@@ -393,6 +394,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void rename(d) },
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
+      ...(d && !own && inLibrary && withClasses && schoolToClass(d) ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setPlacing(d) }] : []),
       ...(own && withClasses && (extra || ['minigame', 'doc', 'pdf'].includes(d.kind)) ? [{ label: `${addName(d.kind)}…`, icon: standsAlone(d.kind) ? 'classes' : 'plus', onClick: () => (d.kind === 'pdf' ? open(`/doc/${d.id}?add=1`) : setPlacing(d)) }] : []),
       ...(d?.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void offline.download(gameOfFile(d)) }] : []),
       ...(own && !inLibrary ? [
@@ -569,7 +571,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
-      {placing && (placing.kind === 'doc' ? <AddDoc d={placing} onClose={() => setPlacing(null)} /> : <AddToLesson d={placing} onClose={() => setPlacing(null)} />)}
+      {placing && (placing.owner !== uid && !!placing.folder && inLib.has(placing.folder) ? <AddSchoolFile d={placing} school={libName(org)} onClose={() => setPlacing(null)} /> : placing.kind === 'doc' ? <AddDoc d={placing} onClose={() => setPlacing(null)} /> : <AddToLesson d={placing} onClose={() => setPlacing(null)} />)}
       {placingMedia && <AddMedia media={placingMedia} onClose={() => setPlacingMedia(null)} />}
       {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={() => setCopied((n) => n + 1)} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}

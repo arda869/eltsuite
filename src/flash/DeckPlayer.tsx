@@ -7,6 +7,7 @@ import { UiIcon } from '../components/UiIcon';
 import { FlashCard } from './FlashCard';
 import { StudyHub } from './Modes';
 import { answersToCheck } from './scoring';
+import { useSchoolFiles } from '../lib/schoolFiles';
 import { deckDocId, mySets, takeDeck, useOf, whoLabel, type Deck, type DeckUse, type SetChoice } from './deck';
 import { DeckResults } from './ClassResults';
 import { DeckUseSettings } from './DeckUseSettings';
@@ -35,7 +36,7 @@ const fmt = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numer
 export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | null; use: Partial<DeckUse> | null; onDeck: (d: Deck) => void; onUse: (u: DeckUse) => void }) {
   const use = useOf(useIn);
   const [sets, setSets] = useState<SetChoice[] | null>(null);
-  const { user } = useAuth();
+  const { user } = useAuth(), school = useSchoolFiles(['flash']);
   const [choosing, setChoosing] = useState(!deck);
   const [how, setHow] = useState<'pick' | 'make'>('pick');
   const [name, setName] = useState('');
@@ -75,6 +76,17 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
       setBusy('');
     }
   }
+  // The organisation's sets come after the teacher's own, under its name.
+  const ofSchool = new Set(school?.files.map((d) => d.id)), mine = (sets ?? []).filter((s) => !ofSchool.has(s.id)), theirs = (sets ?? []).filter((s) => ofSchool.has(s.id));
+  const choice = (s: SetChoice) => (
+    <li key={s.id}>
+      <button type="button" className="deck-pick-b" disabled={!!busy} onClick={() => void bring(s.id)}>
+        <span className="deck-mini" aria-hidden="true"><i /><i /><i /></span>
+        <span>{s.title}</span>
+        <span className="hint">{busy === s.id ? 'Adding the set…' : 'Add'}</span>
+      </button>
+    </li>
+  );
   return (
     <div className="deck-setup">
       {deck && !choosing && (
@@ -116,15 +128,10 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
             : !sets.length ? <span className="hint">No flashcard sets yet. Make one here, and it’s saved in My Files too.</span>
             : (
               <ul className="deck-pick-l">
-                {sets.map((s) => (
-                  <li key={s.id}>
-                    <button type="button" className="deck-pick-b" disabled={!!busy} onClick={() => void bring(s.id)}>
-                      <span className="deck-mini" aria-hidden="true"><i /><i /><i /></span>
-                      <span>{s.title}</span>
-                      <span className="hint">{busy === s.id ? 'Adding the set…' : 'Add'}</span>
-                    </button>
-                  </li>
-                ))}
+                {theirs.length > 0 && mine.length > 0 && <li className="deck-from">My Files</li>}
+                {mine.map(choice)}
+                {theirs.length > 0 && <li className="deck-from">{school!.name}</li>}
+                {theirs.map(choice)}
               </ul>
             )}
           {deck && <button type="button" className="btn link small" onClick={() => setChoosing(false)}>Keep {deck.title}</button>}

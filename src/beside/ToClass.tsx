@@ -9,6 +9,7 @@ import { savedQ } from '../lib/audioEncode';
 import { useAuth } from '../lib/auth';
 import { placeOf } from '../lib/openFile';
 import type { SharedDoc } from '../lib/sharedDocs';
+import { ownCopies, useSchoolFiles } from '../lib/schoolFiles';
 import { newId } from '../lib/tasks';
 import { FileToClass, type ToClass } from '../tools/FileToClass';
 import { addAddress } from '../tools/model';
@@ -39,41 +40,43 @@ const upload = (me: { uid: string; name: string }) => async (f: File): Promise<s
   const [{ saveUpload }, { uploadKind }] = await Promise.all([import('../lib/uploadToFiles'), import('../lib/uploadPlan')]);
   return saveUpload(f, uploadKind(f) === 'word' ? 'other' : uploadKind(f), { me, folder: '', picture: 'standard', sound: savedQ() });
 };
+/** School files go to a class through a copy of the teacher's own (lib/schoolFiles.ts). */
+const useCopies = (me: { uid: string; name: string }) => useMemo(() => ownCopies(me), [me.uid, me.name]); // eslint-disable-line react-hooks/exhaustive-deps
 const useMe = () => { const { user } = useAuth(); return { uid: user?.uid ?? '', name: user?.displayName || 'Teacher' }; };
 
 export function DocToClass(p: ToClass) {
-  const files = useSavedFiles(['doc']), [way, setWay] = useState(DOC_WAY), { c } = p;
+  const files = useSavedFiles(['doc']), school = useSchoolFiles(['doc']), own = useCopies(useMe()), [way, setWay] = useState(DOC_WAY), { c } = p;
   return <FileToClass {...p} what={{
-    title: 'Collab document', thing: 'document', own: !docWrites(way.role) || way.scope === 'class', kind: 'doc', files, line: day, due: docWrites(way.role),
-    add: (d, at) => giveDoc(d, way, { classId: c.id, className: c.name, ...at }),
+    title: 'Collab document', thing: 'document', own: !docWrites(way.role) || way.scope === 'class', kind: 'doc', files, school, copies: true, line: day, due: docWrites(way.role),
+    add: (d, at) => own(d, (mine) => giveDoc(mine, way, { classId: c.id, className: c.name, ...at })),
     more: (d, busy) => d && <DocHow way={way} set={setWay} disabled={busy} />,
   }} />;
 }
 
 export function SurveyToClass(p: ToClass) {
-  const files = useSavedFiles(['survey']), learners = useLearners(p.c.id), { c } = p, few = !!learners && learners.length < 5;
+  const files = useSavedFiles(['survey']), school = useSchoolFiles(['survey']), own = useCopies(useMe()), learners = useLearners(p.c.id), { c } = p, few = !!learners && learners.length < 5;
   const asked = (d: SharedDoc) => questionsOf(readySurvey(surveyOf(d.survey))).length, anonymous = (d: SharedDoc) => surveyOf(d.survey).anonymous;
   return <FileToClass {...p} what={{
-    title: 'Survey', thing: 'survey', kind: 'survey', files, due: false,
+    title: 'Survey', thing: 'survey', kind: 'survey', files, school, copies: true, due: false,
     line: (d) => `${anonymous(d) ? 'Anonymous' : 'With names'} · ${asked(d) === 1 ? '1 question' : `${asked(d)} questions`}`,
     off: (d) => (!asked(d) ? 'No finished questions yet' : few && anonymous(d) ? TOO_FEW : ''),
-    add: (d, at) => giveSurvey(d.id, { classId: c.id, className: c.name, ...at }),
+    add: (d, at) => own(d, (mine) => giveSurvey(mine.id, { classId: c.id, className: c.name, ...at })),
     more: (d) => <p className="xt-note">{d ? `Learners can answer as soon as you add it. ${anonymous(d) ? 'Their answers are anonymous.' : 'You see each learner’s name with their answers.'} You see the answers in Surveys.` : few ? 'This class has fewer than five learners, so the survey has to be with names.' : 'You choose in the survey whether names go with the answers.'}</p>,
   }} />;
 }
 
 /** Only the open PDF can make the learners' copy (pdf/given), so the one chosen opens, with its Add to a class ready. */
 export function PdfToClass(p: ToClass) {
-  const me = useMe(), files = useSavedFiles(['pdf']), [mine, setMine] = useState<SharedDoc[]>([]), navigate = useNavigate(), here = placeOf(useLocation(), p.c.name);
+  const me = useMe(), files = useSavedFiles(['pdf']), school = useSchoolFiles(['pdf']), own = useCopies(me), [mine, setMine] = useState<SharedDoc[]>([]), navigate = useNavigate(), here = placeOf(useLocation(), p.c.name);
   const all = Array.isArray(files) ? [...mine, ...files] : files;
   return <FileToClass {...p} what={{
-    title: 'PDF', thing: 'PDF', files: all, line: day, due: false, button: 'Next', none: 'No PDFs yet. Upload one, and it’s kept in My Files too.',
+    title: 'PDF', thing: 'PDF', files: all, school, copies: true, line: day, due: false, button: 'Next', none: 'No PDFs yet. Upload one, and it’s kept in My Files too.',
     starts: [{ name: 'Upload a PDF', about: 'From your computer or phone', accept: '.pdf,application/pdf', file: async (f) => {
       const id = await upload(me)(f);
       if (id) setMine((l) => [{ id, title: f.name.replace(/\.pdf$/i, '') } as SharedDoc, ...l]);
       return id;
     } }],
-    add: async (d, at) => { p.onClose(); navigate(addAddress(d.id, { classId: p.c.id, ...at }), { state: { from: here } }); return ''; },
+    add: async (d, at) => { const id = await own(d, async (mine) => mine.id); p.onClose(); navigate(addAddress(id, { classId: p.c.id, ...at }), { state: { from: here } }); return ''; },
     more: (d) => d && <p className="xt-note">The PDF opens next. There you choose whether learners read it, or each write on a copy.</p>,
   }} />;
 }
@@ -97,12 +100,13 @@ export function MediaToClass(p: ToClass) {
 
 /** A file learners open or download: anything uploaded, a picture too. */
 type AnyFile = { id: string; title: string; line: string; at: number; };
+const fileRow = (d: SharedDoc): AnyFile => ({ id: 'd-' + d.id, title: d.title, line: [d.file?.name.split('.').pop()?.toUpperCase() ?? 'File', d.file?.bytes ? formatBytes(d.file.bytes) : ''].filter(Boolean).join(' · '), at: d.updatedAt?.toMillis?.() ?? 0 });
 export function FileOfMineToClass(p: ToClass) {
-  const me = useMe(), docs = useSavedFiles(['file']), archive = useArchive(me.uid), [more, setMore] = useState<AnyFile[]>([]), [made, setMade] = useState(''), navigate = useNavigate(), here = placeOf(useLocation(), p.c.name), { c } = p;
+  const me = useMe(), docs = useSavedFiles(['file']), library = useSchoolFiles(['file']), own = useCopies(me), archive = useArchive(me.uid), [more, setMore] = useState<AnyFile[]>([]), [made, setMade] = useState(''), navigate = useNavigate(), here = placeOf(useLocation(), p.c.name), { c } = p;
   const files = useMemo(() => {
     if (docs === 'error') return 'error' as const;
     if (!docs || !archive) return null;
-    const own = [...docs.filter((d) => !d.folder && d.uploadStatus !== 'uploading').map((d): AnyFile => ({ id: 'd-' + d.id, title: d.title, line: [d.file?.name.split('.').pop()?.toUpperCase() ?? 'File', d.file?.bytes ? formatBytes(d.file.bytes) : ''].filter(Boolean).join(' · '), at: d.updatedAt?.toMillis?.() ?? 0 })),
+    const own = [...docs.filter((d) => !d.folder && d.uploadStatus !== 'uploading').map(fileRow),
       ...archive.filter((x) => x.kind === 'image' || made === 'a-' + x.id).map((x): AnyFile => ({ id: 'a-' + x.id, title: x.name, line: x.kind === 'image' ? 'Picture' : x.kind === 'video' ? 'Video' : 'Recording', at: x.createdAt }))].sort((a, b) => b.at - a.at);
     return [...more.filter((m) => !own.some((o) => o.id === m.id)), ...own];
   }, [docs, archive, more, made]);
@@ -110,14 +114,14 @@ export function FileOfMineToClass(p: ToClass) {
   // A picture, a sound or a video is listed a moment after it is up.
   useEffect(() => { const it = wanted !== null && archive?.find((x) => !wanted.includes(x.id)); if (it) { setWanted(null); setMade('a-' + it.id); } }, [archive, wanted]);
   return <FileToClass<AnyFile> {...p} what={{
-    title: 'File', thing: 'file', own: true, files, line: (f) => f.line, due: false, made, none: 'No files yet. Upload one, and it’s kept in My Files too.',
+    title: 'File', thing: 'file', own: true, files, school: library && { name: library.name, files: library.files.map(fileRow) }, copies: true, line: (f) => f.line, due: false, made, none: 'No files yet. Upload one, and it’s kept in My Files too.',
     starts: [{ name: 'Upload a file', about: 'From your computer or phone', accept: '', photos: true, file: async (f) => {
       const { uploadKind } = await import('../lib/uploadPlan'), kind = uploadKind(f), was = (archive ?? []).map((x) => x.id).join(' '), id = await upload(me)(f);
       if (kind === 'pdf' && id) { p.onClose(); navigate(addAddress(id, { classId: c.id, topicId: p.topicId }), { state: { from: here } }); return; }
       if (!id) return setWanted(was);
       { setMore((l) => [{ id: 'd-' + id, title: f.name, line: formatBytes(f.size), at: Date.now() }, ...l]); return 'd-' + id; }
     } }],
-    add: async (f, at) => { try { return await giveFiles({ id: f.id }, f.title, { classId: c.id, className: c.name, ...at }); } catch (e) { throw Object.assign(e as Error, { said: fileWords(e) }); } },
+    add: async (f, at) => { const ofSchool = library?.files.find((d) => 'd-' + d.id === f.id), at2 = { classId: c.id, className: c.name, ...at }; try { return ofSchool ? await own(ofSchool, (mine) => giveFiles({ id: 'd-' + mine.id }, f.title, at2)) : await giveFiles({ id: f.id }, f.title, at2); } catch (e) { throw Object.assign(e as Error, { said: fileWords(e) }); } },
     more: (f) => <p className="xt-note">{f ? 'Learners open the file or download it. If you delete it from My Files, it goes from the class too.' : ''}</p>,
   }} />;
 }

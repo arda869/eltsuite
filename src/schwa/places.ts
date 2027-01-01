@@ -31,6 +31,18 @@ const top = (): ParentNode => [...document.querySelectorAll('.wn-back, .pho-over
 const ITEM = '[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], .ctx-menu button, .menu a, .menu button';
 const lessonRow = (about: About) => first(about.item ? `a[href*="/lesson/${CSS.escape(about.item)}"]` : 'a.title[href*="/lesson/"]');
 
+// Which app a place, or a thing with this name in a menu, belongs to.
+const APP_OF_PLACE: Record<string, string> = { classes: 'classes', class: 'classes', files: 'files', collab: 'collab', doc: 'collab', flashcards: 'files', cards: 'files', calendar: 'timetable', media: 'media', pdf: 'pdf', pdffile: 'pdf', hub: 'resourcehub', minigames: 'minigames', surveys: 'surveys', feedback: 'files' };
+const APP_OF_NAME: [RegExp, string][] = [[/minigame/i, 'minigames'], [/^(new )?survey/i, 'surveys'], [/^collab/i, 'collab']];
+/** The app these steps need that is off for this teacher, or ''. */
+export function offFor(show: string[], on: (app: string) => boolean): string {
+  for (const s of show.map(readStep)) {
+    const app = s.kind === '@' ? APP_OF_PLACE[s.name] : APP_OF_NAME.find(([r]) => r.test(s.name))?.[1];
+    if (app && !on(app)) return app;
+  }
+  return '';
+}
+
 /** The thing a step points at, or null when it isn't on the page. */
 export function find(step: Step, about: About = {}): HTMLElement | null {
   const { kind, name } = step;
