@@ -76,7 +76,7 @@ async function teaching(s, BASE, axe) {
   }, { root, d, KEYS });
   const f = await device(s, 390, 844), url = `${BASE}/class/${d.classId}/lesson/${d.itemId}`, bar = f.getByRole('group', { name: 'Teaching', exact: true }), press = (name) => bar.getByRole('button', { name, exact: true });
   const top = f.locator('.suite-topbar'), sheet = (name) => f.getByRole('dialog', { name, exact: true }), close = (box) => box.getByRole('button', { name: 'Close', exact: true }).tap(), live = () => f.evaluate((k) => JSON.parse(localStorage.mockfs)[k], `classes/${d.classId}/live/state`);
-  await teachOnPhone(f, url); await bar.waitFor(); await top.getByText('Task 1 of 2', { exact: true }).waitFor(); await top.getByText('Live · 2 here').waitFor();
+  await teachOnPhone(f, url); await bar.waitFor(); await top.getByText('Task 1 of 2', { exact: true }).waitFor(); await top.getByText('Following you · 2 here').waitFor();
   assert.deepEqual((await bar.locator('button:visible').allInnerTexts()).map((t) => t.trim()), ['Previous', 'Your class', 'Show answers', 'Tools', 'Next']);
   assert.ok(await press('Previous').isDisabled(), 'there is nothing before the first'); assert.equal(await f.locator('.frame-foot, .tb-teach').count(), 0, 'each thing is in one place');
   // Who needs you.
