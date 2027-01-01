@@ -36,6 +36,8 @@ const p = new URLSearchParams(location.search);
   if (p.has('colleagues')) await (await import('./colleagues')).seedColleagues();
   if (p.has('friday')) await (await import('./friday')).seedFriday();
   if (p.has('friday-brand')) await (await import('./friday')).seedFridayBrand();
+  // ?cantonese : the owner's own account, with phrases and a few weeks of practice. Opens the Cantonese app (test/mock/cantonese.ts)
+  if (p.has('cantonese')) { await (await import('./cantonese')).seedOwner(); location.replace('/cantonese'); await new Promise(() => {}); }
   const as = p.get('as');
   if (as === 'teacher') sessionStorage.setItem('mockuid', 'teacher1');
   else if (as) {

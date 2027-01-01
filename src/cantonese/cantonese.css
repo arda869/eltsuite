@@ -35,8 +35,8 @@
 .cy-search:focus-within { box-shadow: 0 0 0 2px var(--cy-deep); }
 .cy-filter { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .cy-items { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.cy-line { display: flex; align-items: center; gap: 4px; padding: 0 12px 0 4px; border-radius: 14px; }
-.cy-line + .cy-line { box-shadow: 0 -1px var(--hair); }
+.cy-line { position: relative; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 4px; border-radius: 14px; }
+.cy-line + .cy-line::before { content: ''; position: absolute; top: 0; right: 12px; left: 64px; height: 1px; background: var(--hair); }
 .cy-line:hover { background: var(--surface); }
 .cy-line.on, .cy-line.is-picked, .cy-line[data-plays] { background: var(--cy-tint); }
 .cy-item { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 8px; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; }
@@ -83,7 +83,7 @@
 .cy-runline { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-2, var(--hair)); overflow: hidden; }
 .cy-runline i { display: block; height: 100%; border-radius: 2px; background: var(--cy-deep); transition: width var(--t-show) var(--e-out); }
 .cy-card { position: relative; touch-action: pan-y; }
-.cy-card .fc { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 300px; animation: cy-in var(--t-show) var(--e-out); }
+.cy .cy-card .fc { position: relative; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; width: 100%; max-width: none; height: auto; min-height: 340px; margin: 0; cursor: default; perspective: none; transform-style: flat; animation: cy-in var(--t-show) var(--e-out); }
 @keyframes cy-in { from { opacity: 0; translate: 0 8px; } }
 .cy-card .st-way { position: absolute; z-index: 5; top: 16px; padding: 6px 14px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-weight: 700; opacity: 0; pointer-events: none; }
 .cy-card .st-way.know { left: 16px; background: var(--right); }
@@ -91,7 +91,9 @@
 .cy-card[data-going='right'] .st-way.know, .cy-card[data-going='left'] .st-way.learn { opacity: var(--sure, 0); }
 .cy-ask { margin: 0 0 8px; color: var(--muted); text-align: center; }
 .cy-card .cy-top:not(:has(.cy-means)) .cy-ask { margin-top: 16px; font: 500 21px/1.35 var(--serif); color: var(--ink); }
-.cy-chunk { margin: 48px 0; font-size: 52px; line-height: 1.3; text-align: center; }
+.cy-card .is-front { margin: auto 0; }
+.cy-card .is-front .cy-means { font-size: 28px; }
+.cy-chunk { margin: 32px 0; font-size: 52px; line-height: 1.3; text-align: center; }
 .cy-note.is-mid, .cy-learnrow { margin: 0; text-align: center; }
 .cy-learnrow .cy-link { color: var(--muted); font-size: 14px; font-weight: 400; }
 .cy-options { display: grid; gap: 8px; width: 100%; max-width: 480px; margin: 8px auto 0; }
@@ -285,7 +287,7 @@
 .by-sound .cy-signs, .by-sound .cy-stop { order: 3; }
 .cy-cell[data-lit] .cy-jyut, .cy-cell[data-lit] .cy-char { color: var(--cy-deep); }
 .cy-pic { padding-left: 44px; }
-.cy-pic.is-small, .cy-pic.is-blind { padding-left: 0; }
+.cy-pic.is-small { padding-left: 0; }
 .cy-levels { position: absolute; z-index: 2; top: 0; bottom: 0; left: -44px; width: 36px; color: var(--muted); font-size: 11px; line-height: 16px; text-align: right; pointer-events: none; }
 .cy-levels i { font-style: normal; }
 .cy-levels > i { position: absolute; right: 0; transform: translateY(-50%); }
@@ -346,7 +348,7 @@
   .cy-pic { gap: 4px; }
   .cy-page { padding-bottom: 92px; }
   .cy-run { gap: 8px; padding-bottom: 148px; }
-  .cy-card .fc { min-height: 48vh; }
+  .cy .cy-card .fc { min-height: 52vh; }
   .cy-together { position: fixed; z-index: 30; right: 0; bottom: 0; left: 0; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .cy-list:has(.cy-together) { padding-bottom: 220px; }
   .cy-bar.is-run:empty { display: none; }

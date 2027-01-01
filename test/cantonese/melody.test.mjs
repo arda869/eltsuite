@@ -44,6 +44,13 @@ test('a wrong tone inside a phrase is heard as that tone, or, now and then, not 
   assert.ok(found / all >= 0.85, `${found} of ${all}`);
 });
 
+test('in a short phrase, one wrong tone does not make the right ones look wrong', () => {
+  for (const middle of [100, 180]) for (const [p, at, as] of [['deoi3 m4 zyu6', 1, 1], ['deoi3 m4 zyu6', 0, 1], ['mou5 man6 tai4', 2, 1], ['zou2 san4', 1, 1], ['ngo5 teng1 m4 ming4', 1, 4], ['hou2 hou2 sik6', 2, 1]]) {
+    const tones = []; tones[at] = as;
+    try1(p, { middle, tones }).tones.forEach((t, i) => { if (i !== at) assert.notEqual(t.verdict, 'like', `${middle} ${p}, ${at} said as ${as}: ${t.syllable} wasn't the wrong one`); else assert.notEqual(t.as, t.tone); });
+  }
+});
+
 test('a noisy room makes it say less, not wrong things', () => {
   for (const noise of [0.01, 0.04, 0.12]) for (const p of PHRASES) for (const t of try1(p, { noise }).tones) assert.notEqual(t.verdict, 'like', `${noise} ${p}: ${t.syllable} as ${t.as}`);
 });

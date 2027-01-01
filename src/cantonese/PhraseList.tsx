@@ -78,7 +78,7 @@ export function PhraseList({ uid, book, tags, tag, onTag, open, onOpen, onPracti
           return (
             <li key={p.id} data-row={p.id} ref={sounds.row(p.id)} className={'cy-line' + (open === p.id && !chosen ? ' on' : '') + (picked ? ' is-picked' : '')}>
               {chosen ? <span className={'cy-tick' + (picked ? ' on' : '')} aria-hidden="true">{picked && <UiIcon name="check" size={18} />}</span>
-                : <button type="button" className={'cy-play' + (on ? (on.waiting ? ' is-waiting' : ' on') : '')} disabled={!p.jyutping} aria-label={`${on ? 'Stop' : 'Play'} “${name}”`} title={on ? 'Stop' : 'Play (P)'} onClick={() => void sounds.press(p)}><UiIcon name={on && !on.waiting ? 'pause' : 'play'} size={20} /></button>}
+                : <button type="button" className={'cy-play' + (on ? (on.waiting ? ' is-waiting' : ' on') : '')} disabled={!p.jyutping} aria-label={`${on ? 'Stop' : 'Play'} “${name}”`} title={onPhone() ? undefined : on ? 'Stop' : 'Play (P)'} onClick={() => void sounds.press(p)}><UiIcon name={on && !on.waiting ? 'pause' : 'play'} size={20} /></button>}
               <button type="button" className="cy-item" aria-current={(open === p.id && !chosen) || undefined} aria-pressed={chosen ? picked : undefined} onClick={() => (chosen ? flip(p.id) : onOpen(p.id))}>
                 {!p.jyutping ? <><span className="cy-itext"><b>{p.text || p.typed}</b></span><span className="cy-quiet">{p.state === 'failed' ? 'We couldn’t fill this in. Open it to try again.' : 'Filling in the rest…'}</span></>
                   : <>
@@ -125,7 +125,7 @@ function PractiseBox({ phrases, tag, onPractise }: { phrases: Phrase[]; tag: str
   const kinds = KINDS.filter((k) => (k.v === 'read' ? from.some((p) => p.learn && p.jyutping) : k.v === 'match' ? from.filter((p) => p.jyutping && p.english).length >= 3 : true)), now = kinds.some((k) => k.v === kind) ? kind : 'mix';
   const ready = readyIn(from, speak.progress, read.progress, now);
   if (!from.some((p) => p.jyutping && p.english)) return null;
-  const words = [ready.due ? `${ready.due} to practise again` : '', ready.fresh ? `${ready.fresh} new` : ''].filter(Boolean).join(', ');
+  const words = [ready.due ? `${ready.due} to practise again` : '', ready.fresh ? `${ready.fresh} new${ready.due ? '' : ready.fresh === 1 ? ' phrase' : ' phrases'}` : ''].filter(Boolean).join(', ');
   return (
     <section className="cy-practise" aria-label="Practise">
       <div><p className="cy-ready">{words || (ready.next ? `Nothing is waiting. More comes back ${whenLabel(ready.next)}.` : 'Nothing is waiting.')}</p>{tag && <p className="cy-note">With the tag “{tag}”</p>}</div>

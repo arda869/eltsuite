@@ -32,13 +32,14 @@ function rowsOf(cells: Cell[], sound: Sound | null, room: number, least: number)
   const spans = sound?.spans.length === cells.length ? sound.spans : null, n = cells.length;
   const time = cells.map((_, i) => (spans ? { from: spans[i].start, to: Math.max(spans[i].start + 0.05, i < n - 1 ? spans[i + 1].start : spans[i].end) } : { from: i, to: i + 1 }));
   const mean = time.reduce((s, t) => s + t.to - t.from, 0) / Math.max(1, n), usual = least * 1.28, natural = time.map((t) => Math.max(least, Math.min(usual * 1.7, ((t.to - t.from) / mean) * usual)));
-  const all = natural.reduce((s, w) => s + w, 0), count = Math.ceil(all / room), rows: Row[] = [], share = all / count;
+  const all = natural.reduce((s, w) => s + w, 0), count = Math.ceil(all / (room * 1.12)), rows: Row[] = [], share = all / count;
   let now: number[] = [], w = 0;
   const close = () => { if (!now.length) return; const grow = Math.min(count > 1 ? room / w : 1.3, room / w, 1.45); let left = 0; const cols = now.map((i) => { const c = { left, width: natural[i] * grow, ...time[i] }; left += c.width; return c; }); rows.push({ from: now[0], to: now.at(-1)!, cols, width: left }); now = []; w = 0; };
   natural.forEach((x, i) => {
     // A line ends where the phrase has a mark, if that is near enough.
     const mark = now.length > 1 && /[，。？！、,?!]/.test(cells[i - 1].after) && w > share * 0.55;
-    if (now.length && (w + x > room || (rows.length < count - 1 && (mark || w + x / 2 > share)))) close();
+    // A little over is fine: the columns of a line make room for each other.
+    if (now.length && (w + x > room * 1.2 || (rows.length < count - 1 && (mark || w + x / 2 > share)))) close();
     now.push(i); w += x;
   });
   close();
@@ -82,8 +83,8 @@ export function SoundPicture({ text, jyutping, learn, voice, said = null, live, 
     const eye = new ResizeObserver(see); eye.observe(el);
     return () => eye.disconnect();
   }, []);
-  const least = (learn ? 54 : 62) + (room > 620 ? 18 : 0), rows = useMemo(() => (room ? rowsOf(cells, voice, room, least) : []), [cells, voice, room, least]);
-  const both = !!said || recording, wide = room > 620, high = small ? 72 : wide ? 168 : rows.length > 2 ? 72 : rows.length > 1 ? 86 : 128, low = (wide ? 56 : 40) + (both ? 4 : 0), top = wide ? 14 : 12, gap = wide ? 10 : 4, tall = top + high + gap + low + (wide ? 8 : 5);
+  const least = blind ? 34 : (learn ? 54 : 62) + (room > 620 ? 18 : 0), rows = useMemo(() => (room ? rowsOf(cells, voice, room, least) : []), [cells, voice, room, least]);
+  const both = !!said || recording, wide = room > 620, high = small ? 72 : blind ? 96 : wide ? 168 : rows.length > 2 ? 72 : rows.length > 1 ? 86 : 128, low = (wide ? 56 : 40) + (both ? 4 : 0), top = wide ? 14 : 12, gap = wide ? 10 : 4, tall = top + high + gap + low + (wide ? 8 : 5);
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]), cellRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   // ------------------------------------------------------------ drawing

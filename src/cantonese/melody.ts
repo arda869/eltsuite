@@ -70,7 +70,14 @@ function rangeOf(said: Said[], tones: number[], without = -1, own?: Range) {
     const slopes = rows.flatMap((a, i) => rows.slice(i + 1).filter((b) => Math.abs(a.w - b.w) > 1.2).map((b) => (a.m - b.m) / (a.w - b.w)));
     wide = Math.min(1.7, Math.max(0.5, median(slopes)));
   }
-  const here = rows.length ? median(rows.map((r) => r.m - r.w * wide)) : null;
+  // The middle that most of the syllables agree on. One wrong tone in a short phrase must not make the right ones look wrong.
+  const agree = (list: typeof rows) => { const mids = list.map((r) => r.m - r.w * wide), best = mids.map((a) => mids.filter((b) => Math.abs(a - b) < 2)).sort((a, b) => b.length - a.length)[0]; return best && best.length * 2 > mids.length ? median(best) : null; };
+  let here = rows.length ? agree(rows) : null;
+  if (here === null && rows.length) {
+    // The others don't agree: with this syllable among them, they may.
+    const left = without < 0 ? null : said[without], m = left ? meanOf(left.line) : null;
+    here = (m !== null && tones[without] ? agree([...rows, { m, w: middleOf(tones[without]) }]) : null) ?? median(rows.map((r) => r.m - r.w * wide));
+  }
   // With very little to go by, the middle of the speaker's other recordings helps.
   const mid = here === null ? own?.mid ?? null : rows.length < 3 && own ? (here * rows.length + own.mid * (3 - rows.length)) / 3 : here;
   return { mid, wide, from: rows.length + (own ? 2 : 0) };

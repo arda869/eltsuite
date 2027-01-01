@@ -86,7 +86,7 @@ export function Practice({ uid, book, tag, kind, onDone, onOver }: { uid: string
           <span className="st-way know" aria-hidden="true">Got it</span><span className="st-way learn" aria-hidden="true">Again</span>
           {way === 'match' ? <Matching key={key} phrases={item.ids.map((id) => book.phrases.find((p) => p.id === id)!).filter(Boolean)} settings={book.settings} uid={uid} onDone={go} />
             : phrase && <>
-              <header className="cy-top">
+              <header className={'cy-top' + (!show && (way === 'say' || way === 'read') ? ' is-front' : '')}>
                 {!show && <p className="cy-ask">{ASK[way]}</p>}
                 {(way === 'say' || show) && <Meaning as="h1" english={phrase.english} />}
                 {chosen && <p className="cy-ask" role="status">{chosen === phrase.id ? 'That’s the one.' : `You chose “${meaningsOf(book.phrases.find((p) => p.id === chosen)?.english ?? '').first}”.`}</p>}

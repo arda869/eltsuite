@@ -60,7 +60,7 @@ export class Log {
   begin(p: Phrase | null, did: Did, more: Partial<LogEvent> = {}, { wait = false } = {}): Doing {
     this.tick(); this.touched = Date.now();
     const g: Going = { ms: (more.seconds ?? 0) * 1000, runs: true, ended: false, wait, event: { id: newId(), at: Date.now(), zone: zone(), session: this.session, phrase: p?.id ?? '', text: p?.text ?? '', jyutping: p?.jyutping ?? '', english: p ? meaningsOf(p.english).first : '', did, result: '', hard: [], seconds: 0, ...more } };
-    this.all.push(g);
+    this.all.push(g); this.save();
     const take = () => { this.tick(); g.ended = true; this.all = this.all.filter((x) => x !== g); };
     return {
       get id() { return g.event.id; }, get ended() { return g.ended; },
