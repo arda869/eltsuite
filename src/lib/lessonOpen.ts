@@ -22,6 +22,7 @@ export function whatNext<T extends { due?: number | null; status: string; at: nu
 
 /** What is said wherever a lesson is added to a class. */
 export const STAYS_HIDDEN = 'The lesson stays hidden from learners until you show it or teach it live.';
+export const SELF_STAYS_HIDDEN = 'The self-practice stays hidden from learners until you show it.';
 
 export type Shut = '' | 'hidden' | 'locked';
 /** What a lesson's topic, as the database gave it (null when it wouldn't), does to the lesson. */

@@ -40,7 +40,8 @@ export const NO_PIN = ['', '', '', ''];
 /** Four boxes, one number in each. A PIN pasted or filled in by the phone fills them all. */
 export function PinBoxes({ value, onChange, boxes, wrong }: { value: string[]; onChange: (v: string[]) => void; boxes: MutableRefObject<(HTMLInputElement | null)[]>; wrong?: object }) {
   const set = (i: number, v: string) => {
-    const d = v.replace(/\D/g, '');
+    // One more number in a box that has one takes its place.
+    const now = v.replace(/\D/g, ''), d = now.length === 2 && value[i] ? now.replace(value[i], '') : now;
     if (d.length > 1) {
       const all = d.slice(0, 4).split('');
       onChange(NO_PIN.map((_, k) => all[k] ?? ''));
@@ -54,21 +55,21 @@ export function PinBoxes({ value, onChange, boxes, wrong }: { value: string[]; o
     <div className="jn-pin">
       {value.map((d, i) => (
         <input key={i} ref={(el) => (boxes.current[i] = el)} aria-label={`PIN digit ${i + 1}`} inputMode="numeric" autoComplete="one-time-code" value={d} maxLength={4}
-          onChange={(e) => set(i, e.target.value)} onKeyDown={(e) => e.key === 'Backspace' && !d && i > 0 && boxes.current[i - 1]?.focus()} {...wrong} />
+          onFocus={(e) => e.target.select()} onChange={(e) => set(i, e.target.value)} onKeyDown={(e) => e.key === 'Backspace' && !d && i > 0 && boxes.current[i - 1]?.focus()} {...wrong} />
       ))}
     </div>
   );
 }
 
 // The code, the name or the PIN was wrong. The learner sees one message for all of them, so nobody can
-// find out from this page which names or codes are real.
+// find out from this page which names or codes are real. It always asks for the full name, never because a first name fitted.
 const NO_MATCH = new Set(['functions/not-found', 'functions/invalid-argument', 'auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email', 'auth/user-disabled']);
 export const noMatch = (code: string) => NO_MATCH.has(code);
 /** Why joining didn't work, wherever someone joins with a class code, a name and a PIN. */
 export const joinProblem = (code: string, usePassword: boolean) =>
   code === 'functions/resource-exhausted' || code === 'auth/too-many-requests' ? 'Too many tries. Wait a few minutes, then try again. Your teacher can check your PIN.'
     : code === 'auth/network-request-failed' || code === 'functions/unavailable' ? 'No connection. Check your internet and try again.'
-      : NO_MATCH.has(code) ? `We couldn’t sign you in. Check your code, your name and your ${usePassword ? 'password' : 'PIN'}, or ask your teacher.`
+      : NO_MATCH.has(code) ? `We couldn’t sign you in. Check your code, your name and your ${usePassword ? 'password' : 'PIN'}, or ask your teacher. Type your full name: your first name and your family name.`
         : 'We couldn’t sign you in. Try again.';
 /** What is still missing, in the words beside each box. */
 export const nameGap = (name: string) => (!name.trim() ? 'Type your name.' : '');

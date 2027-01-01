@@ -14,7 +14,7 @@ import { Loader } from '../components/Loader';
 import { sendKeptMarks } from '../lib/giveMarks';
 import { sendKeptNotes } from '../lib/giveNotes';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { DELETE_AFTER_DAYS, restoreClass } from '../lib/deletion';
@@ -97,6 +97,8 @@ function TabArrives({ tab }: { tab: string }) {
   return <span ref={here} hidden />;
 }
 
+const tabIn = (at: URLSearchParams): Tab => { const t = at.get('tab'); return t === 'notebook' ? 'notebook' : t === 'discussion' || at.get('thread') ? 'discussion' : t === 'reports' ? 'reports' : t === 'portfolio' || t === 'learners' || at.get('learner') ? 'learners' : 'lessons'; };
+
 export function ClassPage() {
   const { classId = '' } = useParams();
   useClassTerms(classId);
@@ -109,7 +111,7 @@ export function ClassPage() {
   // Portfolios live on each learner's page now: an old link to them opens the learners, and the
   // learner chosen opens at their portfolio.
   const [portfolio, setPortfolio] = useState(wanted === 'portfolio');
-  const [tab, setTab] = useState<Tab>(wanted === 'notebook' ? 'notebook' : wanted === 'discussion' || params.get('thread') ? 'discussion' : wanted === 'reports' ? 'reports' : wanted === 'portfolio' || wanted === 'learners' || params.get('learner') ? 'learners' : 'lessons');
+  const [tab, setTab] = useState<Tab>(() => tabIn(params));
   // Open the Learners tab with the names box ready (the Get started list, an empty class).
   // Search can open a notebook page of the class that is open already.
   const visit = useLocation().key;
@@ -145,7 +147,15 @@ export function ClassPage() {
   // The class, tried again a few times before giving up: right after signing in, or when the
   // connection drops, the first read can fail even though the class is there.
   const [why, setWhy] = useState<{ code: string; attempt: number }>({ code: '', attempt: 0 });
-  useEffect(() => { if (!phone) keepTab(tab === 'learners' && portfolio ? 'portfolio' : tab, { learner: learnerOpen, thread }); else if (tab !== 'notebook') keepPlace(null, true); }, [phone, tab, portfolio, learnerOpen, thread]);
+  const kept = useRef(false), how = useNavigationType(), opened = useRef(visit);
+  // The browser's Back and Forward, on a computer: what was open at that step.
+  useEffect(() => {
+    if (phone || how !== 'POP' || opened.current === visit) return;
+    const at = new URLSearchParams(window.location.search);
+    setTab(tabIn(at)); setPortfolio(at.get('tab') === 'portfolio'); setLearnerOpen(at.get('learner') ?? ''); setThread(at.get('thread'));
+  }, [visit]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { opened.current = visit; }, [visit]);
+  useEffect(() => { if (!phone) keepTab(tab === 'learners' && portfolio ? 'portfolio' : tab, { learner: learnerOpen, thread }, kept.current ? (to) => navigate(to) : undefined), kept.current = true; else if (tab !== 'notebook') keepPlace(null, true); }, [phone, tab, portfolio, learnerOpen, thread]);
   useEffect(() => {
     let timer = 0;
     const stop = onSnapshot(

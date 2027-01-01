@@ -10,6 +10,7 @@ import { lessonWork, stillDone, tasksDone, tasksSay, unitDone } from '../lib/les
 import { pointsOf, useMyAnswersState } from '../lib/reports';
 import type { ResponseSaveQueue } from '../lib/responseSaveQueue';
 import type { Task } from '../lib/tasks';
+import { allSent, toCorrect } from '../lib/toCorrect';
 import { tr } from '../lib/terms';
 import { EndPage } from './EndPage';
 
@@ -45,35 +46,36 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
 
   const { list, loaded, error } = useMyAnswersState(saved === 'yes' ? classId : '', uid);
   // The tasks with something to do, counted as the learner's Home counts them (lib/lessonWork).
-  const { count, todo, did, answered } = useMemo(() => {
+  const { count, todo, did, answered, back } = useMemo(() => {
     // An exam's own task is done once its run is handed in, whatever its answers say yet.
     const mine = [...stillDone(item, list.filter((a) => a.itemId === item.id)), ...work.filter((t) => runs?.[t.id]).map((t) => ({ learnerUid: uid, learnerId, itemId: item.id, taskId: t.id, responses: {}, checked: true }))];
+    const sent = allSent(mine), back = new Map(mine.flatMap((a) => { const q = toCorrect(a)[0]; return q ? [[a.taskId, q] as const] : []; }));
     const units = lessonWork(item.id, 0, work.filter((t) => t.content))?.units ?? [], at = (t: Task) => units.find((u) => u.t.includes(t.id));
-    const rows = work.flatMap((t) => { const u = at(t); return u ? [{ t, end: taskEnd(t, mine.find((a) => a.taskId === t.id), !!runs?.[t.id]), done: unitDone(u, mine) }] : []; });
+    const rows = work.flatMap((t) => { const u = at(t); return u ? [{ t, end: taskEnd(t, mine.find((a) => a.taskId === t.id), !!runs?.[t.id]), done: unitDone(u, sent) }] : []; });
     // What a finished task got. A score the teacher keeps back isn't said, and an exam's waits for its results.
     const got = (t: Task, handIn: boolean) => {
       const a = mine.find((x) => x.taskId === t.id && x.checked), p = a && t.showScore !== false && (!t.exam || t.examReleased) ? pointsOf([a]) : null;
       return p && p.total + p.blank > 0 ? (p.byHand ? `${tidy(p.score)} of ${tidy(p.total + p.blank)} points` : rightSay(p.score, Math.round((p.total + p.blank) * 10) / 10)) : handIn ? 'Handed in' : 'Done';
     };
-    return { count: tasksDone(units, mine, learnerId), todo: rows.filter((r) => !r.done), did: rows.filter((r) => r.done).map((r) => ({ t: r.t, says: got(r.t, r.end.handIn) })), answered: rows.some((r) => r.end.answered > 0) };
+    return { back, count: tasksDone(units, sent, learnerId), todo: rows.filter((r) => !r.done).sort((a, b) => Number(back.has(b.t.id)) - Number(back.has(a.t.id))), did: rows.filter((r) => r.done).map((r) => ({ t: r.t, says: got(r.t, r.end.handIn) })), answered: rows.some((r) => r.end.answered > 0) };
   }, [ids, tasks, list, runs]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = saved === 'yes' && loaded && !error && runs !== null;
   const { done, of } = count;
-  const all = !todo.length;
+  const all = !todo.length, corrections = todo.some((r) => back.has(r.t.id));
   const first = name.trim().split(' ')[0];
   const alone = toolOf(item), noun = alone ? kindNoun(item) : isSelfPractice(item.type) ? 'self-practice' : 'lesson';
   // Someone who only spoke in a live lesson has nothing to count: they are thanked.
   const thanks = over && !answered && !done;
   const view = ready ? 'ready' : saved === 'no' || error ? 'stuck' : 'wait';
   const todoFirst = view === 'ready' && !over ? todo[0]?.t : undefined;
-  const row = (t: Task, says: string) => ({ id: t.id, says, label: t.title.trim() || `Task ${tasks.filter((x) => x.kind !== 'section').indexOf(t) + 1}`, to: `/learn/${item.id}?task=${encodeURIComponent(t.id)}` });
+  const row = (t: Task, says: string) => ({ id: t.id, says, label: t.title.trim() || `Task ${tasks.filter((x) => x.kind !== 'section').indexOf(t) + 1}`, to: `/learn/${item.id}?task=${encodeURIComponent(t.id)}${back.has(t.id) ? `&see=${encodeURIComponent(back.get(t.id)!)}` : ''}` });
   return (
     <div className="frame-inner">
       <div className="frame-body">
         <EndPage young={young} now={view} cheer={all}
           ring={view !== 'ready' ? undefined : all ? 'tick' : thanks ? undefined : { done, of, says: `${done}/${of}` }}
           title={view === 'wait' ? 'One moment…' : view === 'stuck' ? (saved === 'no' ? 'Your last answers aren’t saved yet' : 'We couldn’t load your answers')
-            : over ? `The lesson is over, ${first}` : all ? `Well done, ${first}` : `You’ve reached the end, ${first}`}
+            : over ? `The lesson is over, ${first}` : all ? `Well done, ${first}` : corrections ? `You have corrections to send, ${first}` : `You’ve reached the end, ${first}`}
           say={<>
             {view === 'wait' ? <p>Saving your answers…</p>
               : view === 'stuck' ? <p>{saved === 'no' ? 'Your answers are saved on this device. Check your internet, then try again.' : 'Your work is safe. Check your internet, then try again.'}</p>
@@ -86,7 +88,7 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
             {view === 'ready' && closed > 0 && <p className="hint">{tr(closed === 1 ? '1 task is still closed. Your teacher will open it later.' : `${closed} tasks are still closed. Your teacher will open them later.`)}</p>}
           </>}
           lists={view === 'ready' ? [
-            { title: over ? 'You can still do' : 'Still to do', rows: todo.map(({ t, end }) => row(t, endLabel(end))) },
+            { title: over ? 'You can still do' : 'Still to do', rows: todo.map(({ t, end }) => row(t, back.has(t.id) ? 'Corrections not sent yet' : endLabel(end))) },
             { title: 'Your answers', rows: did.map(({ t, says }) => row(t, says)) },
           ] : []}
           acts={<>

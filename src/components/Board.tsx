@@ -229,7 +229,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
         }}
       >
         <span className="bd-reply-wrap">
-          <input aria-label={tagging ? 'Write a reply. Type @ to tag someone' : 'Write a reply'} ref={replyRef} autoFocus enterKeyHint="send" value={replyText} maxLength={500} placeholder={tagging ? 'Write a reply. Type @ to tag someone' : 'Write a reply'} onChange={(e) => (setReplyText(e.target.value), tagReply.track(e))} onKeyUp={tagReply.track} onClick={tagReply.track} />
+          <input aria-label={tagging ? 'Write a reply. Type @ and a name.' : 'Write a reply'} ref={replyRef} autoFocus enterKeyHint="send" value={replyText} maxLength={500} placeholder={tagging ? 'Write a reply. Type @ and a name.' : 'Write a reply'} onChange={(e) => (setReplyText(e.target.value), tagReply.track(e))} onKeyUp={tagReply.track} onClick={tagReply.track} />
           <TagList items={tagReply.items} all={me?.people ?? []} onPick={(p) => tagReply.choose(p, replyRef.current)} />
         </span>
         <button type="submit" className="btn small-btn primary" disabled={!replyText.trim() || busy}>
@@ -282,14 +282,14 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
           }}
         >
           {!isNotes && (attrs.anonymous && !me.teacher ? <span className="bd-av me"><Icon name="question" size="14" /></span> : <Avatar k={me.teacher ? avatars.teacher : avatars.byLearner[me.selfId ?? '']} name={me.name} size={34} />)}
-          <textarea aria-label={(isNotes ? 'Write on your note…' : attrs.anonymous && !me.teacher ? 'Write a message. Your name won’t be shown.' : 'Write a message to the class…') + (tagging ? ' Type @ to tag someone.' : '')}
+          <textarea aria-label={(isNotes ? 'Write on your note…' : attrs.anonymous && !me.teacher ? 'Write a message. Your name won’t be shown.' : 'Write a message to the class…') + (tagging ? ' Type @ and a name.' : '')}
             ref={composeRef}
             onKeyUp={tagMain.track}
             onClick={tagMain.track}
             value={text}
             maxLength={isNotes ? 240 : 1000}
             rows={isNotes ? 3 : 2}
-            placeholder={(isNotes ? 'Write on your note…' : attrs.anonymous && !me.teacher ? 'Write a message. Your name won’t be shown.' : 'Write a message to the class…') + (tagging ? ' Type @ to tag someone.' : '')}
+            placeholder={(isNotes ? 'Write on your note…' : attrs.anonymous && !me.teacher ? 'Write a message. Your name won’t be shown.' : 'Write a message to the class…') + (tagging ? ' Type @ and a name.' : '')}
             onChange={(e) => (setText(e.target.value), tagMain.track(e))}
             enterKeyHint="send"
             onKeyDown={(e) => {
@@ -318,7 +318,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
       )}
 
       {posts === null && me && !preview && <span className="hint">Loading…</span>}
-      {posts && posts.length === 0 && <div className="bd-empty">{isNotes ? 'No notes yet. Be the first to stick one on the wall.' : 'No messages yet. Start the conversation.'}</div>}
+      {posts && posts.length === 0 && <div className="bd-empty">{isNotes ? 'No notes yet. Write the first one.' : 'No messages yet. Start the conversation.'}</div>}
 
       {isNotes ? (
         <div className="bd-wall">

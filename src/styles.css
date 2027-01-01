@@ -2706,6 +2706,8 @@ input.rp-min { width: 56px; height: 28px; min-height: 0; box-sizing: border-box;
 /* A learner's own lesson: “Done”, “3 of 5 done” or “New” (LearnerHome.tsx). */
 .item:has(> .lh-mark) .title { flex: 1 1 0; }
 .lh-mark { flex: none; display: inline-flex; align-items: center; gap: 4px; font: 500 13px/1.4 var(--sans); color: var(--muted); white-space: nowrap; }
+.lh-due { flex: none; font: 500 13px/1.4 var(--sans); color: var(--muted); white-space: nowrap; }
+.item:has(> .lh-due) .title { flex: 1 1 0; }
 .lh-mark.is-done { color: var(--accent-text); font-weight: 600; }
 .lh-mark.is-new { color: var(--ink); font-weight: 600; }
 
@@ -4752,6 +4754,10 @@ body.is-dragging-table, body.is-dragging-table * { cursor: grabbing !important; 
 .pic-corner.c-sw { left: 5px; bottom: 5px; cursor: nesw-resize; } .pic-corner.c-se { right: 5px; bottom: 5px; cursor: nwse-resize; }
 body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; user-select: none; }
 @media (hover: none) { .pic-corner { display: none; } }
+/* Taking a photo out of a chat's writing box: a small × with room for a finger. */
+.pic-out { position: absolute; z-index: 4; right: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; }
+.pic-out > span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 99px; background: rgb(38 36 32 / .78); color: #fff; } .pic-out:hover > span { background: #262420; }
+.pic-out:focus-visible { outline: none; } .pic-out:focus-visible > span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .block-menu { box-sizing: border-box; width: max-content; max-width: min(280px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; right: auto; bottom: auto; }
 .block-menu button[role='menuitem'] { flex-shrink: 0; min-height: 32px; }
 
@@ -9333,7 +9339,8 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .lh-words-due b { font-family: var(--serif); font-size: 28px; font-weight: 600; line-height: 1; }
 .lh-words-due .hint { flex: 1; }
 .lh-sets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.lh-sets a { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--hair); text-decoration: none; color: var(--ink); font-size: 13px; }
+.lh-sets a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--hair); text-decoration: none; color: var(--ink); font-size: 13px; }
+.lh .lh-sets a > span { min-height: 0; margin: 0; padding: 0; line-height: 20px; }
 .lh-practise { gap: 12px; flex-shrink: 0; min-height: max-content; scroll-margin-top: 72px; outline: none; }
 
 /* Phones: a menu is a sheet from the bottom like every other (components/ContextMenu, phone/phone.css). */

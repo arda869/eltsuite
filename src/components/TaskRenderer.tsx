@@ -192,7 +192,7 @@ type Props = {
   trainerSet?: (id: string, fields: Record<string, string>) => void; // the trainer, filling in their part of a training form
   notSentUntil?: string; // learners: the button that hands in the files they have added, or 'parts' when each part has its own
   versions?: Record<string, ShownVersion[]>; // writing and files handed in before what is there now
-  writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[]; onResubmit: (qid: string) => void };
+  writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[] };
   liveHere?: boolean; // learners: the teacher is teaching this lesson now
   asExample?: boolean; // an example question, shown answered and numbered 0
   numberAs?: Record<string, { n: number; listed?: boolean }>; // a question's number in the whole task, when only part of it is drawn (the lesson editor)
@@ -1049,7 +1049,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             </span>
             <AnswerMarkup of={id} text={corr?.before ?? text} anns={myAnns} codes={writingReview?.codes ?? []} />
             <CodeKey codes={writingReview?.codes ?? []} />
-            {fixing && <span className="hint">Correct your writing in the box below, then send it again.</span>}
+            {fixing && <span className="hint">Correct your writing in the box below. Then press “Send my corrections” at the bottom.</span>}
           </div>
         )}
         <div className={'wr-now' + (showLast ? ' has-last' : '')}>
@@ -1077,11 +1077,6 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
           {count} {count === 1 ? 'word' : 'words'}
           {handedIn ? (writingReview && !isMarked(teacherMarks?.[id]) ? '. Your teacher has it.' : '') : <>{aim ? ` · ${aim}` : ''}{under ? ' · keep going' : over ? ' · too long' : ''}</>}
         </span>
-        {fixing && (
-          <button type="button" className="btn small-btn primary" style={{ alignSelf: 'flex-start' }} onClick={() => writingReview?.onResubmit(id)}>
-            Send my corrections
-          </button>
-        )}
         {again ? stillThere(id) : markOf(node)}
       </div>
     );

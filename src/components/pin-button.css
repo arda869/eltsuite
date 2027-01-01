@@ -4,4 +4,4 @@
 .lr-pin:hover { background: linear-gradient(var(--menu-hover), var(--menu-hover)), var(--paper); }
 .lr-pin.on { border-color: transparent; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }
 .lr-pin b { font: 700 15px/1 var(--sans); letter-spacing: .16em; margin-right: -.16em; }
-.lr-own { color: var(--soft); font-weight: 500; }
+.lr-own { color: var(--soft); font-weight: 500; line-height: 1.2; white-space: normal; text-align: center; }

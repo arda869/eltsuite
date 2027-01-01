@@ -4,6 +4,7 @@ import type { Item } from './classes';
 import { useTaskBodies } from './groups';
 import { lessonWork, says, stillDone, tasksDone, type WorkUnit } from './lessonWork';
 import { isIn, type ItemResult } from './reports';
+import { allSent } from './toCorrect';
 import { tasksCol, type AnswerDoc, type Task } from './tasks';
 
 /** What there is to do in a lesson that doesn't say it, read from its tasks as this learner may see them. */
@@ -24,7 +25,7 @@ export type LearnerCount = { done: number; of: number };
  *  known. `read`: from useReadUnits, for a lesson that doesn't say what there is to do in it. */
 export function learnerCount(item: Item, answers: AnswerDoc[], learnerId: string, read?: WorkUnit[] | null): LearnerCount | null {
   const units = says(item) ? item.work!.units : read;
-  return units ? tasksDone(units, stillDone(item, answers.filter((a) => a.itemId === item.id)), learnerId, (item.lockedTaskOutlines ?? []).map((t) => t.id)) : null;
+  return units ? tasksDone(units, stillDone(item, allSent(answers).filter((a) => a.itemId === item.id)), learnerId, (item.lockedTaskOutlines ?? []).map((t) => t.id)) : null;
 }
 
 /** A lesson in a learner's own lists, in one or two words. '': there is nothing to do in it. An exam has words of its own. */
