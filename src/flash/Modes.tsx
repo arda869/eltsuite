@@ -26,7 +26,7 @@ import { askable } from './sides';
 import { choiceOutcome, matchOutcome, ruleFor, testPercent, trueFalseOutcome, writtenOutcome, type Outcome } from './scoring';
 import { sessionId, type Attempt, type CardProgress, type Help, type Played, type PromptKind } from './evidence';
 import { BUCKET_LABEL, inBucket, leftToDo, type Bucket, type DoneRule } from './classReport';
-import { comesBack, NEW_PER_SESSION, RATINGS, reviewPlan, whenLabel } from './review';
+import { comesBack, NEW_PER_SESSION, RATINGS, reviewPlan, reviewSays, whenLabel } from './review';
 import { Ring } from './Hero';
 import { endMark } from '../lib/fullStop';
 import './modes.css';
@@ -92,7 +92,9 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
   const [bucket, setBucket] = useState<Bucket | null>(null);
   const [subset, setSubset] = useState<{ b: Bucket; ids: string[] } | null>(null);
   const [opts, setOptsState] = useState<Opts>(() => ({ ...readOpts(), ...(askAs ? { ask: askAs } : {}) }));
-  const list = modes ? MODES.filter((m) => modes.includes(m.k)) : MODES;
+  // Write asks for the other side from the one answered with: the word, unless that side has the meaning.
+  const wordAt = cfg.back.includes(rolesOf(cfg).target ?? '') && !cfg.front.includes(rolesOf(cfg).target ?? '') ? 'back' : 'front', writesMeaning = opts.ask === wordAt;
+  const list = (modes ? MODES.filter((m) => modes.includes(m.k)) : MODES).map((m) => (m.k === 'write' && writesMeaning ? { ...m, about: 'See the word and write the meaning.', brief: 'Write the meaning' } : m));
   const setOpts = (o: Partial<Opts>) => setOptsState((cur) => { const n = { ...cur, ...o }; try { localStorage.setItem(OPTS_KEY, JSON.stringify(n)); } catch { /* fine */ } return n; });
   const [optsOpen, setOptsOpen] = useState(false);
   // Spell uses each card's recording, else the AI voice; with no words to write it is off and says why.
@@ -157,7 +159,7 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
         <Ring known={counts.known} learning={counts.learning} total={cards.length} size={72} />
         <div className="st-progress-b">
         {title && <span className="st-deck-t">{title}</span>}
-        <h3>{counts.known === cards.length ? 'You know every card' : counts.known + counts.learning ? 'Your progress' : 'Ready when you are'}</h3>
+        <h3>{counts.known === cards.length ? 'You know every card' : counts.known + counts.learning ? 'Your progress' : cards.length === 1 ? '1 new card' : `${cards.length} new cards`}</h3>
         <div className="st-bar" aria-hidden="true"><i className="k" style={{ width: pct(counts.known) }} /><i className="l" style={{ width: pct(counts.learning) }} /></div>
         {/* Each count opens the cards behind it, to look at or to practise just those. */}
         <ul className="st-legend">
@@ -169,8 +171,12 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
           {counts.starred > 0 && <li><UiIcon name="star" size={12} />{counts.starred} starred</li>}
         </ul>
         {done && done.k !== 'opened' && <p className="hint st-left">{leftToDo(done, { cards: study.progress, test: study.test }, cards.map((c) => c.id))}</p>}
+        {/* The cards due have a button of their own where Review is one of the ways. */}
+        {reviewSays(counts) && !(counts.due > 0 && list.some((m) => m.k === 'review')) && <p className="hint st-comes">{reviewSays(counts)}</p>}
         {counts.said > 0 && (() => {
-          // Saying “I know it” is the learner's own judgement; answering right on two days makes a card known.
+          // Saying “I know it” is the learner's own judgement; answering right on two days makes a card known. Where the
+          // line above says how to finish, that is the one thing to do.
+          if (done && done.k !== 'opened') return <p className="hint st-said">You said you know {counts.said === 1 ? '1 card' : `${counts.said} cards`}.</p>;
           const ways = list.filter((m) => ['learn', 'write', 'spell', 'test'].includes(m.k)).map((m) => m.label);
           const where = ways.length > 1 ? `${ways.slice(0, -1).join(', ')} or ${ways[ways.length - 1]}` : ways[0];
           return <p className="hint st-said">You said you know {counts.said === 1 ? '1 card' : `${counts.said} cards`}.{where ? ` Answer ${counts.said === 1 ? 'it' : 'each one'} right on two different days in ${where} to make ${counts.said === 1 ? 'it' : 'them'} known.` : ''}</p>;
@@ -545,7 +551,7 @@ function Learn({ cfg, cards, all, study, opts, onClose }: AskProps) {
           <button type="button" className="btn primary" autoFocus onClick={() => setBetween(null)}>Next round</button>
         </>} />
         : !card || !s ? <div className="dp-msg">One moment…</div>
-        : <QuestionCard key={`${roundNo}.${pos}.${kind}`} kind={kind === 'choice' ? 'choose' : askedIn(s)} label={kind === 'choice' || opts.ask === 'front' ? undefined : 'Write the meaning'} s={s} answer={s.back} options={opt} accent={opts.accent} fb={fb ? { verdict: fb.verdict, typed: fb.typed ?? fb.picked ?? '', picked: fb.picked } : null}
+        : <QuestionCard key={`${roundNo}.${pos}.${kind}`} kind={kind === 'choice' ? 'choose' : askedIn(s)} cfg={cfg} s={s} answer={s.back} options={opt} accent={opts.accent} fb={fb ? { verdict: fb.verdict, typed: fb.typed ?? fb.picked ?? '', picked: fb.picked } : null}
           onPick={(o) => !fb && answerWith(normalise(o) === normalise(s.back), { picked: o })}
           onWrite={(text) => { if (fb) return; const v = check(text, s.back, withGap(ruleFor(cfg, card, s.backField), s)); answerWith(v === 'right', { typed: text, verdict: v }); }}
           onNext={advance} onOverride={kind === 'written' && fb?.a ? override : undefined}>
@@ -599,7 +605,7 @@ function Write({ cfg, cards, study, opts, onClose }: AskProps) {
           <button type="button" className="btn" onClick={() => again(hard.length ? hard : usable)}>{hard.length ? `Write ${hard.length === 1 ? 'that word' : `those ${hard.length}`} again` : 'Write them again'}</button>
           <button type="button" className="btn primary" autoFocus onClick={onClose}>Finish</button>
         </>} />
-        : <QuestionCard key={turn} kind={askedIn(s)} label={ask === 'back' ? 'Write the meaning' : undefined} s={s} answer={s.back} accent={opts.accent} fb={fb} onWrite={answerWith} onNext={next} onOverride={fb?.a ? override : undefined}>
+        : <QuestionCard key={turn} kind={askedIn(s)} cfg={cfg} s={s} answer={s.back} accent={opts.accent} fb={fb} onWrite={answerWith} onNext={next} onOverride={fb?.a ? override : undefined}>
           <span className="fl-left">{done} of {usable.length} {usable.length === 1 ? 'word' : 'words'} written</span>
         </QuestionCard>}
     </Full>
@@ -841,7 +847,7 @@ function Spell({ cfg, cards, study, opts, onClose }: AskProps) {
           <button type="button" className="btn" onClick={() => (setI(0), setGot({}), setFb(null))}>Spell them again</button>
           <button type="button" className="btn primary" autoFocus onClick={onClose}>Finish</button>
         </>} />
-        : <QuestionCard key={i} kind="listen" s={s} answer={s.front} accent={opts.accent} fb={fb} onHear={say} sound={heard.now} onSkip={() => setI(i + 1)} onWrite={answerWith} onNext={() => (setFb(null), setI(i + 1))}>
+        : <QuestionCard key={i} cfg={cfg} kind="listen" s={s} answer={s.front} accent={opts.accent} fb={fb} onHear={say} sound={heard.now} onSkip={() => setI(i + 1)} onWrite={answerWith} onNext={() => (setFb(null), setI(i + 1))}>
           <span className="fl-left">{i + 1} of {usable.length} {usable.length === 1 ? 'word' : 'words'}{left > 0 && i === 0 ? `. ${left === 1 ? '1 card has' : `${left} cards have`} no words to write, so ${left === 1 ? 'that card isn’t' : 'those cards aren’t'} asked here.` : ''}</span>
         </QuestionCard>}
     </Full>
@@ -849,7 +855,7 @@ function Spell({ cfg, cards, study, opts, onClose }: AskProps) {
 }
 export function Letters({ typed, answer }: { typed: string; answer: string }) {
   const a = answer.trim(), t = typed.trim();
-  return <span className="st-letters" aria-label={`You wrote ${t}. The word is ${a}.`}>{[...a].map((ch, n) => <span key={n} className={t[n] && t[n].toLowerCase() === ch.toLowerCase() ? 'ok' : 'no'}>{ch}</span>)}</span>;
+  return <span className="st-letters" aria-label={`You wrote ${t}. The answer is ${a}.`}>{[...a].map((ch, n) => <span key={n} className={t[n] && t[n].toLowerCase() === ch.toLowerCase() ? 'ok' : 'no'}>{ch}</span>)}</span>;
 }
 
 // ------------------------------------------------------------------ review (spaced repetition)

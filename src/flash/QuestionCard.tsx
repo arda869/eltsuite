@@ -4,7 +4,7 @@ import type { Card, FlashConfig } from '../lib/flash';
 import { CueLine, IpaLine, Words } from './CardText';
 import '../components/say-button.css';
 import { Letters, Options, SayButton, Speaker, type Heard } from './Modes';
-import { GAP } from './sides';
+import { fieldIs, GAP } from './sides';
 import { promptOf, sidesOf, targetFirst, type Accent, type Sides, type Verdict } from './study';
 import { buzz } from '../lib/buzz';
 import { endMark } from '../lib/fullStop';
@@ -14,15 +14,17 @@ import { endMark } from '../lib/fullStop';
 
 export type QuestionKind = 'choose' | 'listen' | 'write' | 'gap';
 export type Answered = { verdict: Verdict; typed: string; picked?: string };
-const LABEL: Record<QuestionKind, string> = { choose: 'Choose the answer', listen: 'Listen, then write the word', write: 'Write the word', gap: 'Finish the sentence' };
+/** What to do, in the words for what is wanted: the word is never asked for while it is the word that is shown. */
+export const headOf = (cfg: FlashConfig, s: Sides, kind: QuestionKind, gapped = false) =>
+  kind === 'listen' ? (gapped ? 'Listen, then finish the sentence' : 'Listen, then write the word') : kind === 'gap' ? 'Finish the sentence' : `${kind === 'choose' ? 'Choose' : 'Write'} the ${fieldIs(cfg, s.backField)}`;
 
 /** The sentence with a gap to write in, when the card has one to show. */
 const gapOf = (s: Sides, kind: QuestionKind) => (kind === 'gap' || kind === 'write' ? s.frontCue : kind === 'listen' ? promptOf(s, 'front').frontCue : undefined);
 export const askedIn = (s: Sides): QuestionKind => (s.frontCue?.gap && s.frontCue.text.includes(GAP) ? 'gap' : 'write');
 
 // s: for listening, the word is at the front; for the others, the side asked about is.
-export function QuestionCard({ kind, s, answer, options = [], accent, label, fb, onHear, sound = '', onSkip, onPick, onWrite, onNext, onOverride, children }: {
-  kind: QuestionKind; s: Sides; answer: string; options?: string[]; accent: Accent; label?: string; fb: Answered | null;
+export function QuestionCard({ cfg, kind, s, answer, options = [], accent, fb, onHear, sound = '', onSkip, onPick, onWrite, onNext, onOverride, children }: {
+  cfg: FlashConfig; kind: QuestionKind; s: Sides; answer: string; options?: string[]; accent: Accent; fb: Answered | null;
   onHear?: (rate?: number) => void; /** What is heard, and what going on without it does. */ sound?: Heard; onSkip?: () => void; onPick?: (o: string) => void; onWrite?: (text: string) => void; onNext: () => void; onOverride?: () => void; children?: ReactNode;
 }) {
   const [typed, setTyped] = useState('');
@@ -43,8 +45,8 @@ export function QuestionCard({ kind, s, answer, options = [], accent, label, fb,
   const right = gapped && cue?.gap ? cue.gap : answer;
   // As wide as the answer, and wider for a longer one that was typed.
   const size = Math.max(6, Math.min(18, right.length + 2), (fb ? fb.typed : typed).length + 2);
-  const head = kind === 'listen' && gapped ? 'Listen, then finish the sentence' : label ?? LABEL[kind];
-  const field = <input ref={input} className={'fl-in' + (fb ? (fb.verdict === 'right' ? ' ok' : ' no') : '')} value={fb ? fb.typed || right : typed} readOnly={!!fb} style={gapped ? { width: `${size}ch` } : undefined} onChange={(e) => setTyped(e.target.value)} aria-label="Your answer" placeholder={gapped ? '' : head === LABEL.listen ? LABEL.write : head} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} />;
+  const head = headOf(cfg, s, kind, !!gapped);
+  const field = <input ref={input} className={'fl-in' + (fb ? (fb.verdict === 'right' ? ' ok' : ' no') : '')} value={fb ? fb.typed || right : typed} readOnly={!!fb} style={gapped ? { width: `${size}ch` } : undefined} onChange={(e) => setTyped(e.target.value)} aria-label="Your answer" placeholder={gapped ? '' : kind === 'listen' ? 'Write the word' : head} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} />;
   return (
     <form className={'fl-q k-' + kind} onSubmit={(e) => { e.preventDefault(); if (fb) onNext(); else if (writing && !silent) onWrite?.(typed); }}>
       <h2 className="fl-q-k">{head}</h2>

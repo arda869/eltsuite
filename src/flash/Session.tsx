@@ -10,7 +10,7 @@ import { usePrepare } from '../lib/aiVoice';
 import { StarButton, useAttempts, useHeard, usePracticeTime, writtenOut, type Mode, type Opts } from './Modes';
 import { QuestionCard, RoundEnd } from './QuestionCard';
 import { NEW_PER_SESSION, reviewPlan, whenLabel } from './review';
-import { askable, GAP } from './sides';
+import { askable, fieldIs, GAP } from './sides';
 import { check, choices, known, learning, listenOf, normalise, promptOf, readSide, saidOn, rolesOf, ruleFor, shuffle, sidesOf, targetFirst, withGap, type Sides, type Study, type Verdict } from './study';
 
 // Practise: one button, one screen and a few minutes. Each word is met, chosen, heard and written in
@@ -201,7 +201,7 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
       <MarksOf cfg={cfg} cards={all}>
       {kind === 'flip' ? (
         <div className="fl-q k-flip" key={turn}>
-          <h2 className="fl-q-k">{turned ? 'How well did you know it?' : 'Look at the word, then turn the card over'}</h2>
+          <h2 className="fl-q-k">{turned ? 'How well did you know it?' : `Look at the ${{ word: 'word', meaning: 'meaning', answer: 'front' }[fieldIs(cfg, s.frontField)]}, then turn the card over`}</h2>
           <div className="fl-flip" ref={place}>
             {turned && <><span className="st-way know" aria-hidden="true">I know it</span><span className="st-way learn" aria-hidden="true">Still learning</span></>}
             <FlashCard cfg={swapped} card={card} flipped={turned} onFlip={() => setTurned((x) => !x)} big sides={s} exId={rolesOf(cfg).example} />
@@ -215,7 +215,7 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
           {left}
         </div>
       ) : (
-        <QuestionCard key={turn} kind={kind} s={s} answer={answer} options={options} accent={opts.accent} fb={fb} onHear={hear} sound={heard.now} onSkip={() => next(false)} onPick={pickOne} onWrite={answerWith} onNext={() => next(fb?.verdict !== 'right')} onOverride={fb?.a ? override : undefined}>{left}</QuestionCard>
+        <QuestionCard key={turn} cfg={cfg} kind={kind} s={s} answer={answer} options={options} accent={opts.accent} fb={fb} onHear={hear} sound={heard.now} onSkip={() => next(false)} onPick={pickOne} onWrite={answerWith} onNext={() => next(fb?.verdict !== 'right')} onOverride={fb?.a ? override : undefined}>{left}</QuestionCard>
       )}
       </MarksOf>
     </Full>
