@@ -29,12 +29,14 @@ const inList = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('[r
 // Somebody typing in a window goes on for a moment when it closes under them (a space pressed a button in it). Those letters
 // are no shortcuts for the page behind, until they pause. Enter and Escape end the typing: the next letter counts.
 // A letter that a window used itself (the lists of G and N) was no typing. `begun`: the key went down in a window, which may have closed before the page behind hears of it.
-let typed: KeyboardEvent | null = null, runningOn = false, begun = false;
+let typed: { timeStamp: number; defaultPrevented: boolean } | null = null, runningOn = false, begun = false;
 if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => {
   const inWindow = begun = covered(), letter = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
   runningOn = !inWindow && letter && !!typed && !typed.defaultPrevented && e.timeStamp - typed.timeStamp < 800;
   typed = letter && (inWindow || runningOn) ? e : e.key === 'Shift' ? typed : null;
 }, true);
+/** The letters just pressed were a word, not a choice in the list of G or N: the rest of it is no shortcut either. */
+export const wasWord = (e: KeyboardEvent) => { typed = { timeStamp: e.timeStamp, defaultPrevented: false }; };
 /** Something is open to write in (data-writing) and the cursor isn't in another place: a letter is a word that missed it. */
 const writingOpen = () => { const at = document.activeElement; return at && at !== document.body ? !!at.closest('[data-writing]') : !!document.querySelector('[data-writing]'); };
 /** Letters, numbers and signs pressed alone: only where nobody writes, chooses in a list or has a window open, and not when switched off. */
