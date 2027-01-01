@@ -173,8 +173,9 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
               <UiIcon name="camera" size={14} /> Take a photo
             </button>
           )}
-          <input ref={pick} type="file" hidden multiple={max > 1} accept={acceptFor(kinds)} onChange={(e) => (e.target.files && add(e.target.files), (e.target.value = ''))} />
-          <input ref={camera} type="file" hidden accept="image/*" capture="environment" onChange={(e) => { if (e.target.files?.length) { buzz('done'); add([...e.target.files].map(photoNamed)); } e.target.value = ''; }} />
+          {/* Their own clicks stay with them: one that went up to the box would open the files over the camera. */}
+          <input ref={pick} type="file" hidden onClick={(e) => e.stopPropagation()} multiple={max > 1} accept={acceptFor(kinds)} onChange={(e) => (e.target.files && add(e.target.files), (e.target.value = ''))} />
+          <input ref={camera} type="file" hidden onClick={(e) => e.stopPropagation()} accept="image/*" capture="environment" onChange={(e) => { if (e.target.files?.length) { buzz('done'); add([...e.target.files].map(photoNamed)); } e.target.value = ''; }} />
         </div>
       )}
       {(files.length > 0 || busy.length > 0) && (

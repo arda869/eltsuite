@@ -132,6 +132,7 @@ body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
 
 /* On a phone the settings are a sheet like any other: a bar to pull, and everything as big as a thumb. */
 html[data-phone] .el-win.el-sheet { max-height: 62dvh; box-shadow: 0 -8px 32px -12px rgba(30, 26, 20, .35); }
+html[data-phone][data-keyboard] .el-win.el-sheet { bottom: var(--kb, 0px); max-height: calc(var(--vv-h, 100%) - 24px); padding-bottom: 0; }
 html[data-phone] .el-win-top { flex: none; } html[data-phone] .el-win-top > header { position: relative; display: flex; align-items: center; gap: 8px; padding: 20px 8px 4px 20px; } html[data-phone] .el-win-top > header > div { flex: 1; min-width: 0; } html[data-phone] .el-win-top h2 { margin: 0; font: 600 18px/1.3 var(--serif); }
 html[data-phone] .el-win-top .pho-grab { position: absolute; top: 8px; left: 50%; translate: -50% 0; }
 html[data-phone] body:has(.el-win.el-sheet, .pds-side.over, .pho-sheet) .el-quick { display: none; }

@@ -4,6 +4,7 @@ import { initialActivity } from './state';
 import { LOOK_PEOPLE } from './activityParts';
 import { plainText, type ActivityConfig, type ActivityItem } from './model';
 import { uploadActivityPicture } from '../lib/uploadPicture';
+import { usePhotos } from '../components/phone/Photos';
 import { whyNotPicture } from '../lib/picturePrepare';
 import { SquarePart } from './boardSquarePart';
 import { LEAST_FONT } from './boardFit';
@@ -40,7 +41,6 @@ export function BoardTyping({ c, people, classId, active, wake, select, onText, 
   const [box, setBox] = useState<(Rect & { words: Rect | null; middle: boolean; font: number }) | null>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState('');
-  const file = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const look = useMemo(() => { try { return initialActivity(c, people); } catch { return null; } }, [JSON.stringify(c)]); // eslint-disable-line react-hooks/exhaustive-deps
   const item = editing === null ? undefined : c.items[editing];
@@ -156,13 +156,16 @@ export function BoardTyping({ c, people, classId, active, wake, select, onText, 
     catch (e) { setNote(whyNotPicture(e, 'We couldn’t add that picture. Try again. Your square is still here.')); }
   };
 
+  const photos = usePhotos(([f]) => void addPicture(f), { title: 'Add a picture' });
+
   if (!look) return null;
   return (
     <div ref={host} className={'ca-board-typing' + (active ? ' is-active' : '')}
       onMouseDown={(e) => {
-        if (!active) return;
         const t = e.target as HTMLElement;
-        if (t.closest('.ca-sq-edit, .ca-sq-bar')) return;
+        // The square's settings and the photo sheet are drawn elsewhere on the page: a press there isn't on the board.
+        if (!active || !e.currentTarget.contains(t)) return;
+        if (t.closest('.ca-sq-edit')) return;
         const sq = t.closest<HTMLElement>('[data-sq]');
         e.preventDefault();
         if (sq) { if (editing !== null && Number(sq.dataset.sq) !== editing) commit(); open(Number(sq.dataset.sq)); }
@@ -182,8 +185,7 @@ export function BoardTyping({ c, people, classId, active, wake, select, onText, 
               {KINDS.map(([k, label]) => <button key={label} type="button" role="radio" aria-checked={(item.special ?? null) === k} className={'ne-btn' + ((item.special ?? null) === k ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => onSquare(editing, { special: k, ...(k === 'back' ? { move: item.move || 2 } : {}) })}>{label}</button>)}
             </span>
             {item.special === 'back' && <label className="ca-sq-move">Squares<input type="number" min={1} max={48} value={item.move ?? 2} onChange={(e) => onSquare(editing, { special: 'back', move: Math.max(1, Math.min(48, Number(e.target.value) || 2)) })} /></label>}
-            <button type="button" className="el-toggle" onMouseDown={(e) => e.preventDefault()} onClick={() => (item.picture?.src ? onPicture(editing, undefined) : file.current?.click())}>{item.picture?.src ? 'Remove picture' : 'Picture'}</button>
-            <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { void addPicture(e.target.files?.[0]); e.target.value = ''; }} />
+            <button type="button" className="el-toggle" onMouseDown={(e) => e.preventDefault()} onClick={() => (item.picture?.src ? onPicture(editing, undefined) : photos.open())}>{item.picture?.src ? 'Remove picture' : 'Picture'}</button>
           </SquarePart>
           <textarea ref={field} data-autogrow="off" data-own-escape="" className="ca-sq-edit" aria-label={`Words on square ${editing + 1}`} value={draft} placeholder="Type a question or topic"
             rows={1} onChange={(e) => setDraft(e.target.value)}
@@ -196,6 +198,7 @@ export function BoardTyping({ c, people, classId, active, wake, select, onText, 
           {note && <p className={note.endsWith('…') ? 'hint ca-sq-note' : 'error small ca-sq-note'} role="status" style={{ left: box.left, top: box.top + box.height + 4 }}>{note}</p>}
         </>
       )}
+      {active && photos.fields}
     </div>
   );
 }

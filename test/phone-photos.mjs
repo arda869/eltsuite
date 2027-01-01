@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
 import { drag, fingers, phone, pic, until, wide } from './phone-files.mjs';
 import { learner } from './phone-learner.mjs';
+import { teachOnPhone } from './phone-teacher.mjs';
 import { seedPeople } from './people-seed.mjs';
 
 const top = (p) => p.locator('.pho-sheet:not([data-leaving] *)').last(), still = (p) => p.waitForTimeout(350);
@@ -142,6 +143,63 @@ async function making(s, BASE, axe) {
   await p.context().close();
 }
 
+// What is chosen in an activity stays chosen while its Settings are up, and the keyboard is out of their way.
+async function square(s, BASE, axe) {
+  const shot = await photo(s.p), { classId, itemId } = s.demo, pre = `classes/${classId}/items/${itemId}/tasks/`;
+  await s.p.evaluate(async ({ classId, itemId, pre }) => {
+    const store = JSON.parse(localStorage.mockfs), f = await import('/test/mock/firestore.ts'), { addTask } = await import('/src/lib/tasks.ts'), { communicativeFixture } = await import('/test/communicative-fixtures.ts'), cell = (t) => ({ type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }] });
+    for (const k of Object.keys(store)) if (k.startsWith(pre)) await f.deleteDoc(f.doc({}, k));
+    const lists = { Board: communicativeFixture('board'), Prompts: communicativeFixture('findSomeone'), Table: { type: 'table', content: [{ type: 'tableRow', content: [cell('one'), cell('two')] }] } }; let n = 0;
+    for (const [title, node] of Object.entries(lists)) { if (node.attrs) node.attrs.id = 'act-' + title; await addTask(classId, itemId, n++, 'task', { title, instructions: '', content: { type: 'doc', content: [node, { type: 'paragraph' }] } }); }
+  }, { classId, itemId, pre });
+  for (const [w, h, scheme] of [[390, 844], [360, 740, 'dark']]) {
+    const at = `at ${w} px`, p = await phone(s, w, h, scheme), sheet = p.locator('.el-win'), part = p.locator('.ca-sq-bar'), settings = p.locator('body > .el-quick').getByRole('button', { name: 'Settings' });
+    const typing = () => p.evaluate(() => !!document.activeElement?.matches('input, textarea, [contenteditable=true]')), shut = async () => { await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await sheet.waitFor({ state: 'detached' }); };
+    const go = async (name) => { await p.locator('.lop-place').tap(); await top(p).getByText(name, { exact: true }).tap(); await p.waitForTimeout(900); };
+    await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`); await p.getByRole('button', { name: 'Edit', exact: true }).tap();
+    const three = p.locator('.ca-board-look [data-sq="2"]:visible').first(); await three.waitFor({ timeout: 60000 }); await p.waitForTimeout(800); await three.tap(); await p.locator('.ca-sq-edit').waitFor();
+    await settings.tap(); await part.getByText('Square 3').waitFor(); await still(p); assert.equal(await typing(), false, `the keyboard stays over the settings ${at}`); await fingers(p, '.ca-sq-slot', `a square’s settings ${at}`); await axe(p, `A square’s settings ${at}`); await pic(p, `square-settings-${w}`);
+    await part.getByRole('radio', { name: 'Miss a turn' }).tap(); await until(p, `the square’s kind isn’t changed ${at}`, async () => (await part.getByRole('radio', { name: 'Miss a turn' }).getAttribute('aria-checked')) === 'true'); await part.getByRole('radio', { name: 'Talk' }).tap();
+    // Its picture: the sheet comes over the settings, and the photo goes on this square.
+    await part.getByRole('button', { name: 'Picture', exact: true }).tap(); await ways(p, `a picture for a square ${at}`); await shoot(p, top(p).getByText('Take a photo'), shot); await part.getByRole('button', { name: 'Remove picture' }).waitFor({ timeout: 30000 });
+    await until(p, `the photo isn’t on the square ${at}`, async () => three.locator('img').first().evaluate((i) => i.naturalWidth > 0)); await asKept(p, await three.locator('img').first().evaluate((i) => i.src), 'a square’s picture'); await pic(p, `square-picture-${w}`);
+    await part.getByRole('button', { name: 'Remove picture' }).tap(); await part.getByRole('button', { name: 'Picture', exact: true }).waitFor(); await shut();
+    // A card and a table cell keep their place the same way.
+    await go('Prompts'); await p.locator('.ca-part[data-part="2:title"]').tap(); await settings.tap(); await sheet.getByText('This prompt (3 of 6)').waitFor(); assert.equal(await typing(), false, `the keyboard stays over a card’s settings ${at}`); await shut();
+    await go('Table'); await p.locator('td', { hasText: 'two' }).tap(); await settings.tap(); await sheet.getByRole('button', { name: 'Close', exact: true }).waitFor(); await still(p); assert.equal(await typing(), false, `the keyboard stays over a table’s settings ${at}`); await sheet.getByText('Cell', { exact: true }).first().tap(); await sheet.locator('.tp-colours button').nth(3).tap();
+    await until(p, `the cell chosen isn’t the one coloured ${at}`, async () => p.evaluate((pre) => { const t = Object.entries(JSON.parse(localStorage.mockfs)).find(([k, v]) => k.startsWith(pre) && v.title === 'Table')[1], c = JSON.stringify(t.content).split('"tableCell"'); return c[1] && !/#[0-9a-f]{6}|accent/i.test(c[1]) && /#[0-9a-f]{6}|accent|bg|fill/i.test(c[2]); }, pre));
+    await p.context().close();
+  }
+}
+
+// A board everyone draws on while the lesson is taught: the teacher's photo comes to the learners, who can draw with the pen but add no pictures.
+async function liveBoard(s, BASE, axe) {
+  const shot = await photo(s.p), { classId, itemId } = s.demo, url = `${BASE}/class/${classId}/lesson/${itemId}`;
+  await s.p.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.mockfs), R = `classes/${classId}/items/${itemId}/tasks/`; for (const k in fs) if (k.startsWith(R)) delete fs[k]; fs[R + 'draw'] = { kind: 'task', title: 'Our street', instructions: 'Look at the street.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'drawBoard', attrs: { id: 'bdl', prompt: 'Our street', scope: 'class', display: 'expand' } }] } }; localStorage.mockfs = JSON.stringify(fs); }, { classId, itemId });
+  const p = await phone(s, 390, 844), add = (d) => d.locator('.board-cd').getByRole('button', { name: 'Add a picture' }), seen = (d) => d.locator('.wb-canvas image');
+  await teachOnPhone(p, url); await p.locator('.board-cd').waitFor({ timeout: 60000 }); await add(p).scrollIntoViewIfNeeded(); await add(p).tap(); await ways(p, 'a picture for the board'); await axe(p, 'A picture for the board on a phone');
+  await shoot(p, top(p).getByText('Take a photo'), shot); await until(p, 'the photo isn’t on the board', async () => (await seen(p).count()) === 1); await pic(p, 'photo-board-teacher'); await asKept(p, (await pictures(p, `classes/${classId}/media/`)).at(-1), 'a photo on the board');
+  // Opened from the teacher's page, so it keeps what is on this phone.
+  const [l] = await Promise.all([p.context().waitForEvent('page'), p.evaluate(() => void window.open('about:blank'))]); l.setDefaultTimeout(30000); l.on('pageerror', (e) => s.errors.push('Learner: ' + e.message)); await l.goto(`${BASE}/dev.html?as=Mia`); await l.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))); await l.goto(`${BASE}/learn/${itemId}?task=draw`);
+  await until(l, 'the photo doesn’t come to a learner', async () => (await seen(l).count()) === 1); assert.equal(await add(l).count(), 0, 'a learner can add a picture to the board');
+  const pen = (who) => p.evaluate(async ({ classId, who }) => { const { ref, set } = await import('/test/mock/database.ts'); await set(ref({}, `sessions/${classId}/board/bdl/pen`), who); }, { classId, who });
+  // With the pen a learner draws, and only a teacher adds pictures.
+  await pen('all'); await l.locator('.board-cd').getByRole('button', { name: 'Line', exact: true }).waitFor(); assert.equal(await add(l).count(), 0, 'a learner can add a picture to the board'); await pic(l, 'photo-board-learner'); await p.context().close();
+}
+
+// The upload task on a learner's phone: the camera, a kind of file it doesn't take, and a photo taken back.
+async function upload(s, BASE, axe) {
+  const shot = await photo(s.p), { f } = await learner(s, BASE, { reduce: true, seed: () => { const fs = JSON.parse(localStorage.mockfs), d = JSON.parse(localStorage.mockdemo); fs[`classes/${d.classId}/items/phone-lesson/tasks/poster`] = { kind: 'task', title: 'A poster', instructions: 'Take a photo of your poster.', order: 30, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'upload', attrs: { id: 'u1', kinds: ['pictures'], maxMB: 5, maxFiles: 2, shrink: true, note: '' } }] } }; localStorage.mockfs = JSON.stringify(fs); } });
+  await f.goto(`${BASE}/learn/phone-lesson?task=poster`); const box = f.locator('.up'), take = box.getByRole('button', { name: 'Take a photo', exact: true }), rows = box.locator('.up-file:not(.sending)'); await take.waitFor({ timeout: 60000 }); await fingers(f, '.up', 'an upload task'); await axe(f, 'An upload task on a phone'); await pic(f, 'upload-empty');
+  let choosers = 0; f.on('filechooser', () => choosers++); await shoot(f, take, shot); assert.equal(choosers, 1, 'the files open over the camera'); await rows.getByText(/^Photo \d+ \w+ \d\d\.\d\d\.\d\d\.jpg$/).waitFor();
+  const sent = () => f.evaluate(() => { const all = Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => /^classes\/[^/]+\/files\//.test(k)), recs = all.filter(([, v]) => v.parts); return recs.map(([k, v]) => ({ type: v.type, url: `data:${v.type};base64,` + btoa(Array.from({ length: v.parts }, (_, i) => atob(all.find(([x]) => x === `${k}_p${i}`)[1].data)).join('')) })); });
+  const [one] = await sent(); assert.equal(one.type, 'image/jpeg'); assert.ok(Math.max(...Object.values(await asKept(f, one.url, 'a photo handed in')).slice(0, 2)) <= 2200); await wide(f, 'an upload task');
+  // The file's name is words that open it too; Open, Download and × are the buttons, each large enough for a finger.
+  const small = await rows.locator('.btn, .up-x').evaluateAll((l) => l.map((b) => [b.textContent, b.getBoundingClientRect()]).filter(([, r]) => r.width < 44 || r.height < 44).map(([t, r]) => `${t} ${r.width}x${r.height}`)); assert.deepEqual(small, []); await pic(f, 'upload-sent');
+  const [pick] = await Promise.all([f.waitForEvent('filechooser'), box.getByText('Add another file').tap()]); assert.equal(await pick.element().getAttribute('capture'), null); await pick.setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('words') }); await box.getByText('notes.txt isn’t a kind of file this task takes.').waitFor(); assert.equal(await rows.count(), 1);
+  await rows.first().getByRole('button', { name: /^(Remove|Delete)/ }).tap(); await until(f, 'the photo stays', async () => (await rows.count()) === 0 && !(await sent()).length); await f.context().close();
+}
+
 // What learners hand in is kept as a file, so nothing of where it was taken may be in it, made smaller or not.
 async function handedIn(s) {
   const shot = await photo(s.p), got = await s.p.evaluate(async (bytes) => {
@@ -159,5 +217,8 @@ export const phonePhotoJourneys = {
   'Phone photos: your picture, My Files and a PDF of several pages have the same two ways': everywhere,
   'Phone photos: a class cover, a file for a class, more pages for a PDF and a video': places,
   'Phone photos: the picture window of a flashcard takes a photo': making,
+  'Phone photos: a square keeps its place while its Settings are up, and takes a photo': square,
+  'Phone photos: a teacher’s photo on the live board comes to the learners': liveBoard,
+  'Phone photos: the upload task takes a photo on a learner’s phone': upload,
   'Phone photos: what is handed in never says where it was taken': handedIn,
 };

@@ -14,7 +14,7 @@ import { DOTS, dragInline } from './nodes';
 import { dragBlock, nodeAtSafe } from './liftDrag';
 import { onPhone, usePhone } from '../lib/useMedia';
 import { openTableRows } from './tableMenu';
-import { BAR_EDITORS, ELEMENT_STATE, ElementChoices, elementKind, elementName, kindFlag, OPEN_SETTINGS, placeKit, quickChoices, type BarChoice, type ElementProps } from './elementKinds';
+import { BAR_EDITORS, ELEMENT_STATE, ELEMENT_PARTS, ElementChoices, elementKind, elementName, kindFlag, OPEN_SETTINGS, placeKit, quickChoices, type BarChoice, type ElementProps } from './elementKinds';
 import { chooseElement, elementTab, frontElementTab, setElementForm, useElementTab } from './elementTabCore';
 export { openElementSettings } from './elementKinds';
 import { presetName, presetsHere, untouchedPreset } from './startAs';
@@ -124,7 +124,7 @@ function questionAt(editor: Editor): number | null {
   return at;
 }
 const inside = (el: EventTarget | null, sel: string) => el instanceof Element && !!el.closest(sel);
-const OURS = '.el-win, .el-quick, .pg-run-quick, .el-tabs, .el-tab-host, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .pick-over, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row, .task-line';
+const OURS = ELEMENT_PARTS + ', .pg-run-quick, .el-tabs, .el-tab-host, .modal, .win, .ask, [role="dialog"], .lesson-tools-row, .task-line';
 
 // The element with the bar is lifted (element-bar.css): a node decoration, so ProseMirror draws the class
 // itself and nobody else's edits take it away.
@@ -190,6 +190,8 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
   const kept = useRef<number | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
+  // On a phone the settings come up where the keyboard is, so the keyboard goes down. What was chosen stays chosen.
+  useEffect(() => { const on = document.activeElement; if (panel !== null && onPhone() && on instanceof HTMLElement && editor.view.dom.contains(on)) on.blur(); }, [panel, editor]);
 
   const target = (): number | null => chosenAt() ?? (hold ? questionAt(editor) : null);
   const chosenAt = (): number | null => {
