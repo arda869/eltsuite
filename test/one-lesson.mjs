@@ -74,6 +74,40 @@ async function oneLesson(s, BASE, axe) {
   const press = await top.getByRole('button', { name: 'Add to a class' }).boundingBox(); assert.ok(press.width >= 44 && press.height >= 44); assert.equal(await top.getByRole('button', { name: 'Share' }).count(), 0); assert.ok((await t.evaluate(() => document.documentElement.scrollWidth)) <= 390); await t.context().close();
 }
 
+// What an exam's file becomes in a class starts hidden as a lesson does, with the same words and switch. So does a copied test. Self-practice doesn't.
+async function hiddenExam(s, BASE, axe) {
+  const { p, demo: d } = s, f = await files(p, d), C = `classes/${d.classId}`, due = Date.now() + 2 * 864e5;
+  const mine = async (title) => (await itemsOf(p, d.classId)).filter((i) => i.title.startsWith(title));
+  const add = async (title, ltype) => {
+    await change(p, `sharedDocs/${f.full}`, { title, ltype });
+    await p.goto(`${BASE}/doc/${f.full}`); await p.locator('.suite-topbar').getByRole('button', { name: 'Add to a class' }).click({ timeout: 30000 });
+    const w = p.getByRole('dialog', { name: 'Add to a class' }); await w.locator('.lf-classes').getByRole('checkbox').first().waitFor();
+    for (const b of await w.locator('.lf-classes').getByRole('checkbox').all()) if (((await b.getAttribute('aria-checked')) === 'true') !== (await b.innerText()).startsWith('Demo class')) await b.click();
+    assert.equal(await w.getByText('hidden from learners until you show the lesson').count(), ltype === 'exam' ? 1 : 0);
+    await w.getByRole('button', { name: 'Add to Demo class' }).click(); await p.waitForURL(new RegExp(`/class/${d.classId}/lesson/`), { timeout: 30000 });
+  };
+  await add('Secret mock exam', 'exam'); await p.getByText('It’s hidden from learners until you show it or teach it live.').waitFor();
+  const [exam] = await mine('Secret mock exam'); assert.equal(exam.hidden, true, 'an exam’s file is shown at once');
+  await p.getByRole('button', { name: /^Hidden from learners/ }).waitFor({ timeout: 30000 });
+  await add('Word practice', 'practice'); assert.equal((await mine('Word practice'))[0].hidden, false, 'self-practice is hidden');
+  // A test that is there stays as it is; its copy is a test nobody sees yet.
+  await change(p, `${C}/items/${(await mine('Word practice'))[0].id}`, { title: 'Unit test', type: 'exam', exam: { minutes: 20, test: true }, examReleased: false });
+  await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: 'More for Unit test', exact: true }).click({ timeout: 30000 }); await p.getByRole('menuitem', { name: 'Make a copy' }).click();
+  await until(p, 'the test isn’t copied', async () => (await mine('Unit test')).length === 2); const copy = (await mine('Unit test (copy)'))[0];
+  assert.deepEqual([copy.type, copy.exam.test, copy.hidden, (await mine('Unit test')).find((i) => i.id !== copy.id).hidden], ['exam', true, true, false]);
+  // A due date shows neither, and the learner reads no name: not on Home, in the calendar or by its address.
+  for (const i of [exam, copy]) await change(p, `${C}/items/${i.id}`, { due });
+  assert.equal((await read(p, `${C}/items/${copy.id}`)).hidden, true);
+  await p.evaluate(async ([c, itemId, start]) => { const { addSession } = await import('/src/lib/sessions.ts'); await addSession({ kind: 'class', classId: c, itemId, title: 'Unit test (copy)', start, mins: 60, online: false, repeat: null }); }, [d.classId, copy.id, due]);
+  assert.deepEqual(Object.entries(await store(p)).filter(([k, v]) => k.startsWith('sessions/') && v.itemId === copy.id).map(([, v]) => v.title), ['Demo class']);
+  await p.goto(`${BASE}/class/${d.classId}`); const row = p.locator(`#item-${copy.id}`); await row.waitFor({ timeout: 30000 }); await row.scrollIntoViewIfNeeded(); await axe(p, 'A hidden test in the class list'); await p.waitForTimeout(600); await pic(p, 'exam-hidden-list');
+  const M = await asMia(s, BASE), names = /Secret mock exam|Unit test \(copy\)/;
+  for (const at of ['/', '/timetable', `/class/${d.classId}/lesson/${copy.id}`]) { await M.goto(BASE + at); await M.waitForTimeout(2000); assert.ok(!names.test(await M.locator('body').innerText()), `the learner reads a hidden exam’s name at ${at}`); }
+  // Shown with the one switch: a test asks first. Then the learner has it.
+  await p.goto(`${BASE}/class/${d.classId}/lesson/${copy.id}`); await p.getByRole('button', { name: /^Hidden from learners/ }).click({ timeout: 30000 }); const ok = p.getByRole('button', { name: 'Show it', exact: true }); await ok.waitFor(); await pic(p, 'exam-show'); await ok.click();
+  await p.getByRole('button', { name: /^Learners can see this/ }).waitFor(); await M.goto(`${BASE}/`); await M.getByText('Unit test (copy)').first().waitFor({ timeout: 20000 }); await M.close();
+}
+
 // The same names in the same order wherever a lesson's menu opens; a place only leaves rows out.
 async function oneMenu(s, BASE, axe) {
   const { p, demo: d } = s, f = await files(p, d), order = await p.evaluate(async () => (await import('/src/lib/lessonMenu.ts')).ALL_ROWS);
@@ -94,5 +128,6 @@ async function oneMenu(s, BASE, axe) {
 export const oneLessonJourneys = {
   'One lesson: a new lesson is hidden until you show it, and its bar says so': hidden,
   'One lesson: added to a class, you carry on in the class’s lesson': oneLesson,
+  'One lesson: an exam’s file and a copied test start hidden, and no learner reads their names': hiddenExam,
   'One lesson: its menu is the same everywhere': oneMenu,
 };

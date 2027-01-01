@@ -16,7 +16,7 @@ try {
     const { addItem } = await import('/src/lib/classes.ts'), { addTask } = await import('/src/lib/tasks.ts'), { setLive } = await import('/src/lib/live.ts'), { postAnnouncement } = await import('/src/lib/announce.ts');
     const { updateDoc, doc } = await import('/test/mock/firestore.ts');
     const id = await addItem(c, null, 'Clock exam', 90, 'exam');
-    await updateDoc(doc({}, `classes/${c}/items/${id}`), { type: 'exam', exam: { minutes: 60 } });
+    await updateDoc(doc({}, `classes/${c}/items/${id}`), { type: 'exam', exam: { minutes: 60 }, hidden: false }); // the teacher has shown it
     await addTask(c, id, 0, 'Part one', { title: 'Part one', instructions: 'Write the word.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'She ' }, { type: 'gap', attrs: { id: 'g1', answers: ['went'] } }, { type: 'text', text: ' home.' }] }] } });
     await setLive(c, { teaching: true, itemId, taskId: '', teacherName: 'Teacher', timer: { endsAt: Date.now() + 5 * 60_000, total: 300 } });
     await postAnnouncement(c, { text: 'Bring your books on Friday.', to: 'all', chime: false });

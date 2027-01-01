@@ -221,11 +221,15 @@ export function skipWeek(s: Session, week: number): Promise<Undo> {
 export type Times = { s: Session; weeks: number[] };
 const itemsIn = (classId: string) => getDocs(collection(db, 'classes', classId, 'items')).then((s) => s.docs.map((d) => ({ ...(d.data() as Item), id: d.id })), () => [] as Item[]);
 const itemRef = (s: Session, id: string) => doc(db, 'classes', s.classId!, 'items', id);
-async function changeTimes(list: Times[], also: Also | undefined, one: (t: Times, at: Map<number, number>, items: Item[], dates: Dated1[]) => Session): Promise<Undo> {
+type One<T extends Times = Times> = (t: T, at: Map<number, number>, items: Item[], dates: Dated1[]) => Session;
+async function changeTimes<T extends Times>(list: T[], also: Also | undefined, one: One<T>): Promise<Undo> {
   const items = new Map<string, Item[]>(), dates: Dated1[] = [];
   for (const id of new Set(list.map(({ s }) => s.classId).filter(Boolean) as string[])) items.set(id, await itemsIn(id));
   const steps = list.map((t) => ({ id: t.s.id, from: t.s, to: one(t, timesOf({ ...t.s, skip: [] }), items.get(t.s.classId ?? '') ?? [], dates) }));
-  return change(steps, null, async () => dates, also);
+  // A lesson's date is written once: from what it was to what it is in the end.
+  const once = new Map<string, Dated1>();
+  for (const d of dates) once.set(d.ref.path, { ...d, from: once.has(d.ref.path) ? once.get(d.ref.path)!.from : d.from });
+  return change(steps, null, async () => [...once.values()], also);
 }
 type Why = Pick<Off, 'name' | 'holiday'>;
 const withOff = (s: Session, why: Why, weeks: number[], items: NonNullable<Off['items']>) => {
@@ -233,7 +237,8 @@ const withOff = (s: Session, why: Why, weeks: number[], items: NonNullable<Off['
   return [...(s.off ?? []).filter((o) => o !== same), { ...why, weeks: [...(same?.weeks ?? []), ...weeks].sort((a, b) => a - b), ...(Object.keys(all).length ? { items: all } : {}) }];
 };
 /** These times are cancelled. Their lessons lose the date, and have no time until they get another or this is put back. */
-export const cancelTimes = (list: Times[], why: Why = {}, also?: Also): Promise<Undo> => changeTimes(list, also, ({ s, weeks }, at, items, dates) => {
+export const cancelTimes = (list: Times[], why: Why = {}, also?: Also): Promise<Undo> => changeTimes(list, also, turnOff(why));
+const turnOff = (why: Why): One => ({ s, weeks }, at, items, dates) => {
   const had: NonNullable<Off['items']> = {};
   for (const w of weeks) {
     const item = at.has(w) ? lessonOf({ s, start: at.get(w)! }, items) : undefined;
@@ -242,12 +247,14 @@ export const cancelTimes = (list: Times[], why: Why = {}, also?: Also): Promise<
     if (item.schedule?.at) dates.push({ ref: itemRef(s, item.id), from: item.schedule, to: null });
   }
   return { ...s, ...(isSeries(s) ? {} : { itemId: null }), skip: [...new Set([...(s.skip ?? []), ...weeks])].sort((a, b) => a - b), off: withOff(s, why, weeks, had) };
-});
+};
 /** The lesson a cancelled time had. */
 export const lessonHad = (s: Session, week: number) => s.off?.find((o) => o.weeks.includes(week))?.items?.[week];
 const withoutOff = (s: Session, weeks: number[]) => { const off = renumbered(s.off ?? [], (w) => (weeks.includes(w) ? undefined : w)); return { ...s, off: off.length ? off : undefined }; };
 /** They are on again, with the lessons they had, unless those have another date by now. still: why one stays cancelled. */
-export const putBack = (list: Times[], still?: (s: Session, start: number) => Why | undefined, also?: Also): Promise<Undo> => changeTimes(list, also, ({ s, weeks }, at, items, dates) => {
+export const putBack = (list: Times[], still?: Still, also?: Also): Promise<Undo> => changeTimes(list, also, turnOn(still));
+type Still = (s: Session, start: number) => Why | undefined;
+const turnOn = (still?: Still): One => ({ s, weeks }, at, items, dates) => {
   let to: Session = withoutOff(s, weeks);
   const back = weeks.filter((w) => { const why = still?.(s, at.get(w) ?? 0), had = lessonHad(s, w); if (why) to = { ...to, off: withOff(to, why, [w], had ? { [w]: had } : {}) }; return !why; });
   to.skip = (s.skip ?? []).filter((w) => !back.includes(w));
@@ -258,6 +265,14 @@ export const putBack = (list: Times[], still?: (s: Session, start: number) => Wh
     if (!isSeries(s)) to.itemId = item.id;
   }
   return to;
+};
+/** Days without lessons have changed (`why` is how they are now): what they cancelled has their name, `back` is on again and
+ *  `weeks` are cancelled too. All in one write. */
+export const changeOff = (list: (Times & { back: number[] })[], why: Why, still: Still, also: Also): Promise<Undo> => changeTimes(list, also, ({ s, back, weeks }, at, items, dates) => {
+  const named: Session = s.off ? { ...s, off: s.off.map((o) => (o.holiday === why.holiday ? { ...o, name: why.name } : o)) } : s;
+  const on = back.length ? turnOn(still)({ s: named, weeks: back }, at, items, dates) : named;
+  const now = items.map((i) => { const d = dates.find((x) => x.ref.id === i.id); return d ? { ...i, schedule: d.to as Item['schedule'] } : i; });
+  return weeks.length ? turnOff(why)({ s: on, weeks }, at, now, dates) : on;
 });
 /** A cancelled time isn't shown any more, and stays out of the series. */
 export const forgetOff = (s: Session, week: number): Promise<Undo> => (isSeries(s) ? change([{ id: s.id, from: s, to: withoutOff(s, [week]) }], null) : removeSession(s));
@@ -266,6 +281,8 @@ export const cancelledIn = (list: Session[], from: number, to: number): Occurren
   const of = new Map((s.cancelled ? [] : s.off ?? []).flatMap((off) => off.weeks.map((w) => [w, off] as const)));
   return of.size ? occurrences([{ ...s, skip: [] }], from, to).flatMap((o) => { const off = of.get(o.week); return off ? [{ ...o, s, off }] : []; }) : [];
 }).sort((a, b) => a.start - b.start);
+/** When a time of it is, also one that is cancelled. */
+export const startOf = (s: Session, week: number) => timeNo(s, week).start;
 /** Its times from this one on that aren't taken out. */
 export const weeksFrom = (s: Session, week: number) => [...timesOf(s).keys()].filter((w) => w >= week);
 

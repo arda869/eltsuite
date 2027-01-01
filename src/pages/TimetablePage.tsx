@@ -40,7 +40,7 @@ import { EndlessSchedule, MiniMonth, Schedule } from './timetable/Schedule';
 import { MoreList, QuickCreate } from './timetable/Cards';
 import { useOpenLearning } from '../lib/learning';
 import { learningPath } from '../lib/learningTab';
-import { addHoliday, inHolidays, namesOn, removeHoliday, useHolidays } from '../lib/holidays';
+import { addHoliday, changeHoliday, countOf, inHolidays, namesOn, removeHoliday, useHolidays } from '../lib/holidays';
 import { OffDay, OffDays } from './timetable/OffDays';
 import { LessonCount } from './timetable/LessonCount';
 import { OffPop, SessionPop, sessionGo } from './timetable/SessionPop';
@@ -508,14 +508,14 @@ function Week() {
   const [offDays, setOffDays] = useState(false), [counting, setCounting] = useState(false);
   const lessons = (n: number) => `${n} ${n === 1 ? 'lesson' : 'lessons'}`;
   // Days without lessons, in and out again. Each class that loses or gets back a lesson can be told, one after another.
-  const setDays = async (run: () => ReturnType<typeof addHoliday>, text: (n: number) => string) => {
+  const setDays = async <R extends Awaited<ReturnType<typeof addHoliday>>>(run: () => Promise<R>, text: (n: number, done: R) => string) => {
     sync.wake();
     const before = new Map(active.filter((c) => learnersIn(c.id)).map((c) => [c.id, timesFor(c.id)]));
     try {
-      const { undo, times } = await run(), ids = [...new Set(times.map((t) => t.s.classId!))].filter((id) => before.has(id));
+      const done = await run(), { undo, times } = done, ids = [...new Set(times.map((t) => t.s.classId!))].filter((id) => before.has(id));
       for (const id of ids) beforeChange(uid, id, before.get(id)!);
       setOffDays(false);
-      say(text(times.reduce((n, t) => n + t.weeks.length, 0)), undo, ids[0], ids.slice(1));
+      say(text(countOf(times), done), undo, ids[0], ids.slice(1));
       return true;
     } catch (e) {
       console.error(e);
@@ -821,6 +821,7 @@ function Week() {
       )}
       {offDays && <OffDays day={Math.max(today, lookedAt())} list={holidays} classes={active} sessions={sessions.filter((s) => cls(s.classId))} onClose={() => setOffDays(false)}
         onAdd={(h) => setDays(() => addHoliday(uid, h, sessions.filter((s) => cls(s.classId))), (n) => (n ? `${h.name}: ${lessons(n)} cancelled` : `${h.name} is in your calendar`))}
+        onEdit={(h, next) => setDays(() => changeHoliday(uid, h, next, sessions.filter((s) => cls(s.classId)), holidays), (_n, { back, off }) => [`Changed ${next.name}`, [countOf(back) && `${lessons(countOf(back))} back`, countOf(off) && `${lessons(countOf(off))} cancelled`].filter(Boolean).join(', ')].filter(Boolean).join(': '))}
         onRemove={(h) => setDays(() => removeHoliday(uid, h, sessions.filter((s) => cls(s.classId)), holidays), (n) => `Removed ${h.name}${n ? `. ${lessons(n)} back in your calendar` : ''}`)} />}
       {counting && <LessonCount month={lookedAt()} classes={active} timesIn={(a, b) => [...occurrences(sessions, a, b), ...cancelledIn(sessions, a, b), ...loneIn(a, b)].filter((o) => o.s.kind === 'class').sort((x, y) => x.start - y.start)} madeUp={madeUp} onClose={() => setCounting(false)} />}
       {scope && <ScopeAsk req={scope} onDone={() => setScope(null)} />}

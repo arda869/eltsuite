@@ -35,7 +35,7 @@ export async function lists(s, base, axe, found) {
   const rows = await menu(p, 'New…').getByRole('menuitem').allInnerTexts(); assert.match(rows[0], /^Class\b/); assert.match(rows[1], /^Join a class\b/); assert.equal(rows.length, 6);
   await p.keyboard.press('c'); await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape');
   // The ? panel lists the same things as N does here.
-  await p.getByRole('dialog').first().waitFor({ state: 'detached' }); await p.evaluate(() => document.activeElement?.blur?.()); await p.keyboard.press('?');
+  await p.getByRole('dialog').first().waitFor({ state: 'detached' }); await p.evaluate(() => document.activeElement?.blur?.()); await p.keyboard.press('?'); await p.locator('.sc-panel .sc-letters').nth(1).waitFor();
   assert.deepEqual(await p.locator('.sc-panel .sc-letters').nth(1).locator('kbd').allInnerTexts(), ['C', 'J', 'D', 'L', 'R', 'V']); await p.keyboard.press('Escape'); await p.locator('.sc-panel').waitFor({ state: 'detached' });
   // Calendar: N and then D is a Collab document, chosen from a list that says so, and never made by one quick press.
   await p.goto(base + '/timetable'); await p.getByRole('radio', { name: 'Week', exact: true }).waitFor(); await p.waitForTimeout(500);
