@@ -9,7 +9,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type 
 import { Link, useNavigate } from 'react-router-dom';
 import { NewClassDialog } from '../components/NewClassDialog';
 import { comingUp, FROM_LIST, isNow, saveMyZone, suggested, titleOf, useClassTopics, useTeacherSessionsState, whenNext, type Coming as Next, type Occurrence } from '../lib/sessions';
-import { startSession } from '../lib/startSession';
+import { ON_COMPUTER, startSession, VIDEO_EARLY, videoWay } from '../lib/startSession';
 import { kindLabel } from '../lib/itemKind';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -142,6 +142,9 @@ export function HomePage() {
   const first = withClasses && classes !== null && ((!classes.length && !coming.length && (!withCalendar || plannedIn)) || !!demo.step);
   // The calendar too: the desk never shows one lesson and then another.
   const [drawn, setDrawn] = useState(false);
+  // What is on now, and the way into its video, come by themselves.
+  const [, tick] = useState(0);
+  useEffect(() => { const t = window.setInterval(() => tick((n) => n + 1), 30000); return () => window.clearInterval(t); }, []);
   const ready = classes !== null && every.every((c) => items[c.id]) && (!withCalendar || plannedIn) && (!bare || !!topics);
   // The classes they learn in are read once Home is on the screen and the browser has nothing else to do.
   useEffect(() => {
@@ -216,12 +219,16 @@ export function HomePage() {
       )}
     </div>
   );
-  const lessonActs = (c: ClassDoc, i: Item, o?: Occurrence) => {
-    const mode = modeOfItem(i), teach = canTeachLive(mode) && !phone;
+  // at: when it is next, for a lesson with a time. While an online one is on, its video is beside it, as on its card in the Calendar. Teaching it live comes first, and opens the video too.
+  const lessonActs = (c: ClassDoc, i: Item, at?: Coming) => {
+    const mode = modeOfItem(i), teach = canTeachLive(mode) && !phone, o = at?.o;
+    const on = at && { start: at.at, end: at.end, s: o?.s ?? { kind: 'class' as const, online: true } }, video = on && videoWay(on, i, c);
     return <>
       {teach && <button type="button" className="btn primary" onClick={() => (o ? void startSession(o, i, c, { uid, name: user?.displayName || 'Teacher' }, navigate) : navigate(lessonAt(c, i) + '?teach=1'))}><UiIcon name="present" size={16} /> Teach live</button>}
-      <Link className={'btn' + (teach ? '' : ' primary')} to={lessonAt(c, i)}>Open the lesson</Link>
+      {video && <button type="button" className={'btn' + (teach ? '' : ' primary')} onClick={video}><UiIcon name="video" size={16} /> Open the video</button>}
+      <Link className={'btn' + (teach || video ? '' : ' primary')} to={lessonAt(c, i)}>Open the lesson</Link>
       {canPrint(mode) && !phone && <Link className="btn" to={lessonAt(c, i) + '?print=1'}><UiIcon name="print" size={16} /> Print</Link>}
+      {phone && on && canTeachLive(mode) && isNow(on as Occurrence, VIDEO_EARLY) && <p className="hint">{ON_COMPUTER}</p>}
     </>;
   };
   const beside = (c: ClassDoc | undefined, i?: Item) => c && (i ? <LessonPagesPic key={i.id} uid={uid} c={c} item={i} to={lessonAt(c, i)} /> : <CoverArt cover={c.cover} classId={c.id} className="hm-art" />);
@@ -247,8 +254,8 @@ export function HomePage() {
       const now = next.o ? isNow(next.o) : next.at <= Date.now();
       const last = lastTime(next.c);
       const kick = whenNext(next);
-      if (next.c && next.item) return { c: next.c, text: said(kick, next.title, `${next.c.name}${last && last.id !== next.item.id ? ` · Last time: ${last.title}` : ''}`, lessonActs(next.c, next.item, next.o)), pic: beside(next.c, next.item) };
-      if (next.c && offered) return { c: next.c, text: said(kick, offered.title, `${next.c.name} · ${FROM_LIST}`, lessonActs(next.c, offered, next.o)), pic: beside(next.c, offered) };
+      if (next.c && next.item) return { c: next.c, text: said(kick, next.title, `${next.c.name}${last && last.id !== next.item.id ? ` · Last time: ${last.title}` : ''}`, lessonActs(next.c, next.item, next)), pic: beside(next.c, next.item) };
+      if (next.c && offered) return { c: next.c, text: said(kick, offered.title, `${next.c.name} · ${FROM_LIST}`, lessonActs(next.c, offered, next)), pic: beside(next.c, offered) };
       const start = next.o && <button type="button" className={'btn' + (now ? ' primary' : '')} onClick={() => void startSession(next.o!, undefined, next.c, { uid, name: user?.displayName || 'Teacher' }, navigate)}>{now ? 'Start' : 'Open'}</button>;
       if (next.c) return { c: next.c, text: said(kick, next.title, [next.title !== next.c.name && next.c.name, next.o?.s.online && 'Online', last && `Last time: ${last.title}`].filter(Boolean).join(' · '), <>{now && next.o?.s.online && start}<Link className={'btn' + (now && next.o?.s.online ? '' : ' primary')} to={`/class/${next.c.id}`}>Open the class</Link></>), pic: beside(next.c) };
       return { text: said(kick, next.title, 'Meeting', <>{next.o?.s.online && start}<Link className="btn" to="/timetable">Calendar</Link></>) };

@@ -10,13 +10,13 @@ import { MainNav } from './ColleaguesPage';
 import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails } from './TeacherHome';
 import { theme } from '../lib/themes';
-import { addSession, giveLesson as giveTime, isNow, lessonOf, loneLessons, occurrences, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionZone, skipWeek, titleOf, useTeacherSessions, whenText, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
+import { addSession, changeFrom, clashOf, cutAt, giveLesson as giveTime, isNow, lessonOf, loneLessons, occurrences, placeIn, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionZone, skipWeek, timesOver, titleOf, useTeacherSessions, whenText, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
 import { fromFields, localZone } from '../lib/tz';
 import { isSeries } from '../lib/repeat';
 import { dragSeries } from '../lib/series';
 import { useGcalSetting, useGcalSync } from '../lib/gcal';
 import { external, joinUrl, useVideoPrefs, videoLabel } from '../lib/meetings';
-import { startSession } from '../lib/startSession';
+import { startSession, videoWay } from '../lib/startSession';
 import { tell } from '../lib/ask';
 import { typingIn } from '../lib/keys';
 import { covered, hintOf, pressed, tipOf, useNewHere, useShortcutPlace } from '../lib/shortcuts';
@@ -50,8 +50,8 @@ import { liveRef } from '../lib/live';
 import { useGroupSets } from '../lib/groups';
 import { GroupsDialog } from '../components/GroupsDialog';
 import { strongAccent } from '../lib/lessonStyle';
-import { SessionDialog } from './timetable/SessionDialog';
-import { Pop, ScopeAsk, ToastBar, type Anchor, type ScopeReq, type Toast } from './timetable/Pop';
+import { SessionDialog, type Changing } from './timetable/SessionDialog';
+import { Pop, ScopeAsk, ToastBar, type Anchor, type Scope, type ScopeReq, type Toast } from './timetable/Pop';
 import './timetable.css';
 import './timetable/phone-look.css';
 
@@ -147,7 +147,7 @@ function Week() {
   const [more, setMore] = useState<{ day: number; list: GridEv[]; at: Anchor } | null>(null);
   const [editing, setEditing] = useState<Partial<Session> | null>(null);
   const [isNew, setIsNew] = useState(false); // from New: no day or time was chosen for it
-  const [of, setOf] = useState<{ s: Session; week: number; start: number; which: 'one' | 'all' } | null>(null); // the repeating session being changed
+  const [of, setOf] = useState<Changing | null>(null); // the repeating session being changed
   const [scope, setScope] = useState<ScopeReq | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const narrow = useNarrow(), phone = usePhone();
@@ -222,6 +222,12 @@ function Week() {
     if (last) return !!last.online && (!named(last) || hasVideoRoom(modeOfItem(named(last))));
     const next = nextLesson(items[id] ?? []);
     return !next || hasVideoRoom(modeOfItem(next));
+  };
+  // What else is in the calendar at that time, in words for the forms. What is being changed doesn't count.
+  const clash = (at: Pick<Session, 'start' | 'mins' | 'repeat' | 'tz'>, changed?: Partial<Session>, of?: Changing | null) => {
+    const own = of?.s.id ?? changed?.id, others = sessions.flatMap((s) => (s.id !== own ? [s] : of?.which === 'one' ? [{ ...s, skip: [...(s.skip ?? []), of.week] }] : of?.cut ? [of.cut.before] : []));
+    const hit = clashOf(at, others);
+    return hit && `You have ${cls(hit.o.s.classId)?.name ?? (hit.o.s.title || 'a meeting')} at that time${hit.start === at.start ? '' : ` on ${shortDay(hit.start)}`}.`;
   };
   const start = (o: Occurrence) => void startSession(o, itemOf(o), cls(o.s.classId), me, navigate, !teachesOnline(o));
   const rooms = useRooms({ classes: active, coming, waiting: inVideo, calls, teachesOnline, onStart: start });
@@ -317,9 +323,13 @@ function Week() {
       if (s.classId && s.itemId && had) await updateItem(s.classId, s.itemId, { schedule: had });
     });
   };
-  const askScope = (verb: string, ev: GridEv) => new Promise<'one' | 'all' | null>((resolve) => setScope({ verb, title: ev.title, day: shortDay(ev.o.start), resolve }));
+  const askScope = (verb: ScopeReq['verb'], ev: GridEv) => new Promise<Scope | null>((resolve) => {
+    const { s, week } = ev.o, { first, last } = placeIn(ev.o);
+    setScope({ verb, title: ev.title, day: shortDay(ev.o.start), ends: first || last, over: { later: timesOver(s, week), all: timesOver(s) }, meeting: s.kind === 'meeting', resolve });
+  });
+  const cut = (o: Occurrence) => cutAt(o.s, o.week, named(o.s), cls(o.s.classId)?.name);
   const asIs = (ev: GridEv) => ({ itemId: itemOf(ev.o)?.id ?? null, title: nameOf(ev.o) });
-  // A repeating one asks first, as when it is dragged: this one, or every time?
+  // A repeating one asks first, as when it is dragged: this one, this one and the ones after, or every time?
   const edit = async (ev: GridEv) => {
     closeAll();
     const s = ev.o.s;
@@ -327,13 +337,14 @@ function Week() {
       const which = await askScope('Change', ev);
       if (!which) return;
       const { start } = ev.o;
-      setOf({ s, week: ev.o.week, start, which });
-      return setEditing(which === 'one' ? { ...copyOf(s, asIs(ev)), start } : { ...s, start });
+      const from = which === 'later' ? cut(ev.o) : undefined;
+      setOf({ s, week: ev.o.week, start, which, cut: from });
+      return setEditing(from ? from.after : which === 'one' ? { ...copyOf(s, asIs(ev)), start } : { ...s, start });
     }
     setEditing(s.id.startsWith('i:') ? { kind: 'class', classId: s.classId, itemId: s.itemId, title: s.title, start: ev.o.start, mins: 60, weeks: 1, online: s.online } : { ...s, itemId: itemOf(ev.o)?.id ?? null });
   };
 
-  // Moving a session, or making it longer or shorter. A weekly one asks: this one, or every week?
+  // Moving a session, or making it longer or shorter. A repeating one asks which.
   const change = async (ev: GridEv, start: number, mins: number) => {
     sync.wake();
     closeAll();
@@ -353,7 +364,7 @@ function Week() {
           if (s.classId && s.itemId) await updateItem(s.classId, s.itemId, { schedule: had ?? { at: s.start } });
         });
       }
-      let which: 'one' | 'all' = 'all';
+      let which: Scope = 'all';
       if (isSeries(s)) {
         setHold({ key: ev.key, start, mins });
         const r = await askScope(moved ? 'Move' : 'Change', ev);
@@ -363,6 +374,10 @@ function Week() {
       if (which === 'all') {
         const undo = await saveSession({ ...s, mins, ...(moved ? dragSeries(s, o.start, start) : {}) });
         say(isSeries(s) ? done + ', every time' : done, undo);
+      } else if (which === 'later') {
+        const from = cut(o);
+        const { undo } = await changeFrom(s, from, { ...from.after, mins, ...(moved ? dragSeries(from.after, o.start, start) : {}) });
+        say(done + ', and the ones after', undo);
       } else {
         const replacement = { ...copyOf(s, asIs(ev)), start, mins, weeks: 1 };
         const { undo } = await replaceOccurrence(s, o.week, replacement);
@@ -406,6 +421,10 @@ function Week() {
         if (r === 'one') {
           const undo = await skipWeek(s, ev.o.week);
           return say(`Removed ${shortDay(ev.o.start)}`, undo);
+        }
+        if (r === 'later') {
+          const { undo } = await changeFrom(s, cut(ev.o), null);
+          return say(`Removed ${shortDay(ev.o.start)} and the ones after`, undo);
         }
       }
       const undo = await removeSession(s);
@@ -452,9 +471,10 @@ function Week() {
   // Right-click, or a long press: a session's menu does what its card does, an empty time what a click there does.
   const sessionMenu = (ev: GridEv): MenuItem[] => {
     if (asLearner(ev)) return [{ label: 'Open the class', icon: 'classes', onClick: () => navigate(asLearner(ev)) }];
-    const go = sessionGo(ev.o.s, itemOf(ev.o), teachesOnline(ev.o));
+    const go = sessionGo(ev.o.s, itemOf(ev.o), teachesOnline(ev.o)), video = videoWay(ev.o, itemOf(ev.o), cls(ev.o.s.classId));
     return [
-      ...(go ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
+      ...(video ? [{ label: 'Open the video', icon: 'video', onClick: () => (closeAll(), video()) }] : []),
+      ...(go && !(video && !itemOf(ev.o)) ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
       ...(ev.edit ? [{ label: 'Edit', icon: 'edit', onClick: () => edit(ev) }] : []),
       ...(phone && ev.edit ? [{ label: 'How long…', icon: 'timer', onClick: () => { closeAll(); setLong(ev); } }] : []),
       'sep',
@@ -612,6 +632,7 @@ function Week() {
             me={me}
             prefs={vprefs}
             onlineFor={meetsOnline}
+            clash={(start, mins) => clash({ start, mins })}
             onDone={(t, s) => {
               sync.wake();
               savedAt.current = Date.now();
@@ -669,6 +690,8 @@ function Week() {
           items={items}
           me={me}
           of={of ?? undefined}
+          onlineFor={editing.id || of ? undefined : meetsOnline}
+          clash={(s) => clash(s, editing, of)}
           startFor={isNew ? (classId) => offered(lookedAt(), classId) : undefined}
           onClose={() => (setEditing(null), setOf(null), setIsNew(false))}
           onSaved={(t, st, s, undo) => {
@@ -677,7 +700,7 @@ function Week() {
             if (st < from || st >= to) jump(startOfDay(st));
             setReveal(st);
             if (editing.classId) (setLastClass(editing.classId), store.set('class', editing.classId));
-            if (undo) say(`Changed “${t}”` + (of ? (of.which === 'one' ? ', this time only' : ', every time') : ''), undo);
+            if (undo) say(`Changed “${t}”` + (of ? { one: ', this time only', later: ', this one and the ones after', all: ', every time' }[of.which] : ''), undo);
             else added(t, s);
           }}
         />

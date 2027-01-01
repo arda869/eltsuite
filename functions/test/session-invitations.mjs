@@ -232,6 +232,30 @@ assert.deepEqual(mails.map((x) => [to(x), x.icalEvent.method]), [['sam@example.o
 assert.equal(await get('sessionInvites/s2'), undefined); assert.equal(await get(`visitorLinks/${copy.code}`), undefined);
 pass('A deleted session tells the people invited, then their addresses and the link are gone');
 
+// A series in two (src/lib/sessions.ts, changeFrom): the first part ends before today, the rest is a session of its own.
+const then = now, weekly = { ...base, repeat: { freq: 'week', every: 1, days: [1], end: 'count', count: 12 }, skip: [] };
+await put('sessions/w1', weekly); await save({ id: 'w1', guests: ['sam@example.org'] }); assert.equal(emptied().length, 1);
+now = start + 16 * DAY;
+await db.doc('sessions/w1').update({ repeat: { ...weekly.repeat, count: 3 } });
+await put('sessions/w2', { ...weekly, start: start + 22 * DAY, from: 'w1', repeat: { ...weekly.repeat, days: [2], count: 9 } });
+await deliver('w1'); await L.copyInvitations({ db, id: 'w2' }); await deliver('w2'); mails = emptied();
+assert.deepEqual(mails.map((x) => [to(x), x.icalEvent.method]), [['sam@example.org', 'REQUEST'], ['sam@example.org', 'REQUEST']]);
+assert.match(mails[0].text, /has ended this lesson\. The time below was the last one/); assert.match(mails[0].text, /When: Monday 25 January, 11:00/); assert.match(mails[0].icalEvent.content, /UID:w1@[\s\S]*COUNT=3/); assert.ok(!mails[0].text.includes('Join the lesson'));
+assert.match(mails[1].subject, /^Invitation/); assert.match(mails[1].icalEvent.content, /UID:w2@[\s\S]*COUNT=9/);
+await deliver('w1'); await deliver('w2'); assert.equal(emptied().length, 0, 'nobody is told twice');
+// The mail server is down: it goes the next time.
+await put('sessions/w3', { ...weekly, start: start + 14 * DAY }); await save({ id: 'w3', guests: ['sam@example.org'] }); emptied();
+await db.doc('sessions/w3').update({ repeat: { ...weekly.repeat, count: 1 } });
+fail = Object.assign(Error('down'), { code: 'ECONNECTION' }); await quiet(() => deliver('w3')); fail = null; assert.equal(emptied().length, 0);
+await deliver('w3'); assert.equal(emptied().length, 1); await deliver('w3'); assert.equal(emptied().length, 0);
+// Both parts of a meeting have one guest link: it stays while one of them is left.
+const met = { ...weekly, kind: 'meeting', classId: null, guest: 'together', guests: [{ email: 'sam@example.org' }], start: start + 21 * DAY };
+await put('callLinks/together', { by: 'arda' }); await put('sessions/g1', met); await put('sessions/g2', { ...met, from: 'g1' }); await deliver('g1'); await deliver('g2');
+await db.doc('sessions/g2').update({ cancelled: now }); await deliver('g2'); assert.equal(await get('sessions/g2'), undefined); assert.ok(await get('callLinks/together'));
+await db.doc('sessions/g1').update({ cancelled: now }); await deliver('g1'); assert.equal(await get('callLinks/together'), undefined);
+emptied(); now = then;
+pass('A series that ends early tells everyone once, and the rest of it is a new invitation');
+
 now = start + HOUR + (L.KEEP_DAYS - 1) * DAY; await L.tidySessionInvitations({ db, now }); assert.ok(await get('sessionInvites/s1'));
 now += 2 * DAY; await L.tidySessionInvitations({ db, now }); await V.tidyVisitors({ db, now });
 assert.equal(await get('sessionInvites/s1'), undefined); assert.equal(await get(`visitorLinks/${next.code}`), undefined); assert.deepEqual((await get('sessions/m1')).guests, []);
