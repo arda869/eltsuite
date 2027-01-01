@@ -221,7 +221,7 @@ due date homework | due-date
 deadline | due-date
 topics folders in class | topic
 organise lessons by unit | topic
-delete a lesson | lesson-delete; menu:File/Delete lesson
+delete a lesson | lesson-delete; menu:File/Delete
 copy lesson to another class | lesson-copy
 use same lesson with 2 classes | lesson-copy
 import word document to lesson | lesson-import
@@ -387,7 +387,7 @@ export gradebook | results-export
 common mistakes | mistakes
 students repeat wrong answers | mistakes-learner
 download report | report-download
-lesson recap | recap; menu:File/Print/Lesson recap…
+lesson recap | recap; menu:File/Lesson recap…
 summary of the lesson for absent student | recap
 share lesson with colleague | lesson-share
 give my lesson to other teacher | lesson-share
