@@ -37,6 +37,8 @@ async function phrases(s, BASE, axe, phone) {
   assert.ok(!new URL(p.url()).searchParams.get('p')); await pic(p, `cantonese-list-${at}`); await fits(p, 'The list', phone); await axe(p, `cantonese list, ${at}`);
   await tea.locator('.cy-item').click(); await p.getByRole('heading', { name: 'I’d like an iced lemon tea' }).waitFor();
   const page = p.locator('.cy-page'); await page.getByRole('button', { name: 'Listen', exact: true }).and(p.locator(':enabled')).waitFor();
+  // Looked at for two seconds: that is a line in the log. A glance isn't.
+  await p.waitForTimeout(2600);
   // bui1 is said too low, and caa4 without its fall; the rest is right. The sounds are all right.
   const secs = await p.evaluate(() => window.__cantoneseSays({ jyutping: 'ngo5 soeng2 jiu3 bui1 dung3 ning2 caa4', text: '我想要杯凍檸茶', how: { tones: [undefined, undefined, undefined, 3, undefined, undefined, 2] } }));
   await press(p, 'Say it'); await p.waitForTimeout(secs * 1000 + 900); await press(p, 'Stop');
@@ -84,16 +86,22 @@ async function practice(s, BASE, axe, phone) {
 
 /** Another super admin and another teacher find nothing: the page is the ordinary one for a place that isn't there. */
 async function nobodyElse(s, BASE) {
-  const { p } = s;
+  const { p } = s, menu = p.getByRole('menu', { name: 'All apps' });
+  /** The apps, and what searching for the name finds. */
+  const places = async () => {
+    await p.goto(`${BASE}/`); await p.getByRole('button', { name: 'All apps' }).first().click(); await menu.waitFor(); await p.waitForTimeout(600); const apps = await menu.innerText(); assert.match(apps, /Collab/); await p.keyboard.press('Escape');
+    await p.keyboard.press('Control+k'); await p.keyboard.type('Cantonese'); await p.waitForTimeout(1500); const found = await p.getByRole('dialog', { name: 'Search ELT Suite' }).getByRole('option', { name: /Cantonese/ }).count(); await p.keyboard.press('Escape');
+    return [/Cantonese/.test(apps), found > 0];
+  };
   for (const boss of [false, true]) {
     if (boss) await p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs); fs['superAdmins/teacher@example.com'] = { name: 'Another admin' }; localStorage.mockfs = JSON.stringify(fs); });
-    await p.goto(`${BASE}/not-a-real-place`); await p.waitForTimeout(1500); const nowhere = (await p.locator('body').innerText()).trim();
-    await p.goto(`${BASE}/cantonese`); await p.waitForTimeout(1500); assert.equal((await p.locator('body').innerText()).trim(), nowhere);
-    await p.goto(`${BASE}/`); await p.waitForTimeout(1000); assert.ok(!/Cantonese/.test(await p.locator('body').innerText()));
-    await p.getByRole('button', { name: 'All apps' }).first().click(); await p.getByRole('menu', { name: 'All apps' }).getByText('Files', { exact: true }).first().waitFor(); assert.ok(!/Cantonese/.test(await p.locator('body').innerText())); await p.keyboard.press('Escape');
-    await p.keyboard.press('Control+k'); await p.keyboard.type('Cantonese'); await p.waitForTimeout(1200); assert.equal(await p.getByRole('option', { name: /^Cantonese/ }).count(), 0);
+    const gone = p.getByText('We couldn’t find that page.'); await p.goto(`${BASE}/not-a-real-place`); await gone.waitFor(); await p.waitForTimeout(800); const nowhere = (await p.locator('body').innerText()).trim();
+    await p.goto(`${BASE}/cantonese`); await gone.waitFor(); await p.waitForTimeout(800); assert.equal((await p.locator('body').innerText()).trim(), nowhere);
     assert.ok(!(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /\/src\/cantonese\/CantonesePage/.test(r.name)))), 'the app isn’t even loaded');
+    assert.deepEqual(await places(), [false, false]);
   }
+  // The owner finds it in both, so the check above looks in the right places.
+  await p.goto(`${BASE}/dev.html?cantonese`); await p.waitForURL('**/cantonese'); await p.locator('.cy-list').waitFor(); assert.deepEqual(await places(), [true, true]);
 }
 
 export const cantoneseJourneys = {

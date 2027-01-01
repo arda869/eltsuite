@@ -176,6 +176,7 @@
 .cy-choice button::after { content: ''; position: absolute; inset: -5px 0; }
 .cy-choice button { position: relative; min-height: 38px; padding: 4px 14px; border: 0; border-radius: 9px; background: none; color: var(--muted); cursor: pointer; font-size: 14px; }
 .cy-choice button.on { background: var(--paper); box-shadow: 0 1px 2px var(--shadow); color: var(--ink); font-weight: 600; }
+:root[data-theme='dark'] .cy .cy-choice button.on { background: color-mix(in srgb, var(--paper) 84%, #fff); }
 .cy-level { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
 .cy-level i { display: inline-flex; align-items: flex-end; gap: 3px; }
 .cy-level i b { width: 5px; height: 6px; border-radius: 2px; background: var(--hair-strong); }
@@ -332,7 +333,12 @@
 /* ---- what to press: one row, always. On a phone it is a bar of its own at the bottom of the screen. */
 .cy-bar { display: flex; flex-direction: column; gap: 8px; align-items: center; width: 100%; }
 /* What is pressed stays in sight when a card is taller than the window. */
-@media (min-width: 641px) { .cy-bar.is-run { position: sticky; z-index: 5; bottom: 16px; box-sizing: border-box; align-self: center; width: fit-content; max-width: 100%; padding: 12px; border: 1px solid var(--hair); border-radius: 20px; background: var(--paper); box-shadow: 0 8px 24px var(--shadow); } }
+@media (min-width: 641px) {
+  .cy-bar.is-run:not(:empty) { position: sticky; z-index: 5; bottom: 16px; flex-flow: row wrap; gap: 16px; justify-content: center; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 20px; background: var(--paper); }
+  .cy-bar.is-run > * { flex: 1 1 260px; }
+  .cy-sum { min-height: 36px; }
+}
+html:root .cy .btn.primary:not(:disabled) { border-color: transparent; background: var(--app-deep, #b4435c); color: #fff; }
 .cy-acts { display: flex; gap: 8px; justify-content: center; width: 100%; max-width: 480px; }
 .cy-acts button { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 60px; padding: 0; border: 1px solid transparent; border-radius: 16px; background: none; cursor: pointer; font-size: 13px; font-weight: 600; transition: background var(--t-show) var(--e-out); }
 .cy-acts button:hover { background: var(--surface); }
