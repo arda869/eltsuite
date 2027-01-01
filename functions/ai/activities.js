@@ -165,7 +165,7 @@ export function nativeTask(t, index, namespace = '') {
   const key = {}, importedActivities = {};
   const imported=[t,...(t.subTasks??[])].some(b=>b.inlineElements?.length);
   let bankWritten=[t,...(t.subTasks??[])].some(b=>b.inlineElements?.some(e=>e.kind==='bank'));
-  const notes = [t.subTasks?.length&&t.instructions?.trim()?'Activity context: '+t.instructions:'',`Stage ${t.stageId} · ${t.minutes} minutes`,t.teacherNotes,t.teacherOnlyInput,t.roles.length?'Assign the A/B role versions before teaching this information-gap task.':'',`Optional support: ${t.support||'None required.'}`,`Optional challenge: ${t.challenge||'None required.'}`];
+  const notes = [t.subTasks?.length&&t.instructions?.trim()?'Activity context: '+t.instructions:'',`About ${t.minutes} ${t.minutes===1?'minute':'minutes'}`,t.teacherNotes,t.teacherOnlyInput,t.roles.length?'Assign the A/B role versions before teaching this information-gap task.':'',`Optional support: ${t.support||'None required.'}`,`Optional challenge: ${t.challenge||'None required.'}`];
   function bodyNodes(body,prefix,reading=false) {
     const content=inputNodes(body,reading);
     const definitions=body.definitions??[],seen=new Set();
@@ -202,7 +202,8 @@ export function nativeTask(t, index, namespace = '') {
     let matchingWritten=false,categoriseWritten=false;
     body.questions.forEach((q,i)=>{
       const id=prefix+'_'+i;
-      notes.push(`${prefix} · ${i+1}. ${q.answer}\n${q.explanation}`);
+      // A question in a step is named as on the page: the step's letter, then its number.
+      const step=/_s(\d+)$/.exec(prefix);notes.push(`${step?String.fromCharCode(97+Number(step[1]))+', ':''}${i+1}. ${q.answer}\n${q.explanation}`);
       if(q.format==='discussion'){discussions.push(q.prompt);return;}
       flush();
       if(q.format==='highlight') {
@@ -275,7 +276,7 @@ export function nativeTask(t, index, namespace = '') {
   const doc={type:'doc',content};
   const hasActivity=node=>node?.type==='communicativeActivity'||node?.content?.some(hasActivity);
   const separated=imported||hasActivity(doc)?splitKey(mergeKey(doc,key)):{content:doc,key,activities:{}};
-  return {...separated,activities:{...separated.activities,...importedActivities},notes:notes.join('\n\n')};
+  return {...separated,activities:{...separated.activities,...importedActivities},notes:notes.filter(x=>String(x??'').trim()).join('\n\n')};
 }
 
 // Each alternative owns its learner body AND key; no appended support paragraphs.

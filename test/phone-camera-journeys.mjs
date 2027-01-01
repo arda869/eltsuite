@@ -173,7 +173,7 @@ export const phoneCameraJourneys = ({ session, BASE, axe }) => {
       // The checks changed something: the teacher looks once more, as on a computer.
       const again = d.getByRole('button', { name: 'Confirm and add' }); await again.waitFor({ timeout: 30000 });
       await d.getByRole('checkbox', { name: /I’ve checked the content/ }).check(); await again.click();
-      const said = p.getByText('The task is in your lesson.'); await said.waitFor({ timeout: 30000 });
+      const said = p.getByText(/^The task is in your lesson/); await said.waitFor({ timeout: 30000 });
       await p.waitForTimeout(400);
       // It comes with Undo, which takes the task out again.
       const clear = await said.evaluate((e) => { const t = e.closest('.undo-toast').getBoundingClientRect(), f = document.querySelector('.frame-foot').getBoundingClientRect(); return [t.bottom, f.top, t.left, innerWidth - t.right].map(Math.round); });

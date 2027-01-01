@@ -67,6 +67,9 @@ try {
  assert.deepEqual((await set.collection('tasks').orderBy('order').get()).docs.map(t=>t.id),['a',...addedSet.taskIds,'z']);assert.equal((await set.get()).get('taskCount'),5);
  for(const id of addedSet.taskIds){assert.equal((await set.collection('tasks').doc(id).collection('private').doc('key').get()).get('q0_0.correct'),0);assert.match((await set.collection('tasks').doc(id).collection('private').doc('notes').get()).get('text'),/past form/);}
  await call({action:'taskTools',itemId:'set',taskId:'a',mode:'next',requestId:'many-again',direction:'Make them easier.',basedOn:'many'});assert.deepEqual(capturedInput.previousDraft.map(t=>t.title),['One','Two','Three']);
+ // A task the teacher left out stays out.
+ await assert.rejects(call({action:'taskToolsApply',itemId:'set',requestId:'many-again',leaveOut:[0,1,2]}),/at least one/);
+ const some=await call({action:'taskToolsApply',itemId:'set',requestId:'many-again',leaveOut:[0]});assert.deepEqual(some.taskIds,['tool_many-again','tool_many-again_1']);assert.deepEqual(await Promise.all(some.taskIds.map(async id=>(await set.collection('tasks').doc(id).get()).get('title'))),['Two','Three']);assert.equal((await set.get()).get('taskCount'),7);
  await assert.rejects(call({action:'taskTools',itemId:'set',taskId:'a',mode:'next',requestId:'x1',howMany:5}),/up to 4/);await assert.rejects(call({action:'taskTools',itemId:'set',taskId:'a',mode:'next',requestId:'x2',direction:'x',basedOn:'nothing'}),/find this draft/);
  // One wrong question is asked for again by itself.
  const sentNames=[],five=[1,2,3,4,5].map(n=>({...activity.questions[0],prompt:`On day ${n} we ___ out.`}));answerWith=req=>{sentNames.push(req.text.format.name);return req.text.format.name==='task_edit'?{piece_1:{...activity.questions[0],prompt:'In the end we ___ home.'}}:{title:'One',rationale:'P',differentiation:'D',recycling:'R',tasks:[{...activity,questions:[...five,{...activity.questions[0],answer:'flew'}]}]};};

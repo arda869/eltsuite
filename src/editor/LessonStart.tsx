@@ -124,9 +124,9 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, aiOf
   const cards: Card[] = ([
     { key: 'ai', title: 'Make a task with AI', detail: 'Describe a task. AI makes it for you to check.', icon: <AiMark size={18} />, run: onAi },
     { key: 'import', title: 'Import a task', detail: 'From a file, a photo or text you paste.', icon: <UiIcon name="upload" size={18} />, run: onImport },
-    { key: 'own', title: 'Paste a task', detail: `Paste text from an AI chat or anywhere else${phone ? '' : `. Press ${keyLabel('Mod+V')}`}, or copy our instructions for your AI here.`, icon: <UiIcon name="paste" size={18} />, run: onOwnAi },
+    { key: 'own', title: 'Use your own AI', detail: `Paste text from an AI chat or anywhere else${phone ? '' : `. Press ${keyLabel('Mod+V')}`}, or copy our instructions for your AI here.`, icon: <UiIcon name="paste" size={18} />, run: onOwnAi },
     { key: 'lesson', title: 'From another lesson', detail: 'Copy tasks you’ve already made.', icon: <UiIcon name="copyall" size={18} />, run: onLesson },
-    { key: 'hub', title: 'From the Resource Hub', detail: 'Ready-made activities, chosen for this class.', icon: <UiIcon name="bank" size={18} />, run: onHub },
+    { key: 'hub', title: 'From the Resource Hub', detail: 'Ready-made activities.', icon: <UiIcon name="bank" size={18} />, run: onHub },
   ] as Card[]).filter(card => !!card.run);
   return (
     <div className={'lesson-start' + (ways ? '' : ' is-pills')} ref={root} role="group" aria-label={!ways ? 'Add to this task' : task ? 'Ways to start this task' : 'Ways to start this lesson'}>

@@ -179,7 +179,7 @@ try {
   // The same line stands in the list when the lesson has tasks already.
   await page.locator('.task-insert').last().locator('summary').click();
   await page.getByRole('dialog', { name: 'Add a task' }).getByRole('tab', { name: 'Make a task with AI' }).click();
-  if (!await reviewDialog.isVisible()) await page.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: /Make a task with AI/ }).click();
+  await reviewDialog.waitFor();
   await reviewDialog.getByRole('button', { name: 'Make the task' }).click();
   await reviewDialog.getByRole('button', { name: 'Close', exact: true }).click();
   await page.locator('.task-list > .ai-draft-line').getByText('Your task is being made.').waitFor();
@@ -212,6 +212,12 @@ try {
   await page.waitForFunction(id => JSON.parse(localStorage.getItem('fileAi.request')).requestId !== id, made.requestId);
   const again = await sent();
   assert.equal(again.basedOn, made.requestId, 'the change is made to the draft in front of the teacher'); assert.match(again.direction, /Make task 2 shorter\./);
+  // One of them can stay out, and come back.
+  await reviewDialog.getByRole('button', { name: 'Leave task 1 out' }).click();
+  await reviewDialog.getByText('Task 1 · left out').waitFor(); await reviewDialog.getByRole('button', { name: 'Add 1 task', exact: true }).waitFor();
+  assert.equal(await reviewDialog.getByRole('button', { name: 'Leave task 2 out' }).count(), 0, 'the last one can’t be left out');
+  if (process.env.SMOKE_SHOTS) await page.screenshot({ path: `${process.env.SMOKE_SHOTS}/I10-leave-one-out.png` });
+  await reviewDialog.getByRole('button', { name: 'Put task 1 back' }).click();
   await reviewDialog.getByRole('button', { name: 'Add 2 tasks' }).click();
   await reviewDialog.waitFor({ state: 'detached' });
   const titles = () => page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => /^sharedDocs\/two-at-once\/tasks\/[^/]+$/.test(k)).sort((a, b) => a[1].order - b[1].order).map(([, v]) => v.title));

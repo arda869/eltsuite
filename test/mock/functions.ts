@@ -1173,7 +1173,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (!job.applied) {
       const { mergeKey } = await import('../../src/lib/questions');
       job.taskIds = [];
-      for (const [i, made] of [job.result, ...(job.result.more ?? [])].entries()) {
+      for (const [i, made] of [job.result, ...(job.result.more ?? [])].filter((_, i) => !d.leaveOut?.includes(i)).entries()) {
         const id = 'ai_' + d.requestId + (i ? '_' + i : ''); job.taskIds.push(id);
         await setDoc(doc(db, 'sharedDocs', d.fileId, 'tasks', id), { kind: 'task', order: i + 1, title: made.title, instructions: made.instructions, content: mergeKey(made.content, made.key) });
         await setDoc(doc(db, 'sharedDocs', d.fileId, 'taskNotes', id), { text: made.notes });
@@ -1198,7 +1198,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     // A lesson file in My Files: its answers are in the task, and it has no learners to hide it from.
     if(d.fileId){const {mergeKey}=await import('../../src/lib/questions');for(const [i,t]of d.rebuilt.tasks.entries()){const n=nativeTask(t,i,taskId);await setDoc(doc(db,'sharedDocs',id,'tasks',taskId+'_'+i),{kind:'task',title:t.title,instructions:t.instructions,content:mergeKey(resolveImportPictures(n.content,plans,assetUrls),n.key),order:20+i,hidden:false,locked:false});await setDoc(doc(db,'sharedDocs',id,'taskNotes',taskId+'_'+i),{text:n.notes});}}
     else if(!d.itemId)await setDoc(doc(db,'classes',d.classId,'items',id),{type:job.creationType,title:d.rebuilt.title,topicId:null,order:20,hidden:true,locked:false,taskCount:d.rebuilt.tasks.length});
-    if(!d.fileId)for(const [i,t]of d.rebuilt.tasks.entries()){const n=nativeTask(t,i,taskId);await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId+'_'+i),{kind:'task',title:t.title,instructions:t.instructions,content:resolveImportPictures(n.content,plans,assetUrls),order:20+i,hidden:true,locked:false});await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId+'_'+i,'private','key'),n.key);await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId,'private','notes'),{text:n.notes});}
+    if(!d.fileId)for(const [i,t]of d.rebuilt.tasks.entries()){const n=nativeTask(t,i,taskId);await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId+'_'+i),{kind:'task',title:t.title,instructions:t.instructions,content:resolveImportPictures(n.content,plans,assetUrls),order:20+i,hidden:true,locked:false});await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId+'_'+i,'private','key'),n.key);await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId+'_'+i,'private','notes'),{text:n.notes});}
     const taskIds=d.rebuilt.tasks.map((_:unknown,i:number)=>taskId+'_'+i);jobs[d.requestId]={...job,createdItemId:id,taskId:taskIds[0],taskIds};localStorage.setItem('mockMaterialJobs',JSON.stringify(jobs));return {data:{createdItemId:id,taskId:taskIds[0],taskIds}};
   }
   localStorage.setItem('mockAiLastRequest',JSON.stringify(d));

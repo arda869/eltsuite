@@ -24,12 +24,12 @@ export function TaskInsert({label,text,onChoose,onFound,ai=true,ownAi=false,hub=
   const sources: AddSource<Source>[] = [
     { k: 'new', label: 'Start blank', icon: 'plus', about: 'Make a task or a section for your lesson.' },
     ...(ai ? [
-      { k: 'ai' as const, label: 'Make a task with AI', icon: 'ai', about: 'Describe a task. AI makes it for you to check.' },
+      { k: 'ai' as const, label: 'Make a task with AI', icon: 'ai', about: 'Describe a task. AI makes it for you to check.', act: () => pick('ai') },
       { k: 'import' as const, label: 'Import a task', icon: 'upload', about: 'From a file, a photo or text you paste.', act: () => pick('import') },
     ] : []),
     ...(ownAi ? [{ k: 'own' as const, label: 'Use your own AI', icon: 'paste', about: 'Paste an answer from the AI chat you use.' }] : []),
     ...(canFind && classes ? [{ k: 'classes' as const, label: 'From another lesson', icon: 'classes', about: 'Any task from a lesson in your classes.' }] : []),
-    ...(hub ? [{ k: 'hub' as const, label: 'From the Resource Hub', icon: 'bank', about: 'Ready-made activities, chosen for this class.' }] : []),
+    ...(hub ? [{ k: 'hub' as const, label: 'From the Resource Hub', icon: 'bank', about: 'Ready-made activities.' }] : []),
     ...(canFind ? [{ k: 'search' as const, label: 'Search', icon: 'search', about: classes ? 'Every lesson in your classes and the Resource Hub.' : 'Activities in the Resource Hub.' }] : []),
   ];
   const add = async () => {

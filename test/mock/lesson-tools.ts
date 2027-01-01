@@ -21,7 +21,7 @@ export async function mockLessonTools(d:any) {
   if(job.mode==='next'){
    localStorage.setItem('mockLessonToolApply',JSON.stringify(d));
    const there=(await getDocs(collection(db,...path))).docs.map(x=>({id:x.id,...x.data()} as any)),after=there.find(t=>t.id===d.afterTaskId),from=after?after.order:Math.max(-1,...there.map(t=>t.order??0)),taskIds=[];
-   for(const [i,made] of [job.result,...(job.result.more??[])].entries()){const id='tool_'+d.requestId+(i?'_'+i:'');taskIds.push(id);await setDoc(doc(db,...path,id),{kind:'task',title:made.activity.title,instructions:made.activity.instructions,content:made.native.content,order:after?from+(i+1)/10:from+1+i,hidden:false,locked:false});await setDoc(doc(db,...path,id,'private','key'),made.native.key);if(made.activity.teacherNotes)await setDoc(doc(db,...path,id,'private','notes'),{text:made.activity.teacherNotes});}
+   for(const [i,made] of [job.result,...(job.result.more??[])].filter((_:any,i:number)=>!d.leaveOut?.includes(i)).entries()){const id='tool_'+d.requestId+(i?'_'+i:'');taskIds.push(id);await setDoc(doc(db,...path,id),{kind:'task',title:made.activity.title,instructions:made.activity.instructions,content:made.native.content,order:after?from+(i+1)/10:from+1+i,hidden:false,locked:false});await setDoc(doc(db,...path,id,'private','key'),made.native.key);const notes=made.native.notes||made.activity.teacherNotes;if(notes)await setDoc(doc(db,...path,id,'private','notes'),{text:notes});}
    return {data:{applied:true,taskId:taskIds[0],taskIds}};
   }
   const source=(await getDoc(doc(db,...path,job.taskId))).data()??{},id='tool_'+d.requestId;

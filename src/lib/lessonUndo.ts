@@ -109,7 +109,7 @@ export const deleteSeveralWithUndo = (classId: string, itemId: string, out: Task
 
 /** A task was copied under itself, or a version of it was made: Undo takes that out again. `gone` is what to take out,
  *  `main` the task whose list of versions goes back to how it was. */
-export function madeWithUndo(classId: string, itemId: string, label: string, said: string, gone: string[], keep: Keep, onBack: () => void, main?: { id: string; was: Partial<Task> }) {
+export function madeWithUndo(classId: string, itemId: string, label: string, said: string, gone: string[], keep: Keep, onBack: () => void, main?: { id: string; was: Partial<Task> }, also?: { act: string; run: () => void }) {
   const back = push(lessonKey(classId, itemId), label, async () => {
     onBack();
     await keep({ gone, ...(main ? { change: { [main.id]: main.was } } : {}) }, async () => {
@@ -120,7 +120,7 @@ export function madeWithUndo(classId: string, itemId: string, label: string, sai
       ]);
     });
   });
-  showUndo(said, back);
+  showUndo(said, back, false, also);
   return () => forget(back);
 }
 

@@ -10,7 +10,8 @@
 .mkt-made > .aik-notice, .mkt-made > .lesson-tool-media, .mkt-made > .listening-check { margin: 0; }
 .mkt-one { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .mkt-one + .mkt-one { margin-top: 8px; }
-.mkt-n { color: var(--muted); font: 600 13px/1.3 var(--sans); }
+.mkt-n { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; color: var(--muted); font: 600 13px/1.3 var(--sans); }
+.mkt-one.left-out > :not(.mkt-n) { display: none; }
 .mkt-count.seg { width: 100%; }
 .mkt-count.seg button { flex: 1 1 0; padding: 0 4px; }
 .mkt-count.seg button:first-child { flex: 0 0 auto; padding: 0 12px; }
