@@ -240,6 +240,24 @@ service cloud.firestore {
       allow read, create, update, delete: if isSelf(uid) && isTeacher();
     }
 
+    // Cantonese is for the owner's own account only: not for other super admins (isOwner() includes them), and not for a
+    // super admin who has opened the owner's account as somebody else. What the server keeps for it has no rule at all.
+    function theOwnerAlone(uid) {
+      return isSelf(uid) && request.auth.token.get('email', '').lower() == 'ardanurioglu@gmail.com'
+        && request.auth.token.get('email_verified', false) == true && request.auth.token.get('proxyBy', null) == null;
+    }
+    match /cantonese/{uid} {
+      allow read, write: if theOwnerAlone(uid);
+      match /phrases/{id} { allow read, write: if theOwnerAlone(uid); }
+      match /takes/{id} { allow read, write: if theOwnerAlone(uid); }
+      match /study/{id} { allow read, write: if theOwnerAlone(uid); }
+      match /events/{id} { allow read, write: if theOwnerAlone(uid); }
+      // The server makes the sounds. The page only reads them, and deletes them with their phrase.
+      match /sounds/{id} { allow read, delete: if theOwnerAlone(uid); }
+      // What the services answered when the sound check was tried on purpose. The server writes it.
+      match /trials/{id} { allow read: if theOwnerAlone(uid); }
+    }
+
     // What teachers saved in the retired Teacher's Companion (conversations, journal, goals and
     // settings) and its observation notes. Nothing writes here any more. Each teacher can still read
     // and delete their own; admins and view-as sessions can't.

@@ -128,6 +128,7 @@ export const JOB_MODEL = {
   writing_feedback: 'gpt-6.1-sol', // test both; a draft the teacher reads, changes and gives
   pronunciation_wording: 'gpt-6.1-sol', // candidate: Terra; says points the rules chose in simpler words, and is checked
   linguistics_analysis: 'gpt-6.1-sol', // test both
+  cantonese_phrase: 'gpt-6.1-sol', // the owner's own Cantonese phrases: spoken Cantonese, its Jyutping and the meaning, checked in code
   schwa_answer: 'gpt-6.1-terra', // chooses one of our answers, or writes three short sentences from the facts it is sent, so the smaller model does it
 };
 
@@ -183,6 +184,7 @@ const actions = [
   ['pronunciation_wording', 'Pronunciation feedback wording', 'Say the points our rules chose in simple words. It can’t add a point.', 'suite'],
   ['linguistics_analysis', 'Linguistics analysis', 'Analyse language for teaching and learning.', 'suite'],
   ['voice_note_check', 'Misheard words in voice notes', 'Look at the words of a voice note that the transcription wasn’t sure of, and suggest a word that sounds the same and fits.', 'suite'],
+  ['cantonese_phrase', 'Cantonese phrases', 'Write the owner’s phrases in spoken Cantonese, with Jyutping and the meaning.', 'suite'],
   ['schwa_answer', 'Schwa’s answers', 'Answer a teacher’s question about ELT Suite: choose one of our written answers, or write a short one from our own help facts.', 'suite'],
 ];
 const imageActions = new Set(['rebuild', 'importRepair', 'importSenseCheck', 'importKinds', 'importPictureCheck', 'image_review']);

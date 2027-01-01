@@ -1,0 +1,143 @@
+import { useEffect, useMemo, useState } from 'react';
+import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { hasHan, syllablesOf, tidyJyutping } from '../../functions/cantonese/jyutping.js';
+import type { HeardSyllable } from '../../functions/cantonese/heard.js';
+import type { Part } from '../../functions/cantonese/sounds.js';
+import type { Did } from '../../functions/cantonese/levels.js';
+import { aiCallable } from '../lib/aiYes';
+import { db } from '../lib/firebase';
+import type { Range, Sign, Span } from './melody';
+
+// What the Cantonese app keeps, all of it under cantonese/{uid}, which only the owner can read (firestore.rules), and the
+// jobs the server does for it (functions/cantonese).
+
+export type Try = { at: number; clear: boolean; tones: { i: number; syllable: string; tone: number; as?: number; sign?: Sign }[]; sounds?: { i: number; syllable: string; as?: string; part?: Part; missing?: boolean }[]; missed: number[]; stops: number[] };
+export type Better = { text: string; jyutping: string; english: string; why: string };
+export type Phrase = {
+  id: string; text: string; jyutping: string; english: string; note: string; typed: string; better: Better | null;
+  tags: string[]; tagsAt?: number; /** “Recognise the characters”. */ learn: boolean; learnAt?: number;
+  own: Partial<Record<'text' | 'jyutping' | 'english', 'hand' | 'sheet'>>; state: 'waiting' | 'ready' | 'failed'; problem: string;
+  row: { n: number; gone?: boolean; added?: boolean } | null; /** Deleted here, and kept only so that its row in the sheet doesn't bring it back. */ hidden?: boolean; /** Syllables whose reading isn't in our list. */ unsure?: number[]; made: number; changed: number; tries?: Try[];
+};
+export type SheetLink = { id: string; tab: number; title: string; tabTitle: string; columns: Record<string, number>; editor: boolean; progress: boolean; readAt?: number; wroteAt?: number; problem?: string };
+export type Settings = { voice?: string; learn?: boolean; range?: Range; sheet?: SheetLink | null };
+export type SoundDoc = { phrase: string; voice: string; text: string; jyutping: string; audio: string; seconds: number; spans: Span[] | null; made: number };
+export type TakeDoc = { phrase: string; at: number; audio: string; seconds: number; jyutping: string; heard: HeardSyllable[] | null; text: string };
+export type Hard = { i: number; syllable: string; what: 'tone' | 'sound' | 'missing' | 'stop'; tone?: number; /** The tone it was nearer to, or for a sound the syllable that was heard. */ as?: number | string; sign?: Sign; part?: Part; missing?: boolean };
+export type LogEvent = { id: string; at: number; zone: string; session: string; phrase: string; text: string; jyutping: string; english: string; did: Did; result: string; hard: Hard[]; seconds: number; /** How well the phrase is known afterwards. None for a line without a phrase. */ level?: number; read?: boolean; times?: number; from?: 'list'; /** Syllables whose tone we couldn't tell. */ unsure?: number[]; logged?: string };
+
+const top = (uid: string) => doc(db, 'cantonese', uid);
+const part = (uid: string, kind: string, id: string) => doc(db, 'cantonese', uid, kind, id);
+const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+export type Book = { settings: Settings; phrases: Phrase[]; ready: boolean; failed: boolean };
+/** The phrases, the newest first, and the settings. They follow every change, from here or from the sheet. */
+export function useBook(uid: string): Book {
+  const [settings, setSettings] = useState<Settings | null>(null), [phrases, setPhrases] = useState<Phrase[] | null>(null), [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const lost = (e: unknown) => { console.error(e); setFailed(true); };
+    const a = onSnapshot(top(uid), (s) => setSettings((s.data() as Settings | undefined) ?? {}), lost);
+    const b = onSnapshot(collection(db, 'cantonese', uid, 'phrases'), (s) => { setFailed(false); setPhrases(s.docs.map((d) => ({ ...EMPTY, ...d.data(), id: d.id }) as Phrase).filter((p) => !p.hidden).sort((x, y) => y.made - x.made || (x.id < y.id ? -1 : 1))); }, lost);
+    return () => { a(); b(); };
+  }, [uid]);
+  return useMemo(() => ({ settings: settings ?? {}, phrases: phrases ?? [], ready: !!settings && !!phrases, failed }), [settings, phrases, failed]);
+}
+const EMPTY: Omit<Phrase, 'id'> = { text: '', jyutping: '', english: '', note: '', typed: '', better: null, tags: [], learn: false, own: {}, state: 'ready', problem: '', row: null, made: 0, changed: 0 };
+
+/** The sound of a phrase in one voice, as soon as it is there. Undefined while we don't know, null when there is none yet. */
+export function useSoundDoc(uid: string, phrase: Phrase | undefined, voice: string | undefined): SoundDoc | null | undefined {
+  const [all, setAll] = useState<{ id: string; list: SoundDoc[] } | null>(null), id = phrase?.id;
+  useEffect(() => {
+    if (!id) return;
+    return onSnapshot(query(collection(db, 'cantonese', uid, 'sounds'), where('phrase', '==', id)), (s) => setAll({ id, list: s.docs.map((d) => d.data() as SoundDoc) }), (e) => console.error(e));
+  }, [uid, id]);
+  if (!phrase || all?.id !== id) return undefined;
+  const good = all!.list.filter((s) => s.text === phrase.text && s.jyutping === phrase.jyutping).sort((a, b) => b.made - a.made);
+  return (voice ? good.find((s) => s.voice === voice) : good[0]) ?? null;
+}
+
+const goodOf = (list: SoundDoc[], p: Phrase, voice?: string) => list.filter((s) => s.text === p.text && s.jyutping === p.jyutping && (!voice || s.voice === voice)).sort((a, b) => b.made - a.made)[0];
+/** The same once, for a phrase that isn't open: its sound is made when there is none. */
+export async function keptSound(uid: string, p: Phrase, voice?: string): Promise<SoundDoc | undefined> {
+  return goodOf((await getDocs(query(collection(db, 'cantonese', uid, 'sounds'), where('phrase', '==', p.id)))).docs.map((d) => d.data() as SoundDoc), p, voice);
+}
+export async function soundDocOf(uid: string, p: Phrase, voice?: string): Promise<SoundDoc> {
+  const was = await keptSound(uid, p, voice);
+  if (was) return was;
+  await speak({ phrase: p.id, ...(voice ? { voice } : {}) });
+  const made = await keptSound(uid, p, voice);
+  if (!made) throw Error('We couldn’t find this sound. Try again.');
+  return made;
+}
+
+// ------------------------------------------------------------------ what the server does
+
+type Voices = { voices: { id: string; name: string; service: string; about?: string }[]; problems: string[] };
+export const fill = aiCallable<{ phrases: string[] }, { done: string[]; failed: string[] }>('cantoneseFill', { timeout: 120000 });
+export const speak = aiCallable<{ phrase?: string; phrases?: string[]; voice?: string; again?: true }, { sound?: string; sounds?: Record<string, string>; failed?: string[] }>('cantoneseSpeak', { timeout: 90000 });
+export const voicesNow = aiCallable<object, Voices>('cantoneseVoices');
+export const hear = aiCallable<{ phrase: string; audio: string }, { text: string; heard: HeardSyllable[]; second?: unknown }>('cantoneseHear', { timeout: 60000 });
+export const sheetWork = aiCallable<Record<string, unknown>, Record<string, unknown>>('cantoneseSheet', { timeout: 90000 });
+/** What to tell the owner when a job didn't work: the server's own words, when it has some. */
+export const sorry = (e: unknown, otherwise: string) => { const m = (e as { message?: string })?.message ?? ''; return / /.test(m) && !/internal|deadline|INTERNAL/.test(m) ? m : otherwise; };
+
+// ------------------------------------------------------------------ changes
+
+/** Each line is a phrase. The ones that are there already are left out. */
+export function linesOf(typed: string, phrases: Phrase[]) {
+  const have = new Set(phrases.flatMap((p) => [p.text, p.typed]).map((t) => t.trim().toLowerCase()).filter(Boolean)), seen = new Set<string>();
+  const all = typed.split(/\n+/).map((l) => l.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '').trim().slice(0, 160)).filter(Boolean);
+  const fresh = all.filter((l) => { const k = l.toLowerCase(); if (have.has(k) || seen.has(k)) return false; seen.add(k); return true; });
+  return { fresh, again: all.length - fresh.length };
+}
+export async function addPhrases(uid: string, lines: string[], { tags, learn }: { tags: string[]; learn: boolean }) {
+  const at = Date.now(), ids: string[] = [];
+  for (let i = 0; i < lines.length; i += 400) {
+    const b = writeBatch(db);
+    lines.slice(i, i + 400).forEach((typed, j) => {
+      const ref = doc(collection(db, 'cantonese', uid, 'phrases'));
+      ids.push(ref.id);
+      b.set(ref, { ...EMPTY, typed, text: hasHan(typed) ? typed : '', english: '', tags, tagsAt: at, learn, learnAt: at, state: 'waiting', made: at - i - j, changed: at });
+    });
+    await b.commit();
+  }
+  return ids;
+}
+/** A correction by hand: the AI and the sheet leave it alone from then on. */
+export function correct(uid: string, p: Phrase, to: { text: string; jyutping: string; english: string }) {
+  const next = { text: to.text.trim(), jyutping: tidyJyutping(to.jyutping), english: to.english.trim() }, own = { ...p.own };
+  (['text', 'jyutping', 'english'] as const).forEach((k) => { if (next[k] !== p[k]) own[k] = 'hand'; });
+  return updateDoc(part(uid, 'phrases', p.id), { ...next, own, state: 'ready', problem: '', unsure: [], changed: Date.now() });
+}
+export const change = (uid: string, id: string, to: Partial<Phrase>) => updateDoc(part(uid, 'phrases', id), clean({ ...to, changed: Date.now(), ...(to.tags ? { tagsAt: Date.now() } : {}), ...(to.learn !== undefined ? { learnAt: Date.now() } : {}) }));
+export async function changeAll(uid: string, ids: string[], to: (id: string) => Partial<Phrase>) { await Promise.all(ids.map((id) => change(uid, id, to(id)))); }
+export const setSettings = (uid: string, to: Partial<Settings>) => setDoc(top(uid), clean(to), { merge: true });
+/** The phrase with its sounds and recordings. What was done with it stays in the log. */
+export async function remove(uid: string, gone: Phrase[]) {
+  for (const { id, row } of gone) {
+    const sounds = await getDocs(query(collection(db, 'cantonese', uid, 'sounds'), where('phrase', '==', id)));
+    await Promise.all([...sounds.docs.map((d) => deleteDoc(d.ref)), deleteDoc(part(uid, 'takes', `${id}~first`)), deleteDoc(part(uid, 'takes', `${id}~last`))]);
+    // One that is in the owner's sheet only hides here: the sheet is the owner's, and would bring it back.
+    await (row ? updateDoc(part(uid, 'phrases', id), { hidden: true, changed: Date.now() }) : deleteDoc(part(uid, 'phrases', id)));
+  }
+}
+
+// ------------------------------------------------------------------ recordings
+
+/** The newest recording of a phrase, and the first one ever: how it has changed since. */
+export async function keepTake(uid: string, p: Phrase, take: TakeDoc) {
+  const first = part(uid, 'takes', `${p.id}~first`);
+  if (!(await getDoc(first)).exists()) await setDoc(first, clean(take));
+  await setDoc(part(uid, 'takes', `${p.id}~last`), clean(take));
+}
+export function useTakes(uid: string, id: string) {
+  const [takes, setTakes] = useState<{ first: TakeDoc | null; last: TakeDoc | null } | null>(null);
+  useEffect(() => {
+    setTakes(null);
+    let on = true;
+    void Promise.all(['first', 'last'].map((k) => getDoc(part(uid, 'takes', `${id}~${k}`)))).then(([a, b]) => { if (on) setTakes({ first: (a.data() as TakeDoc) ?? null, last: (b.data() as TakeDoc) ?? null }); }).catch((e) => { console.error(e); if (on) setTakes({ first: null, last: null }); });
+    return () => { on = false; };
+  }, [uid, id]);
+  return [takes, setTakes] as const;
+}
+export const howMany = (jyutping: string) => syllablesOf(jyutping).length;

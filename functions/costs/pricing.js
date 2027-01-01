@@ -69,6 +69,10 @@ export const RATE_CARD = {
  // UNCONFIRMED: about 1.32 USD an hour of sound, from public figures. Check it on the provider's price page for our region
  // before suggestions are switched on.
  'azure-pronunciation': {provider:'azure',estimatedMinute:1.32/60,estimateReason:'The price is not confirmed yet.'},
+ // UNCONFIRMED list prices for a million characters, from public figures (1 January 2027). Cantonese phrases only.
+ 'google-chirp3-hd': {provider:'google',textCharacters:30,source:SOURCES.googleSpeech,estimateReason:'The price is not confirmed yet.'},
+ 'google-tts-standard': {provider:'google',textCharacters:4,source:SOURCES.googleSpeech,estimateReason:'The price is not confirmed yet.'},
+ 'azure-neural-voice': {provider:'azure',textCharacters:16,estimateReason:'The price is not confirmed yet.'},
  // Our own server, while it turns a video into an MP4: two processors and 2 GiB, by the second.
  'ffmpeg-h264': {provider:'eltsuite',conversionSecond:2*0.000024+2*0.0000025},
 };
