@@ -12,7 +12,7 @@ const openaiResponse = { status: 'completed', output: [{ content: [{ type: 'outp
 function dbWith(getData) { return { doc(path) { assert.equal(path, LIVE_ROUTING_DOCUMENT); return { async get() { const data = getData(); return { exists: data !== null, data: () => data }; } }; } }; }
 
 test('every registered action has an explicit default and compatible model choices', () => {
-  assert.equal(TEXT_ACTIONS.length, 41); // two fewer: the retired teaching coach and Help; more: Fast and messy scripts, Schwa’s answers, lesson plan suggestions, chosen conversation feedback, writing feedback, pronunciation wording, choosing a task’s Interaction, a survey in another language, survey answers in the teacher’s language
+  assert.equal(TEXT_ACTIONS.length, 42); // two fewer: the retired teaching coach and Help; more: Fast and messy scripts, Schwa’s answers, lesson plan suggestions, chosen conversation feedback, writing feedback, pronunciation wording, choosing a task’s Interaction, a survey in another language, survey answers in the teacher’s language
   assert.equal(MEDIA_ACTIONS.length, 14);
   assert.equal(AI_ACTIONS.length, 55);
   assert.deepEqual(TEXT_ACTIONS.map(action => action.id).sort(), Object.keys(JOB_MODEL).sort());

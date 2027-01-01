@@ -27,6 +27,7 @@ export { deleteConversation } from './messaging/delete.js';
 export { openClassChats, classChatFollows, classChatPeople, classChatsFollowOrg } from './messaging/class-chat.js';
 export { startChat } from './messaging/start.js';
 export { voiceNoteWritten, voiceNoteWords } from './messaging/voice-notes.js';
+export { cantoneseFill, cantoneseSpeak, cantoneseHear, cantoneseVoices } from './cantonese/index.js';
 export { learnerDiscussionTimeline } from './learning/discussion-timeline.js';
 export { assessTask, manageExam, resubmitCorrection } from './learning/assessment.js';
 export { givePdfToClass } from './learning/give-pdf.js';

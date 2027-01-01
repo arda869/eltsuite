@@ -53,8 +53,9 @@ export function fromAzure(body) {
 }
 
 /** One request to Azure Speech's address for short sounds, counted in AI costs. The key goes in a header and nowhere else. */
-async function send({ key, region, audio, seconds, text, locale, fetchImpl, timeout }) {
-  const ask = { ReferenceText: text, GradingSystem: 'HundredMark', Granularity: 'Phoneme', Dimension: 'Comprehensive', EnableMiscue: 'True', PhonemeAlphabet: 'SAPI', NBestPhonemeCount: 5 };
+async function send({ key, region, audio, seconds, text, locale, words = false, fetchImpl, timeout }) {
+  // `words`: a mark for each word and nothing under it, for a language whose sounds the service doesn't name.
+  const ask = { ReferenceText: text, GradingSystem: 'HundredMark', Granularity: words ? 'Word' : 'Phoneme', Dimension: 'Comprehensive', EnableMiscue: 'True', ...(words ? {} : { PhonemeAlphabet: 'SAPI', NBestPhonemeCount: 5 }) };
   const attempt = await beginAttempt({ provider: 'azure', model: SERVICE_MODEL, ceilingMicroUsd: 20000, metadata: { action: 'pronunciation_check' } });
   let r;
   try {
@@ -66,6 +67,8 @@ async function send({ key, region, audio, seconds, text, locale, fetchImpl, time
   await settleAttempt(attempt, { usage: r.ok ? { audioSeconds: seconds } : {}, basis: 'estimated_usage', status: r.ok ? 'success' : 'failed', failureCode: r.ok ? null : 'http_' + r.status });
   return r;
 }
+
+export { send as askMicrosoft };
 
 /** Whether a key and its region work together: one second of silence, sent the way a recording is. Says what to do when not. */
 export async function checkAzureSpeech({ key, region, fetchImpl = fetch, timeout = 15000 }) {
