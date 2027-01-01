@@ -41,7 +41,7 @@ export function nextAnswer(mine, copy, theirs, done, content = null) {
   }
   if (Object.keys(mine.marks ?? {}).length || Object.keys(mine.corrections ?? {}).length) return null;
   // Changed and handed in by this learner alone since then, or being changed now (versions.js).
-  if (mine.handedIn || Object.keys(mine.earlier ?? {}).length) return null;
+  if ((mine.handedIn && !mine.takenIn) || Object.keys(mine.earlier ?? {}).length) return null;
   if (mine.checked) {
     // Checked together, and since then opened again and checked again.
     if (from.copy !== copy || !done || !(done.at > (from.done ?? Infinity))) return null;
@@ -101,7 +101,7 @@ async function keepTask(db, realtime, classId, item, familyId, family, now, know
         if (!next) return;
         const fields = {
           responses: next.responses, shared: { copy: place, seen: [...new Set([...seen, place])], print: printOf(next.responses), ...(next.check ? { done: done.at, name } : {}) }, updatedAt: FieldValue.serverTimestamp(),
-          ...(next.check ? { ...checkedFields(mine, resultOf(paper, next.responses, agreed), done.at ?? now, item.get('due')) } : {}),
+          ...(next.check ? { ...checkedFields(mine, resultOf(paper, next.responses, agreed), done.at ?? now, item.get('due')), ...(mine?.takenIn ? { handedIn: FieldValue.delete(), takenIn: FieldValue.delete() } : {}) } : {}),
         };
         if (snap.exists) tx.update(ref, { learnerUid: uid, learnerId, itemId: item.id, taskId: task.id, ...fields });
         else tx.set(ref, { learnerUid: uid, learnerId, itemId: item.id, taskId: task.id, checked: false, ...fields });

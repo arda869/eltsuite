@@ -109,7 +109,8 @@ for (const u of ['mia', 'leo', 'ana']) {
   assert.deepEqual([w.responses, w.checked, w.score, w.total, w.toMark, w.waiting, w.shared.copy, w.shared.name], [{ a: 'went', w: 'We went to the sea.' }, true, 1, 1, ['w'], true, 'g-1', 'Group 1']);
 }
 passed('the trigger gives answers, score and the group’s writing to all three, one of them away, and to nobody who never came');
-{ const { at, ...sara } = first.l1_sara; assert.deepEqual(sara, own); } // eslint-disable-line @typescript-eslint/no-unused-vars
+{ const { at, takenIn, submittedAt, late, toMark, ungradedIds, waiting, handedIn, ...sara } = first.l1_sara; // eslint-disable-line @typescript-eslint/no-unused-vars
+  assert.deepEqual(sara, own); assert.deepEqual([takenIn > 0, handedIn, waiting], [true, { responses: { a: 'goed' }, score: 0, total: 2 }, false]); }
 passed('a learner’s own answers are left exactly as they were');
 const records = JSON.parse(report.reportsJson);
 assert.deepEqual(records.find((x) => x.name === 'ana').records.map((x) => x.taskId).sort(), ['l1', 'l2']);
@@ -227,6 +228,35 @@ assert.equal((await call(teacher, 'manageExam', { classId: 'seven', scope: 'i_ex
 const released = await G.answers();
 for (const u of ['half', 'gone', 'none']) assert.deepEqual([released[`e1_${u}`].checked, released[`e1_${u}`].score, released[`e1_${u}`].total, released[`e1_${u}`].responses], [true, marks[u].score, 2, u === 'half' ? { a: 1, b: 0 } : u === 'gone' ? { a: 0, b: 0 } : {}]);
 passed('an exam that closes by itself after an option was taken out: the same meaning, before the results and when they are released');
+
+// 9. What learners answered by themselves goes to the teacher when the lesson ends, without Check answers or Hand in
+// (taken-in.js). They can go on: their page still writes to it through the rules, and sends its last words.
+const H = await makeClass('eight', ['mia', 'leo', 'zoe'], { l: { l1: gaps, l2: { content: body({ type: 'writing', attrs: { id: 'w' } }), key: { w: { kind: 'writing', model: '' } } } } }, ['zoe']);
+const pupil = await signUp('mia@example.test');
+await Promise.all([H.root.collection('members').doc(pupil.uid).set({ learnerId: 'L-pupil' }), H.root.collection('attendance').doc(`l_${pupil.uid}`).set({ itemId: 'l', uid: pupil.uid, minutes: 1 }), H.root.collection('items').doc('l').update({ hidden: false, locked: false }), ...['l1', 'l2'].map((t) => H.root.collection('items').doc('l').collection('tasks').doc(t).update({ hidden: false, locked: false })),
+  db.doc(`users/${pupil.uid}`).set({ role: 'learner' })]);
+const pupilApp = client.initializeApp({ projectId: PROJECT }, 'pupil'), pupilScreen = store.getFirestore(pupilApp);
+store.connectFirestoreEmulator(pupilScreen, host, Number(port), { mockUserToken: { sub: pupil.uid, email: 'mia@example.test' } });
+const mine = (t) => store.doc(pupilScreen, 'classes', 'eight', 'answers', `${t}_${pupil.uid}`), blank = (t, responses) => ({ learnerUid: pupil.uid, learnerId: 'L-pupil', itemId: 'l', taskId: t, responses, checked: false, updatedAt: store.serverTimestamp() });
+await teach('eight', 'l');
+await until('the eighth lesson to be known as live', async () => (await db.doc('learningLiveSessions/eight').get()).exists);
+await store.setDoc(mine('l1'), blank('l1', { a: 'went' })); await store.setDoc(mine('l2'), blank('l2', { w: 'We went' }));
+assert.deepEqual(await call(pupil, 'assessTask', { classId: 'eight', itemId: 'l', action: 'end' }), { taken: 0 }, 'not while it is being taught');
+await setLive('eight', END);
+const key = `l1_${pupil.uid}`, text = `l2_${pupil.uid}`;
+let h = await until('the answers to be taken in', async () => { const x = await H.answers(); return x[key]?.takenIn && x[text]?.takenIn ? x : null; });
+assert.deepEqual([h[key].checked, h[key].attempts, h[key].handedIn.score, h[key].handedIn.total, h[text].toMark, h[text].waiting], [false, undefined, 1, 2, ['w'], true]);
+await assert.rejects(store.updateDoc(mine('l1'), { takenIn: 5 }), /permission/i, 'only the server takes work in');
+// Still in the middle of a sentence when it ended.
+await store.updateDoc(mine('l2'), { responses: { w: 'We went to the sea.' }, updatedAt: store.serverTimestamp() });
+assert.deepEqual(await call(pupil, 'assessTask', { classId: 'eight', itemId: 'l', action: 'end' }), { taken: 1 });
+assert.equal((await call(stranger, 'assessTask', { classId: 'eight', itemId: 'l', action: 'end' })).status, 'PERMISSION_DENIED');
+await store.updateDoc(mine('l1'), { responses: { a: 'went', b: 'saw' }, updatedAt: store.serverTimestamp() });
+assert.equal((await call(pupil, 'assessTask', { classId: 'eight', itemId: 'l', taskId: 'l1' })).checked, true);
+h = await H.answers();
+assert.deepEqual([h[text].handedIn.responses.w, h[text].earlier ?? {}, h[key].checked, h[key].attempts, h[key].score, h[key].takenIn, h[key].handedIn], ['We went to the sea.', {}, true, 1, 2, undefined, undefined]);
+await client.deleteApp(pupilApp);
+passed('answers nobody checked or handed in are the teacher’s when the lesson ends, and the learner goes on and has a first try');
 
 // A class of 30 with 20 tasks, half as a whole class and half in groups of three that checked their work.
 const people = Array.from({ length: 30 }, (_, i) => `p${i}`), tasks = Array.from({ length: 20 }, (_, i) => `big${i}`);

@@ -147,7 +147,7 @@ import { creditedIn } from '../lib/pictureCredits';
 import { SayLesson } from '../pronunciation/SayActivity';
 import { subTasksOf } from '../editor/SubTask';
 import { checkSubTask } from '../lib/subtaskCheck';
-import { assessCopy, assessTask, resubmitCorrection } from '../lib/assessment';
+import { assessCopy, assessTask, resubmitCorrection, sendAtEnd } from '../lib/assessment';
 import { ResponseSaveQueue, sameAnswer } from '../lib/responseSaveQueue';
 import { thisDevice } from '../lib/useMedia';
 import { readProxy } from '../lib/proxy';
@@ -401,6 +401,8 @@ export function LearnerLesson() {
   const session = c?.session;
   const [sessionSeen, setSessionSeen] = useState(false);
   const sessionOver = !!session?.endedAt && !sessionSeen;
+  // Somebody who joined with a code has no end of the lesson with their tasks on it: their last words go to the teacher here.
+  useEffect(() => { if (session?.endedAt && classId) void saves.flushAll().then((ok) => (ok ? sendAtEnd(classId, itemId) : 0)).catch(() => {}); }, [session?.endedAt, classId, itemId, saves]);
   const leaveEnd = () => { if (params.has('end')) setParams({}, { replace: true }); };
   // An exam handed in, and its results, are a page of their own until the learner opens a part (ExamEnd).
   const [examSeen, setExamSeen] = useState(''), [linked, setLinked] = useState(false);

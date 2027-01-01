@@ -109,9 +109,9 @@ function toDo(item, answers, learnerId) {
   if (answers.some(a => a.examSubmittedMs)) return false;
   if (item.work?.of === item.id && item.work.n === item.taskCount) {
     const mine = item.work.units.filter(u => !u.to || u.to.includes(learnerId));
-    return !mine.length || mine.some(u => !answers.some(a => u.t.includes(a.taskId) && ((a.checked && !a.spoken) || (u.own && Object.values(a.responses ?? {}).filter(something).length >= u.own))));
+    return !mine.length || mine.some(u => !answers.some(a => u.t.includes(a.taskId) && (((a.checked || a.takenIn) && !a.spoken) || (u.own && Object.values(a.responses ?? {}).filter(something).length >= u.own))));
   }
-  return answers.filter(a => a.checked).length < (item.taskCount || 1);
+  return answers.filter(a => a.checked || a.takenIn).length < (item.taskCount || 1);
 }
 
 /** The classes on the teacher's page, each with its state, its times and the lessons its learners can see. */
