@@ -24,7 +24,7 @@ function pressed(t: Element, it: Element | null | undefined) {
   // A link that is the row's name or its whole width stands for the row. A button in the row is itself.
   return way && it.contains(way) && way !== it && way.matches('button, summary, [role]') && way.clientWidth < it.clientWidth / 2 ? way : it;
 }
-/** It goes in a few px, and comes back as gently as it went. Words in a line stay as they are, and everything with less motion. */
+/** It goes in two px at most, and comes back as gently as it went. Words in a line stay as they are, and everything with less motion. */
 function press(el: HTMLElement, x: number, y: number) {
   el.setAttribute('data-held', '');
   if (lessMotion(el) || !el.offsetWidth || getComputedStyle(el).display === 'inline' || stretched(el)) return;
@@ -39,7 +39,7 @@ function letUp(el: HTMLElement) {
   const from = el.style.getPropertyValue('--press');
   el.removeAttribute('data-held'); el.style.removeProperty('--press');
   if (!el.getAttribute('style')) el.removeAttribute('style');
-  if (from && el.isConnected) el.animate?.([{ scale: from, opacity: .8 }, {}], { duration: T.move, easing: E.out });
+  if (from && el.isConnected) el.animate?.([{ scale: from, opacity: .9 }, {}], { duration: T.move, easing: E.out });
 }
 export function useLongPress() {
   useEffect(() => {

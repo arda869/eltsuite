@@ -46,6 +46,6 @@ test('two fingers past the smallest or the largest give a tenth at most', () => 
   assert.equal(small.size, 1); assert.ok(small.more < 1 && tiny.more < small.more && tiny.more > 0.9); assert.equal(large.size, 4); assert.ok(large.more > 1 && large.more < 1.1);
 });
 test('a press is the same few px on a small button and a wide row', () => {
-  assert.equal(m.pressedSize(44, 44), 0.97); assert.equal(m.pressedSize(120, 40), 0.97);
-  for (const wide of [250, 358, 800]) assert.ok(Math.abs((1 - m.pressedSize(wide, 60)) * wide - 5) < 1e-6);
+  assert.equal(m.pressedSize(44, 44), 0.985); assert.equal(m.pressedSize(120, 40), 0.985);
+  for (const wide of [250, 358, 800]) assert.ok(Math.abs((1 - m.pressedSize(wide, 60)) * wide - 2) < 1e-6);
 });

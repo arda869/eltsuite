@@ -3,6 +3,7 @@
 // Journeys of test/smoke.mjs. What the numbers are is in test/spring.test.mjs.
 import assert from 'node:assert/strict';
 import { cards, learner } from './phone-learner.mjs';
+import { seedPeople } from './people-seed.mjs';
 import { sent } from './surveys-results-ui.mjs';
 
 const until = async (p, what, f, ms = 20000) => { let last; for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(60)) { last = await f().catch((e) => String(e)); if (last === true) return; } assert.fail(`${what}: ${JSON.stringify(last)}`); };
@@ -56,7 +57,7 @@ async function sheets(s, BASE) {
 
   // Pressed: a few px smaller, and as it was once let go.
   const b = await more.boundingBox(), size = () => more.evaluate((e) => Number(getComputedStyle(e).scale) || 1);
-  await f.down(b.x + b.width / 2, b.y + b.height / 2); await until(p, 'a button under a finger stays its size', async () => { const n = await size(); return (n >= 0.969 && n < 0.99) || n; });
+  await f.down(b.x + b.width / 2, b.y + b.height / 2); await until(p, 'a button under a finger stays its size', async () => { const n = await size(); return (n >= 0.984 && n < 0.995) || n; });
   await f.up(); await sheet.waitFor(); await until(p, 'it stays pressed', async () => (await size()) === 1);
   const open = async () => { if (!(await sheet.count())) await more.tap(); await sheet.waitFor(); await until(p, 'the sheet is still coming', () => sheet.evaluate((e) => !e.getAnimations().length)); };
   await open(); const home = await top(sheet), foot = () => sheet.evaluate((e) => innerHeight - e.getBoundingClientRect().bottom), was = await steps();
@@ -100,7 +101,7 @@ async function sheets(s, BASE) {
 
   // The end of a card whose link is stretched over it is the link, though the card is pressed.
   await p.goto(`${BASE}/classes`); const card = p.locator('.ch-card').filter({ has: p.locator(`h2 a[href="${cls}"]`) }).first(); await card.waitFor(); await p.waitForTimeout(500);
-  const k = await card.boundingBox(); await f.down(k.x + k.width - 14, k.y + 20); await until(p, 'the card isn’t pressed', async () => { const n = await card.evaluate((e) => Number(getComputedStyle(e).scale) || 1); return (n > 0.98 && n < 1) || n; });
+  const k = await card.boundingBox(); await f.down(k.x + k.width - 14, k.y + 20); await until(p, 'the card isn’t pressed', async () => { const n = await card.evaluate((e) => Number(getComputedStyle(e).scale) || 1); return (n > 0.99 && n < 1) || n; });
   await f.up(100); await p.waitForURL(`**${cls}`); await row.waitFor(); await p.waitForTimeout(600);
 
   // Sliding into a lesson: Back doesn't wait for it, and one Back is one page.
@@ -109,6 +110,44 @@ async function sheets(s, BASE) {
   await row.locator('a[href*="/lesson/"]').first().tap(); await until(p, 'the lesson doesn’t slide in', async () => (await sliding()) === 'in' && /\/lesson\//.test(p.url())); await p.waitForTimeout(400);
   await p.evaluate(() => history.back()); await until(p, 'Back waits for the slide', async () => (await sliding()) === 'back', 3000); await row.waitFor();
   await p.waitForTimeout(300); await f.down(195, 600); assert.equal(await sliding(), '', 'a finger waits for the slide'); await f.up(); assert.equal(new URL(p.url()).pathname, cls);
+  await p.context().close();
+}
+
+/** Pulled on past the end, everything that scrolls gives a little. An iPhone does this by itself; here it is ours. */
+async function ends(s, BASE) {
+  const d = await seedPeople(s.p, BASE);
+  await s.p.evaluate(async (id) => {
+    const { sendMsg } = await import('/src/lib/chat.ts'), { doc, getDoc } = await import('/test/mock/firestore.ts');
+    for (let i = 0; i < 24; i++) await sendMsg({ id, ...(await getDoc(doc({}, 'chats', id))).data() }, { key: 't-lena', name: 'Lena Park', role: 'teacher' }, { text: `Line ${i} of a long chat`, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: `Line ${i} of a long chat` }] }] }, blocks: 0, mentions: [] });
+  }, d.lenaChat);
+  const p = await teacher(s), f = await finger(p), body = p.locator('.chat-body');
+  await p.goto(`${BASE}/people?c=${d.lenaChat}`); await p.locator('.bub', { hasText: 'Line 23' }).waitFor(); await p.waitForTimeout(900);
+  const gone = (l) => l.evaluate((e) => (parseFloat(getComputedStyle(e).translate.split(' ')[1]) || 0)), rest = (l, what) => until(p, what, () => l.evaluate((e) => !e.getAnimations().length && !e.style.translate && !e.style.clipPath && !e.style.boxShadow && !e.hasAttribute('data-gives')));
+  const scrolled = () => body.evaluate((e) => Math.round(e.scrollHeight - e.clientHeight - e.scrollTop)), box = await body.boundingBox(), mid = box.y + box.height / 2;
+  assert.ok(await scrolled() <= 1, 'the chat doesn’t start at its end');
+  // Its end: less and less, never over the bar above, and the last message is where it was once let go.
+  await f.down(195, mid); await f.by(0, -100, 300); const some = -(await gone(body)); await f.by(0, -200, 500); const all = -(await gone(body));
+  assert.ok(some > 10 && some < 60 && all > some && all <= 80, `the end of a chat gives ${some}, then ${all}`); assert.ok(await scrolled() <= 1);
+  assert.equal(await p.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.chat-body'), [195, box.y - 6]), false, 'it lies over the bar');
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/end-pulled.png` });
+  // Back the other way it takes up what it gave, without a jump.
+  await f.by(0, 60, 300); const less = -(await gone(body)); assert.ok(less > 0 && less < all, `back the other way: ${all}, then ${less}`);
+  // Let go and caught on its way.
+  await f.by(0, -60, 200); await slow(p, 25); await f.up(); await p.waitForTimeout(250); const on = await gone(body); await f.down(195, mid); const at = await gone(body); await p.waitForTimeout(250);
+  assert.ok(at < -3 && Math.abs(at - on) < 6 && Math.abs((await gone(body)) - at) < 1, `caught at ${at}, from ${on}`); await slow(p, 1); await f.up(200); await rest(body, 'the chat doesn’t go back'); assert.ok(await scrolled() <= 1);
+  // In the middle it only scrolls. Its start gives too.
+  await body.evaluate((e) => { e.scrollTop = 300; }); await f.down(195, mid); await f.by(0, 80, 300); assert.equal(await gone(body), 0, 'it gives in the middle'); await f.up(300); await rest(body, 'something is left');
+  await body.evaluate((e) => { e.scrollTop = 0; }); await p.waitForTimeout(300); await f.down(195, mid - 60); await f.by(0, 150, 300); assert.ok((await gone(body)) > 10, 'its start doesn’t give'); await f.up(300); await rest(body, 'its start doesn’t go back');
+  // Sideways nothing gives.
+  await f.down(150, mid); await f.by(90, 0, 300); await f.by(0, 120, 200); assert.equal(await gone(body), 0, 'it gives sideways'); await f.up(300);
+  // A page, and one shorter than the screen.
+  for (const path of ['/classes', '/files', '/settings']) {
+    await p.goto(BASE + path); const page = p.locator('.page-frame').first(); await page.waitFor(); await p.waitForTimeout(900);
+    await page.evaluate((e) => { e.scrollTop = e.scrollHeight; }); await p.waitForTimeout(200); const was = await p.url();
+    await f.down(300, 560); await f.by(0, -160, 300); const gave = await gone(page); assert.ok(gave < -10, `${path} doesn’t give (${gave})`); await f.up(300); await rest(page, `${path} doesn’t go back`); assert.equal(p.url(), was);
+  }
+  // With less motion it stays still.
+  await p.emulateMedia({ reducedMotion: 'reduce' }); const still = p.locator('.page-frame').first(); await f.down(300, 560); await f.by(0, -160, 300); assert.equal(await gone(still), 0); await f.up(300);
   await p.context().close();
 }
 
@@ -159,5 +198,6 @@ async function survey(s, BASE) {
 export const phoneFeelJourneys = {
   'How a phone feels: an answer in a survey goes on to its place when it is put down': survey,
   'How a phone feels: a press, a sheet pulled up, and sheets, rows and pages caught on their way': sheets,
+  'How a phone feels: the end of a chat, a page and a short page gives a little and goes back': ends,
   'How a phone feels: a card is taken back before it is sorted, and a picture gives a little': cardsAndPictures,
 };

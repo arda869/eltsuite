@@ -52,5 +52,5 @@ export function stretch(wanted: number, least: number, largest: number): { size:
   const size = Math.max(least, Math.min(largest, wanted)), over = Math.abs(Math.log(wanted / size));
   return { size, more: 1 + (Math.sign(wanted - size) * 0.1 * over) / (over + 0.4) };
 }
-/** A press: a few px smaller, whatever its size, so a small button goes in as far as a wide row. */
-export const pressedSize = (wide: number, high: number) => Math.max(0.97, 1 - 5 / Math.max(wide, high, 1));
+/** A press: a hair smaller, whatever its size, so a small button goes in as far as a wide row. Seen only by who looks for it. */
+export const pressedSize = (wide: number, high: number) => Math.max(0.985, 1 - 2 / Math.max(wide, high, 1));

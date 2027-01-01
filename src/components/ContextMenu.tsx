@@ -8,6 +8,7 @@ import { isMac, keyLabel, keyHint } from '../lib/keys';
 import { comboFrom } from '../lib/shortcutTable';
 import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
+import { useScrollEnds } from '../lib/scrollEnd';
 import { useLongPress } from './longPress';
 import { buzz } from '../lib/buzz';
 import { Chevron } from './Chevron';
@@ -128,6 +129,7 @@ export function MenuHost() {
   useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd, () => (open?.back ? open.back() : setOpen(null)));
   usePullDown(ref, () => setOpen(null), !!open?.sheet);
   useLongPress();
+  useScrollEnds();
   useEffect(() => { if (open?.sheet) makeWay(); }, [open]);
   useEffect(() => {
     const done = open?.onClose;
