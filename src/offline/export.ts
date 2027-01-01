@@ -197,7 +197,7 @@ export async function makeOfflineFile(source: OfflineSource): Promise<OfflineFil
     data: allInWords(data), assets, js, css: css.replace(/@font-face\s*\{[^}]*\}/g, ''), faces: faces.first, moreFaces: faces.rest,
     cover: { title: inWords(data.title), kicker: inWords([data.className, data.level].filter(Boolean).join(' · ')), by: signed === 'Prepared' ? '' : signed, art: data.cover, style, colour, counts: { parts: parts.length, questions: parts.reduce((n, t) => n + questionCount(t.content), 0) } },
   });
-  return { name: fileNameOf(lesson.title, 'Lesson'), html, warnings: gaps.map((g) => `${g.task} · ${g.what}`), silent };
+  return { name: fileNameOf(lesson.title, 'Lesson'), html, warnings: gaps.map((g) => `${g.what} in “${g.task}”`), silent };
 }
 
 const short = (s: string) => (s.length > 60 ? s.slice(0, 58).trimEnd() + '…' : s);
@@ -271,7 +271,7 @@ export async function downloadOfflineLesson(source: OfflineSource): Promise<stri
     const n = file.warnings.length;
     saveOfflineFile(file);
     if (what === 'game') return n ? `Your game is downloaded, but we couldn’t add ${file.warnings.join(' or ')}. Check your connection, then download it again.` : '';
-    return !n ? '' : `Your lesson is downloaded. ${n === 1 ? 'One thing in it needs' : `${n} things in it need`} the internet. You’ll see a note in the task and a list under “About this lesson”.`;
+    return !n ? '' : `Your lesson is downloaded. ${n === 1 ? `One thing in it needs the internet: ${file.warnings[0]}` : `${n} things in it need the internet: ${file.warnings.slice(0, 3).join('; ')}${n > 3 ? ` and ${n - 3} more` : ''}`}. You’ll see a note in the task and a list under “About this lesson”.`;
   } catch (e) {
     return e instanceof CantDownload ? e.message : `We couldn’t download the ${what}. Check your connection and try again. Your ${what} is still here.`;
   }

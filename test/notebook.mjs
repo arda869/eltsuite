@@ -155,11 +155,11 @@ try {
   await menuOf('Show to learners');
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
 
-  // A line the learner tags “New word” is in My words on their Home, with its meaning, ready to practise.
+  // A line the learner tags “Flashcard” is in My words on their Home, with its meaning, ready to practise.
   await m.locator('.cnb-page').first().click();
   { const b = await m.locator('.cnb-sheet').boundingBox(); await m.mouse.click(b.x + 80, b.y + 560); }
   await m.keyboard.type('achievement - something you did well');
-  await m.getByRole('button', { name: 'New word', exact: true }).click();
+  await m.getByRole('button', { name: 'Flashcard', exact: true }).click();
   await m.locator('.cnb-note [data-cnb-tag="word"]', { hasText: 'achievement' }).waitFor();
   await m.waitForTimeout(900); // it is saved
   const home = await open(context, '/?as=Mia');

@@ -3,6 +3,7 @@ import { listLabel } from './listLabel';
 import { numberQuestions, rowsOf, saidNumber } from './questionNumbers';
 import { isAnswered, isGame, questionIds, type Responses } from './questions';
 import { shownAnswers } from './keptPlaces';
+import { NO_SOUND } from './pack';
 
 // What a question is called beside its task (the answers pane, one learner's answers): the number the
 // task itself shows. A matching set is “2–4”, two gaps in line 3 are “3a” and “3b” (the line shows only its
@@ -56,8 +57,9 @@ function countsOf(content: JSONContent | null | undefined, responses: Responses 
   const doc = content ?? null, now = shownAnswers(doc, responses ?? {});
   // A game counts its own words and keeps its own score, so it is no question of the task here.
   return questionIds(doc, drawn).filter((q) => !isGame(q)).map((q) => {
+    // A word skipped because its sound didn't come has nothing left to answer.
     const rows = rowsOfQuestion(doc, q.id), r = now[q.id];
-    const done = rows > 1 && Array.isArray(r) ? r.slice(0, rows).filter((x) => typeof x === 'number' && x >= 0).length : isAnswered(r) ? rows : 0;
+    const done = rows > 1 && Array.isArray(r) ? r.slice(0, rows).filter((x) => typeof x === 'number' && (x >= 0 || x === NO_SOUND)).length : isAnswered(r) ? rows : 0;
     return { id: q.id, done, rows };
   });
 }

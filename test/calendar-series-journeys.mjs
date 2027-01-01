@@ -68,6 +68,7 @@ export const calendarSeriesJourneys = {
     // A phone: the video, the lesson once, and where teaching live is.
     await phone(p); await open(); await video.waitFor();
     assert.deepEqual(await go.getByRole('button').allInnerTexts(), ['Open the video', 'Edit', 'Cancel this lesson', 'Remove']);
+    await p.getByRole('button', { name: /^Open (the lesson|Old photographs)$/ }).first().waitFor(); // It can come a moment after the video.
     assert.equal(await p.getByRole('button', { name: /^Open (the lesson|Old photographs)$/ }).count(), 1, 'the lesson opens from one place');
     await card.getByText('To teach live, open the lesson on a computer.').waitFor();
     assert.ok(await go.evaluate((e) => [...e.children].every((x) => x.scrollWidth <= x.clientWidth + 1) && e.scrollWidth <= e.clientWidth + 1), 'the buttons fit');

@@ -54,6 +54,15 @@
 /* A bingo card takes its size from the screen's height in a lesson; here, from the room the look has, and never so small
    that a word breaks: the whole look is drawn smaller instead. */
 .ca-typing-look .ca[data-fit]:not(:has(.ca-call)) .ca-bingo { width: min(100%, 440px, max(300px, calc(var(--ca-fit) - 100px))); }
+/* Where the lesson has little room (beside its page, in a lesson on paper), what to do goes under the activity, never into its width. */
+.ca-typing { container: ca-look / inline-size; }
+@container ca-look (max-width: 640px) { .ca-typing .ca-typing-look .ca .ca-fit-main.ca-with-side { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .ca-typing .ca-typing-look .ca .ca-with-side > .as-side { container-type: normal; padding: 12px 16px; }
+  .ca-typing .ca-typing-look .ca .ca-with-side > .as-side .as-card { flex: none; }
+  .ca-typing .ca-typing-look .ca .ca-with-side > .as-side :is(.pl-row, .ca-keys) { display: none; }
+  /* On paper nobody plays bingo on a screen: the card has all the room. */
+  .ca-typing[data-kind=bingo][data-paper] .ca-typing-look .ca .ca-fit-main.ca-with-side { grid-template-rows: minmax(0, 1fr); }
+  .ca-typing[data-kind=bingo][data-paper] .ca-typing-look .ca .ca-with-side > .as-side, .ca-typing[data-kind=bingo][data-paper] .ca-typing-look .ca .ca-go { display: none; } }
 /* Not ready to start: the box learners wait at, which never scrolls. */
 .ca-typing-look[data-room] > .ca-typing-zoom > .ca-typing-frame:has(.gb-table) { overflow: hidden; }
 /* What is seldom changed is under one line, as in every item's settings (element-bar.css, .el-fold): the line says what is there. */

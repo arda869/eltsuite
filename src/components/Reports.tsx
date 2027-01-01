@@ -1,3 +1,4 @@
+import { useSaidWork } from '../lib/useSaidWork';
 import { canEdit } from '../lib/coteach';
 import { firstSaid } from '../lib/teacherName';
 import { lessonLink } from '../lib/site';
@@ -88,12 +89,14 @@ function Cell({ v, now, late, status, toMark, game }: { /** What a minigame's sc
   return <span className={'rp-cell' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%{now != null && <small>now {now}%</small>}{late && <small>late</small>}</span>;
 }
 
-export function Reports({ c, items: all, learners, moved = [], topics = [], initialItem, start, onLearner, onInside }: { /** On a phone: what is open over the class's tabs. */ onInside?: (x: Inside | null) => void; /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; /** Set work in a hidden or locked topic is closed too. */ topics?: Topic[]; learners: Learner[]; /** Moved to another class since: their work is still here, outside the averages. */ moved?: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
+export function Reports({ c, items: given, learners, moved = [], topics = [], initialItem, start, onLearner, onInside }: { /** On a phone: what is open over the class's tabs. */ onInside?: (x: Inside | null) => void; /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; /** Set work in a hidden or locked topic is closed too. */ topics?: Topic[]; learners: Learner[]; /** Moved to another class since: their work is still here, outside the averages. */ moved?: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
+  const { user } = useAuth();
   const kept = useClassAnswers(c.id);
   const attendance = useAttendance(c.id);
   // What the teacher wrote down for lessons that weren't taught live, and the calendar they were in.
   const registers = useRegisters(c.id, !c.session), sessions = useClassSessionsState(c.session ? undefined : c.id), who = useWho(c.id, learners);
   // Speaking leaves no answer to read or mark: it counts in the results only.
+  const all = useSaidWork(c.id, given, kept, canEdit(c, user?.uid));
   const spoken = useSpokenWork(c.id, all, attendance), answers = useMemo(() => withSpokenWork(kept, spoken), [kept, spoken]);
   const gameScore = useGameScores(c.id, kept);
   const mistakes = useMistakes(c.id, undefined, true);
@@ -106,13 +109,14 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
   // A lesson with printouts has nothing to report, unless it was taught on screen before. Who was there is under Attendance.
   const items = useMemo(() => all.filter((i) => isWork(i) && (hasReports(modeOfItem(i)) || answers.some((a) => a.itemId === i.id) || attendance.some((a) => a.itemId === i.id && a.minutes > 0))), [all, answers, attendance]);
   const list = useMemo(() => items.filter((i) => !type || groupOf(i) === type).sort((a, b) => a.order - b.order), [items, type]);
+  // Taught on paper, so there is nothing to put in the table: said, or the lesson looks lost.
+  const onPaper = all.filter((i) => isWork(i) && !i.hidden && !items.includes(i) && !hasReports(modeOfItem(i))).length, paper_ = onPaper ? ` ${onPaper === 1 ? '1 lesson on paper isn’t' : `${onPaper} lessons on paper aren’t`} in this table.` : '';
   const roster = [...learners].sort((a, b) => a.displayName.localeCompare(b.displayName));
   const everyone = useMemo(() => [...learners, ...moved], [learners, moved]);
   const byLearner = (uid: string) => answers.filter((a) => a.learnerUid === uid);
   const gone = moved.filter((l) => byLearner(l.authUid).length > 0).sort((a, b) => a.displayName.localeCompare(b.displayName));
   const mean = (uid: string) => averageOf(list.map((i) => itemResult(i, byLearner(uid)))), avg = (uid: string) => mean(uid).pct;
   // Writing that waits to be read, for the teachers who can mark in this class.
-  const { user } = useAuth();
   const canMark = !!user && canEdit(c, user.uid);
   useKeptShared(c.id, canMark);
   useWaitingInStep(c.id, kept, all, canMark);
@@ -299,7 +303,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
 
       {phone && view === 'class' && roster.length > 0 && list.length > 0 && (
         <>
-          <p className="rp-sum">{classLine}{month_}</p>
+          <p className="rp-sum">{classLine}{month_}{paper_}</p>
           <div className="pc-line"><span className="seg pc-by" role="radiogroup" aria-label="Show">{([['learners', tr('Learners')], ['lessons', 'Lessons']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={by === k} className={by === k ? 'on' : ''} onClick={() => setBy(k)}>{l}</button>)}</span>{types}</div>
           {by === 'lessons' ? <PhoneLessons onOpen={openItem} rows={list.map((i) => { const rs = roster.map((l) => itemResult(i, byLearner(l.authUid), l.id)), n = rs.filter((r) => isIn(r.status)).length, on = rs.filter((r) => r.status !== 'not-started').length;
             return { id: i.id, title: i.title, type: typeName(i), line: on ? `${n} of ${roster.length} ${toolOf(i) === 'minigame' ? 'played' : 'handed in'}` : 'Nobody has started yet', avg: itemAverage(rs), toMark: pieces.filter((p) => p.item.id === i.id).length }; })} />
@@ -309,7 +313,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
       )}
       {!(phone && roster.length && list.length) && view === 'class' && (roster.length && list.length ? (
         <>
-          <p className="rp-sum">{classLine}{month_}</p>
+          <p className="rp-sum">{classLine}{month_}{paper_}</p>
           <div className="cw-topic rp-card">
             <div className="rp-scroll">
               <table className="rp-table rp-results">

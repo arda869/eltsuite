@@ -72,3 +72,11 @@
 .mi-win.on-phone summary { display: flex; align-items: center; }
 .mi-win.on-phone .mi-more > :not(summary) { margin: 0 0 16px; }
 .mi-pages-again { display: grid; gap: 8px; margin: 0 0 16px; }
+/* The key under the task, then everything else about it under one line. */
+.mi-win .mi-key { margin: 12px 0; padding: 12px 16px; border: 1px solid var(--hair); border-radius: 12px; }
+.mi-win .mi-key h4 { margin: 0 0 8px; font: 600 14px var(--sans); }
+.mi-win .mi-key ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 14.5px; line-height: 1.45; }
+.mi-win .mi-key p, .mi-win .mi-changed { margin: 0; }
+.mi-win .mi-rest { margin: 12px 0; }
+.mi-win .mi-notes del { color: var(--muted); }
+.mi-win .mi-notes ins { text-decoration: none; font-weight: 600; }

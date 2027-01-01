@@ -40,7 +40,7 @@ export function PanelFrame({ badge, bubble, reply, children }: { badge: string; 
 /** The panels' grid on screen (TaskRenderer) — the editor uses the same classes. */
 export function PanelsGrid({ attrs, children }: { attrs: Record<string, unknown>; children: ReactNode }) {
   const a = panelsAttrs(attrs);
-  return <div className={`pp pp-${a.look}`} style={{ ['--pp-cols' as string]: a.cols }}>{children}</div>;
+  return <div className={`pic-panels pp-${a.look}`} style={{ ['--pp-cols' as string]: a.cols }}>{children}</div>;
 }
 
 // ---- Editing -------------------------------------------------------------------------------------
@@ -49,7 +49,7 @@ function PanelsView({ node, selected }: NodeViewProps) {
   const a = panelsAttrs(node.attrs);
   return (
     <NodeViewWrapper className={'block-node pp-node' + (selected ? ' is-selected' : '')}>
-      <NodeViewContent className={`pp pp-${a.look}`} style={{ ['--pp-cols' as string]: a.cols }} />
+      <NodeViewContent className={`pic-panels pp-${a.look}`} style={{ ['--pp-cols' as string]: a.cols }} />
     </NodeViewWrapper>
   );
 }

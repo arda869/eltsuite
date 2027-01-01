@@ -24,7 +24,7 @@ import { encodeGenerationResult,readGenerationResult } from './storage.js';
 import { mergeKey } from './import-question-core.js';
 import { MOST_IMPORTED,regroup } from './task-scope.js';
 const valid=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(v);
-const bad=m=>{const message=String(m).replace(/output\.tasks\[(\d+)\]/g,(_,i)=>'Task '+(Number(i)+1)).replace(/\.inlineElements\[(\d+)\]/g,(_,i)=>' · Inline task '+(Number(i)+1)).replace(/\.subTasks\[(\d+)\]/g,(_,i)=>' · Part '+(Number(i)+1)).replace(/\.data\./g,' · ').replace(/\[(\d+)\]/g,(_,i)=>' '+(Number(i)+1));throw new HttpsError('invalid-argument',message);};
+const bad=m=>{const message=String(m).replace(/output\.tasks\[(\d+)\]/g,(_,i)=>'Task '+(Number(i)+1)).replace(/\.inlineElements\[(\d+)\]/g,(_,i)=>' · Question '+(Number(i)+1)).replace(/\.subTasks\[(\d+)\]/g,(_,i)=>' · Part '+(Number(i)+1)).replace(/\.data\./g,' · ').replace(/\[(\d+)\]/g,(_,i)=>' '+(Number(i)+1));throw new HttpsError('invalid-argument',message);};
 // The check against the source, as the teacher sees it: what it found, and each task it put right.
 const watchCheck=scope=>!isLive()?undefined:({
  checking:()=>liveStage('check'),

@@ -76,6 +76,7 @@ export function PartButton({ call, t, x }: { call: OpenCall; t: CallTeaching; x:
 export const partNote = (t: CallTeaching, tiles: Tile[]) => (t.organising && tiles.some((x) => !x.local && x.role !== 'teacher') ? 'Only people signed in with a teacher account can be made a teacher.' : '');
 
 const AWAY_MS = 2 * 60_000;
+declare const __BUILD__: string;
 // Journeys don't wait two minutes.
 const awayFor = () => (__BUILD__ === 'dev' && Number(localStorage.getItem('ll.callAway'))) || AWAY_MS;
 /** Where this person should be: a teacher of the call at the lesson, everybody else with it beside the call. Says so when that changes. */

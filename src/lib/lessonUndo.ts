@@ -3,6 +3,7 @@
 // What was deleted is kept here, in the open page, as it was read just before: the task, its other versions,
 // its answer key and its notes. Learners' answers, their marks and comments, exams handed in, activities, recordings and
 // the task's earlier versions are kept apart from it, by its id, and are never deleted with it: it comes back to all of them.
+// What Undo took back, Redo does again, until something else is changed.
 import { useSyncExternalStore } from 'react';
 import { collection, deleteField, doc, getDoc, getDocs, type DocumentData, type DocumentReference, type WriteBatch } from 'firebase/firestore';
 import { showUndo, undone } from '../components/UndoToast';
@@ -12,29 +13,46 @@ import { deleteTaskIn, fileLessonOf, notesRef, taskRef, writeShares, type Task }
 
 /** `label` says what Undo does (“Bring back “Warm-up””), `at` when the change was made. */
 export type TaskUndo = { lesson: string; label: string; at: number; back: () => Promise<void> };
-let gone: TaskUndo[] = [];
+/** What Undo took back last: `again` does it once more, and Undo can take it back again. */
+export type TaskRedo = { lesson: string; label: string; at: number; again: () => Promise<void> };
+let gone: TaskUndo[] = [], undoneNow: TaskRedo[] = [];
 const listeners = new Set<() => void>();
-const set = (next: TaskUndo[]) => { gone = next; listeners.forEach((f) => f()); };
-/** `ahead`: what it undoes goes from the screen at once, so its notice needn't wait for it. */
-function push(lesson: string, label: string, undo: () => Promise<void>, ahead = true) {
+const set = (next: TaskUndo[], redo = undoneNow) => { gone = next; undoneNow = redo; listeners.forEach((f) => f()); };
+const othersRedo = (lesson: string) => undoneNow.filter((r) => r.lesson !== lesson);
+/** `ahead`: what it undoes goes from the screen at once, so its notice needn't wait for it. `again`: does it once more after Undo;
+ *  without it there is nothing to redo. */
+function push(lesson: string, label: string, undo: () => Promise<void>, ahead = true, again?: () => Promise<void>) {
   const entry: TaskUndo = { lesson, label, at: Date.now(), back: async () => {
     if (!gone.includes(entry)) return;
     // Off the list at once, so that pressing Undo again takes back the change before it.
     const here = gone.indexOf(entry);
-    set(gone.filter((g) => g !== entry));
+    const redo: TaskRedo = { lesson, label, at: Date.now(), again: async () => {
+      if (!undoneNow.includes(redo)) return;
+      const was = undoneNow;
+      set([...gone, Object.assign(entry, { at: Date.now() })].slice(-20), undoneNow.filter((r) => r !== redo));
+      try { await again!(); } catch (e) {
+        console.error(e);
+        set(gone.filter((g) => g !== entry), was);
+        showUndo('We couldn’t do that again. Check your connection and try again.', redo.again);
+      }
+    } };
+    // Changes are done again in the order they were made, so one that can't be ends the list.
+    set(gone.filter((g) => g !== entry), again ? [...undoneNow, redo] : othersRedo(lesson));
     if (ahead) undone(entry.back);
     try { await undo(); } catch (e) {
       console.error(e);
-      set([...gone.slice(0, here), entry, ...gone.slice(here)]);
+      set([...gone.slice(0, here), entry, ...gone.slice(here)], undoneNow.filter((r) => r !== redo));
       showUndo('We couldn’t undo the change. Check your connection and try again.', entry.back);
       if (!ahead) throw e;
       return;
     }
     undone(entry.back);
   } };
-  set([...gone, entry].slice(-20));
+  set([...gone, entry].slice(-20), othersRedo(lesson));
   return entry.back;
 }
+/** Something was written after the last Undo: there is nothing to do again. */
+export const nothingToRedo = (lesson: string) => void (undoneNow.some((r) => r.lesson === lesson) && set(gone, othersRedo(lesson)));
 /** The change it was for couldn't be kept: there is nothing to undo. */
 const forget = (back: () => Promise<void>) => { set(gone.filter((g) => g.back !== back)); undone(back); };
 /** Any other change to a lesson’s tasks that Undo takes back in one step. */
@@ -61,6 +79,9 @@ type Kept = [DocumentReference, DocumentData][];
 const links = (t: Task): Partial<Task> => ({ variants: t.variants ?? null, family: t.family ?? null, variant: t.variant ?? null, dist: t.dist ?? null }) as Partial<Task>;
 /** What a setting was, as it is saved: one that wasn't there is taken off. */
 const asSaved = (was: Partial<Task>) => Object.fromEntries(Object.entries(was).map(([k, v]) => [k, v ?? deleteField()]));
+
+/** The same settings as in `like`, as they are in `data`. */
+const valuesOf = (data: DocumentData | undefined, like: Partial<Task>) => Object.fromEntries(Object.keys(like).map((k) => [k, data?.[k] ?? null])) as Partial<Task>;
 
 /** Deletes tasks and offers them back. They go from the screen at once; `keep` puts them back there if they couldn't be
  *  deleted. `main`: a task that stays and is changed with them. */
@@ -108,16 +129,22 @@ export const deleteSeveralWithUndo = (classId: string, itemId: string, out: Task
 /** A task was copied under itself, or a version of it was made: Undo takes that out again. `gone` is what to take out,
  *  `main` the task whose list of versions goes back to how it was. */
 export function madeWithUndo(classId: string, itemId: string, label: string, said: string, gone: string[], keep: Keep, onBack: () => void, main?: { id: string; was: Partial<Task> }) {
+  // What was made, as it is when it is taken out: Redo puts that back.
+  let kept: Kept[] = [], now: Partial<Task> = {}, takenOut: Promise<unknown> = Promise.resolve();
   const back = push(lessonKey(classId, itemId), label, async () => {
     onBack();
-    await keep({ gone, ...(main ? { change: { [main.id]: main.was } } : {}) }, async () => {
-      const kept = await Promise.all(gone.map((id) => readTask(classId, itemId, id)));
+    await (takenOut = keep({ gone, ...(main ? { change: { [main.id]: main.was } } : {}) }, async () => {
+      kept = await Promise.all(gone.map((id) => readTask(classId, itemId, id)));
+      now = main ? valuesOf((await getDoc(taskRef(classId, itemId, main.id))).data(), main.was) : {};
       await writeShares([
         ...(main ? [{ writes: 1, put: (b: WriteBatch) => void b.update(taskRef(classId, itemId, main.id), asSaved(main.was)), back: () => {} }] : []),
         ...gone.map((id, i) => ({ writes: 5, put: (b: WriteBatch) => deleteTaskIn(b, classId, itemId, id), back: (b: WriteBatch) => kept[i].forEach(([ref, data]) => b.set(ref, data)) })),
       ]);
-    });
-  });
+    }));
+  }, true, async () => (await takenOut, keep({ add: kept.flatMap((k, i) => (k[0] ? [{ ...k[0][1], id: gone[i] } as Task] : [])), ...(main ? { change: { [main.id]: now } } : {}) }, () => writeShares([
+    ...(main ? [{ writes: 1, put: (b: WriteBatch) => void b.update(taskRef(classId, itemId, main.id), asSaved(now)), back: (b: WriteBatch) => void b.update(taskRef(classId, itemId, main.id), asSaved(main.was)) }] : []),
+    ...kept.map((k, i) => ({ writes: k.length, put: (b: WriteBatch) => k.forEach(([ref, data]) => b.set(ref, data)), back: (b: WriteBatch) => deleteTaskIn(b, classId, itemId, gone[i]) })),
+  ]))));
   showUndo(said, back);
   return () => forget(back);
 }
@@ -128,19 +155,22 @@ export const settingsWritten = (classId: string, itemId: string, now: Record<str
 /** Several tasks' settings or places were changed: Undo puts each one back as it was, without its own notice when nothing
  *  is `said`. Gives a way to forget it, if the change couldn't be kept. */
 export function severalWithUndo(classId: string, itemId: string, label: string, said: string, was: Record<string, Partial<Task>>, keep: Keep) {
-  const back = push(lessonKey(classId, itemId), label, () => keep({ change: was }, async () => {
+  let now: Record<string, Partial<Task>> = {}, putBack: Promise<unknown> = Promise.resolve();
+  const write = (to: Record<string, Partial<Task>>, before?: (there: Record<string, DocumentData>) => void) => keep({ change: to }, async () => {
     // Only the tasks still there: one deleted since comes back with its own Undo.
-    const still = await Promise.all(Object.keys(was).map(async (id) => (await getDoc(taskRef(classId, itemId, id)).catch(() => null))?.exists() ?? false));
-    await settingsWritten(classId, itemId, Object.fromEntries(Object.entries(was).filter((_, i) => still[i])), {});
-  }));
+    const still = Object.fromEntries((await Promise.all(Object.keys(to).map(async (id) => [id, (await getDoc(taskRef(classId, itemId, id)).catch(() => null))?.data()] as const))).filter((x): x is readonly [string, DocumentData] => !!x[1]));
+    before?.(still);
+    await settingsWritten(classId, itemId, Object.fromEntries(Object.entries(to).filter(([id]) => still[id])), {});
+  });
+  const back = push(lessonKey(classId, itemId), label, () => { const p = write(was, (there) => { now = Object.fromEntries(Object.entries(there).map(([id, d]) => [id, valuesOf(d, was[id])])); }); putBack = p; return p; }, true, async () => (await putBack, write(now)));
   if (said) showUndo(said, back);
   return () => forget(back);
 }
 
 /** Any other change to a task that shows at once, with its notice: one list, so Undo always takes back the last thing done.
- *  Gives a way to forget it, if it couldn't be kept. */
-export function changedWithUndo(classId: string, itemId: string, label: string, said: string, undo: () => Promise<void>) {
-  const back = push(lessonKey(classId, itemId), label, undo);
+ *  `again` does it once more, for Redo. Gives a way to forget it, if it couldn't be kept. */
+export function changedWithUndo(classId: string, itemId: string, label: string, said: string, undo: () => Promise<void>, again?: () => Promise<void>) {
+  const back = push(lessonKey(classId, itemId), label, undo, true, again);
   showUndo(said, back);
   return () => forget(back);
 }
@@ -149,4 +179,9 @@ export function changedWithUndo(classId: string, itemId: string, label: string, 
 export function useLastTaskUndo(classId: string, itemId: string): TaskUndo | null {
   const lesson = lessonKey(classId, itemId);
   return useSyncExternalStore((f) => { listeners.add(f); return () => void listeners.delete(f); }, () => gone.filter((g) => g.lesson === lesson).at(-1) ?? null);
+}
+/** What Undo took back last in this lesson, for Redo. */
+export function useLastTaskRedo(classId: string, itemId: string): TaskRedo | null {
+  const lesson = lessonKey(classId, itemId);
+  return useSyncExternalStore((f) => { listeners.add(f); return () => void listeners.delete(f); }, () => undoneNow.filter((r) => r.lesson === lesson).at(-1) ?? null);
 }

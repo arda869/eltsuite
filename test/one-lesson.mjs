@@ -61,7 +61,7 @@ async function oneLesson(s, BASE, axe) {
   await p.getByRole('button', { name: 'Teach live' }).first().waitFor(); assert.ok(await read(p, `sharedDocs/${f.full}`), 'the original is gone');
   // The file says where it is, and so does My Files.
   await p.goto(`${BASE}/doc/${f.full}`); const where = bar.getByRole('link', { name: 'In Demo class. Open the class’s lesson' }); await where.waitFor({ timeout: 30000 }); await axe(p, 'A lesson file that is in a class'); await pic(p, 'one-file');
-  await add.click(); await w.getByText('Has a lesson from this file already').waitFor(); await pick('Demo class', 'B1 Evening'); await w.getByRole('button', { name: 'Add to 2 classes' }).click();
+  await add.click(); await w.getByText('Has a lesson from this file already').waitFor(); assert.equal(await w.locator('.lf-classes').getByRole('checkbox', { name: /^Demo class/ }).getAttribute('aria-checked'), 'false', 'a class that has the lesson isn’t ticked for a second one'); await pick('Demo class', 'B1 Evening'); await w.getByRole('button', { name: 'Add to 2 classes' }).click();
   const list = p.getByRole('dialog', { name: '“Market day” is in 2 classes' }); await list.waitFor({ timeout: 30000 }); await axe(p, 'Where the lesson went'); await pic(p, 'one-several'); assert.ok(p.url().includes(f.full), 'the page left the file');
   await list.getByRole('link', { name: 'Open the lesson in B1 Evening' }).click(); await p.waitForURL(/\/class\/evening\/lesson\//);
   await p.goto(`${BASE}/`); const on = p.locator('.hm-sheet', { hasText: 'Carry on with' }); await on.getByText('Market day').first().waitFor({ timeout: 30000 });

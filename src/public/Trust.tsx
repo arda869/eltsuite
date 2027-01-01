@@ -373,6 +373,7 @@ export const TRUST: TrustDoc[] = [
         <tr><td>Pixabay, and Pexels if we turn it on</td><td>Searching stock pictures and videos (search words only, sent from our servers). The small pictures and previews in the results load from the library, so it sees the teacher’s IP address then</td><td>Varies</td></tr>
         <tr><td>Tatoeba and Sketch Engine</td><td>Example sentences and word data in Linguistics (your search words only)</td><td>EU and UK</td></tr>
       </tbody></table> },
+      { id: 'data', h: 'Open data we use', body: <p>The dates of public holidays in Calendar come from <a href="https://github.com/commenthol/date-holidays">date-holidays</a> by commenthol and its contributors, which relies on Wikipedia. Its data is shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. We left some days out, joined others and translated some names. <a href="/holidays/LICENSE.txt">Our version</a> has the same licence. We keep the dates in files of our own, so no service learns your country from us.</p> },
       { id: 'changes', h: 'Changes', body: <p>Organisations that use ELT Suite can ask to be told before we add or change a service. Email <Mail subject="Services we use" />.</p> },
     ],
   },

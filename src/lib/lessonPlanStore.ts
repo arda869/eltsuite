@@ -27,6 +27,11 @@ export async function copyStage(from: [string, string, string], to: [string, str
   const stage = readPlan(await loadPlan(from[0], from[1])).stages[from[2]];
   if (stage) await setDoc(planRef(to[0], to[1]), { stages: { [to[2]]: stage }, updatedAt: serverTimestamp() }, { merge: true });
 }
+/** The minutes an imported task was made for, in the Time column of the lesson's plan, where a teacher can change them. */
+export async function keepStageMinutes(fileId: string | undefined, classId: string, itemId: string, minutes: Record<string, number>) {
+  const stages = Object.fromEntries(Object.entries(minutes).filter(([id, n]) => id && Number.isInteger(n) && n > 0).map(([id, n]) => [id, { minutes: n }]));
+  if (Object.keys(stages).length) await setDoc(planRef(...(fileId ? fileLesson(fileId) : ([classId, itemId] as [string, string]))), { stages, updatedAt: serverTimestamp() }, { merge: true }).catch(() => undefined);
+}
 
 const SAVE_AFTER = 600;
 type Saving = 'saved' | 'saving' | 'error';

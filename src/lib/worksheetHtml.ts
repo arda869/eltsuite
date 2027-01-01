@@ -1231,7 +1231,14 @@ export function worksheetHtml(title: string, items: WsItem[], opts: Options) {
 // with its letter in the header band and the footer, and has its own page numbers.
 export function allVersionsHtml(title: string, versions: { letter: string; items: WsItem[] }[], opts: Options) {
   if (versions.length === 1) return worksheetHtml(title, versions[0].items, { ...opts, letter: versionLetter(versions[0].letter) });
-  return sheetDocument(`${title} · ${versions.map((v) => v.letter).join(', ').replace(/, ([^,]*)$/, ' and $1')}`, versions.map((v) => ({ title, letter: versionLetter(v.letter), items: v.items, sfx: '-' + v.letter.replace(/[^A-Za-z0-9]/g, '') })), opts);
+  // A task that is the same in every version has its cards to cut out once, after the first: one pack is enough for the class.
+  const printed = new Set<string>(), own = (items: WsItem[]): Options | undefined => {
+    const same = new Set(items.flatMap((i) => (i.kind === 'task' && i.task.id && !i.task.family ? [i.task.id] : []))), all = worksheetsOf(items);
+    const left = all.filter((w) => !(w.form === 'cards' && same.has(w.taskId) && printed.has(w.key)));
+    all.forEach((w) => w.form === 'cards' && same.has(w.taskId) && printed.add(w.key));
+    return left.length < all.length ? { ...opts, sheets: left.map((w) => w.key).filter((k) => !opts.sheets || opts.sheets.includes(k)) } : undefined;
+  };
+  return sheetDocument(`${title} · ${versions.map((v) => v.letter).join(', ').replace(/, ([^,]*)$/, ' and $1')}`, versions.map((v) => ({ title, letter: versionLetter(v.letter), items: v.items, sfx: '-' + v.letter.replace(/[^A-Za-z0-9]/g, ''), own: own(v.items) })), opts);
 }
 
 // The learners' sheets, one for each letter, and after them the teacher's pages once for them all.

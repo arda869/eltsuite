@@ -1,27 +1,36 @@
 import { createContext, useContext, useState, type CSSProperties } from 'react';
 import { DateField } from '../../components/DateField';
 import { MultiSelect } from '../../components/Select';
+import { UiIcon } from '../../components/UiIcon';
 import { Window } from '../../components/Window';
 import type { ClassDoc } from '../../lib/classes';
 import { cancelledBy, changesOf, changeText, countOf, coveredBy, dayOf, daysText, type Holiday, type New } from '../../lib/holidays';
 import type { Session } from '../../lib/sessions';
 import { addDays } from './dates';
+import { PublicDays } from './publicDays';
 
 /** What a day without lessons is called, in the head of every view; nothing for the others. */
 export const OffDay = createContext<(day: number) => string>(() => '');
+/** That name, and the public holiday's. */
+export function useDayName() {
+  const off = useContext(OffDay), pub = useContext(PublicDays);
+  return (day: number) => { const own = off(day), name = pub.on(day); return !name || own.split(', ').includes(name) ? own : [own, name].filter(Boolean).join(' · '); };
+}
 /** In the narrow week of a phone it is written once, over the days of that week that have it (--days). */
-export function OffName({ day }: { day: number }) {
-  const on = useContext(OffDay), name = on(day);
+export function OffName({ day, inside }: { day: number; /** It is in a button already, which opens the list when this is pressed. */ inside?: boolean }) {
+  const on = useDayName(), pub = useContext(PublicDays), name = on(day);
   if (!name) return null;
   const first = new Date(day).getDay() === 1 || on(addDays(day, -1)) !== name;
   let days = 1;
   while (first && new Date(addDays(day, days)).getDay() !== 1 && on(addDays(day, days)) === name) days++;
-  return <small className={'ttb-off-name' + (first ? ' is-first' : '')} title={name} style={{ ['--days' as string]: days } as CSSProperties}>{name}</small>;
+  const style = { ['--days' as string]: days } as CSSProperties;
+  if (pub.on(day)) return inside ? <small className={'ttb-off-name is-public' + (first && days === 1 ? '' : first ? ' is-run is-first' : ' is-run')} data-public="" title={name} style={style}>{name}</small> : <button type="button" className="ttb-off-name is-public" title={name} aria-label={`${name}. Open the public holidays`} onClick={() => pub.open(day)}>{name}</button>;
+  return <small className={'ttb-off-name' + (first ? ' is-first' : '')} title={name} style={style}>{name}</small>;
 }
 
 const lessons = (n: number) => `${n} ${n === 1 ? 'lesson' : 'lessons'}`;
 /** Days without lessons: the ones there are, and one form for more and for changing one. It says what happens to the lessons before it is saved. */
-export function OffDays({ day, list, classes, sessions, onAdd, onEdit, onRemove, onClose }: { /** The day looked at. */ day: number; list: Holiday[]; classes: ClassDoc[]; sessions: Session[]; onAdd: (h: New) => Promise<boolean>; onEdit: (h: Holiday, next: New) => Promise<boolean>; onRemove: (h: Holiday) => Promise<boolean>; onClose: () => void }) {
+export function OffDays({ day, list, classes, sessions, onAdd, onEdit, onRemove, onPublic, onClose }: { /** The day looked at. */ day: number; list: Holiday[]; classes: ClassDoc[]; sessions: Session[]; onAdd: (h: New) => Promise<boolean>; onEdit: (h: Holiday, next: New) => Promise<boolean>; onRemove: (h: Holiday) => Promise<boolean>; /** Opens the public holidays. */ onPublic: () => void; onClose: () => void }) {
   const first = dayOf(day), [name, setName] = useState(''), [from, setFrom] = useState(first), [to, setTo] = useState(first), [who, setWho] = useState<string[]>([]), [busy, setBusy] = useState(false);
   // The last day goes with the first one until the teacher sets it.
   const [ends, setEnds] = useState(false);
@@ -51,6 +60,7 @@ export function OffDays({ day, list, classes, sessions, onAdd, onEdit, onRemove,
             <button type="button" className="btn small-btn" disabled={busy} aria-label={`Remove ${x.name}`} onClick={() => void run(() => onRemove(x))}>Remove</button></li>;
         })}
       </ul>}
+      {!edits && <button type="button" className="ttb-callbox" disabled={busy} onClick={onPublic}><UiIcon name="calendar" size={15} />Add public holidays</button>}
       <label className="field" key={edits?.id ?? 'new'}>
         <span>Name</span>
         <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="For example: Spring holiday" autoFocus data-autofocus="" />

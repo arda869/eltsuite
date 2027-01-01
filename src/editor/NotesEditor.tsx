@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
 import { useQuickUnmount } from './quickUnmount';
 import { useSmoothTyping } from '../typing/smooth';
@@ -29,6 +29,30 @@ export function NotesEditor({ doc, text, onChange, placeholder, className = '', 
     editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label } },
     onUpdate: ({ editor }) => onChange(editor.getJSON(), editor.getText({ blockSeparator: '\n' })),
   });
+  // The cursor takes a moment to get here. Letters typed meanwhile wait, and go in together in the order they were typed.
+  const now = useRef(editor);
+  now.current = editor;
+  useLayoutEffect(() => {
+    if (!writeNow) return;
+    let typed = '', tries = 0, t = 0;
+    const here = () => !!now.current && !now.current.isDestroyed && now.current.view.hasFocus();
+    const keep = (e: KeyboardEvent) => {
+      if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || (here() && !typed)) return;
+      e.preventDefault(); e.stopImmediatePropagation(); typed += e.key;
+    };
+    const stop = () => { window.clearTimeout(t); window.removeEventListener('keydown', keep, true); };
+    const look = () => {
+      const at = document.activeElement, away = !!at && at !== document.body && !here();
+      if (!here() && !away && ++tries < 100) { t = window.setTimeout(look, 20); return; }
+      stop();
+      const e = now.current;
+      if (typed && e && !e.isDestroyed) e.view.dispatch(e.state.tr.insertText(typed));
+    };
+    window.addEventListener('keydown', keep, true);
+    look();
+    return stop;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useQuickUnmount(editor);
   useSmoothTyping(editor);
   // A different task: load its notes.

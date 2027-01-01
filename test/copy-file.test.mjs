@@ -12,7 +12,7 @@ const stubs = {
     export const doc = (_db, ...p) => ({ path: p.join('/'), id: p.at(-1) }); export const collection = doc;
     export const getDoc = async (r) => ({ data: () => F.docs[r.path] });
     export const getDocs = async (r) => { if (F.fail && r.path.endsWith(F.fail)) throw new Error('offline'); return { docs: Object.keys(F.docs).filter((k) => k.startsWith(r.path + '/')).map((k) => ({ id: k.split('/').pop(), data: () => F.docs[k] })) }; };
-    export const setDoc = async (r, v) => { F.docs[r.path] = v; }; export const updateDoc = async (r, v) => { Object.assign(F.docs[r.path], v); };`,
+    export const setDoc = async (r, v) => { F.docs[r.path] = v; }; export const updateDoc = async (r, v) => { Object.assign(F.docs[r.path], v); }; export const serverTimestamp = () => 'now';`,
   './firebase': 'export const db = {};', '../collab/provider': 'export const copyState = async () => true, readState = async () => null, writeState = async () => {};',
   './lessonPlanStore': 'export const fileLesson = () => [], loadPlan = async () => null, placePlan = async () => {};',
   './sharedDocs': `const F = globalThis.copyFileTest; export const newDocInFolder = null, setDocPath = null, removeSharedDoc = async (id) => { F.binned.push(id); };

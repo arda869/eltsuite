@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CopyToClass } from '../lessons/LessonFile';
 import { tell } from '../lib/ask';
 import { modeOfItem } from '../lib/lessonMode';
 import { placeOf } from '../lib/openFile';
@@ -14,6 +13,9 @@ import type { Into } from '../tools/model';
 import { DOC_WAY, docWrites, giveDoc, giveMedia } from './give';
 import { fileWords, giveFiles } from './files';
 import { DocHow, ScriptHow } from './ways';
+
+// The window brings the lesson editor's parts with it, so it comes when it is asked for.
+const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ default: m.CopyToClass })));
 
 // “Add to a class” where a document, a recording or a video is made: the one window every app has (tools/AddToLesson.tsx).
 
@@ -30,7 +32,7 @@ export function AddDoc({ d, into, onClose }: { d: SharedDoc; into?: Into; onClos
 export function AddSchoolFile({ d, school, onClose }: { d: SharedDoc; school: string; onClose: () => void }) {
   const { user } = useAuth(), me = { uid: user!.uid, name: user!.displayName || 'Teacher' }, [own] = useState(() => ownCopies(me)), [way, setWay] = useState(DOC_WAY);
   const note = d.owner === me.uid ? undefined : COPY_FIRST(d.title, school);
-  if (d.kind === 'lesson') return <CopyToClass docId={d.id} title={d.title} type={d.ltype} mode={modeOfItem(d) ?? undefined} onClose={onClose} />;
+  if (d.kind === 'lesson') return <Suspense fallback={null}><CopyToClass docId={d.id} title={d.title} type={d.ltype} mode={modeOfItem(d) ?? undefined} onClose={onClose} /></Suspense>;
   if (d.kind === 'pdf') return <OpenPdfToAdd d={d} own={own} onClose={onClose} />;
   if (d.kind === 'doc') return <AddToLesson d={d} onClose={onClose} stand={{ only: true, own: !docWrites(way.role) || way.scope === 'class', dated: docWrites(way.role), viaMine: !!note, note, more: <DocHow way={way} set={setWay} />, give: (at) => own(d, (mine) => giveDoc(mine, way, at)) }} />;
   if (d.kind === 'file') return <AddToLesson d={d} onClose={onClose} stand={{ only: true, own: true, viaMine: !!note, note, give: (at) => own(d, (mine) => giveFiles({ id: 'd-' + mine.id }, d.title, at)).catch((e) => { throw Object.assign(e as Error, { said: fileWords(e) }); }) }} />;

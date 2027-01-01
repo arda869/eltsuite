@@ -5,7 +5,7 @@ import type { GridEv } from './TimeGrid';
 import { SessionRow } from './Schedule';
 import { byTouch, carry, mayCarry } from '../../lib/touch';
 import { T } from '../../lib/motion';
-import { OffDay, OffName } from './OffDays';
+import { OffDay, OffName, useDayName } from './OffDays';
 import { heldMenu, LIFT, liftCard } from './liftCard';
 import { addMonths, atMinutes, clock, isToday, longDay, minutesOf, monthDiff, monthStart, sameDay, span, startOfDay } from './dates';
 import { useStrip, type StripHandle } from './strip';
@@ -13,7 +13,7 @@ import { Hills, many, Strips } from './marks';
 
 /** One month: a dot for each session of a day. */
 const Month = memo(function Month({ month, evsIn, day, out, place, choose }: { month: number; evsIn: (from: number, to: number) => GridEv[]; /** The chosen day, when it is in these weeks. */ day: number | null; out: boolean; place?: string; choose: MutableRefObject<(d: number) => void>; /** Drawn again when the day changes. */ today: number }) {
-  const { from, to, days } = span('month', month), off = useContext(OffDay), m = new Date(month).getMonth();
+  const { from, to, days } = span('month', month), off = useContext(OffDay), named = useDayName(), m = new Date(month).getMonth();
   const byDay = new Map<number, GridEv[]>();
   for (const e of evsIn(from, to)) { const d = startOfDay(e.o.start); byDay.set(d, [...(byDay.get(d) ?? []), e]); }
   return (
@@ -21,8 +21,8 @@ const Month = memo(function Month({ month, evsIn, day, out, place, choose }: { m
       {days.map((d) => {
         const its = (byDay.get(d) ?? []).sort((a, b) => a.o.start - b.o.start), n = its.length;
         return (
-          <button key={d} type="button" data-day={d} aria-pressed={day !== null && sameDay(d, day)} aria-current={isToday(d) ? 'date' : undefined} className={(new Date(d).getMonth() !== m ? 'out' : '') + (isToday(d) ? ' today' : '') + (off(d) ? ' is-off' : '')} onClick={() => choose.current(d)}
-            aria-label={`${said(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${off(d) ? `${off(d)}, ` : ''}${many(n)}`}>
+          <button key={d} type="button" data-day={d} aria-pressed={day !== null && sameDay(d, day)} aria-current={isToday(d) ? 'date' : undefined} className={(new Date(d).getMonth() !== m ? 'out' : '') + (isToday(d) ? ' today' : '') + (off(d) ? ' is-off' : named(d) ? ' is-public' : '')} onClick={() => choose.current(d)}
+            aria-label={`${said(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${named(d) ? `${named(d)}, ` : ''}${many(n)}`}>
             <span className="ttb-num">{new Date(d).getDate()}</span>
             <Strips of={its} />
           </button>

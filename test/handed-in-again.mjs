@@ -123,7 +123,7 @@ async function sentWithDone(s, BASE) {
   await T.goto(`${BASE}/`); await T.waitForTimeout(3000); assert.equal(await card.count(), 0, 'the card stays after the file is marked');
 
   // Nothing written: nothing is said about writing.
-  await M.goto(`${BASE}/learn/sent?task=sent-2`); await M.getByRole('textbox', { name: /^Question 1(:|$)/ }).fill('like'); await M.getByRole('button', { name: 'Check answers', exact: true }).click();
+  await M.goto(`${BASE}/learn/sent?task=sent-2`); await M.getByRole('textbox', { name: /^Question 1(:|$)/ }).fill('like'); await M.getByRole('button', { name: 'Check answers', exact: true }).click(); await M.getByRole('button', { name: 'Check now', exact: true }).click();
   const foot = M.locator('.frame-foot .score'); await foot.getByText('right', { exact: false }).waitFor(); assert.doesNotMatch(await foot.innerText(), /writing|handed in/i);
   await M.close();
 }

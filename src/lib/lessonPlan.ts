@@ -109,11 +109,14 @@ const GROUPS = /\b(?:in|into) (?:small )?(?:groups?|teams?)\b|\bgroups of (?:thr
 const PAIRS = /\b(?:in|into) pairs\b|\bpair ?work\b|\b(?:with|to|ask|tell|show) (?:a|your) partner\b|\byour partner\b/i;
 const CLASS = /\bas a (?:whole )?class\b|\b(?:with|to) the (?:whole )?class\b|\bwhole class\b/i;
 
+/** Cue cards for two: a card for each partner. */
+const twoCards = (n: JSONContent | null | undefined): boolean => !!n && ((n.type === 'communicativeActivity' && n.attrs?.kind === 'cue' && n.content?.length === 2) || !!n.content?.some(twoCards));
+
 /** Who works with whom in a task: what the teacher chose in its settings, else what its instruction says, else
  *  what the task starts as. Pairs and groups are one choice in a task, so the words tell them apart. */
 export function patternsOf(t: PlanTask): Pattern[] {
   const words = t.instructions ?? '';
-  const together: Pattern = PAIRS.test(words) || (!GROUPS.test(words) && (hasHalves(t.content) || (!!t.family && t.family === t.id && t.variants?.length === 1))) ? 'L–L' : 'L–L–L';
+  const together: Pattern = PAIRS.test(words) || (!GROUPS.test(words) && (hasHalves(t.content) || twoCards(t.content) || (!!t.family && t.family === t.id && t.variants?.length === 1))) ? 'L–L' : 'L–L–L';
   if (t.interaction) return [t.interaction === 'class' ? 'T–L' : t.interaction === 'own' ? 'L' : together];
   const said: Pattern[] = [];
   if (CLASS.test(words)) said.push('T–L');

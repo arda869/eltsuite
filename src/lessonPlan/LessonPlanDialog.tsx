@@ -16,12 +16,12 @@ const kept = (k: string) => { try { return localStorage.getItem(k); } catch { re
 const keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* the choice is a convenience */ } };
 
 /** Print the lesson plan, or keep it as a PDF or Word file: the settings on the left, its pages on the right. The
- *  choices of look are the same ones, remembered in the same place, as for a worksheet (WorksheetDialog). */
+ *  choices of look are the same ones as for a worksheet (WorksheetDialog): Colour is remembered with it, the rest is for this print. */
 export function LessonPlanDialog({ lesson, onEdit, onClose }: { lesson: PlanLesson; /** Opens the plan to write in; left out where it is already open. */ onEdit?: () => void; onClose: () => void }) {
   const { page, state } = usePlanPage(lesson);
   const [mono, setMono] = useState(() => kept('print-colour') === 'mono');
-  const [size, setSize] = useState<PlanLook['size']>(() => { const v = kept('ll.wsSize'); return v === 'large' || v === 'xl' ? v : 'standard'; });
-  const [clear, setClear] = useState(() => kept('ll.wsClear') === '1');
+  const [size, setSize] = useState<PlanLook['size']>('standard');
+  const [clear, setClear] = useState(false);
   const [comments, setComments] = useState(false);
   const [cover, setCover] = useState('');
   const [busy, setBusy] = useState(''), [failed, setFailed] = useState('');
@@ -55,12 +55,12 @@ export function LessonPlanDialog({ lesson, onEdit, onClose }: { lesson: PlanLess
             <fieldset className="ws-group">
               <legend>Look</legend>
               <PrintChoice name="Colour" said="Print in colour or black and white" value={mono} set={(v) => { setMono(v); keep('print-colour', v ? 'mono' : 'colour'); }} all={[[false, 'Colour'], [true, 'Black and white']]} />
-              <PrintChoice name="Text size" said="Text size" value={size} set={(v) => { setSize(v); keep('ll.wsSize', v); }} all={[['standard', 'Standard'], ['large', 'Large'], ['xl', 'Extra large']]} />
-              <PrintTick label="Clearer font" about="Easier to read with dyslexia." on={clear} onChange={() => { setClear(!clear); keep('ll.wsClear', clear ? '0' : '1'); }} />
+              <PrintChoice name="Text size" said="Text size" value={size} set={setSize} all={[['standard', 'Standard'], ['large', 'Large'], ['xl', 'Extra large']]} />
+              <PrintTick label="Clearer font" about="Easier to read with dyslexia." on={clear} onChange={() => setClear(!clear)} />
             </fieldset>
             <fieldset className="ws-group">
               <legend>Include</legend>
-              <PrintTick label="Tutor’s comments" about="An empty column in the procedure for your notes." on={comments} onChange={() => setComments((v) => !v)} />
+              <PrintTick label="Tutor’s comments" about="An empty column for the person watching your lesson." on={comments} onChange={() => setComments((v) => !v)} />
             </fieldset>
             <span className="hint">Empty parts don’t print.</span>
             {onEdit && <button type="button" className="btn small-btn lplan-edit" onClick={onEdit}>Edit the plan</button>}
