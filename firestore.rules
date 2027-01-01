@@ -832,6 +832,17 @@ service cloud.firestore {
               && request.resource.data.get('corrected', null) == resource.data.get('corrected', null));
         allow delete: if teachesClass(classId);
       }
+      // “Who was there?” for a lesson that wasn't taught live (src/lib/register.ts): that it was written down, and one line
+      // about what the class did. Who was there is in attendance, above. Only the class's teachers read this, never a learner.
+      match /registers/{rid} {
+        allow read: if viewsClass(classId);
+        allow create, update: if teachesClass(classId)
+          && request.resource.data.keys().hasOnly(['itemId', 'key', 'title', 'day', 'start', 'end', 'did', 'at'])
+          && request.resource.data.itemId is string && request.resource.data.key is string && request.resource.data.start is number
+          && request.resource.data.title is string && request.resource.data.title.size() <= 200
+          && request.resource.data.did is string && request.resource.data.did.size() <= 300;
+        allow delete: if teachesClass(classId);
+      }
       // Mistake bank: each learner's own review deck; the teacher reads all of it
       match /mistakes/{mid} {
         allow read: if viewsClass(classId) || (signedIn() && resource.data.learnerUid == request.auth.uid);

@@ -2,11 +2,11 @@ import { FieldValue } from 'firebase-admin/firestore';
 
 // What goes with a lesson: its tasks, their answer keys and what learners and teachers did with it. lesson-bin.js keeps all
 // of it for 30 days, and this erases it. It works only on the lesson it is given: it never looks for what lessons deleted
-// before left behind. Kept on purpose: attendance (the learner was there), recaps, the notebook's section, the class
+// before left behind. Kept on purpose: attendance (the learner was there; what the teacher wrote beside it goes, in registers), recaps, the notebook's section, the class
 // discussion and the files learners sent, which their portfolio shows. Pronunciation recordings are the exception: they are learners' voices, and go with the lesson.
 
 /** What is kept beside the lesson and says which lesson it is about. */
-const WITH_ITEM = ['answers', 'mistakes', 'surveyResponses', 'activities', 'feedbackChecks', 'sayChecks', 'examMarks', 'extraTime', 'penMarks', 'penGiven', 'privateNotes', 'plays', 'caught', 'replays'];
+const WITH_ITEM = ['answers', 'mistakes', 'surveyResponses', 'activities', 'feedbackChecks', 'sayChecks', 'examMarks', 'extraTime', 'penMarks', 'penGiven', 'privateNotes', 'plays', 'caught', 'replays', 'registers'];
 
 async function clear(db, query) {
   for (;;) {

@@ -145,6 +145,21 @@ test('versions stay a set: My Files, and from there to a class', async () => {
   const share = await app.createShare({ kind: 'lesson', title: 'Versions', from: 'teacher1', fromName: 'Arda', to: [], notes: true, src: { classId: C, itemId: V } }), sh = { ...(await fs.getDoc(fs.doc(db, 'shares', share))).data(), id: share };
   oneSet(await listed(['sharedDocs', (await app.copySharedMaterial(sh, await app.shareTasks(share), me)).replace('/doc/', '')]));
 });
+test('a lesson from My Files brings its pictures and sounds into the class, where its learners can open them', async () => {
+  const media = (...at) => fs.doc(db, ...at), id = 'pictures', me = 'teacher1';
+  await fs.setDoc(media('sharedDocs', id), { kind: 'lesson', owner: me, title: 'At the beach' });
+  await fs.setDoc(media('users', me, 'media', 'beach'), { data: 'data:image/jpeg;base64,AAAA', type: 'image/jpeg', size: 3 });
+  await fs.setDoc(media('users', me, 'media', 'waves'), { kind: 'audio', title: 'Waves', type: 'audio/mpeg', size: 3, parts: 2, script: [{ text: 'The sea is calm.' }] });
+  for (const k of [0, 1]) await fs.setDoc(media('users', me, 'media', `waves_p${k}`), { part: k, data: 'AAA' + k, size: 2 });
+  const rows = [{ id: 'r1', order: 0, kind: 'task', title: 'Look', instructions: '', instrDoc: { type: 'doc', content: [{ type: 'image', attrs: { src: 'media:beach' } }] }, content: { type: 'doc', content: [{ type: 'image', attrs: { src: 'media:beach' } }, { type: 'media', attrs: { media: 'waves', kind: 'audio', title: 'Waves' } }] } }];
+  const item = await app.addToClass(id, rows, { id: 'class2' }, 'At the beach'), [t] = await tasksOf('class2', item), [pic, sound] = t.content.content;
+  assert.notEqual(pic.attrs.src, 'media:beach'); assert.equal(t.instrDoc.content[0].attrs.src, pic.attrs.src);
+  assert.equal((await fs.getDoc(media('classes', 'class2', 'media', pic.attrs.src.slice(6)))).data()?.data, 'data:image/jpeg;base64,AAAA');
+  const kept = (await fs.getDoc(media('classes', 'class2', 'media', sound.attrs.media))).data();
+  assert.equal(kept.parts, 2); assert.equal(kept.script, undefined, 'its script stays out of what learners can read');
+  assert.equal((await fs.getDoc(media('classes', 'class2', 'media', `${sound.attrs.media}_p1`))).data()?.data, 'AAA1');
+  assert.ok((await fs.getDoc(media('users', me, 'media', 'beach'))).exists(), 'the lesson in My Files keeps its own');
+});
 test('a version copied without the others is a task of its own', async () => {
   await fs.setDoc(fs.doc(db, 'classes', C, 'items', 'alone'), { title: 'Alone', type: 'lesson', order: 9 });
   await copy.copyTask(C, V, vB, C, 'alone');

@@ -74,11 +74,15 @@ export function useMyAnswersState(classId: string, uid?: string, teacher = false
   const surveys = useSurveyWork(classId, !!uid, uid), marked = useWithExamMarks(classId, list, teacher && !!uid, uid);
   return { list: useMemo(() => withSurveyWork(marked, surveys), [marked, surveys]), loaded, error };
 }
-export function useAttendance(classId: string, on = true) {
-  const [list, setList] = useState<Attendance[]>([]);
+const NOBODY: Attendance[] = [];
+export const useAttendance = (classId: string, on = true) => useAttendanceState(classId, on) ?? NOBODY;
+/** The same, null until it is in (nobody, when it can't be read). */
+export function useAttendanceState(classId: string, on = true) {
+  const [list, setList] = useState<Attendance[] | null>(null);
   useEffect(() => {
+    setList(null);
     if (!classId || !on) return;
-    return onSnapshot(collection(db, 'classes', classId, 'attendance'), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Attendance, 'id'>) }))), () => {});
+    return onSnapshot(collection(db, 'classes', classId, 'attendance'), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Attendance, 'id'>) }))), () => setList((was) => was ?? []));
   }, [classId, on]);
   return list;
 }
@@ -181,7 +185,7 @@ export function itemProgress(item: Item, byLearner: Map<string, AnswerDoc[]>, le
 }
 
 export const minutesOf = (a: Attendance) => (a.corrected ?? a.minutes) || 0;
-/** One learner's live lessons and minutes, the same in every report: whole minutes, lesson by lesson. A lesson deleted
+/** One learner's lessons and minutes, taught live or written down by the teacher (register.ts), the same in every report: whole minutes, lesson by lesson. A lesson deleted
  *  since still counts, as the learner was there. */
 export function timeInClass(attendance: Attendance[], uid: string) {
   const list = attendance.filter((a) => a.uid === uid), sum = (l: Attendance[]) => l.reduce((s, a) => s + Math.round(minutesOf(a)), 0);
