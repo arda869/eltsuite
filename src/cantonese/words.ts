@@ -17,7 +17,8 @@ export function soundWords(syllable: string, { as, part, missing }: Heard): stri
   if (missing && part === 'end') return `The end -${want.end} is missing.`;
   if (missing && part === 'start') return `The start ${want.start}- is missing.`;
   if (!got) return heard;
-  if (part === 'vowel' && /^aa?$/.test(want.vowel) && /^aa?$/.test(got.vowel)) return want.vowel === 'aa' ? 'Long aa, not a.' : 'Short a, not aa.';
+  const long = (v: string) => /^aa/.test(v);
+  if (part === 'vowel' && long(want.vowel) !== long(got.vowel) && want.vowel.replace('aa', 'a') === got.vowel.replace('aa', 'a')) return long(want.vowel) ? 'Long aa, not a.' : 'Short a, not aa.';
   if (part === 'vowel') return `${heard} The vowel is ${want.vowel}, not ${got.vowel}.`;
   if (part === 'end') return want.end ? (got.end ? `The end is -${want.end}, not -${got.end}.` : `The end -${want.end} is missing.`) : `${heard} There is no -${got.end} at the end.`;
   if (part === 'start' && PUFF[want.start] === got.start) return `${heard} ${want.start}- has a puff of air.`;

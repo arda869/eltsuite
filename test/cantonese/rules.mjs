@@ -6,7 +6,7 @@ import { OWNER } from '../../functions/messaging/owner.js';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('Firestore emulator required');
 const env = await initializeTestEnvironment({ projectId: 'demo-cantonese', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
-const kinds = ['phrases', 'takes', 'study', 'events'], all = [...kinds, 'sounds'];
+const kinds = ['phrases', 'takes', 'study', 'events'], all = [...kinds, 'sounds', 'trials'];
 try {
   await env.withSecurityRulesDisabled(async (c) => {
     const db = c.firestore();
@@ -27,6 +27,6 @@ try {
   for (const k of kinds) { const at = doc(db, 'cantonese/owner', k, 'b'); await assertSucceeds(setDoc(at, { at: 1 })); await assertSucceeds(updateDoc(at, { at: 2 })); await assertSucceeds(getDocs(collection(db, 'cantonese/owner', k))); await assertSucceeds(deleteDoc(at)); }
   // The sounds are the server's, and so is what it counts. Nobody else's place opens for the owner either.
   await assertSucceeds(getDocs(collection(db, 'cantonese/owner/sounds'))); await assertFails(setDoc(doc(db, 'cantonese/owner/sounds/b'), { at: 1 })); await assertFails(updateDoc(doc(db, 'cantonese/owner/sounds/a'), { at: 2 })); await assertSucceeds(deleteDoc(doc(db, 'cantonese/owner/sounds/a')));
-  await assertFails(getDoc(doc(db, 'cantoneseUse/owner'))); await assertFails(setDoc(doc(db, 'cantoneseUse/owner'), { day: 'y' })); await assertFails(getDoc(doc(db, 'cantonese/teacher'))); await assertFails(getDoc(doc(db, 'cantonese/owner/other/a')));
+  await assertSucceeds(getDocs(collection(db, 'cantonese/owner/trials'))); await assertFails(setDoc(doc(db, 'cantonese/owner/trials/b'), { at: 1 })); await assertFails(getDoc(doc(db, 'cantoneseUse/owner'))); await assertFails(setDoc(doc(db, 'cantoneseUse/owner'), { day: 'y' })); await assertFails(getDoc(doc(db, 'cantonese/teacher'))); await assertFails(getDoc(doc(db, 'cantonese/owner/other/a')));
   console.log('PASS the Cantonese app’s phrases, recordings and log are for the owner’s own account only.');
 } finally { await env.cleanup(); }

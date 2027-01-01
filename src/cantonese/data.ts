@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { hasHan, syllablesOf, tidyJyutping } from '../../functions/cantonese/jyutping.js';
-import type { HeardSound, HeardSyllable } from '../../functions/cantonese/heard.js';
+import type { HeardSyllable } from '../../functions/cantonese/heard.js';
+import type { Part } from '../../functions/cantonese/sounds.js';
 import type { Did } from '../../functions/cantonese/levels.js';
 import { aiCallable } from '../lib/aiYes';
 import { db } from '../lib/firebase';
@@ -10,7 +11,7 @@ import type { Range, Sign, Span } from './melody';
 // What the Cantonese app keeps, all of it under cantonese/{uid}, which only the owner can read (firestore.rules), and the
 // jobs the server does for it (functions/cantonese).
 
-export type Try = { at: number; clear: boolean; tones: { i: number; syllable: string; tone: number; as?: number; sign?: Sign }[]; sounds?: { i: number; syllable: string; as?: string; part?: HeardSound['part'] }[]; missed: number[]; stops: number[] };
+export type Try = { at: number; clear: boolean; tones: { i: number; syllable: string; tone: number; as?: number; sign?: Sign }[]; sounds?: { i: number; syllable: string; as?: string; part?: Part; missing?: boolean }[]; missed: number[]; stops: number[] };
 export type Better = { text: string; jyutping: string; english: string; why: string };
 export type Phrase = {
   id: string; text: string; jyutping: string; english: string; note: string; typed: string; better: Better | null;
@@ -22,7 +23,7 @@ export type SheetLink = { id: string; tab: number; title: string; tabTitle: stri
 export type Settings = { voice?: string; learn?: boolean; range?: Range; sheet?: SheetLink | null };
 export type SoundDoc = { phrase: string; voice: string; text: string; jyutping: string; audio: string; seconds: number; spans: Span[] | null; made: number };
 export type TakeDoc = { phrase: string; at: number; audio: string; seconds: number; jyutping: string; heard: HeardSyllable[] | null; text: string };
-export type Hard = { i: number; syllable: string; what: 'tone' | 'sound' | 'missing' | 'stop'; tone?: number; /** The tone it was nearer to, or for a sound the syllable that was heard. */ as?: number | string; sign?: Sign; part?: HeardSound['part']; missing?: boolean };
+export type Hard = { i: number; syllable: string; what: 'tone' | 'sound' | 'missing' | 'stop'; tone?: number; /** The tone it was nearer to, or for a sound the syllable that was heard. */ as?: number | string; sign?: Sign; part?: Part; missing?: boolean };
 export type LogEvent = { id: string; at: number; zone: string; session: string; phrase: string; text: string; jyutping: string; english: string; did: Did; result: string; hard: Hard[]; seconds: number; level: number; read?: boolean; times?: number; from?: 'list'; /** Syllables whose tone we couldn't tell. */ unsure?: number[]; logged?: string };
 
 const top = (uid: string) => doc(db, 'cantonese', uid);
@@ -57,12 +58,14 @@ export function useSoundDoc(uid: string, phrase: Phrase | undefined, voice: stri
 
 const goodOf = (list: SoundDoc[], p: Phrase, voice?: string) => list.filter((s) => s.text === p.text && s.jyutping === p.jyutping && (!voice || s.voice === voice)).sort((a, b) => b.made - a.made)[0];
 /** The same once, for a phrase that isn't open: its sound is made when there is none. */
+export async function keptSound(uid: string, p: Phrase, voice?: string): Promise<SoundDoc | undefined> {
+  return goodOf((await getDocs(query(collection(db, 'cantonese', uid, 'sounds'), where('phrase', '==', p.id)))).docs.map((d) => d.data() as SoundDoc), p, voice);
+}
 export async function soundDocOf(uid: string, p: Phrase, voice?: string): Promise<SoundDoc> {
-  const look = async () => goodOf((await getDocs(query(collection(db, 'cantonese', uid, 'sounds'), where('phrase', '==', p.id)))).docs.map((d) => d.data() as SoundDoc), p, voice);
-  const was = await look();
+  const was = await keptSound(uid, p, voice);
   if (was) return was;
   await speak({ phrase: p.id, ...(voice ? { voice } : {}) });
-  const made = await look();
+  const made = await keptSound(uid, p, voice);
   if (!made) throw Error('We couldn’t find this sound. Try again.');
   return made;
 }
@@ -71,7 +74,7 @@ export async function soundDocOf(uid: string, p: Phrase, voice?: string): Promis
 
 type Voices = { voices: { id: string; name: string; service: string; about?: string }[]; problems: string[] };
 export const fill = aiCallable<{ phrases: string[] }, { done: string[]; failed: string[] }>('cantoneseFill', { timeout: 120000 });
-export const speak = aiCallable<{ phrase: string; voice?: string; again?: true }, { sound: string; made: boolean }>('cantoneseSpeak', { timeout: 90000 });
+export const speak = aiCallable<{ phrase?: string; phrases?: string[]; voice?: string; again?: true }, { sound?: string; sounds?: Record<string, string>; failed?: string[] }>('cantoneseSpeak', { timeout: 90000 });
 export const voicesNow = aiCallable<object, Voices>('cantoneseVoices');
 export const hear = aiCallable<{ phrase: string; audio: string }, { text: string; heard: HeardSyllable[]; second?: unknown }>('cantoneseHear', { timeout: 60000 });
 export const sheetWork = aiCallable<Record<string, unknown>, Record<string, unknown>>('cantoneseSheet', { timeout: 90000 });

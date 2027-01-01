@@ -5,6 +5,7 @@ import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../../src/lib/firebase';
 import { wavOf } from '../../functions/pronunciation/measure.js';
 import { compareHeard, heardChars } from '../../functions/cantonese/heard.js';
+import { withSounds } from '../../functions/cantonese/sounds.js';
 import { readingsOf } from '../../functions/cantonese/readings.js';
 import { hasHan, isHan } from '../../functions/cantonese/jyutping.js';
 import { say } from '../cantonese/voice.mjs';
@@ -56,6 +57,7 @@ export async function answer(name: string, d: any): Promise<unknown> {
     return { done: d.phrases, failed: [] };
   }
   if (name === 'cantoneseSpeak') {
+    if (d.phrases) { const sounds: Record<string, string> = {}; for (const id of d.phrases) sounds[id] = ((await answer(name, { phrase: id, voice: d.voice })) as any).sound; return { sounds, made: d.phrases.length, failed: [] }; }
     const p = (await getDoc(at(u, 'phrases', d.phrase))).data() as any, voice = d.voice || 'google:yue-HK-made-up', id = `${d.phrase}~${voice}`;
     const made = say(p.jyutping, { middle: voice.includes('low') ? 118 : 205, throat: 1.12, pace: 0.25, rate: 24000 });
     await setDoc(at(u, 'sounds', id), { phrase: d.phrase, voice, text: p.text, jyutping: p.jyutping, audio: url(made.samples, 24000), seconds: made.samples.length / 24000, spans: made.spans, read: 'jyutping', made: Date.now() });
@@ -67,7 +69,9 @@ export async function answer(name: string, d: any): Promise<unknown> {
     await wait(350);
     const p = (await getDoc(at(u, 'phrases', d.phrase))).data() as any, chars = [...(next?.text ?? p.text)].filter(isHan);
     const words = chars.flatMap((c, i) => (next?.missing?.includes(i) ? [] : [{ text: next?.other?.[i] ?? c, start: (heardLast[i]?.start ?? 0) + 0.25, end: (heardLast[i]?.end ?? 0) + 0.25 }]));
-    return { text: words.map((w) => w.text).join(''), heard: compareHeard({ text: p.text, jyutping: p.jyutping }, heardChars(words as never, readingsOf)).map((h) => { const { start: _s, end: _e, ...rest } = h; return rest; }), second: null };
+    // Two made-up listeners who agree, and a third that marks the same syllables low: the real code decides what that means.
+    const one = compareHeard({ text: p.text, jyutping: p.jyutping }, heardChars(words as never, readingsOf)).map((h) => { const { start: _s, end: _e, ...rest } = h; return rest; });
+    return { text: words.map((w) => w.text).join(''), heard: withSounds([one, one] as never, one.map((h, i) => ({ i, score: h.state === 'other' ? 20 : 92 }))), second: null };
   }
   throw Error('There is no stand-in for ' + name);
 }

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LONGEST, RATE, quality, toRate } from '../../functions/pronunciation/measure.js';
 import { syllablesOf } from '../../functions/cantonese/jyutping.js';
-import type { HeardSound, HeardSyllable } from '../../functions/cantonese/heard.js';
+import type { HeardSyllable } from '../../functions/cantonese/heard.js';
+import { settle, type Part } from '../../functions/cantonese/sounds.js';
 import { POOR, useRecorder } from '../pronunciation/record';
 import { quietSounds } from '../lib/oneSound';
 import { hear, sorry, type Hard, type Phrase, type Settings, type TakeDoc } from './data';
+import { likenessOf } from './likeness';
 import { melodyOf, type Melody, type Sign } from './melody';
 import { pitchOf } from './pitch';
 import { pack, soundFrom, unpack, type Sound, type Turn } from './sound';
@@ -17,7 +19,7 @@ export type Said = { at: number; sound: Sound; melody: Melody; heard: HeardSylla
 export type Live = { points: { t: number; hz: number; loud: number }[]; began: number | null };
 
 /** What is said about one syllable: its tone, from the melody, and its sounds, from what was heard. The two are never mixed. */
-export type Verdict = { missing: boolean; tone: { kind: 'clear' | 'off' | 'unsure'; sign?: Sign; as?: number }; sound: { kind: 'clear' | 'off' | 'unsure'; as?: string; part?: HeardSound['part']; missing?: boolean; also?: boolean } };
+export type Verdict = { missing: boolean; tone: { kind: 'clear' | 'off' | 'unsure'; sign?: Sign; as?: number }; sound: { kind: 'clear' | 'off' | 'unsure'; as?: string; part?: Part; missing?: boolean; also?: boolean } };
 export function verdictOf(said: Said, i: number): Verdict {
   const h = said.heard?.[i], t = said.melody.tones[i], s = h?.sound;
   if (h?.state === 'missing') return { missing: true, tone: { kind: 'unsure' }, sound: { kind: 'unsure' } };
@@ -49,6 +51,12 @@ export function partTurns(voice: Sound | null, said: Said | null, a: number, b =
 const compare = (voice: Sound, mine: Float32Array, syllables: string[], heard: HeardSyllable[] | null, own?: Settings['range']) =>
   melodyOf({ voice: voice.heard, mine, rate: RATE, syllables, voiceSpans: voice.spans, own, mineSpans: heard?.map((h) => (h.start !== undefined && h.end !== undefined ? { start: h.start, end: h.end } : null)) });
 
+/** What the two recordings show beside what was heard: it can bear out a doubt, or take the certainty from a match. */
+function settled(heard: HeardSyllable[], voice: Sound, mine: Float32Array, syllables: string[], melody: Melody): HeardSyllable[] {
+  const like = likenessOf({ voice: voice.heard, mine, rate: RATE, syllables, voiceSpans: voice.spans, mineSpans: melody.mine.spans });
+  return heard.map((h, i) => (h.sound ? { ...h, sound: settle(h.sound, like[i]) } : h));
+}
+
 /** A kept recording, measured again beside the voice. */
 export function saidFrom(take: TakeDoc, p: Phrase, voice: Sound, own?: Settings['range']): Said | null {
   const syllables = syllablesOf(p.jyutping);
@@ -71,7 +79,7 @@ export function useSaying(p: Phrase, voice: Sound | null, own: Settings['range']
     if (!voice) return;
     const got = { samples: x, rate: RATE, heard: x }, at = Date.now();
     const first = compare(voice, x, want, null, own), audio = pack(x);
-    const made = (heard: HeardSyllable[] | null, text: string, checking: boolean, problem = ''): Said => { const melody = heard ? compare(voice, x, want, heard, own) : first; return { at, sound: soundFrom(got, melody.mine), melody, heard, text, checking, problem }; };
+    const made = (heard: HeardSyllable[] | null, text: string, checking: boolean, problem = ''): Said => { const melody = heard ? compare(voice, x, want, heard, own) : first; heard = heard && settled(heard, voice, x, want, melody); return { at, sound: soundFrom(got, melody.mine), melody, heard, text, checking, problem }; };
     setSaid(made(null, '', true));
     void hear({ phrase: p.id, audio }).then(({ data }) => made(data.heard, data.text, false), (e) => made(null, '', false, sorry(e, 'We couldn’t check the words just now. The melody is still here.'))).then((s) => {
       if (run.current === mine) setSaid(s);

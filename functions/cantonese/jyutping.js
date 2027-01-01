@@ -10,12 +10,13 @@ export function partsOf(syllable) {
   const m = SYLLABLE.exec(String(syllable ?? ''));
   return m ? { onset: m[3] ? (m[3][0] === 'h' ? 'h' : '') : m[1] ?? '', rime: m[3] ? m[3].replace(/^h/, '') : m[2], tone: Number(m[4]) } : null;
 }
-/** A syllable's start, vowel and end as they are written, with its tone: “sik6” is s, i, k and 6. “m4” is all vowel. */
+/** A syllable's start, vowel and end as they are written, with its tone: “sik6” is s, i, k and 6. A glide belongs to the
+ *  vowel (“jiu3” is j and iu), and “m4” is all vowel, as in sounds.js. */
 export function splitOf(syllable) {
   const p = partsOf(syllable);
   if (!p) return null;
-  const [, vowel, end] = /^(aa|a|eo|oe|yu|e|i|o|u|ng|m)(ng|[iumnptk])?$/.exec(p.rime);
-  return { start: p.onset, vowel, end: end ?? '', tone: p.tone };
+  const [, vowel, end] = /^(m|ng|.*?)(m|ng|n|p|t|k)?$/.exec(p.rime);
+  return { start: p.onset, vowel: vowel || p.rime, end: vowel ? end ?? '' : '', tone: p.tone };
 }
 export const toneOf = syllable => partsOf(syllable)?.tone ?? 0;
 /** Jyutping as somebody types it: small letters, one space between syllables, no marks. “ngo5soeng2” is two syllables. */

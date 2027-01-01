@@ -67,7 +67,7 @@ export function SayIt({ uid, p, settings, learn = p.learn, auto, front = null, o
     const hard = hardIn(s), checked = s.heard !== null, parts = hard.filter((h) => h.what !== 'stop'), clear = checked && !parts.length, result = !checked && !parts.length ? 'recorded' : parts.length ? 'some parts unclear' : 'clear';
     void keepTake(uid, p, take).catch((e) => console.error(e)); setTakes((t) => ({ first: t?.first ?? take, last: take }));
     const of = (w: string) => hard.filter((h) => h.what === w);
-    void change(uid, p.id, { tries: [{ at: s.at, clear, tones: of('tone').map((h) => ({ i: h.i, syllable: h.syllable, tone: h.tone!, as: h.as as number | undefined, sign: h.sign })), sounds: of('sound').map((h) => ({ i: h.i, syllable: h.syllable, as: h.as as string | undefined, part: h.part })), missed: of('missing').map((h) => h.i), stops: of('stop').map((h) => h.i) }, ...(p.tries ?? [])].slice(0, 5) }).catch((e) => console.error(e));
+    void change(uid, p.id, { tries: [{ at: s.at, clear, tones: of('tone').map((h) => ({ i: h.i, syllable: h.syllable, tone: h.tone!, as: h.as as number | undefined, sign: h.sign })), sounds: of('sound').map((h) => ({ i: h.i, syllable: h.syllable, as: h.as as string | undefined, part: h.part, ...(h.missing ? { missing: true } : {}) })), missed: of('missing').map((h) => h.i), stops: of('stop').map((h) => h.i) }, ...(p.tries ?? [])].slice(0, 5) }).catch((e) => console.error(e));
     lines.current.said?.end({ result, hard, unsure: unsureIn(s), level: levelNow.current });
     // The speaker's own range, slowly, from every recording.
     const r = s.melody.range, was = settings.range;

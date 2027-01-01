@@ -16,7 +16,7 @@ export function ownerOf(auth) {
 // How much can be asked of the services in a day, and of each kind in a minute: far more than practising takes, and a stop if
 // a page ever asks over and over. Kept where no browser reads or writes.
 export const A_DAY = { fill: 400, speak: 400, hear: 800, voices: 60, sheet: 600 };
-const A_MINUTE = { fill: 60, speak: 30, hear: 30, voices: 10, sheet: 20 };
+const A_MINUTE = { fill: 60, speak: 60, hear: 30, voices: 10, sheet: 20 };
 export async function useOne(db, uid, kind, { many = 1, now = Date.now() } = {}) {
   const ref = db.doc(`cantoneseUse/${uid}`), day = new Date(now).toISOString().slice(0, 10), minute = Math.floor(now / 60e3);
   const full = await db.runTransaction(async tx => {

@@ -254,6 +254,8 @@ service cloud.firestore {
       match /events/{id} { allow read, write: if theOwnerAlone(uid); }
       // The server makes the sounds. The page only reads them, and deletes them with their phrase.
       match /sounds/{id} { allow read, delete: if theOwnerAlone(uid); }
+      // What the services answered when the sound check was tried on purpose. The server writes it.
+      match /trials/{id} { allow read: if theOwnerAlone(uid); }
     }
 
     // What teachers saved in the retired Teacher's Companion (conversations, journal, goals and

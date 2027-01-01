@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { syllablesOf } from '../../functions/cantonese/jyutping.js';
 import { lessMotion } from '../lib/motion';
-import { soundDocOf, sorry, type Phrase } from './data';
+import { keptSound, soundDocOf, sorry, speak as speakNow, type Phrase } from './data';
 import { useStudies, type Doing } from './log';
 import { usePlayer, voiceFrom, type Sound } from './sound';
 import { levelOf } from '../../functions/cantonese/levels.js';
@@ -28,13 +28,17 @@ export function useRowSounds(uid: string, phrases: Phrase[], voice: string | und
   const ahead = async () => {
     if (busy.current) return;
     busy.current = true;
-    const tried = new Set<string>();
-    for (;;) {
-      const p = all.current.phrases.find((x) => seen.current.has(x.id) && !tried.has(x.id) && x.jyutping && x.state !== 'waiting');
-      if (!p || Date.now() < until.current) break;
-      tried.add(p.id);
-      try { await soundOf(uid, p, all.current.voice); } catch { until.current = Date.now() + 60_000; }
-      await new Promise((r) => setTimeout(r, 30));
+    const tried = new Set<string>(), { voice } = all.current;
+    while (Date.now() >= until.current) {
+      const some = all.current.phrases.filter((x) => seen.current.has(x.id) && !tried.has(x.id) && x.jyutping && x.state !== 'waiting').slice(0, 12);
+      if (!some.length) break;
+      some.forEach((p) => tried.add(p.id));
+      try {
+        // What is kept costs nothing. Only what isn't there yet is made, together.
+        const none = (await Promise.all(some.map(async (p) => ((await keptSound(uid, p, voice)) ? '' : p.id)))).filter(Boolean);
+        const failed = none.length ? (await speakNow({ phrases: none, ...(voice ? { voice } : {}) })).data.failed ?? [] : [];
+        for (const p of some) { if (!seen.current.has(p.id) || failed.includes(p.id)) continue; await soundOf(uid, p, voice); await new Promise((r) => setTimeout(r, 30)); }
+      } catch { until.current = Date.now() + 60_000; }
     }
     busy.current = false;
   };

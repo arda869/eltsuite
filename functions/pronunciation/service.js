@@ -54,8 +54,8 @@ export function fromAzure(body) {
 
 /** One request to Azure Speech's address for short sounds, counted in AI costs. The key goes in a header and nowhere else. */
 async function send({ key, region, audio, seconds, text, locale, words = false, fetchImpl, timeout }) {
-  // `words`: a mark for each word and nothing under it, for a language whose sounds the service doesn't name.
-  const ask = { ReferenceText: text, GradingSystem: 'HundredMark', Granularity: words ? 'Word' : 'Phoneme', Dimension: 'Comprehensive', EnableMiscue: 'True', ...(words ? {} : { PhonemeAlphabet: 'SAPI', NBestPhonemeCount: 5 }) };
+  // `words`: a language whose sounds the service doesn't name, so their names aren't asked for.
+  const ask = { ReferenceText: text, GradingSystem: 'HundredMark', Granularity: 'Phoneme', Dimension: 'Comprehensive', EnableMiscue: 'True', ...(words ? {} : { PhonemeAlphabet: 'SAPI', NBestPhonemeCount: 5 }) };
   const attempt = await beginAttempt({ provider: 'azure', model: SERVICE_MODEL, ceilingMicroUsd: 20000, metadata: { action: 'pronunciation_check' } });
   let r;
   try {
