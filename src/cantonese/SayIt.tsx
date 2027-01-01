@@ -25,9 +25,10 @@ export function useVoice(uid: string, p: Phrase | undefined, voiceId: string | u
 
 const SlowMark = () => <svg className="ui-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4.5 17.500a8.500 8.500 0 1 1 15 0M12 15.500 8 10.500" /><circle cx="12" cy="15.500" r="1.500" /></svg>;
 const PARTS: Record<NonNullable<ReturnType<typeof tryWhat>>, string> = { all: '', tone: 'the tone of', start: 'the start of', vowel: 'the vowel of', end: 'the end of', sound: 'the sound of' };
-/** One line about a recording: what came through, and what to try again. Each of those plays the voice's, then the owner's own. */
-export function Summary({ said, chars, learn, picked, onPick }: { said: Said; chars: string[]; learn: boolean; picked: number | null; onPick: (i: number) => void }) {
-  if (said.checking) return <p className="cy-says" role="status">Listening to what you said…</p>;
+/** One line about a recording, above its picture so that it is seen at once: what came through, and what to try again. Each of
+ *  those plays the voice's, then the owner's own, and says what was different in the line's place, so the picture stays where it is. */
+export function Summary({ said, chars, learn, picked, onPick }: { said: Said; chars: string[]; learn: boolean; picked: number | null; onPick: (i: number | null) => void }) {
+  if (said.checking) return <div className="cy-says cy-sum" role="status"><p>Listening to what you said…</p></div>;
   const all = said.melody.tones.map((t, i) => { const v = verdictOf(said, i); return { ...t, i, v, what: tryWhat(v) }; }), off = all.filter((t) => t.what), one = picked === null ? null : all[picked];
   const tones = all.every((t) => t.v.tone.kind === 'clear'), sounds = all.every((t) => t.v.sound.kind === 'clear'), none = all.every((t) => t.v.tone.kind === 'unsure' && t.v.sound.kind === 'unsure');
   const few = off.slice(0, 4), name = (t: (typeof all)[number]) => <button key={t.i} type="button" className="cy-try" lang={learn && chars[t.i] ? 'yue-Hant-HK' : undefined} aria-label={`Hear ${t.syllable} again, then your own`} onClick={() => onPick(t.i)}>{learn && chars[t.i] ? chars[t.i] : t.syllable}</button>;
@@ -36,13 +37,12 @@ export function Summary({ said, chars, learn, picked, onPick }: { said: Said; ch
   if (off.length <= 4) for (const t of few) { const g = groups.find((x) => x.what === t.what); if (g) g.list.push(t); else groups.push({ what: t.what!, list: [t] }); }
   const join = (n: number, k: number) => (k === 0 ? '' : k === n - 1 ? ' and ' : ', ');
   return (
-    <div className="cy-says" role="status">
-      <p>{none ? 'We couldn’t tell this time. Try again a little closer to the microphone.'
+    <div className="cy-says cy-sum" role="status">
+      {one ? <p className="cy-one"><Jyut syllable={one.syllable} v={one.v} /><span>{one.v.missing ? 'We didn’t hear this one.' : [one.v.sound.kind === 'off' ? soundWords(one.syllable, one.v.sound) : one.v.sound.kind === 'clear' ? (one.v.sound.also ? 'The sounds came through. People say it this way too.' : 'The sounds came through.') : 'We couldn’t tell about the sounds.', one.v.tone.kind === 'off' ? toneWords(one.tone, one.v.tone) : one.v.tone.kind === 'clear' ? (one.v.sound.kind === 'clear' ? 'So did the tone.' : 'The tone came through.') : 'We couldn’t tell about the tone.'].join(' ')}</span>{off.length > 1 && <button type="button" className="cy-link" onClick={() => onPick(null)}>Show all</button>}</p>
+        : <p>{none ? 'We couldn’t tell this time. Try again a little closer to the microphone.'
         : !off.length ? (tones && sounds ? 'The sounds and the tones all came through.' : tones ? 'The tones all came through.' : 'What we could tell came through.')
           : <>{tones ? 'Tones all right. ' : sounds ? 'Sounds all right. ' : ''}Try {off.length > 4 ? <>{few.map((t, k) => <span key={t.i}>{k ? ', ' : ''}{name(t)}</span>)} and {off.length - 4} more</>
-            : groups.map((g, k) => <span key={g.what}>{join(groups.length, k)}{PARTS[g.what as 'tone'] && `${PARTS[g.what as 'tone']} `}{g.list.map((t, n) => <span key={t.i}>{join(g.list.length, n)}{name(t)}</span>)}</span>)} again.</>}</p>
-      {one && <p className="cy-one"><Jyut syllable={one.syllable} v={one.v} /><span>{one.v.missing ? 'We didn’t hear this one.' : [one.v.sound.kind === 'off' ? soundWords(one.syllable, one.v.sound) : one.v.sound.kind === 'clear' ? (one.v.sound.also ? 'The sounds came through. People say it this way too.' : 'The sounds came through.') : 'We couldn’t tell about the sounds.', one.v.tone.kind === 'off' ? toneWords(one.tone, one.v.tone) : one.v.tone.kind === 'clear' ? (one.v.sound.kind === 'clear' ? 'So did the tone.' : 'The tone came through.') : 'We couldn’t tell about the tone.'].join(' ')}</span></p>}
-      {said.problem ? <small>{said.problem}</small> : <small>This shows what a listener would probably understand. It isn’t a mark.</small>}
+            : groups.map((g, k) => <span key={g.what}>{join(groups.length, k)}{PARTS[g.what as 'tone'] && `${PARTS[g.what as 'tone']} `}{g.list.map((t, n) => <span key={t.i}>{join(g.list.length, n)}{name(t)}</span>)}</span>)} again.</>}</p>}
     </div>
   );
 }
@@ -93,7 +93,7 @@ export function SayIt({ uid, p, settings, learn = p.learn, auto, front = null, o
   const voiceOn = !!whole && now?.who === 'voice', meOn = !!whole && now?.who === 'me';
   const first = takes?.first && takes.last && takes.first.at !== takes.last.at ? takes.first : null;
   const hearFirst = () => { if (!first || !sound) return; const s = saidFrom(first, p, sound, settings.range); if (s) play(myTurn(s)); };
-  const hearPart = (i: number) => { setPicked(i); play(partTurns(sound, said, i)); };
+  const hearPart = (i: number | null) => { setPicked(i); if (i === null) return; play(partTurns(sound, said, i)); };
   const shown = said && !recording;
   const buttons = (
     <>
@@ -114,14 +114,15 @@ export function SayIt({ uid, p, settings, learn = p.learn, auto, front = null, o
   );
   return (
     <section className={'cy-say' + (foot ? ' has-foot' : '')}>
-      {shown && !front && <Choice label="How the two are shown" value={view} onChange={setView} options={[{ v: 'lined', label: 'Lined up' }, { v: 'time', label: 'Real timing' }]} className="cy-view" />}
+      {/* One place for what is said about a recording, so that the picture stays where it is when the answer comes. */}
+      {(recording || busy) && <div className="cy-says cy-sum" role="status"><p>{busy ? 'One moment…' : state === 'asking' ? 'Waiting for your microphone…' : 'Say it now. Press Stop when you finish.'}</p></div>}
+      {shown && !busy && !front && <Summary said={said} chars={chars} learn={learn} picked={picked} onPick={hearPart} />}
       {front === 'say' ? null : shown && view === 'time' && sound && !front ? <TimingPicture text={p.text} jyutping={p.jyutping} learn={learn} voice={sound} said={said} player={player} slow={slow} />
         : <SoundPicture text={p.text} jyutping={p.jyutping} learn={learn} blind={front === 'hear'} voice={sound} said={recording ? null : said} live={saying.live} recording={recording} player={player} picked={picked} onPart={(t, loop, i) => { if (!loop) setPicked(i); play(t, { loop }); }} />}
       {problem ? <p className="cy-says is-off" role="alert">{problem} <button type="button" className="cy-link" onClick={again}>Try again</button></p> : waiting && p.state !== 'waiting' && front !== 'say' ? <p className="cy-says" role="status">Making the voice…</p> : null}
       {player.failed && <p className="cy-says is-off" role="alert">The sound didn’t play. Press Listen again.</p>}
-      {shown && !busy && !front && <Summary said={said} chars={chars} learn={learn} picked={picked} onPick={hearPart} />}
-      {recording && <p className="cy-says" role="status">{state === 'asking' ? 'Waiting for your microphone…' : 'Say it now. Press Stop when you finish.'}</p>}
-      {busy && <p className="cy-says" role="status">One moment…</p>}
+      {shown && !front && <Choice label="How the two are shown" value={view} onChange={setView} options={[{ v: 'lined', label: 'Lined up' }, { v: 'time', label: 'Real timing' }]} className="cy-view" />}
+      {shown && !busy && !front && !said.checking && <p className="cy-isnt">{said.problem || 'This shows what a listener would probably understand. It isn’t a mark.'}</p>}
       {saying.error && <p className="cy-says is-off" role="alert">{saying.error}</p>}
       {!practising && shown && old && !busy && <p className="cy-when">Recorded {new Date(said.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</p>}
       {!practising && first && !recording && !busy && <button type="button" className="cy-link" onClick={hearFirst}><UiIcon name="history" size={18} />Play your first recording</button>}

@@ -1,6 +1,7 @@
 // A tone as a small drawing: its shape at its own height, between the top and the bottom of a voice. Always the same one,
-// wherever a tone is shown. The five heights are the ones books on Cantonese use (1 is “55”, 4 is “21”).
-const HEIGHTS: Record<number, [number, number]> = { 1: [5, 5], 2: [2, 5], 3: [3, 3], 4: [2, 1], 5: [2, 3.2], 6: [2, 2] };
+// wherever a tone is shown. The five heights are the ones books on Cantonese use (1 is “55”, 4 is “21”), but
+// 3 (“33”) and 6 (“22”), which are both level, are drawn further apart so that nobody takes one for the other.
+const HEIGHTS: Record<number, [number, number]> = { 1: [5, 5], 2: [2, 5], 3: [3.35, 3.35], 4: [2, 1], 5: [2, 3.2], 6: [1.55, 1.55] };
 export const TONE_WORDS: Record<number, string> = { 1: 'high and level', 2: 'rises to high', 3: 'middle and level', 4: 'falls to low', 5: 'low, rises a little', 6: 'low and level' };
 
 export function ToneMark({ tone, size = 26, label, ghost }: { tone: number; size?: number; label?: boolean; /** With a pale copy under it, so that it can fill as the voice says it (PhraseList). */ ghost?: boolean }) {

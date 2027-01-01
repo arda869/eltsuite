@@ -34,7 +34,7 @@ export function Practice({ uid, book, tag, kind, onDone, onOver }: { uid: string
   const finish = useRef(() => {});
   const ended = useRef(false);
   finish.current = () => { if (ended.current) return; ended.current = true; last?.doing.end(); if (!over) doing.current?.drop(); if (did.current.size) log.begin(null, 'session', { seconds: log.seconds - began.current }).end(); };
-  useEffect(() => () => finish.current(), []);
+  useEffect(() => { ended.current = false; return () => finish.current(); }, []);
   useEffect(() => { if (over && items.length) { finish.current(); onOver(); } }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = () => { setTurned(false); setChosen(null); setAt((n) => n + 1); };
@@ -77,7 +77,7 @@ export function Practice({ uid, book, tag, kind, onDone, onOver }: { uid: string
   return (
     <div className="cy-run">
       <div className="cy-runhead">
-        <span className="cy-count"><b>{at + 1}</b> of {items.length}</span>
+        <span className="cy-count"><b>{at}</b> of {items.length} done</span>
         <span className="cy-runline" aria-hidden="true"><i style={{ width: `${(at / items.length) * 100}%` }} /></span>
         <button type="button" className="cy-link" disabled={!last} onClick={back}><UiIcon name="undo" size={18} />Undo</button>
       </div>
