@@ -59,7 +59,7 @@ export const calendarSeriesJourneys = {
     const inCall = () => p.evaluate(async () => (await import('/src/lib/calls.ts')).openCallNow()?.classId ?? null);
 
     await clock('17:40'); await open(); await card.getByText('Old photographs').waitFor(); assert.equal(await video.count(), 0, 'too early');
-    await clock('17:46'); await open(); await video.waitFor();
+    await clock('17:46'); await open(); await video.waitFor(); await card.getByText('Old photographs').waitFor(); // The lesson can come a moment after the video.
     assert.deepEqual(await go.getByRole('button').allInnerTexts(), ['Start teaching', 'Open the video', 'Edit']);
     assert.deepEqual(await go.locator('.primary').allInnerTexts(), ['Start teaching']);
     await p.goto(BASE + '/'); await p.locator('.hm-acts').getByRole('button', { name: 'Open the video' }).waitFor(); await p.locator('.hm-acts').getByRole('button', { name: 'Teach live' }).waitFor();
