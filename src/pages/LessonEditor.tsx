@@ -54,7 +54,7 @@ import { LIVE_BEAT } from '../lib/live';
 import { ask, askChoice, askText, tell } from '../lib/ask';
 import './teacher-lesson-phone.css';
 import { askDelete } from '../lib/askDelete';
-import { mayCloseTasks } from '../lib/closingExam';
+import { mayClose, mayCloseTasks } from '../lib/closingExam';
 import { lessonSessionApi } from '../lib/lessonSession';
 import { onPhone, useMedia, usePhone } from '../lib/useMedia';
 import { teachNeedsRoom } from '../lib/lessonRoom';
@@ -136,7 +136,7 @@ import {
 } from '../lib/tasks';
 import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
-import { isLive, liveRef, revealable, revealedCount, revealedSingles, revealedSubset, setLive, type LiveState } from '../lib/live';
+import { isLive, liveRef, revealable, revealedCount, revealedSingles, revealedSubset, setLive, toOpen, type LiveState, type Opened } from '../lib/live';
 import { serverNow } from '../lib/serverTime';
 import { TEXT_SCALE } from '../lib/auth';
 import { resolveSpelling } from '../spelling/model';
@@ -1337,9 +1337,18 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setPresent(false);
     if (teachingHere) notice(['lesson-ended'], { cls: classId, item: itemId });
     if (!teachingHere) return;
+    const opened = live?.opened ?? null;
     await toggleTeaching();
+    // It was hidden or locked before: learners may still be finishing, so the teacher says when it closes again.
+    const close = opened && !item?.hidden && !item?.locked ? { act: opened.hidden ? 'Hide the lesson again' : 'Lock the lesson again', run: () => void closeAgain(opened) } : undefined;
     // What was done is fresh now: the recap is one press away.
-    if (recapHere) showDone('The lesson is over.', 'Open the lesson recap', () => setRecapOpen(true));
+    if (recapHere) showDone('The lesson is over.', 'Open the lesson recap', () => setRecapOpen(true), close);
+    else if (close) showDone('The lesson is over.', close.act, close.run);
+  }
+  async function closeAgain(opened: Opened) {
+    if (!item || !(await mayClose(classId, [item], opened.hidden ? 'Hide' : 'Lock'))) return;
+    await updateItem(classId, itemId, opened).then(() => showToast(`“${item.title}” is ${opened.hidden ? 'hidden from learners' : 'locked'} again.`),
+      () => setCopyMsg(`We couldn’t ${opened.hidden ? 'hide' : 'lock'} the lesson. Check your connection and try again.`));
   }
   const notSavedYet = () => setCopyMsg('We couldn’t save your last change, so we can’t start yet. Check your connection and try again. Your work is still here.');
   // Printing, the notebook and the like start from what is saved. A wait that shows says so, and one that can't end says why.
@@ -1383,7 +1392,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (teachingHere) { await setLive(classId, { teaching: false, sync: false, board: null, notebook: null, groupsOn: null, compare: null, video: null }); if (live?.groupsOn) await endGroups(classId, groupRooms).catch((e) => console.error(e)); void clearReady(classId).catch(() => {}); setCallStage('task'); void endRace(classId).catch(() => {}); }
     else {
       settled.current = true;
+      const opened = isFile || session ? null : toOpen(item);
       await setLive(classId, {
+        opened,
         sync: false,
         groupsOn: null, compare: null, show: null, mics: null, notebook: null, taskTimer: null,
         teaching: true, video, // learners are told once: the lesson, with its video if the teacher is in it
@@ -1393,6 +1404,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         teacherName: (user?.displayName || user?.email?.split('@')[0] || tr('Your teacher')).split(' ')[0],
         teacherUid: user?.uid ?? '',
       });
+      if (opened) showToast(opened.hidden ? 'This lesson was hidden. Your learners can see it now.' : 'This lesson was locked. Your learners can open it now.', true);
     }
   }
 

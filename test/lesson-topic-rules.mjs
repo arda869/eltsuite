@@ -2,7 +2,7 @@
 // tasks, their content, their answers or what an activity shows, until the topic is shown or the lesson is taught.
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('Firestore emulator required');
 const env = await initializeTestEnvironment({ projectId: 'demo-lesson-topic', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
@@ -54,5 +54,27 @@ try {
   // A lesson in no topic, or one whose topic has gone, is as it was.
   for (const topicId of [null, 'gone']) { await admin((db) => updateDoc(doc(db, 'classes/c1/items/i1'), { topicId })); await all(assertSucceeds); }
   await admin((db) => setDoc(doc(db, 'classes/c1/items/i1'), { title: 'Old', type: 'lesson', hidden: false })); await all(assertSucceeds);
-  console.log('PASS a hidden or locked topic hides and locks its lessons; taught live, or in no topic, they open.');
+  // A lesson that is hidden or locked itself: teaching opens it in the same write (setLive in src/lib/live.ts). Its teachers may, a
+  // teacher who only looks and a learner may not, and what the teacher kept from learners inside it stays kept.
+  await admin(async (db) => {
+    await updateDoc(doc(db, 'classes/c1'), { coTeachers: { viewer: { role: 'viewer' }, co: { role: 'co' } }, teacherIds: ['owner', 'viewer', 'co'] }); await setDoc(doc(db, 'users/co'), { role: 'teacher' });
+    await setDoc(doc(db, T, 'c'), { title: 'Hidden', hidden: true, locked: false, content: {} }); await setDoc(doc(db, T, 'd'), { title: 'Locked', hidden: false, locked: true, content: {} });
+    await setDoc(doc(db, T, 'e'), { title: 'Leo’s', hidden: false, locked: false, restricted: true, allowed: ['leo'], content: null }); await setDoc(doc(db, T, 'e/private/body'), { content: {} });
+  });
+  const teach = (uid, opened) => { const db = as(uid), b = writeBatch(db); b.update(doc(db, 'classes/c1/items/i1'), opened); b.set(doc(db, 'classes/c1/live/state'), { teaching: true, itemId: 'i1', taskId: 'a', updatedAt: serverTimestamp() }, { merge: true }); return b.commit(); };
+  const lesson = doc(mia, 'classes/c1/items/i1');
+  for (const shut of [{ hidden: true, locked: false }, { hidden: false, locked: true }, { hidden: true, locked: true }]) {
+    const open = Object.fromEntries(Object.entries(shut).filter(([, v]) => v).map(([k]) => [k, false]));
+    for (const who of ['owner', 'co']) {
+      await live({ teaching: false }); await admin((db) => setDoc(doc(db, 'classes/c1/items/i1'), { title: 'A lesson', type: 'lesson', topicId: null, ...shut }));
+      await all(assertFails); await (shut.hidden ? assertFails : assertSucceeds)(getDoc(lesson));
+      // Taught without opening it, it stays closed: the pointer alone opens a topic, not the lesson.
+      await live({ teaching: true, itemId: 'i1', updatedAt: new Date() }); await all(assertFails);
+      for (const not of ['viewer', 'learner', 'stranger']) await assertFails(teach(not, open));
+      await assertSucceeds(teach(who, open)); await assertSucceeds(getDoc(lesson)); await all(assertSucceeds);
+      for (const path of [`${T}/c`, `${T}/d`, `${T}/e/private/body`]) await assertFails(getDoc(doc(mia, path)));
+    }
+  }
+  await assertSucceeds(updateDoc(doc(as('owner'), 'classes/c1/items/i1'), { hidden: true })); await all(assertFails); // hidden again after the lesson
+  console.log('PASS a hidden or locked topic hides and locks its lessons; taught live, or in no topic, they open. A closed lesson opens in the write that starts it.');
 } finally { await env.cleanup(); }
