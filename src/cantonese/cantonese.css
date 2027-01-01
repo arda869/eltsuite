@@ -336,7 +336,7 @@
 /* What is pressed stays in sight when a card is taller than the window. */
 @media (min-width: 641px) {
   .cy-bar.is-run:not(:empty) { position: sticky; z-index: 5; bottom: 16px; flex-flow: row wrap; gap: 16px; justify-content: center; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 20px; background: var(--paper); }
-  .cy-bar.is-run > * { flex: 1 1 260px; }
+  .cy-bar.is-run .cy-acts, .cy-bar.is-run .cy-grades, .cy-bar.is-run .cy-next { flex: 1 1 260px; }
   .cy-sum { min-height: 36px; }
 }
 html:root .cy .btn.primary:not(:disabled) { border-color: transparent; background: var(--app-deep, #b4435c); color: #fff; }
