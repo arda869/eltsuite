@@ -88,6 +88,9 @@ let kit: PlaceKit | null = null;
 export const setPlaceKit = (k: PlaceKit) => { kit = k; };
 export const placeKit = () => kit;
 
+/** An element's own controls, which stand outside it on the page. A press on one never leaves the element, or what is
+ *  chosen in it (a square, a card): the small bar, its Settings (a sheet on a phone), its menus and their lists. */
+export const ELEMENT_PARTS = '.el-win, .el-quick, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .pick-over, .nsel-pop, .pho-over, [role="listbox"]';
 export const OPEN_SETTINGS = 'll:element-settings';
 /** Open an element's Settings, for example when it is new and still empty. */
 export function openElementSettings(editor: Editor, pos: number) {
