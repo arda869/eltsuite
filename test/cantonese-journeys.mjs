@@ -61,6 +61,8 @@ async function phrases(s, BASE, axe, phone) {
   if (phone) assert.ok((await line.boundingBox()).y < 300, 'the result is seen without scrolling');
   await pic(p, `cantonese-said-${at}`); await fits(p, 'A phrase', phone); await axe(p, `cantonese said, ${at}`);
   await line.getByRole('button', { name: 'Hear caa4 again, then your own' }).click(); await line.getByText('Yours ', { exact: false }).waitFor();
+  // In real timing the same signs stand under the same syllables, and it fits.
+  await press(p, 'Real timing'); await p.locator('.cy-timing').waitFor(); assert.equal(await p.locator('.cy-tcell').count(), 14); assert.equal(await p.locator('.cy-tsign .is-clear').count(), 5); await fits(p, 'Real timing', phone); await press(p, 'Lined up'); await p.locator('.cy-pic').waitFor();
   await clearOfBar(p, 'A phrase', '.cy-foot');
   await until(p, 'the try is kept', async () => { const [x] = (await kept(p, 'phrases')).filter((x) => x.jyutping.startsWith('ngo5')); return x.tries?.[0]?.tones.map((t) => t.syllable).join() === 'bui1,caa4' || x; });
   await until(p, 'the recording is kept', async () => (await kept(p, 'takes')).length > 0 || 'none');
