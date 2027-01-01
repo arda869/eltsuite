@@ -121,6 +121,7 @@ import { smallFaultJourneys } from './small-faults.mjs';
 import { smoothTypingJourneys } from './smooth-typing.mjs';
 import { supportJourneys } from './support-journeys.mjs';
 import { deletedLessonJourneys } from './deleted-lessons.mjs';
+import { materialFaultJourneys } from './material-faults.mjs';
 import { problemJourneys } from './problem-journeys.mjs';
 import { emailJourneys } from './email-journeys.mjs';
 import { firstHomeJourneys } from './first-home.mjs';
@@ -1007,7 +1008,7 @@ const J = {
     await see(s.p, '.lesson-start', 'the ways to start a blank lesson', 30000);
     if (await s.p.getByText('Add the first task', { exact: true }).count()) throw Error('The old empty lesson screen still shows.');
     if (await s.p.locator('.task-list .task-row').count() !== 1) throw Error('A blank lesson does not open with exactly one task.');
-    for (const card of ['Paste a task', 'From another lesson', 'From the Resource Hub']) if (!await s.p.locator('.lesson-start__card').filter({ hasText: card }).count()) throw Error('Missing way to start: ' + card);
+    for (const card of ['Use your own AI', 'From another lesson', 'From the Resource Hub']) if (!await s.p.locator('.lesson-start__card').filter({ hasText: card }).count()) throw Error('Missing way to start: ' + card);
     for (const pill of ['Gap', 'Multiple choice', 'Matching', 'Reading text', 'Speaking prompt', 'Find someone who']) if (!await s.p.locator('.lesson-start__pill').filter({ hasText: pill }).count()) throw Error('Missing quick element: ' + pill);
     // The options sit right under the task, in the place it will fill.
     const [editor, start] = await Promise.all([s.p.locator('.frame-body .ProseMirror').first().boundingBox(), s.p.locator('.lesson-start').boundingBox()]);
@@ -1088,7 +1089,7 @@ const J = {
     await see(s.p, '.lesson-start', 'the ways to start a blank lesson file', 30000);
     const title = await s.p.getByRole('textbox', { name: 'Task title' }).boundingBox();
     if (!title || title.width < 60) throw Error('The empty task title cannot be seen.');
-    if (!await s.p.locator('.lesson-start__card').filter({ hasText: 'Paste a task' }).count()) throw Error('Paste a task is missing from the ways to start a lesson file.');
+    if (!await s.p.locator('.lesson-start__card').filter({ hasText: 'Use your own AI' }).count()) throw Error('Use your own AI is missing from the ways to start a lesson file.');
     await s.p.locator('.lesson-start__pill').filter({ hasText: /^Gap$/ }).click();
     await s.p.locator('.lesson-file-shell .frame-body .gap-node').first().waitFor();
     return s;
@@ -1725,7 +1726,7 @@ const J = {
     return s;
   },
   ...Object.fromEntries(Object.entries({ ...classTimesJourneys, ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...interactionJourneys, ...closedJourneys, ...uxFaultJourneys, ...learnerFaultJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneFeelJourneys, ...calendarStripJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phonePhotoJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...lighterPhoneJourneys, ...coverTeacherJourneys, ...taskLineJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
-  ...Object.fromEntries(Object.entries({ ...offDaysJourneys, ...tellClassJourneys, ...firstHomeJourneys, ...emptyFileJourneys, ...oneLessonJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, n) => axe(p, n, A11Y_FOUND)); await axe(s.p, name, A11Y_FOUND); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...offDaysJourneys, ...tellClassJourneys, ...firstHomeJourneys, ...emptyFileJourneys, ...oneLessonJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...materialFaultJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, n) => axe(p, n, A11Y_FOUND)); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -2588,7 +2589,7 @@ const J = {
     await s.p.goto(`${BASE}/doc/import-file`);
     await see(s.p,'.lesson-start','the ways to start a lesson file',30000);
     const cards=await s.p.locator('.lesson-start__card').allInnerTexts();
-    if(!/^Make a task with AI/.test(cards[0])||!/^(Import a task|Paste a task)/.test(cards[1])||!cards.some(c=>/^Import a task/.test(c)))throw Error('A lesson file does not offer the ways to start a class lesson has: '+cards.join(' | '));
+    if(!/^Make a task with AI/.test(cards[0])||!/^(Import a task|Use your own AI)/.test(cards[1])||!cards.some(c=>/^Import a task/.test(c)))throw Error('A lesson file does not offer the ways to start a class lesson has: '+cards.join(' | '));
     // Add a task has both too.
     await s.p.locator('.task-insert').last().locator('summary').click();
     const add=s.p.getByRole('dialog',{name:'Add a task'});
@@ -6242,13 +6243,13 @@ const J = {
     if (await s.p.locator('.menu-apps-list a[href="/my-files"]').innerText().then((text) => !text.includes('My Files'))) throw new Error('The My Files app still has its old name.');
     await s.p.keyboard.press('Escape');
     await see(s.p, 'nav[aria-label="My Files"] button:has-text("My Files")', 'My Files in the sidebar').catch(async (e) => { throw new Error(e.message + ' ' + s.errors.join(';') + ' ' + (await s.p.locator('body').innerText()).slice(0, 1000)); });
-    await s.p.getByRole('button', { name: 'Recycle bin', exact: true }).click();
-    await see(s.p, 'h1:has-text("Recycle bin")', 'the recycle bin');
+    await s.p.getByRole('button', { name: 'Recently deleted', exact: true }).click();
+    await see(s.p, 'h1:has-text("Recently deleted")', 'the recycle bin');
     await s.p.locator('.file-bin-list li').filter({ hasText: 'Restore me' }).getByRole('button', { name: 'Restore', exact: true }).click();
     await s.p.locator('.file-bin-list li').filter({ hasText: 'Restore me' }).waitFor({ state: 'detached' });
-    await s.p.locator('.file-bin-list li').filter({ hasText: 'Remove me' }).getByRole('button', { name: /^Permanently delete/ }).click();
-    await s.p.getByRole('button', { name: 'Delete permanently', exact: true }).click();
-    await see(s.p, 'text=Your recycle bin is empty', 'restored and permanently queued files removed from the bin');
+    await s.p.locator('.file-bin-list li').filter({ hasText: 'Remove me' }).getByRole('button', { name: /for good$/ }).click();
+    await s.p.getByRole('button', { name: 'Delete for good', exact: true }).click();
+    await see(s.p, 'text=Nothing here', 'restored and permanently queued files removed from the bin');
     await axe(s.p, 'Recycle bin', A11Y_FOUND);
     await s.p.locator('nav[aria-label="My Files"] button:has-text("My Files")').click();
     await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().click({ button: 'right' });
@@ -10234,7 +10235,7 @@ const J = {
     await s.p.getByRole('button', { name: 'More for Exams' }).click();
     await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
     await s.p.getByText('Delete the section “Exams” and its 1 folder?').waitFor();
-    await s.p.getByText(/Its file goes to the recycle bin in your My Files for 30 days/).waitFor();
+    await s.p.getByText(/Its file goes to Recently deleted in your My Files for 30 days/).waitFor();
     await s.p.getByRole('button', { name: 'Delete section' }).click();
     await s.p.getByRole('button', { name: 'More for Exams' }).waitFor({ state: 'detached' });
     const after = await db();

@@ -2,7 +2,7 @@
 // instruction, split over as many slides as it needs, each followed by the same slide with its answers.
 import { keyLines, type WsItem, type WsTask, type Run } from '../lib/worksheet';
 import { taskNumbers } from '../lib/worksheetHtml';
-import { versionLetter } from '../lib/identity';
+import { isLevel, versionLetter } from '../lib/identity';
 import type { LessonStyle } from '../lib/lessonStyle';
 import { creditLines, CREDITS_TITLE, type CreditLine } from '../lib/pictureCredits';
 import type { CardLook } from './look';
@@ -114,7 +114,7 @@ export async function composeDeck(all: WsItem[], o: SlideOptions): Promise<Deck>
     left.push(...gone);
     // An empty task has no slide. Nor has one that says nothing itself and can't be shown: it's in the window's list.
     if (!ask.length && !instructionOf(t) && (gone.length || !t.title.trim())) continue;
-    const no = numbers.get(t) ?? 0, version = !o.version && familySize(all, t) > 1 ? letterOf(t) : null, badge = version && (/^learner/i.test(t.variant ?? '') ? `Learner ${version}` : `Version ${version}`), back = th.back;
+    const no = numbers.get(t) ?? 0, version = !o.version && familySize(all, t) > 1 && !isLevel(t.variant) ? letterOf(t) : null, badge = version && (/^learner/i.test(t.variant ?? '') ? `Learner ${version}` : `Version ${version}`), back = th.back;
     const { x, w, foot } = inside(th), head = (part: string, mode: 'ask' | 'answers') => headOf(th, t, no, badge, part, mode, o.icons), top = head('', 'ask').top, at = { x, y: top, w, h: foot - top };
     const pages: Page[] = pagesOf(ask, at.w, at.h, th), more = o.answers === 'slides' ? pagesOf(extra, at.w, at.h, th) : [];
     const mine: Slide[] = [], label = (version ? `${no}${version}` : String(no)) + (t.title.trim() ? ` ${t.title.trim()}` : '');

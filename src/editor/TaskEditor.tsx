@@ -53,6 +53,7 @@ import { useSmoothTyping } from '../typing/smooth';
 import { rowOwner, setRowField, setRowOwner, useRowField, useRowVersion, useToolRow, type RowField } from './toolRow';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { AskHere } from './askHere';
 import Image from '@tiptap/extension-image';
 import Underline from '@tiptap/extension-underline';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -947,6 +948,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       jsonClip(Reflect, 'div', 'data-reflect'),
       FreshIds,
       PasteAfter,
+      AskHere,
       Placeholder.configure({ showOnlyCurrent: !asking, placeholder: greyWords(placeholder ?? (onPhone() ? 'Write the task. Tap + for a question, list or picture.' : 'Write the task. Type / for a question, list or picture.')) }),
     ],
     content: (handles ? withLastLine : (n: JSONContent) => n)(withPictures(dropSourceNumbers(upgradeOld ? upgradeOldChoices(content) : content))),

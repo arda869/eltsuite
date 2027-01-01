@@ -12,6 +12,7 @@ import { caughtLabel, caughtTip, keepCaught } from '../lib/caughtChoice';
 import { recordingsIn, withCaught } from '../lib/caughtParts';
 import { interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
+import { isLevel } from '../lib/identity';
 import { groupVersions, groupingPatch, groupingToFill, inEachGroup, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { setTaskWay } from '../lib/teachCopies';
@@ -219,7 +220,8 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   const letters = versionLetters(fam);
   const lettered = fam.every((f) => /^[A-Z]$/.test(letters[f.id]) && versionName(f) === `Version ${letters[f.id]}`);
   const pairs = isPairs(set) || !set;
-  const tint = (id: string) => 'tp-v v' + (Math.max(0, fam.findIndex((f) => f.id === id)) % 4);
+  const byLevel = fam.some((f) => isLevel(f.variant)), chipOf = (id: string) => (byLevel ? versionName(fam.find((f) => f.id === id) ?? main) : letters[id]);
+  const tint = (id: string) => (byLevel ? 'named ' : '') + 'tp-v v' + (Math.max(0, fam.findIndex((f) => f.id === id)) % 4);
   const nameOf = (id: string) => roster.find((r) => r.id === id)?.name ?? '';
   // Names keep their place in a row; the letters beside them are what changes.
   const byName = (ids: string[]) => [...ids].sort((x, y) => nameOf(x).localeCompare(nameOf(y)));
@@ -302,14 +304,14 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                 const gets = groupVersions(d, fam, g);
                 return byName(g.members).map((m) => (
                   <button key={m} type="button" className={tint(gets[m])} aria-label={`${nameOf(m)}: ${versionName(fam.find((f) => f.id === gets[m]) ?? main)}. Change it`} title={`${nameOf(m).split(' ')[0]}: click to change`}
-                    onClick={() => { const next = swapRole(d, fam, g, m); if (next) void saveGroupSet(classId, set.id, { groups: set.groups.map((x) => (x.id === g.id ? { ...x, members: next } : x)) }).catch(failed); }}>{letters[gets[m]]}</button>
+                    onClick={() => { const next = swapRole(d, fam, g, m); if (next) void saveGroupSet(classId, set.id, { groups: set.groups.map((x) => (x.id === g.id ? { ...x, members: next } : x)) }).catch(failed); }}>{chipOf(gets[m])}</button>
                 ));
               })() : share === 'pick' ? (() => {
                 const gets = groupVersions(d, fam, g);
                 return byName(g.members).map((m) => <PickChip key={m} name={nameOf(m)} fam={fam} gets={gets[m]} onClick={() => void setDist(nextPick(d, fam, m))} />);
               })() : share === 'same' ? (() => {
                 const v = roomVersion(d, fam, g);
-                return <button type="button" className={tint(v)} aria-label={`${namesLine(g.members.map(nameOf))}: ${versionName(fam.find((f) => f.id === v) ?? main)}. Change it`} title="Click to change" onClick={() => void setDist(nextRoomVersion(d, fam, set, g.id))}>{letters[v]}</button>;
+                return <button type="button" className={tint(v)} aria-label={`${namesLine(g.members.map(nameOf))}: ${versionName(fam.find((f) => f.id === v) ?? main)}. Change it`} title="Click to change" onClick={() => void setDist(nextRoomVersion(d, fam, set, g.id))}>{chipOf(v)}</button>;
               })() : null} />
             ))}
           </ul>
@@ -393,7 +395,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
             {parts.versions && share === 'same' && !(inGroups && set) && (
               <div className="tp-everyone">
                 <span>{tr('Everyone gets')}</span>
-                <button type="button" className={tint(everyone)} aria-label={`${tr('Everyone gets')} ${versionName(fam.find((f) => f.id === everyone) ?? main)}. Change it`} title="Click to change" onClick={() => void setDist(nextSameVersion(d, fam))}>{letters[everyone]}</button>
+                <button type="button" className={tint(everyone)} aria-label={`${tr('Everyone gets')} ${versionName(fam.find((f) => f.id === everyone) ?? main)}. Change it`} title="Click to change" onClick={() => void setDist(nextSameVersion(d, fam))}>{chipOf(everyone)}</button>
               </div>
             )}
             {/* The open version began as a copy of the first: two quick ways to make it easier. */}
@@ -464,8 +466,8 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
 
 // “You choose”: a learner's version, changed with a click.
 function PickChip({ name, fam, gets, onClick }: { name: string; fam: Task[]; gets: string; onClick: () => void }) {
-  const at = Math.max(0, fam.findIndex((f) => f.id === gets));
-  return <button type="button" className={'tp-v v' + (at % 4)} aria-label={`${name}: ${versionName(fam[at])}. Change it`} title={`${name.split(' ')[0]}: click to change`} onClick={onClick}>{versionLetters(fam)[fam[at].id]}</button>;
+  const at = Math.max(0, fam.findIndex((f) => f.id === gets)), named = fam.some((f) => isLevel(f.variant)); // “Supported” says more than S
+  return <button type="button" className={(named ? 'named ' : '') + 'tp-v v' + (at % 4)} aria-label={`${name}: ${versionName(fam[at])}. Change it`} title={`${name.split(' ')[0]}: click to change`} onClick={onClick}>{named ? versionName(fam[at]) : versionLetters(fam)[fam[at].id]}</button>;
 }
 
 /** Every learner with the version the teacher gives them: a click on a letter moves on to the next one.
@@ -479,7 +481,7 @@ export function GiveVersions({ d, fam, roster, onChange }: { d: Dist; fam: Task[
   return (
     <div className="tp-who">
       <div className="tp-who-head"><span id={id}>Who gets which</span></div>
-      <p className="tp-note">{tapWords('Click a letter to change it.')}</p>
+      <p className="tp-note">{tapWords(fam.some((f) => isLevel(f.variant)) ? 'Click a version to change it.' : 'Click a letter to change it.')}</p>
       <ul className="tp-groups" aria-labelledby={id}>
         {people.map((p) => <GroupRow key={p.id} members={[p.id]} nameOf={() => p.name} chips={<PickChip name={p.name} fam={fam} gets={gets[p.id]} onClick={() => onChange(nextPick(d, fam, p.id))} />} />)}
       </ul>

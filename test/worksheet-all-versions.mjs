@@ -29,7 +29,7 @@ try {
 
   // Three versions of a two-task lesson. B and C change the first task; the second task has no
   // versions, so every worksheet prints it.
-  const { html, single } = await page.evaluate(() => {
+  const { html, single, easier } = await page.evaluate(() => {
     const p = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
     const task = (title, instructions, text, extra = {}) => window.flattenTask({ title, instructions, content: { type: 'doc', content: [p(text), { type: 'paragraph', content: [{ type: 'text', text: 'I have ' }, { type: 'gap', attrs: { id: 'g-' + title, answers: ['been'] } }, { type: 'text', text: ' to Rome.' }] }] }, ...extra }, 'adult');
     const shared = { kind: 'task', task: task('Shared task', 'Answer the questions.', 'Everybody reads this shared paragraph.') };
@@ -38,9 +38,12 @@ try {
     return {
       html: window.allVersionsHtml('Travel plans', ['A', 'B', 'C'].map(version), opts),
       single: window.worksheetHtml('Travel plans', version('A').items, opts),
+      easier: window.worksheetHtml('Travel plans', [{ kind: 'task', task: task('Travel', 'Read the text.', 'The harbour story.', { variant: 'Supported' }) }], { ...opts, key: false }),
     };
   });
 
+  // The learner isn't told that this one is the easier one.
+  assert.ok(easier.includes('The harbour story.')); assert.ok(!/<(h1|title)[^>]*>[^<]*Supported/.test(easier) && !/>[^<]*Supported[^<]*</.test(easier.split('<body')[1] ?? easier), 'the sheet says “Supported”');
   // Laid out: three groups of pages, each starting with its own header band and numbered 1 / n.
   const laid = await browser.newPage();
   await laid.goto(`${base}/test/lesson-style-check.html`);

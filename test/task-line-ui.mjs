@@ -84,7 +84,9 @@ async function whileOthersWrite({ p: T, ctx, demo: d }, BASE) {
 }
 
 async function version({ p: T, demo: d }, BASE) {
-  await lesson(T, d, [before, whole, after]); await agree(T, { mockLive: 'auto', mockLiveSpeed: '20' }); await open(T, d, BASE, 'whole'); const was = await task(T, d, 'whole');
+  await lesson(T, d, [before, whole, after]); await agree(T, { mockLive: 'auto', mockLiveSpeed: '20' }); await open(T, d, BASE, 'whole');
+  // The interaction is chosen for the teacher a moment after the task opens: the task is compared from then on.
+  await until(T, 'no interaction was chosen', async () => (await task(T, d, 'whole')).interactionBy === 'auto'); const was = await task(T, d, 'whole');
   await button(T, 'Make an easier or harder version').click(); await button(T, 'Make an easier version').waitFor(); await T.keyboard.press('Escape'); await button(T, 'Make an easier or harder version').waitFor();
   await button(T, 'Make an easier or harder version').click(); await button(T, 'Make an easier version').click(); await ready(T, 'Keep this version'); await place(T).getByText('Easier version').waitFor();
   await button(T, 'Leave this version out').click(); await place(T).waitFor({ state: 'detached' }); assert.deepEqual(await task(T, d, 'whole'), was);
