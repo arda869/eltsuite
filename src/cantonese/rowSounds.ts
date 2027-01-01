@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { syllablesOf } from '../../functions/cantonese/jyutping.js';
 import { lessMotion } from '../lib/motion';
-import { keptSound, soundDocOf, sorry, speak as speakNow, type Phrase } from './data';
+import { keptSound, soundDocOf, sorry, speak as speakNow, type Phrase, type Words } from './data';
 import { useStudies, type Doing } from './log';
 import { usePlayer, voiceFrom, type Sound } from './sound';
 import { levelOf } from '../../functions/cantonese/levels.js';
@@ -10,7 +10,7 @@ import { levelOf } from '../../functions/cantonese/levels.js';
 // time, so that a press starts at once. While one plays, the tone marks of its row fill one after the other with the voice.
 
 const have = new Map<string, Promise<Sound>>();
-function soundOf(uid: string, p: Phrase, voice?: string) {
+export function soundOf(uid: string, p: Words, voice?: string) {
   const key = [uid, p.id, voice ?? '', p.text, p.jyutping].join('|'), was = have.get(key);
   if (was) return was;
   const made = soundDocOf(uid, p, voice).then((d) => voiceFrom(`${p.id}|${d.voice}|${d.text}|${d.jyutping}|${d.made}`, d.audio, syllablesOf(d.jyutping), d.spans));

@@ -184,12 +184,14 @@ test('what was different in a sound is said plainly, with what to do about an en
 });
 
 test('a tone’s advice says which way to go, the height first', () => {
-  const sign = (sign, begin) => m.signWords({ kind: 'off', sign, begin });
-  assert.deepEqual([sign('high'), sign('low'), sign('rise'), sign('rise', 'high'), sign('fall')], ['Go lower', 'Go higher', 'Let it rise', 'Start lower', 'Let it fall']);
+  const sign = (sign, begin) => m.signWords(2, { kind: 'off', sign, begin });
+  assert.deepEqual([sign('high'), sign('low'), sign('rise'), sign('rise', 'high'), m.signWords(4, { kind: 'off', sign: 'fall' })], ['Go lower', 'Go higher', 'Let it rise', 'Start lower', 'Let it fall']);
   const say = (tone, sign, begin) => m.toneAdvice(tone, { kind: 'off', sign, begin });
-  assert.equal(say(5, 'rise', 'high'), 'Start lower, then rise a little.');
-  assert.equal(say(2, 'rise', 'high'), 'Start lower, then rise.');
-  assert.equal(say(1, 'low'), 'Start higher, and stay there.');
+  assert.equal(say(5, 'rise', 'high'), 'Start lower, then let it rise a little.');
+  assert.equal(say(2, 'rise', 'high'), 'Start lower, then let it rise.');
+  // The words beside a syllable and the sentence above never say two different things.
+  for (const tone of [1, 2, 3, 4, 5, 6]) for (const s of ['high', 'low', 'rise', 'fall', 'level']) for (const b of [undefined, 'high', 'low']) { const v = { kind: 'off', sign: s, begin: b }, short = m.signWords(tone, v).replace('Keep level', 'Keep it level'); assert.ok(m.toneAdvice(tone, v).startsWith(short), `${tone} ${s} ${b}: ${short} / ${m.toneAdvice(tone, v)}`); }
+  assert.equal(say(1, 'low'), 'Go higher, and stay up there.');
   assert.equal(say(6, 'high'), 'Go lower, and keep it level.');
   for (const t of [1, 2, 3, 4, 5, 6]) for (const g of ['high', 'low', 'rise', 'fall', 'level']) for (const b of ['high', 'low', undefined]) assert.match(say(t, g, b), /^[A-Z].*\.$/);
 });

@@ -57,7 +57,7 @@ export function TimingPicture({ text, jyutping, voice, said, player, slow }: { t
         onClick={() => player.play([{ who, sound: who === 'voice' ? voice : said.sound, from: q.from, to: q.to }], { slow })}>
         <span className="cy-tname" style={{ top: TOP + HIGH + WAVE + (who === 'voice' ? 22 : 6) + down }}><Jyut syllable={c.syllable} v={v} /></span>
         {who === 'voice' ? <span className="cy-tsign" style={{ top: TOP + HIGH + WAVE + 6 }}><ToneMark tone={c.tone} size={20} short={isShort(c.syllable)} /></span>
-          : v && <span className="cy-tsign" style={{ top: TOP + HIGH + WAVE + 8 + words }}>{v.missing || v.sound.kind === 'off' ? <b className="is-off">!</b> : v.tone.kind === 'off' ? <Arrow tone={v.tone} /> : v.tone.kind === 'clear' && v.sound.kind === 'clear' ? <span className="is-clear"><UiIcon name="check" size={16} /></span> : <b>?</b>}</span>}
+          : v && <span className="cy-tsign" style={{ top: TOP + HIGH + WAVE + 8 + words }}>{v.missing || v.sound.kind === 'off' ? <b className="is-off">!</b> : v.tone.kind === 'off' ? <Arrow syllable={syllable} tone={v.tone} /> : v.tone.kind === 'clear' && v.sound.kind === 'clear' ? <span className="is-clear"><UiIcon name="check" size={16} /></span> : <b>?</b>}</span>}
       </button>
     );
   });

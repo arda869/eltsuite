@@ -7,6 +7,7 @@ import { whenLabel } from '../flash/review';
 import { useCardSwipe } from '../flash/swipeCard';
 import type { Book, Hard, Phrase } from './data';
 import { listenNext } from './figures';
+import { NoteText } from './Notes';
 import { knownOf, useStudies, type Doing } from './log';
 import { LevelMark, Meaning, useBar } from './parts';
 import { askAgain, cardOf, cardsIn, othersFor, planOf, readyIn, type Item, type Kind, type Way } from './plan';
@@ -118,7 +119,7 @@ export function Practice({ uid, book, tag, kind, onDone, onOver }: { uid: string
                     : way === 'choice' ? <button type="button" className="btn primary cy-next" onClick={() => go(choose.current ? item : undefined)}>Next</button>
                       : <Grades good={phraseBack(studies[sideOf(way)].progress[phrase.id], sideOf(way), !!said?.missed)} missed={!!said?.missed} onGrade={answer} />} />}
                 {way === 'choice' && !show && <Meanings p={phrase} all={book.phrases} onChoose={(id) => { setChosen(id); choose.current = grade(id === phrase.id, id === phrase.id ? 'right' : 'wrong', 'choice'); }} />}
-                {show && phrase.note && <p className="cy-note is-mid">{phrase.note}</p>}
+                {show && [phrase.mine, phrase.note].filter(Boolean).map((n) => <p key={n} className="cy-note is-mid"><NoteText uid={uid} p={phrase} note={n!} phrases={book.phrases} voice={book.settings.voice} /></p>)}
               </>}
           </div>
         </div>

@@ -129,8 +129,10 @@ export function SayIt({ uid, p, settings, learn = p.learn, auto, front = null, o
         : <SoundPicture text={p.text} jyutping={p.jyutping} learn={learn} voice={sound} said={recording ? null : said} live={saying.live} recording={recording} player={player} picked={picked} onPart={(t, loop, i) => { if (!loop) setPicked(i); play(t, { loop }); }} />}
       {problem ? <p className="cy-says is-off" role="alert">{problem} <button type="button" className="cy-link" onClick={again}>Try again</button></p> : waiting && p.state !== 'waiting' && front !== 'say' ? <p className="cy-says" role="status">Making the voice…</p> : null}
       {player.failed && <p className="cy-says is-off" role="alert">The sound didn’t play. Press Listen again.</p>}
-      {shown && !front && <Choice label="How the two are shown" value={view} onChange={setView} options={[{ v: 'lined', label: 'Lined up' }, { v: 'time', label: 'Real timing' }]} className="cy-view" />}
-      {shown && !busy && !front && !said.checking && (said.problem || fresh) && <p className="cy-isnt">{said.problem || 'This shows what a listener would probably understand. It isn’t a mark.'}</p>}
+      {shown && !front && <div className="cy-viewrow">
+        <Choice label="How the two are shown" value={view} onChange={setView} options={[{ v: 'lined', label: 'Lined up' }, { v: 'time', label: 'Real timing' }]} className="cy-view" />
+        {!busy && !said.checking && (said.problem || fresh) && <p className="cy-isnt">{said.problem || 'This shows what a listener would probably understand. It isn’t a mark.'}</p>}
+      </div>}
       {saying.error && <p className="cy-says is-off" role="alert">{saying.error}</p>}
       {!practising && shown && old && !busy && <p className="cy-when">Recorded {new Date(said.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</p>}
       {!practising && first && !recording && !busy && <button type="button" className="cy-link" onClick={hearFirst}><UiIcon name="history" size={18} />Play your first recording</button>}

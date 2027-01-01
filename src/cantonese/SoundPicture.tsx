@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
-import { pairUp, partsOf, splitOf, syllablesOf } from '../../functions/cantonese/jyutping.js';
+import { pairUp, partsOf, splitOf, syllablesOf, toneOf } from '../../functions/cantonese/jyutping.js';
 import { UiIcon } from '../components/UiIcon';
 import { lessMotion } from '../lib/motion';
 import { HOP } from './pitch';
@@ -44,7 +44,7 @@ function rowsOf(cells: Cell[], chunks: Set<number> | null, sound: Sound | null, 
 }
 
 const ARROW: Record<Sign, string> = { high: 'M12 5v13M6.5 12.5 12 18l5.5-5.5', low: 'M12 19V6M6.5 11.5 12 6l5.5 5.5', rise: 'M6 17 17 7M9.5 6.5H17.5V14.5', fall: 'M6 7 17 17M9.5 17.5H17.5V9.5', level: 'M5 12h13M13 6.5 18.5 12 13 17.5' };
-export const Arrow = ({ tone }: { tone: Verdict['tone'] }) => <svg viewBox="0 0 24 24" width="13" height="13"><path d={ARROW[signArrow(tone)]} /></svg>;
+export const Arrow = ({ syllable, tone }: { syllable: string; tone: Verdict['tone'] }) => <svg viewBox="0 0 24 24" width="13" height="13"><path d={ARROW[signArrow(toneOf(syllable), tone)]} /></svg>;
 /** Two signs under a syllable, never mixed: its sounds and its tone. A tick where it came through, a few words where it
  *  didn't, and “Not sure” where we can't tell. */
 function Signs({ syllable, v }: { syllable: string; v: Verdict }) {
@@ -53,7 +53,7 @@ function Signs({ syllable, v }: { syllable: string; v: Verdict }) {
   return (
     <span className="cy-signs" aria-hidden="true">
       <span className={'cy-sign is-' + v.sound.kind}>{v.sound.kind === 'clear' ? ok : v.sound.kind === 'unsure' ? dim : soundSign(syllable, v.sound)}</span>
-      <span className={'cy-sign is-' + v.tone.kind}>{v.tone.kind === 'clear' ? ok : v.tone.kind === 'unsure' ? dim : <><Arrow tone={v.tone} />{signWords(v.tone)}</>}</span>
+      <span className={'cy-sign is-' + v.tone.kind}>{v.tone.kind === 'clear' ? ok : v.tone.kind === 'unsure' ? dim : <><Arrow syllable={syllable} tone={v.tone} />{signWords(toneOf(syllable), v.tone)}</>}</span>
     </span>
   );
 }
@@ -64,7 +64,7 @@ export function Jyut({ syllable, v }: { syllable: string; v?: Verdict | null }) 
   return <span className="cy-jyut">{(['start', 'vowel', 'end'] as const).map((k) => (w[k] ? <span key={k} className={off === k || off === 'all' ? 'is-off' : undefined}>{w[k]}</span> : null))}<sup className={v?.tone.kind === 'off' ? 'is-off' : undefined}>{w.tone}</sup></span>;
 }
 /** What a screen reader says of it. */
-export const spoken = (syllable: string, v: Verdict) => (v.missing ? 'Not heard.' : `Sound: ${v.sound.kind === 'clear' ? 'matches' : v.sound.kind === 'unsure' ? 'not sure' : soundWords(syllable, v.sound).replace(/\.$/, '')}. Tone: ${v.tone.kind === 'clear' ? 'matches' : v.tone.kind === 'unsure' ? 'not sure' : signWords(v.tone).toLowerCase()}.`);
+export const spoken = (syllable: string, v: Verdict) => (v.missing ? 'Not heard.' : `Sound: ${v.sound.kind === 'clear' ? 'matches' : v.sound.kind === 'unsure' ? 'not sure' : soundWords(syllable, v.sound).replace(/\.$/, '')}. Tone: ${v.tone.kind === 'clear' ? 'matches' : v.tone.kind === 'unsure' ? 'not sure' : signWords(toneOf(syllable), v.tone).toLowerCase()}.`);
 
 export type PictureProps = {
   text: string; jyutping: string; /** The characters are being learned: they lead. If not, the Jyutping does. */ learn: boolean;

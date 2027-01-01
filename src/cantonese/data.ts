@@ -17,9 +17,9 @@ import type { SayProgress, Side } from './spacing';
 export type Try = { at: number; clear: boolean; tones: { i: number; syllable: string; tone: number; as?: number; sign?: Sign }[]; sounds?: { i: number; syllable: string; as?: string; part?: Part; missing?: boolean }[]; missed: number[]; stops: number[] };
 export type Better = { text: string; jyutping: string; english: string; why: string };
 export type Phrase = {
-  id: string; text: string; jyutping: string; english: string; note: string; typed: string; better: Better | null;
+  id: string; text: string; jyutping: string; english: string; /** How it is used: the AI's, until it is changed by hand. */ note: string; /** The owner's own note. */ mine?: string; typed: string; better: Better | null;
   tags: string[]; tagsAt?: number; /** “Recognise the characters”. */ learn: boolean; learnAt?: number;
-  own: Partial<Record<'text' | 'jyutping' | 'english', 'hand' | 'sheet'>>; state: 'waiting' | 'ready' | 'failed'; problem: string;
+  own: Partial<Record<'text' | 'jyutping' | 'english' | 'note', 'hand' | 'sheet'>>; state: 'waiting' | 'ready' | 'failed'; problem: string;
   row: { n: number; gone?: boolean; added?: boolean } | null; /** Deleted here, and kept only so that its row in the sheet doesn't bring it back. */ hidden?: boolean; /** Syllables whose reading isn't in our list. */ unsure?: number[]; made: number; changed: number; tries?: Try[];
 };
 export type SheetLink = { id: string; tab: number; title: string; tabTitle: string; columns: Record<string, number>; editor: boolean; progress: boolean; readAt?: number; wroteAt?: number; problem?: string };
@@ -64,10 +64,12 @@ const goodOf = (list: SoundDoc[], p: Phrase, voice?: string) => list.filter((s) 
 export async function keptSound(uid: string, p: Phrase, voice?: string): Promise<SoundDoc | undefined> {
   return goodOf((await getDocs(query(collection(db, 'cantonese', uid, 'sounds'), where('phrase', '==', p.id)))).docs.map((d) => d.data() as SoundDoc), p, voice);
 }
-export async function soundDocOf(uid: string, p: Phrase, voice?: string): Promise<SoundDoc> {
+/** Words beside a phrase, in a note or a better way to say it: kept with the phrase, and not its own sound. */
+export type Words = Phrase & { other?: true };
+export async function soundDocOf(uid: string, p: Words, voice?: string): Promise<SoundDoc> {
   const was = await keptSound(uid, p, voice);
   if (was) return was;
-  await speak({ phrase: p.id, ...(voice ? { voice } : {}) });
+  await speak({ phrase: p.id, ...(voice ? { voice } : {}), ...(p.other ? { other: { text: p.text, jyutping: p.jyutping } } : {}) });
   const made = await keptSound(uid, p, voice);
   if (!made) throw Error('We couldn’t find this sound. Try again.');
   return made;
@@ -92,7 +94,7 @@ export async function splitStudy(uid: string) {
 
 type Voices = { voices: { id: string; name: string; service: string; about?: string }[]; problems: string[] };
 export const fill = aiCallable<{ phrases: string[] }, { done: string[]; failed: string[] }>('cantoneseFill', { timeout: 120000 });
-export const speak = aiCallable<{ phrase?: string; phrases?: string[]; voice?: string; again?: true }, { sound?: string; sounds?: Record<string, string>; failed?: string[] }>('cantoneseSpeak', { timeout: 90000 });
+export const speak = aiCallable<{ phrase?: string; phrases?: string[]; voice?: string; again?: true; other?: { text: string; jyutping: string } }, { sound?: string; sounds?: Record<string, string>; failed?: string[] }>('cantoneseSpeak', { timeout: 90000 });
 export const voicesNow = aiCallable<object, Voices>('cantoneseVoices');
 export const hear = aiCallable<{ phrase: string; audio: string }, { text: string; heard: HeardSyllable[]; second?: unknown }>('cantoneseHear', { timeout: 60000 });
 export const sheetWork = aiCallable<Record<string, unknown>, Record<string, unknown>>('cantoneseSheet', { timeout: 90000 });

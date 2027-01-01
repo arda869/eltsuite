@@ -8,18 +8,22 @@ import { TONE_WORDS } from './ToneMark';
 /** What a tone was, for the log and the figures. */
 export const WAS_WORDS: Record<Sign, string> = { high: 'too high', low: 'too low', rise: 'should rise', fall: 'should fall', level: 'should stay level' };
 type Tone = Verdict['tone'];
-/** What to do about a tone, in two or three words under its syllable: its height comes first. */
-export const signWords = ({ sign, begin }: Tone) => (sign === 'rise' && begin === 'high' ? 'Start lower' : { high: 'Go lower', low: 'Go higher', rise: 'Let it rise', fall: 'Let it fall', level: 'Keep level' }[sign ?? 'level']);
-/** Which way the arrow beside it points. */
-export const signArrow = ({ sign, begin }: Tone): Sign => (sign === 'rise' && begin === 'high' ? 'high' : sign ?? 'level');
-/** The same as a whole sentence: where to start, and where to go from there. */
-export function toneAdvice(tone: number, { sign, begin }: Tone): string {
-  const go = { 2: 'rise', 5: 'rise a little', 4: 'let it fall' }[tone];
-  if (tone === 4) return sign === 'low' ? 'Go a little higher, then let it fall.' : begin === 'high' || sign === 'high' ? 'Start lower, then let it fall.' : 'Start low, and let it fall.';
-  if (go) return begin === 'high' || sign === 'high' ? `Start lower, then ${go}.` : sign === 'low' ? `Go higher: ${go} at the end.` : `Start low, then ${go}.`;
-  if (tone === 1) return sign === 'high' ? 'Go a little lower, and stay level.' : sign === 'low' ? 'Start higher, and stay there.' : 'Keep it high and level.';
-  return sign === 'high' ? 'Go lower, and keep it level.' : sign === 'low' ? 'Go higher, and keep it level.' : 'Keep it level from start to end.';
+/** What to do about a tone: where to start first, then where to go. In a few words beside the syllable, and as a sentence above the
+ *  picture: both from here, so that they never say two different things. */
+function fixOf(tone: number, { sign = 'level', begin }: Tone): { short: string; whole: string; way: Sign } {
+  const high = begin === 'high' || sign === 'high', go = { 2: 'let it rise', 4: 'let it fall', 5: 'let it rise a little' }[tone];
+  if (go) {
+    if (high) return begin === 'high' ? { short: 'Start lower', whole: `Start lower, then ${go}.`, way: 'high' } : { short: 'Go lower', whole: `Go lower, and ${go}.`, way: 'high' };
+    if (sign === 'low') return { short: 'Go higher', whole: `Go higher, and ${go}.`, way: 'low' };
+    return tone === 4 ? { short: 'Let it fall', whole: 'Let it fall, to the lowest part of your voice.', way: 'fall' } : { short: 'Let it rise', whole: tone === 2 ? 'Let it rise, to the top of your voice.' : 'Let it rise a little at the end.', way: 'rise' };
+  }
+  const stay = tone === 1 ? 'and stay up there' : 'and keep it level';
+  return high && sign !== 'level' ? { short: 'Go lower', whole: 'Go lower, and keep it level.', way: 'high' } : sign === 'low' ? { short: 'Go higher', whole: `Go higher, ${stay}.`, way: 'low' } : { short: 'Keep level', whole: 'Keep it level from start to end.', way: 'level' };
 }
+export const signWords = (tone: number, v: Tone) => fixOf(tone, v).short;
+/** Which way the arrow beside it points. */
+export const signArrow = (tone: number, v: Tone): Sign => fixOf(tone, v).way;
+export const toneAdvice = (tone: number, v: Tone) => fixOf(tone, v).whole;
 /** “hou2”, or “the second hou2” when the phrase has it more than once. */
 export function whichOne(syllables: string[], i: number) {
   const same = syllables.flatMap((s, k) => (s === syllables[i] ? [k] : []));

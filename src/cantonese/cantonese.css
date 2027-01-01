@@ -101,6 +101,8 @@
 .cy-card .is-front .cy-means { font-size: 28px; }
 .cy-chunk { margin: 32px 0; font-size: 52px; line-height: 1.3; text-align: center; }
 .cy-note.is-mid { margin: 0; text-align: center; }
+/* On a wide page the switch and the line beside it share a row, so that the levels under the card are seen too. */
+.cy-viewrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; }
 .cy-hear { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0 16px; }
 .cy-hear button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; cursor: pointer; font-size: 14px; font-weight: 600; }
 .cy-hear button[aria-pressed='true'] { background: var(--cy-tint); color: var(--cy-deep); }
@@ -178,6 +180,25 @@
 .cy-link:hover { background: var(--surface); }
 .cy-says .cy-link { min-height: 0; padding: 4px 8px; text-decoration: underline; text-underline-offset: 3px; }
 .cy-link.is-off { color: var(--wrong); }
+.cy-notes { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.cy-onenote { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; width: 100%; }
+.cy-onenote > span { color: var(--muted); font-size: 14px; }
+.cy-onenote > p { grid-column: 1; margin: 0; line-height: 1.6; }
+.cy-onenote .cy-link { grid-row: 1 / 3; grid-column: 2; justify-content: center; min-width: 44px; }
+.cy-heard { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-height: 32px; margin: 2px 0; padding: 0 10px 0 6px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); color: var(--ink); cursor: pointer; font-size: 15px; text-align: left; vertical-align: middle; }
+.cy-heard .ui-icon { color: var(--cy-deep); }
+.cy-heard b { font-weight: 500; }
+.cy-bettertext .cy-heard { min-height: 44px; padding: 4px 16px 4px 12px; border-radius: 22px; }
+.cy-bettertext .cy-heard span { font-size: 16px; }
+.cy-noteedit { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.cy-noteedit label { display: flex; flex-direction: column; gap: 4px; }
+.cy-noteedit label span { color: var(--muted); font-size: 14px; }
+.cy-noteedit textarea { padding: 10px 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--paper); font-size: 17px; resize: vertical; }
+.cy-noteedit > div { display: flex; gap: 8px; }
+.cy-noteedit .btn { min-height: 44px; }
+.cy-edit .cy-odd { display: block; padding: 12px 16px; border-radius: 12px; background: var(--cy-tint); }
+.cy-odd p { margin: 0; }
+@media (pointer: coarse) { .cy-heard { min-height: 44px; border-radius: 22px; } }
 .cy-edit label { display: flex; flex-direction: column; gap: 4px; }
 .cy-edit label span { color: var(--muted); font-size: 14px; }
 .cy-edit input { height: 48px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--paper); font-size: 17px; }

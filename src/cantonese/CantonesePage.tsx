@@ -75,7 +75,7 @@ function Cantonese({ uid }: { uid: string }) {
       <PhraseList uid={uid} book={book} tags={tags} tag={tag} onTag={(t) => setAt((was) => { const n = new URLSearchParams(was); if (t) n.set('tag', t); else n.delete('tag'); return n; }, { replace: true })} open={wide ? open?.id ?? null : null} onOpen={go} onPractise={(kind) => setAt(tag ? { practise: kind, tag } : { practise: kind })} />
     </div>
   );
-  const page = (p: Phrase) => <PhrasePage key={p.id} uid={uid} p={p} settings={settings} tags={tags} twin={phrases.find((x) => x.id !== p.id && !!p.text && bareText(x.text) === bareText(p.text)) ?? null} onOpen={go} onGone={() => go(null)} onAgain={() => again([p.id])} />;
+  const page = (p: Phrase) => <PhrasePage key={p.id} uid={uid} p={p} settings={settings} tags={tags} phrases={phrases} twin={phrases.find((x) => x.id !== p.id && !!p.text && bareText(x.text) === bareText(p.text)) ?? null} onOpen={go} onGone={() => go(null)} onAgain={() => again([p.id])} />;
   const over = practise || (!wide && open);
   return (
     <div className={'shell cy' + (wide ? ' is-wide' : '')}>

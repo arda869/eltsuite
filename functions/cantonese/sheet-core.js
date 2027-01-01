@@ -3,7 +3,7 @@
 //   Reading   the sheet's Jyutping and English win over AI's; a row taken out is marked in the app, never deleted.
 //   Writing   only empty cells, and cells that still hold exactly what we wrote there. Rows are never deleted or moved.
 import { bareText, hasHan, isJyutping, pairUp, syllablesOf, tidyJyutping } from './jyutping.js';
-import { didWords, LEVELS, levelOf } from './levels.js';
+import { bothLevel, didWords, LEVELS, levelOf, sayLevel } from './levels.js';
 import { soundWords } from './sounds.js';
 
 const words = v => String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -12,8 +12,8 @@ export const blank = v => v === undefined || v === null || v === '';
 
 /* ---- Where things are ------------------------------------------------------------------------------------------- */
 export const THREE = ['cantonese', 'jyutping', 'english'];
-/** Our own columns, in the order they are added. Tags and Characters are shared with the owner; the rest only we fill. */
-export const OURS = { tags: 'Tags', characters: 'Characters', known: 'How well I know it', last: 'Last practised', next: 'Next practice', times: 'Times practised', clear: 'Clear out of last 5', trouble: 'Trouble with', reading: 'Reading the characters' };
+/** Our own columns, in the order they are added: a new one goes last, so that none of the others moves. Tags and Characters are shared with the owner; the rest only we fill. */
+export const OURS = { tags: 'Tags', characters: 'Characters', known: 'How well I know it', last: 'Last practised', next: 'Next practice', times: 'Times practised', clear: 'Clear out of last 5', trouble: 'Trouble with', reading: 'Reading the characters', saying: 'Saying it', hearing: 'Following it by ear' };
 const SHARED = ['tags', 'characters'], PROGRESS = Object.keys(OURS).filter(k => !SHARED.includes(k)), DATES = ['last', 'next'];
 
 export function linkParts(link) {
@@ -86,7 +86,7 @@ export function mergeSheet(groups, phrases, { now, learn = false }) {
     const was = p.row, own = { ...p.own }, fields = {};
     // Other characters in the same row: the sheet is what the owner means now.
     if (was && bareText(g.text) !== bareText(p.text) && bareText(g.text) !== bareText(was.text)) {
-      Object.assign(fields, { text: g.text, typed: g.text, jyutping: '', note: '', better: null, unsure: [] }); own.text = 'sheet'; delete own.jyutping;
+      Object.assign(fields, { text: g.text, typed: g.text, jyutping: '', ...(own.note ? {} : { note: '' }), better: null, unsure: [] }); own.text = 'sheet'; delete own.jyutping;
       if (!g.english && own.english === 'sheet') { fields.english = ''; delete own.english; }
     }
     for (const k of ['jyutping', 'english']) {
@@ -129,13 +129,16 @@ export function troubleWith(p) {
   return [...count].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k} (${n} of ${tries.length})`).join('; ');
 }
 /** What stands in our columns for a phrase. Empty for one that was never practised. */
-export function progressOf(p, { speak, read, zone }) {
-  const tries = (p.tries ?? []).slice(0, 5), last = Math.max(speak?.last ?? 0, read?.last ?? 0, tries[0]?.at ?? 0), day = at => (at ? daySerial(momentIn(at, zone).day) : '');
+export function progressOf(p, { say, hear, read, zone }) {
+  const tries = (p.tries ?? []).slice(0, 5), last = Math.max(say?.last ?? 0, hear?.last ?? 0, read?.last ?? 0, tries[0]?.at ?? 0), day = at => (at ? daySerial(momentIn(at, zone).day) : ''), due = [say, hear].filter(x => x?.seen).map(x => x.due);
   return {
-    known: speak?.seen || tries.length ? LEVELS[Math.max(1, levelOf(speak))] : '', last: day(last), next: speak?.seen ? day(speak.due) : '', times: speak?.seen || '',
+    known: say?.seen || hear?.seen || tries.length ? LEVELS[Math.max(1, bothLevel(say, hear))] : '', last: day(last), next: due.length ? day(Math.min(...due)) : '', times: (say?.seen || 0) + (hear?.seen || 0) || '',
     clear: tries.length ? `${tries.filter(t => t.clear).length} of ${tries.length}` : '', trouble: troubleWith(p), reading: read?.seen ? LEVELS[levelOf(read)] : '',
+    saying: say?.seen || tries.length ? LEVELS[Math.max(1, sayLevel(say))] : '', hearing: hear?.seen ? LEVELS[levelOf(hear)] : '',
   };
 }
+/** Everything that is kept about one phrase's practice. */
+const knownOf = (study, id) => ({ say: study.say?.[id], hear: study.hear?.[id], read: study.read?.[id] });
 
 const cellOf = (v, key) => (v === '' ? {} : typeof v === 'number' ? { userEnteredValue: { numberValue: v }, ...(DATES.includes(key) ? { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'd mmm yyyy' } } } : {}) } : { userEnteredValue: { stringValue: v } });
 const FIELDS = 'userEnteredValue,userEnteredFormat.numberFormat';
@@ -156,7 +159,7 @@ export function planList({ tab, grid, values, at, links, fresh, zone, study }) {
   let rows = 0;
   for (const [g, p] of links) {
     if (p.hidden) continue;
-    const progress = progressOf(p, { speak: study.speak?.[p.id], read: study.read?.[p.id], zone }), wrote = p.row?.wrote ?? {}, writing = p.row?.writing ?? {}, before = {}, next = {}, seen = {};
+    const progress = progressOf(p, { ...knownOf(study, p.id), zone }), wrote = p.row?.wrote ?? {}, writing = p.row?.writing ?? {}, before = {}, next = {}, seen = {};
     for (const r of g.rows) {
       const now = values[r.n - 1] ?? [], cells = new Map(), want = (key, v) => { const c = now[columns[key]] ?? ''; if (c !== v) cells.set(columns[key], { key, v, was: c }); };
       for (const key of PROGRESS) {
@@ -187,7 +190,7 @@ export function planList({ tab, grid, values, at, links, fresh, zone, study }) {
   const added = fresh.filter(p => !p.hidden && p.state === 'ready' && hasHan(p.text) && p.jyutping && p.english);
   if (added.length && columns.cantonese !== null) {
     requests.push({ appendCells: { sheetId: tab, fields: FIELDS, rows: added.map(p => {
-      const progress = progressOf(p, { speak: study.speak?.[p.id], read: study.read?.[p.id], zone }), cells = Array.from({ length: width }, () => ({})), tags = (p.tags ?? []).join(', '), learn = learnCell(p.learn);
+      const progress = progressOf(p, { ...knownOf(study, p.id), zone }), cells = Array.from({ length: width }, () => ({})), tags = (p.tags ?? []).join(', '), learn = learnCell(p.learn);
       const all = { cantonese: p.text, jyutping: p.jyutping, english: p.english, tags, characters: learn, ...progress };
       for (const [key, v] of Object.entries(all)) if (columns[key] !== null) cells[columns[key]] = cellOf(v, key);
       saved.set(p.id, { wrote: {}, writing: progress, seen: { text: p.text, jyutping: columns.jyutping === null ? '' : p.jyutping, english: columns.english === null ? '' : p.english, tags, learn }, added: true });
@@ -206,33 +209,35 @@ export const resultWords = e => {
   const all = syllablesOf(e.jyutping).length, off = new Set((e.hard ?? []).filter(h => h.what !== 'stop').map(h => h.i)).size;
   return ['clear', 'some parts unclear'].includes(e.result) && all ? `${Math.max(0, all - off)} of ${all} syllables clear` : RESULT[e.result] ?? '';
 };
+const SIDE = { say: 'Saying: ', hear: 'Following by ear: ', read: 'Reading: ' };
 const LOG_CELL = { date: 'd mmm yyyy', time: 'hh:mm' };
 export function logRow(e, session) {
   const { day, time } = momentIn(Number(e.at) || 0, e.zone), t = Number(e.times) > 1 ? ` ${Math.round(e.times)} times` : '', v = s => (s === '' || s === undefined ? {} : { userEnteredValue: typeof s === 'number' ? { numberValue: s } : { stringValue: String(s) } });
   const as = (n, type, pattern) => ({ userEnteredValue: { numberValue: n }, userEnteredFormat: { numberFormat: { type, pattern } } });
-  return { values: [as(daySerial(day), 'DATE', LOG_CELL.date), as(time, 'TIME', LOG_CELL.time), v(session), v(words(e.text)), v(words(e.jyutping)), v(words(e.english)), v(didWords(e) + t), v(resultWords(e)), v((e.hard ?? []).map(hardWords).slice(0, 6).join('; ')), v(Math.max(0, Math.round(Number(e.seconds) || 0))), v(e.phrase && Number.isInteger(e.level) ? (e.read ? 'Reading: ' : '') + (LEVELS[e.level] ?? '') : '')] };
+  return { values: [as(daySerial(day), 'DATE', LOG_CELL.date), as(time, 'TIME', LOG_CELL.time), v(session), v(words(e.text)), v(words(e.jyutping)), v(words(e.english)), v(didWords(e) + t), v(resultWords(e)), v((e.hard ?? []).map(hardWords).slice(0, 6).join('; ')), v(Math.max(0, Math.round(Number(e.seconds) || 0))), v(e.phrase && Number.isInteger(e.level) ? (SIDE[e.side ?? (e.read ? 'read' : '')] ?? '') + (LEVELS[e.level] ?? '') : '')] };
 }
 export const logHead = () => ({ values: LOG_HEAD.map(h => ({ userEnteredValue: { stringValue: h }, userEnteredFormat: { textFormat: { bold: true } } })) });
 
 /* ---- For my AI partner ------------------------------------------------------------------------------------------ */
 const many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
 const long = secs => { const m = Math.round(secs / 60); return m < 1 ? 'less than a minute' : m < 60 ? many(m, 'minute') : `${many(Math.floor(m / 60), 'hour')}${m % 60 ? ` ${many(m % 60, 'minute')}` : ''}`; };
-const show = p => `${p.text} (${p.jyutping}): ${p.english}`;
+const show = p => `${p.text} (${p.jyutping}): ${p.english}`, when = p => { const notes = [p.mine, p.note].map(words).filter(Boolean).map(n => (/[.?。？]$/.test(n) ? n : n + '.')); return notes.length ? `. ${notes.join(' ')}` : ''; };
 /** What was done since `from`, from the app's own record. */
 export function sumUp(events, from) {
   const all = events.filter(e => e.at >= from), done = all.filter(e => e.phrase), kinds = new Map(), levels = new Map();
   // A finished session's own line holds the same seconds again, so only the lines of phrases and visits are added up.
   const seconds = all.filter(e => e.did !== 'session').reduce((n, e) => n + (Number(e.seconds) || 0), 0);
   for (const e of done) { const w = didWords(e); kinds.set(w, (kinds.get(w) ?? 0) + (Number(e.times) || 1)); }
-  for (const e of [...done].sort((a, b) => a.at - b.at)) if (Number.isInteger(e.level) && !e.read) { const l = levels.get(e.phrase); if (l) l.to = e.level; else levels.set(e.phrase, { from: e.level, to: e.level, e }); }
-  const moved = way => [...levels.values()].filter(l => Math.sign(l.to - l.from) === way).map(l => `${l.e.text} (${LEVELS[l.from]} to ${LEVELS[l.to]})`);
+  for (const e of [...done].sort((a, b) => a.at - b.at)) if (Number.isInteger(e.level) && !e.read && e.side !== 'read') { const key = `${e.phrase} ${e.side ?? ''}`, l = levels.get(key); if (l) l.to = e.level; else levels.set(key, { from: e.level, to: e.level, e }); }
+  const moved = way => [...levels.values()].filter(l => Math.sign(l.to - l.from) === way).map(l => `${l.e.text} (${{ say: 'saying, ', hear: 'following by ear, ' }[l.e.side] ?? ''}${LEVELS[l.from]} to ${LEVELS[l.to]})`);
   return { seconds, sessions: new Set(done.map(e => e.session)).size, days: new Set(done.map(e => momentIn(e.at, e.zone).day)).size, phrases: new Set(done.map(e => e.phrase)).size, kinds: [...kinds].sort((a, b) => b[1] - a[1]), better: moved(1), worse: moved(-1) };
 }
 const some = (list, n = 8) => list.slice(0, n).join('; ') + (list.length > n ? `; and ${list.length - n} more` : '');
 /** The page for an AI the owner talks with, line by line. Every figure comes from the app's own record. */
 export function partnerLines({ phrases, study, events, zone, now, log, most = 25 }) {
-  const list = phrases.filter(p => !p.hidden && !p.row?.gone && p.text && p.jyutping), level = p => Math.max(p.tries?.length ? 1 : 0, levelOf(study.speak?.[p.id])), at = n => list.filter(p => level(p) === n);
-  const recent = list.filter(p => level(p) === 1).sort((a, b) => (study.speak?.[b.id]?.last ?? 0) - (study.speak?.[a.id]?.last ?? 0));
+  const list = phrases.filter(p => !p.hidden && !p.row?.gone && p.text && p.jyutping), last = (k, p) => study[k]?.[p.id]?.last ?? 0;
+  const says = p => Math.max(p.tries?.length ? 1 : 0, sayLevel(study.say?.[p.id])), hears = p => levelOf(study.hear?.[p.id]), at = (level, n) => list.filter(p => level(p) === n);
+  const can = [...at(says, 3), ...at(says, 2)], learning = at(says, 1).sort((a, b) => Math.max(last('say', b), b.tries?.[0]?.at ?? 0) - Math.max(last('say', a), a.tries?.[0]?.at ?? 0)), follow = list.filter(p => hears(p) >= 2 && says(p) < 2), split = level => `${at(level, 3).length} well known, ${at(level, 2).length} known, ${at(level, 1).length} learning, ${at(level, 0).length} not practised yet`;
   const marked = list.filter(p => p.learn), { day, time } = momentIn(now, zone), clock = `${String(Math.floor(time * 24 + 1e-9)).padStart(2, '0')}:${String(Math.floor((time * 1440 + 1e-6) % 60)).padStart(2, '0')}`;
   const tones = new Map(), sounds = new Map(), unclear = new Map();
   for (const p of list) for (const t of (p.tries ?? []).slice(0, 5)) {
@@ -250,12 +255,18 @@ export function partnerLines({ phrases, study, events, zone, now, log, most = 25
     'For my AI partner', `Updated ${date} at ${clock} (${zone}). ELT Suite writes column A again after each practice. Anything in other columns stays.`,
     '', 'About me', 'I’m learning to speak Hong Kong Cantonese. I speak and listen first. I don’t write.', 'Use spoken Cantonese, not formal written Chinese. Give Jyutping with tone numbers and the meaning in English.',
     marked.length ? `I learn to recognise characters only as whole chunks, and only for these phrases: ${some(marked.map(p => p.text), 30)}.` : 'I’m not learning to read characters now, so always give Jyutping.',
-    'Use the phrases I’m learning in new, real situations. Ask me to say them. Add only one or two new words at a time.',
-    '', 'Where I am', `${many(list.length, 'phrase')} in my list: ${at(3).length} well known, ${at(2).length} known, ${at(1).length} learning, ${at(0).length} not practised yet.`,
-    ...(recent.length ? ['', 'What I’m learning now', ...recent.slice(0, most).map(show)] : []),
-    ...(at(3).length + at(2).length ? ['', 'What I know well', ...[...at(3), ...at(2)].slice(0, most).map(show)] : []),
+    '', 'How to practise with me',
+    'Use the phrases I can say freely, and build on them.',
+    'For a phrase I’m learning to say, set up a real situation in which I need it. Don’t say the phrase first. Wait and give me time.',
+    'Say the phrases I can follow in your own turns, and see whether I understand without English.',
+    'Correct one thing at a time: the one that most gets in the way. Say it once, then let me try again.',
+    'Add only one or two new words at a time.',
+    '', 'Where I am', `${many(list.length, 'phrase')} in my list.`, `Saying them: ${split(says)}.`, `Following them by ear: ${split(hears)}.`,
+    ...(can.length ? ['', 'What I can say', ...can.slice(0, most).map(show)] : []),
+    ...(follow.length ? ['', 'What I can follow by ear but not say well yet', ...follow.slice(0, most).map(show)] : []),
+    ...(learning.length ? ['', 'What I’m learning to say now', ...learning.slice(0, most).map(p => show(p) + when(p))] : []),
     ...(tones.size + sounds.size + unclear.size + hard.length ? ['', 'What gives me trouble', ...top(tones, 5).map(([k, o]) => `${k}: ${some([...o.like], 3)}.`), ...top(sounds, 5).map(([k, o]) => `${k[0].toUpperCase()}${k.slice(1)}, in ${some([...o.like], 3)}.`), ...top(unclear, 5).map(([s, o]) => `${s} isn’t clear yet, for example in ${some([...o.like], 3)}.`), ...hard.slice(0, 10).map(p => `${p.text} (${p.jyutping}): ${troubleWith(p)}`)] : []),
     ...spell('The last 7 days', 7), ...spell('The last 30 days', 30),
-    '', 'The practice log', `The tab “${log}” has one line for everything I do, the newest at the end.`, `Its columns are: ${LOG_HEAD.join(', ')}.`, 'A session is one sitting. Seconds count only while I’m really practising. Lines with no phrase are visits to the app and finished sessions.', 'In my list, an empty “How well I know it” means I haven’t practised that phrase yet.',
+    '', 'The practice log', `The tab “${log}” has one line for everything I do, the newest at the end.`, `Its columns are: ${LOG_HEAD.join(', ')}.`, 'A session is one sitting. Seconds count only while I’m really practising. Lines with no phrase are visits to the app and finished sessions.', 'In my list, an empty “How well I know it” means I haven’t practised that phrase yet. “Saying it” and “Following it by ear” have their own levels, and “How well I know it” is the lower of the two.',
   ];
 }
