@@ -2,17 +2,20 @@ import { CantOpen } from '../components/CantOpen';
 import { PageFrame } from '../components/PageFrame';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
-import type { ClassDoc } from '../lib/classes';
+import type { ClassDoc, Item } from '../lib/classes';
 import { theme } from '../lib/themes';
 import { Wordmark } from '../components/Wordmark';
 import { LearnerBar } from '../components/LearnerBar';
 import { NotHere } from '../components/NotHere';
 import { RecapView } from '../components/Recap';
+import { YOUR_TEACHER } from '../lib/teacherName';
 import { loadRecap, readShared, recapId, type Recap } from '../lib/recap';
 
+/** What a recap says for a teacher who had no name when it was made. */
+const NO_NAME = 'Teacher';
 // A learner reads a recap the teacher shared.
 export function LearnerRecap() {
   const { itemId = '' } = useParams();
@@ -28,13 +31,21 @@ export function LearnerRecap() {
     if (!classId || !user) return;
     loadRecap(classId, recapId(itemId, user.uid)).then(setR, () => setR(null));
   }, [classId, itemId, user]);
+  // The tasks lead back to the lesson while learners can open it.
+  const [at, setAt] = useState('');
+  useEffect(() => {
+    if (!classId) return;
+    let on = true; setAt('');
+    getDoc(doc(db, 'classes', classId, 'items', itemId)).then((s) => { const i = s.data() as Item | undefined; if (on && i && !i.hidden && !i.locked) setAt(`/learn/${itemId}`); }, () => {});
+    return () => { on = false; };
+  }, [classId, itemId]);
   const t = theme(c?.themeColor);
   if (!user || profile?.role !== 'learner') return null;
   return (
     <div className="shell narrow" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <LearnerBar classId={classId} c={c} title="Recap" back={{ label: 'Home', to: '/' }} />
       <PageFrame kind="read" style={{ ['--read-width' as string]: '720px' }}>
-        {r === undefined ? <p className="hint" role="status">One moment…</p> : r === null || r.status !== 'shared' ? <NotHere title="Your recap isn’t ready yet" home>You’ll see it here when your teacher shares it.</NotHere> : <RecapView r={r} learnerLinks />}
+        {r === undefined ? <p className="hint" role="status">One moment…</p> : r === null || r.status !== 'shared' ? <NotHere title="Your recap isn’t ready yet" home>You’ll see it here when your teacher shares it.</NotHere> : <RecapView r={{ ...r, teacherName: [NO_NAME, YOUR_TEACHER].includes(r.teacherName) && (c as (ClassDoc & { teacherName?: string }) | null)?.teacherName?.trim() || r.teacherName }} learnerLinks tasksAt={at} />}
       </PageFrame>
     </div>
   );

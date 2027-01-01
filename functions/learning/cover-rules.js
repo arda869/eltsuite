@@ -48,6 +48,8 @@ export function daysWords(first, last) {
   return first.slice(0, 7) === last.slice(0, 7) ? `${Number(first.slice(8))} to ${said(last)}` : `${said(first)} to ${said(last)}`;
 }
 /** What a notice says. `you`: it is for the cover teacher. The same words on the screen and on a phone. */
+/** For a teacher whom an admin took out of an organisation (functions/orgs/leave-core.js). */
+export const leftLine = (n) => { const school = n.school || 'your organisation'; return `You’re not one of ${school}’s teachers any more. The organisation’s classes and files aren’t in your lists now. Your own files are still in My Files. If you have a question, ask an admin of ${school}.`; };
 export function coverLine(n) {
   const days = daysWords(n.first, n.last), cls = n.className || 'a class', who = n.name || 'A colleague';
   if (n.what === 'ended') return n.you ? `Your days as cover teacher of ${cls} have ended.` : `${who} isn’t the cover teacher of ${cls} any more.`;

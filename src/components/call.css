@@ -129,7 +129,7 @@ button.person-sw:focus-visible { outline: 2px solid var(--accent); outline-offse
 @media (hover: hover) { .ks-b:active { transform: scale(0.96); } }
 .ks-b.off { background: #f3efe8; color: #1b1a18; }
 .ks-b.off:hover { background: #fff; }
-.ks-b.on { background: color-mix(in srgb, var(--accent) 85%, #000); color: #fff; }
+.ks-b.on { background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; }
 .ks-leave { background: var(--leave); color: #fff; padding: 0 16px; margin-left: 6px; }
 .ks-leave:hover { background: var(--leave-hover); }
 .ks-dot { position: absolute; right: 8px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--ks-bg); }

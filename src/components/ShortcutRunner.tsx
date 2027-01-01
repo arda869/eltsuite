@@ -1,6 +1,7 @@
 import { makeThing, makingFile } from '../lib/useMaking';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAppOn } from '../lib/admin';
 import { useAuth } from '../lib/auth';
 import { leftKey } from '../lib/keys';
 import { oldKey, toldOnce } from '../lib/oldKeys';
@@ -37,11 +38,13 @@ export function ShortcutRunner() {
     void loadKeys(user.uid).then(() => { if (!gone) timer = window.setTimeout(say, 1000); });
     return () => { gone = true; window.clearTimeout(timer); };
   }, [user?.uid, teacher]); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = useRef({ user, navigate });
-  go.current = { user, navigate };
+  const on = useAppOn(), go = useRef({ user, navigate, on });
+  go.current = { user, navigate, on };
   useEffect(() => {
     const run = async (c: Cmd) => {
-      const { user, navigate } = go.current;
+      const { user, navigate, on } = go.current;
+      // The app's own page says that it is off, and whom to ask.
+      if (c.app && !on(c.app)) return navigate(c.make === 'lesson' ? '/lessons' : c.app === 'media' ? '/media' : c.to ?? `/${c.app}`);
       if (c.id === 'copy-suite-script') return void window.dispatchEvent(new Event('ll:copy-as-text'));
       if (c.make && user) {
         const kind = c.make;
@@ -50,7 +53,7 @@ export function ShortcutRunner() {
     };
     // `only`: inside a file, its own things alone.
     const list = (group: 'Go to' | 'New', here: NewHere[] = [], only = false) => {
-      const { letter } = choicesNow(), rows = only ? [] : COMMANDS.filter((c) => c.group === group);
+      const { letter } = choicesNow(), rows = only ? [] : COMMANDS.filter((c) => c.group === group && (!c.app || go.current.on(c.app)));
       openLetters(group === 'New' ? 'New…' : 'Go to…', [
         ...withLetters(here, only).map((h) => ({ label: h.label, icon: h.icon, drawn: h.icon === 'classes' ? <AppLogo k="classes" size={24} /> : undefined, letter: h.letter, onClick: h.run })),
         ...rows.map((c) => ({ label: c.label, icon: ICON[c.id], drawn: c.to && LOGO[c.to] ? <AppLogo k={LOGO[c.to]} size={24} /> : undefined, letter: letter[c.id], onClick: () => void run(c) })),

@@ -29,7 +29,7 @@ export function Problems({ go, open }: { go: Go; open: string }) {
   const of = (s: Row['state']) => (rows ?? []).filter((r) => r.state === s), seen = of(show);
   return (
     <div className="hq-page er-page">
-      <PageHead title="Problems" lede="What teachers tell us with Report a problem. Each report has the teacher’s name and email, so you can answer. We delete a report after 90 days, and with the teacher’s account." />
+      <PageHead title="Problems from teachers" lede="What teachers tell us with Report a problem. Each report has the teacher’s name and email, so you can answer. We delete a report after 90 days, and with the teacher’s account." />
       <Panel title="From teachers" action={rows && <Pills label="Which reports to show" value={show} onChange={(v) => setShow(v as Row['state'])} options={[{ v: 'open', label: 'Open', n: of('open').length }, { v: 'answered', label: 'Answered', n: of('answered').length }]} />}>
         {note && <p className="error" role="alert">{note}</p>}
         {failed ? <p className="error" role="alert">We couldn’t open the reports. Check your connection and try again.</p>

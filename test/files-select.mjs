@@ -139,7 +139,7 @@ export async function filesTold(s, base, sound) {
   await p.goto(base + '/my-files?library=drive-demo'); await p.locator('.ma-main h1', { hasText: 'Exam practice' }).waitFor();
   await p.getByRole('button', { name: '+ New', exact: true }).click();
   // A school's folder also makes self-practice, after the three kinds of lesson.
-  const kept = mine.filter((r) => !['New folder', 'Upload files…', 'Recording', 'Video'].includes(r)); kept.splice(kept.indexOf('Face-to-face, with printouts') + 1, 0, 'Self-practice');
+  const kept = mine.filter((r) => !['New folder', 'Recording', 'Video'].includes(r)); kept.splice(kept.indexOf('Face-to-face, with printouts') + 1, 0, 'Self-practice');
   assert.deepEqual(await rows(), kept);
   assert.deepEqual(await menu.getByRole('menuitem').evaluateAll((all) => all.filter((e) => !e.querySelector('svg') || [...e.querySelectorAll('span')].some((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflow === 'hidden')).map((e) => e.innerText)), []);
   if (process.env.FILES_SHOTS) await p.screenshot({ path: process.env.FILES_SHOTS + '/school-new.png' });

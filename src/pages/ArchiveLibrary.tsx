@@ -25,6 +25,7 @@ import { SharePeople } from '../components/SharePeople';
 import { exportLesson } from '../lib/textformat';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { newFileRows } from '../lib/newFileMenu';
+import { useAppOn } from '../lib/admin';
 import { FileIcon, FolderIcon, kindColour, type FileKind } from '../components/FileIcon';
 import { FolderTile, TileGrid, type GridItem } from '../components/FileTile';
 import { usePicks } from '../lib/filePicks';
@@ -239,7 +240,7 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
   const own = f.owner === uid;
   const canAdd = own || f.members?.[uid]?.role === 'edit';
   const others = Object.keys(f.members ?? {}).length;
-  const makeFile = useMakeFile(f.name);
+  const makeFile = useMakeFile(f.name), appOn = useAppOn();
   const add = (k: DocKind, mode?: LessonMode) => void makeFile({ ...makingFile(k, mode), where: `“${f.name}”` }, () => newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k, { mode, toOpen: true }));
   const people = Object.entries(f.members ?? {});
   const drop = () => { const inside = docs ?? []; void Promise.all(inside.map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(() => (onBack(), showUndo(`Deleted the folder “${f.name}”. Its files are still in My Files.${inside.some((d) => lostNames(movedMembers(d, null), d.members).length) ? ' People in the folder can’t open them now, except files you shared with them by name.' : ''}`, () => restoreFolder(f, inside))), () => tell('We couldn’t delete the folder. Check your connection and try again.')); };
@@ -256,7 +257,7 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
             <span>{own ? (others ? `Shared with ${others} ${others === 1 ? 'person' : 'people'}` : 'Not shared with anyone yet') : `${f.ownerName}’s folder`}</span>
           </span>
           {own && <button type="button" className="btn" onClick={() => setSharing(true)}>Share</button>}
-          {canAdd && <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(add))}>+ New</button>}
+          {canAdd && <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(add, { on: appOn }))}>+ New</button>}
           {own && <MoreButton label="Folder actions" items={() => [{ label: 'Delete', icon: 'trash', danger: true, onClick: drop }]} />}
         </span>
       </div>

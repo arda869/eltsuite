@@ -72,6 +72,8 @@ const ALLOWED = [
   [/^src\/public\/PublicHub\.tsx$/, /^pa-ask$/, 'the rule is for paper; the page has its own'],
   [/^src\/components\/LearnerBar\.tsx$/, /^cnb-open$/, 'the rule quietens a teacher’s bar while they type, and comes with the editor'],
   [/^src\/surveys\/scenes\.tsx$/, /^cut-(up|rise)$/, 'only Cut paper draws a whole place, and it brings look-paper.css'],
+  [/^src\/callLesson\/CallLesson\.tsx$/, /^rm-more$/, 'only among a call’s small controls, which bring rooms.css'],
+  [/^src\/components\/WhoWasThere\.tsx$/, /^ttb-line-t$/, 'only in a session’s card, which the timetable brings its styles for; Reports uses other parts of this file'],
   [/^src\/quiz\/LearnerQuizBanner\.tsx$/, /^(lq|qz)-/, 'nothing starts these quizzes any more'],
 ];
 

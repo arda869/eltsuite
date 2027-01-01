@@ -168,13 +168,20 @@ async function activityUnits(c: Ctx, b: Live, a: ActivityConfig): Promise<Unit[]
     }
     case 'cue': case 'caseConference': {
       const kinds: Record<string, string> = { information: 'Information', secret: 'Secret objective', opinion: 'Opinion', problem: 'Problem', character: '', role: '', evidence: 'Evidence' }, out: Unit[] = [];
-      const cards = a.kind === 'cue' ? a.items : [...a.items.filter(isEvidence), ...a.items.filter((i) => !isEvidence(i))];
+      // What a partner has on their card is for them alone. So the cards stay on paper, in the speaker notes too, and the slide
+      // says to look at them. Everybody reads the evidence; a card with no partner is no secret either.
+      const own = a.items.filter((i) => a.kind === 'cue' || !isEvidence(i)), secret = own.length > 1, cards = secret ? a.items.filter((i) => !own.includes(i)) : a.items;
       const made: CardWords[] = [];
       for (const [n, i] of cards.entries()) {
         const more = kinds[i.cardType ?? ''] ?? '';
         made.push({ ...(cards.length > 1 ? { n: String(n + 1) } : {}), ...(more ? { kicker: [{ t: more }] } : {}), title: i.title.trim() ? runsOf(i, 'title', i.title) : [], pic: pic(i.picture), inner: [...(await body(i)), ...useful(i.useful || (a.kind === 'cue' ? S.useful : ''))] });
       }
       out.push(...cardsOut(c, made));
+      if (secret) {
+        c.leave(name, 'cards');
+        c.say('Cards', own.map((i, n) => [a.kind === 'cue' ? `${letter(n)}:` : '', plainRuns(title(i)).trim() && `${plainRuns(title(i)).trim()}.`, plainText(i.content).trim() === i.title.trim() ? '' : plainText(i.content).trim()].filter(Boolean).join(' ')));
+        out.push(words(c, [{ t: 'Look at your card. Don’t show it to anyone.' }], { kind: 'question', bold: true, gap: 0.9 }), ...useful([S.useful, ...own.map((i) => i.useful)].filter((t) => t?.trim()).filter((t, n, all) => all.indexOf(t) === n).join('\n')));
+      }
       if (a.kind === 'caseConference' && (S.caseQuestion?.trim() || S.caseOptions?.length)) out.push({ ...words(c, [{ t: S.caseQuestion?.trim() || 'What do you decide?' }], { kind: 'question', bold: true, keep: !!S.caseOptions?.length }), page: true }, ...(S.caseOptions?.length ? [choices(c, S.caseOptions.map((t, i) => ({ letter: letter(i), runs: [{ t }] })), [])] : []));
       return out;
     }
@@ -185,9 +192,10 @@ async function activityUnits(c: Ctx, b: Live, a: ActivityConfig): Promise<Unit[]
     case 'ranking': return [...cardGrid(c, mixed(a.items, a.id).map((i) => ({ front: title(i), pic: pic(i.picture) })), { letters: true }), ...useful(S.useful)];
     case 'opinion': return a.items.flatMap((i): Unit[] => { const p = pic(i.picture); return [{ ...words(c, title(i), { kind: 'question', bold: true, scale: 1.15, keep: true, gap: 0.9 }), seam: true }, ...(p ? [{ ...p, keep: true }] : []), { ...scale(c, 5, S.lowLabel || 'Strongly disagree', S.highLabel || 'Strongly agree', false), gap: 0.8, keep: !!S.askReason }, ...(S.askReason ? [words(c, [{ t: 'Because …' }], { italic: true, color: th.soft })] : [])]; });
     case 'spot': {
-      const views = (S.versions ?? []).flatMap((v, n) => { const p = gallery(c, [{ src: v.picture.src, size: 'full', label: '', alt: v.picture.alt }], [letter(n)]); return p ? [{ ...p, aside: undefined, alone: true } as Unit] : []; });
+      // Partners look at different pictures, so neither is shown to the class: they print, one each.
+      c.leave(name, 'cards');
       if (S.differences?.length) c.say('Differences', S.differences.map((d) => d.label));
-      return views;
+      return [words(c, [{ t: 'Look at your picture. Don’t show it to your partner.' }], { kind: 'question', bold: true }), ...useful(S.useful)];
     }
     case 'speaking': {
       const t = S.seconds ?? 60, m = Math.floor(t / 60), s = t % 60;

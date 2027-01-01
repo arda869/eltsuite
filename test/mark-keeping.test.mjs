@@ -29,6 +29,12 @@ test('two different marks, or two comments, for the same answer are never settle
 });
 test('changing a mark nobody else touched just changes it', () => assert.deepEqual(mergeMark(m(8, 'Clear'), m(10, 'Clear'), m(8, 'Clear')), { mark: m(10, 'Clear'), other: m(10, 'Clear'), clash: false }));
 
+test('the name on a mark is the one of the teacher whose mark was kept', () => {
+  const by = (score, name, comment = '') => m(score, comment, { by: name });
+  assert.equal(mergeMark(null, by(8, 'Tomás'), null).mark.by, 'Tomás'); assert.equal(mergeMark(by(8, 'Arda'), by(9, 'Tomás'), by(8, 'Arda')).mark.by, 'Tomás');
+  assert.equal(mergeMark(null, by(null, 'Tomás', 'Good'), by(7, 'Arda')).mark.score, 7); assert.ok(!('by' in mergeMark(null, m(8), null).mark), 'a mark without a name gets none');
+});
+
 test('a mark that isn’t in yet stays on the device, for its teacher only, with what they saw at the start', () => {
   const data = new Map();
   const box = { get length() { return data.size; }, key: (i) => [...data.keys()][i] ?? null, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };

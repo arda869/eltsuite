@@ -40,8 +40,10 @@ import { EndlessSchedule, MiniMonth, Schedule } from './timetable/Schedule';
 import { MoreList, QuickCreate } from './timetable/Cards';
 import { useOpenLearning } from '../lib/learning';
 import { learningPath } from '../lib/learningTab';
-import { addHoliday, inHolidays, namesOn, removeHoliday, useHolidays } from '../lib/holidays';
+import { addHoliday, addHolidays, changeHoliday, countOf, inHolidays, namesOn, removeHoliday, useHolidays } from '../lib/holidays';
 import { OffDay, OffDays } from './timetable/OffDays';
+import { PublicDays, usePublicDays } from './timetable/publicDays';
+import { PublicHolidays } from './timetable/PublicHolidays';
 import { LessonCount } from './timetable/LessonCount';
 import { OffPop, SessionPop, sessionGo } from './timetable/SessionPop';
 import { CallPerson } from './timetable/CallPerson';
@@ -253,6 +255,7 @@ function Week() {
     return { o, title: nameOf(o) || 'Untitled', lesson: !waits && itemOf(o)?.title !== nameOf(o) ? itemOf(o)?.title : undefined, color, sub: subOf(o), where: waits ? `${waits} waiting` : teachesOnline(o) ? 'Online' : o.s.place?.trim() || 'In person', online: teachesOnline(o), soon: next ? soonIn(o) : undefined, bare: phone && !meeting && o.end > Date.now() && !itemOf(o), deep: phone ? (next ? (meeting ? '#4f4a43' : theme(cls(o.s.classId)?.themeColor).text) : undefined) : (waits > 0 || isNow(o)) && o.s.kind === 'class' ? strongAccent(theme(cls(o.s.classId)?.themeColor).accent) : undefined, edit: mine(o), key: o.s.id + ':' + o.week };
   };
   const evs: GridEv[] = all.map(draw);
+  const after = Math.max(to, Date.now()), nextAfter = everything.length ? undefined : [...occurrences(sessions, after, after + 180 * 864e5), ...loneIn(after, after + 180 * 864e5)].filter((o) => o.start >= after).sort((a, b) => a.start - b.start)[0];
   // Their lessons as a learner, marked “Learning”. A click opens the class as its learner.
   const learningIn = (a: number, b: number): GridEv[] => learning.filter((c) => !hidden.includes(c.id)).flatMap((c) => {
     const its = c.items as unknown as Item[], lone = loneLessons(c.sessions, its, c.id, a, b)
@@ -505,17 +508,17 @@ function Week() {
     changed.current = noteFor({ ...o, end: Infinity });
     setEditing({ kind: 'class', classId: s.classId, itemId: had && !had.schedule?.at ? had.id : null, start: offered(addDays(Math.max(today, startOfDay(o.start)), 1), s.classId), mins: s.mins, weeks: 1, online: s.online, video: s.video, place: s.place, makesUp: o.start });
   };
-  const [offDays, setOffDays] = useState(false), [counting, setCounting] = useState(false);
+  const [offDays, setOffDays] = useState(false), [counting, setCounting] = useState(false), pub = usePublicDays(uid, closeAll);
   const lessons = (n: number) => `${n} ${n === 1 ? 'lesson' : 'lessons'}`;
   // Days without lessons, in and out again. Each class that loses or gets back a lesson can be told, one after another.
-  const setDays = async (run: () => ReturnType<typeof addHoliday>, text: (n: number) => string) => {
+  const setDays = async <R extends Awaited<ReturnType<typeof addHoliday>>>(run: () => Promise<R>, text: (n: number, done: R) => string) => {
     sync.wake();
     const before = new Map(active.filter((c) => learnersIn(c.id)).map((c) => [c.id, timesFor(c.id)]));
     try {
-      const { undo, times } = await run(), ids = [...new Set(times.map((t) => t.s.classId!))].filter((id) => before.has(id));
+      const done = await run(), { undo, times } = done, ids = [...new Set(times.map((t) => t.s.classId!))].filter((id) => before.has(id));
       for (const id of ids) beforeChange(uid, id, before.get(id)!);
-      setOffDays(false);
-      say(text(times.reduce((n, t) => n + t.weeks.length, 0)), undo, ids[0], ids.slice(1));
+      setOffDays(false); pub.close();
+      say(text(countOf(times), done), undo, ids[0], ids.slice(1));
       return true;
     } catch (e) {
       console.error(e);
@@ -529,7 +532,7 @@ function Week() {
   useNewHere([{ label: 'Class or meeting', letter: 'C', icon: 'calendar', run: addNew }]);
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || typingIn(e.target) || editing || scope || grouping || offDays || counting || covered() || document.querySelector('.sel-list, .pick-over, [role="menu"]')) return;
+    if (e.defaultPrevented || typingIn(e.target) || editing || scope || grouping || offDays || pub.at !== null || counting || covered() || document.querySelector('.sel-list, .pick-over, [role="menu"]')) return;
     const t = e.target as HTMLElement;
     const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-occ]')?.dataset.occ;
     const target = picked?.ev ?? evs.find((x) => x.key === focused);
@@ -644,6 +647,11 @@ function Week() {
           <i aria-hidden="true" />
           <span>Meetings</span>
         </label>
+        {pub.country && <label className="ttb-cal" style={{ ['--ev' as string]: 'var(--muted)' } as CSSProperties}>
+          <input type="checkbox" checked={pub.show} onChange={() => void pub.save({ show: !pub.show })} />
+          <i aria-hidden="true" />
+          <span>Public holidays</span>
+        </label>}
       </div>
       <section className="ttb-sec" aria-labelledby="ttb-les-h">
         <h2 className="ttb-side-h" id="ttb-les-h">Lessons</h2>
@@ -663,7 +671,7 @@ function Week() {
   );
   const offDay = useCallback((d: number) => namesOn(holidays, d), [holidays]);
   return (
-    <OffDay.Provider value={offDay}>
+    <PublicDays.Provider value={pub.names}><OffDay.Provider value={offDay}>
     <div className={'shell ttb-shell' + (side ? '' : ' no-side')} onContextMenu={onMenu}>
       <TopBar>
         <MainNav on="home" />
@@ -709,7 +717,7 @@ function Week() {
           </header>}
           {phone && !endless && view !== 'month' && blank && <p className="ttb-none is-first"><b>Nothing here yet</b><span>Choose a time to add a class or a meeting.</span><Hills /></p>}
           <div ref={page} className="ttb-view" data-hold data-swiped="" key={view}>
-            {classes && !phone && !everything.length && !evs.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Choose a time, or drag across the hours, to add a class or a meeting.</p>}
+            {classes && !phone && !everything.length && !evs.length && view !== 'schedule' && <p className="ttb-nothing">{nextAfter ? `No lessons ${view === 'day' ? 'on this day' : view === 'three-days' ? 'on these days' : view === 'month' ? 'this month' : 'this week'}. The next one is on ${longDay(nextAfter.start)}.` : 'Nothing here yet.'} Choose a time, or drag across the hours, to add a class or a meeting.</p>}
             {view === 'day' || view === 'three-days' || view === 'week' ? (
               <TimeGrid strip={strips ? { evsIn, handle: strip, frame: page, starts: grab, passes: head.set, rests: restsAt, look: phone, nowSeen: (y) => nowSeen.set(y ? 1 : 0) } : undefined} days={days} evs={evs} reveal={reveal} hour={hour} onHour={setHour} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onEmptyMenu={onEmptyMenu} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
             ) : view === 'month' && phone ? (
@@ -819,9 +827,12 @@ function Week() {
           }}
         />
       )}
-      {offDays && <OffDays day={Math.max(today, lookedAt())} list={holidays} classes={active} sessions={sessions.filter((s) => cls(s.classId))} onClose={() => setOffDays(false)}
+      {offDays && <OffDays day={Math.max(today, lookedAt())} list={holidays} classes={active} sessions={sessions.filter((s) => cls(s.classId))} onClose={() => setOffDays(false)} onPublic={() => (setOffDays(false), pub.names.open(Math.max(today, lookedAt())))}
         onAdd={(h) => setDays(() => addHoliday(uid, h, sessions.filter((s) => cls(s.classId))), (n) => (n ? `${h.name}: ${lessons(n)} cancelled` : `${h.name} is in your calendar`))}
+        onEdit={(h, next) => setDays(() => changeHoliday(uid, h, next, sessions.filter((s) => cls(s.classId)), holidays), (_n, { back, off }) => [`Changed ${next.name}`, [countOf(back) && `${lessons(countOf(back))} back`, countOf(off) && `${lessons(countOf(off))} cancelled`].filter(Boolean).join(', ')].filter(Boolean).join(': '))}
         onRemove={(h) => setDays(() => removeHoliday(uid, h, sessions.filter((s) => cls(s.classId)), holidays), (n) => `Removed ${h.name}${n ? `. ${lessons(n)} back in your calendar` : ''}`)} />}
+      {pub.at !== null && <PublicHolidays pub={pub} list={holidays} sessions={sessions.filter((s) => cls(s.classId))} onBack={() => (pub.close(), setOffDays(true))}
+        onAdd={(days) => setDays(() => addHolidays(uid, days, sessions.filter((s) => cls(s.classId))), (n) => { const what = days.length === 1 ? days[0].name : `${days.length} public holidays`; return n ? `${what}: ${lessons(n)} cancelled` : `Added ${what} as ${days.length === 1 && days[0].from === days[0].to ? 'a day' : 'days'} without lessons`; })} />}
       {counting && <LessonCount month={lookedAt()} classes={active} timesIn={(a, b) => [...occurrences(sessions, a, b), ...cancelledIn(sessions, a, b), ...loneIn(a, b)].filter((o) => o.s.kind === 'class').sort((x, y) => x.start - y.start)} madeUp={madeUp} onClose={() => setCounting(false)} />}
       {scope && <ScopeAsk req={scope} onDone={() => setScope(null)} />}
       {toast && !telling && (!toast.again || news?.again) && <ToastBar toast={toast} onTell={news ? () => setTelling({ c: toast.tell!, ...news, toast }) : undefined} onDone={() => setToast(null)} />}
@@ -833,7 +844,7 @@ function Week() {
           setToast(toast?.undo ? toast : null); setTelling(u ? { c: c!, ...u, toast } : null);
         }} />}
     </div>
-    </OffDay.Provider>
+    </OffDay.Provider></PublicDays.Provider>
   );
 }
 

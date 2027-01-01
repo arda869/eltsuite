@@ -1,14 +1,16 @@
 import '../icons.css';
 import { APP_COLOURS, TOOL_COLOURS, iconMarkup, tabIcon, type IconName } from './suiteIcons';
 import { useAuth } from '../lib/auth';
-import { useSuper, useAppOn, useOrgs } from '../lib/admin';
+import { isOwnerEmail, useSuper, useAppOn, useOrgs } from '../lib/admin';
+import { isOwner } from '../lib/phonAudio';
 
 // The apps in the suite: one account, every app.
 // only: 'learner' is not in a teacher's list; 'site' is in no list (People took over Colleagues, and
 // Messages for teachers), but the public pages still show it by its name.
+// 'owner' is for the one owner's account (lib/phonAudio.ts) and nobody else: not in anybody's list, search or tab.
 // Each app's shape and colour are in suiteIcons.ts, shared by the launcher, the top bar, the tab and sign-in.
 
-type App = { k: string; icon: IconName; name: string; group: 'teach' | 'make' | 'share' | 'develop' | 'run' | 'tools'; about: string; to?: string; soon?: boolean; teacher?: boolean; only?: 'learner' | 'site'; needs?: string; color: string };
+type App = { k: string; icon: IconName; name: string; group: 'teach' | 'make' | 'share' | 'develop' | 'run' | 'tools'; about: string; to?: string; soon?: boolean; teacher?: boolean; only?: 'learner' | 'site' | 'owner'; needs?: string; color: string };
 
 // Home has its own colour, used by the top bar's mark on the home page too.
 export const HOME_COLOR = APP_COLOURS.home;
@@ -31,6 +33,7 @@ const APPS: App[] = [
   { k: 'superadmin', icon: 'superadmin', group: 'run', name: 'Super Admin', about: 'Teachers, organisations and app settings', to: '/admin', teacher: true, color: APP_COLOURS.superadmin },
   { k: 'orgadmin', icon: 'orgadmin', group: 'run', name: 'Organisation admin', about: 'Your organisation’s teachers, rules, branding and library', to: '/org-admin', teacher: true, color: APP_COLOURS.orgadmin },
   { k: 'timetable', icon: 'timetable', group: 'teach', name: 'Calendar', about: 'Your classes and meetings, your video rooms and calls', to: '/timetable', teacher: true, color: APP_COLOURS.timetable },
+  { k: 'cantonese', icon: 'cantonese', group: 'develop', name: 'Cantonese', about: 'Your phrases: hear them, say them, remember them', to: '/cantonese', teacher: true, only: 'owner', color: APP_COLOURS.cantonese },
   // Extra tools: small tools for one job, under the apps in the grid. They are always there for teachers, with no switch
   // of their own; what they make is kept in My Files, so they go with it (`needs`).
   { k: 'flashcards', icon: 'flash', group: 'tools', name: 'Flashcards', about: 'Sets of cards to practise, print and play', to: '/flashcards', teacher: true, needs: 'files', color: TOOL_COLOURS.flashcards },
@@ -56,7 +59,7 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 
 // Teaching first, then the apps you make and keep materials in, then where ideas and games come from, then people.
 // Running ELT Suite comes last.
-const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'minigames', 'surveys', 'people', 'messages', 'superadmin', 'orgadmin', 'feedback', 'flashcards'];
+const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'minigames', 'surveys', 'cantonese', 'people', 'messages', 'superadmin', 'orgadmin', 'feedback', 'flashcards'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
@@ -76,6 +79,7 @@ const appModules: Record<string, () => Promise<unknown>> = {
   feedback: () => import('../pages/AppFiles'),
   people: () => import('../pages/people/PeoplePage'),
   messages: () => import('../pages/people/PeoplePage'),
+  cantonese: () => import('../cantonese/CantonesePage'),
   superadmin: () => import('../pages/AdminPage'),
   orgadmin: () => import('../pages/AdminPage'),
 };
@@ -90,7 +94,7 @@ const warmApp = (key: string) => {
 
 // The app a page belongs to, for the tab's icon.
 export function appAt(pathname: string) {
-  return APPS.filter((a) => a.to && a.to !== '/' && (pathname === a.to || pathname.startsWith(a.to + '/'))).sort((a, b) => b.to!.length - a.to!.length)[0] ?? null;
+  return APPS.filter((a) => a.to && a.to !== '/' && (a.only !== 'owner' || isOwner()) && (pathname === a.to || pathname.startsWith(a.to + '/'))).sort((a, b) => b.to!.length - a.to!.length)[0] ?? null;
 }
 // The tab's icon: the app's own logo.
 let firstIcon = '';
@@ -111,7 +115,7 @@ export function useSuiteApps() {
   // Super Admin is for super admins; Organisation admin, for the admins of an organisation.
   const owner = useSuper() === true;
   const adminOf = useOrgs(false, teacher ? user?.email : null);
-  const show = (k: string) => (k === 'home' ? true : k === 'superadmin' ? owner : k === 'orgadmin' ? !!adminOf?.length : k === 'people' ? on('messages') || on('colleagues') : on(switchOf(k)));
+  const show = (k: string) => (k === 'home' ? true : k === 'cantonese' ? true : k === 'superadmin' ? owner : k === 'orgadmin' ? !!adminOf?.length : k === 'people' ? on('messages') || on('colleagues') : on(switchOf(k)));
   const groupRank = (g: App['group']) => ['teach', 'make', 'develop', 'share', 'run', 'tools'].indexOf(g);
-  return APPS.filter((a) => a.to && (teacher ? !a.only : !a.teacher && !a.soon) && show(a.k)).sort((x, y) => groupRank(x.group) - groupRank(y.group) || rank(x.k) - rank(y.k)).map((a) => ({ ...a, warm: () => warmApp(a.k) }));
+  return APPS.filter((a) => a.to && (teacher ? !a.only || (a.only === 'owner' && isOwnerEmail(user?.email)) : !a.teacher && !a.soon) && show(a.k)).sort((x, y) => groupRank(x.group) - groupRank(y.group) || rank(x.k) - rank(y.k)).map((a) => ({ ...a, warm: () => warmApp(a.k) }));
 }

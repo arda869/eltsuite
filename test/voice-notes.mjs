@@ -52,6 +52,11 @@ export const voiceJourneys = ({ session, BASE, axe, FOUND }) => {
       await btn('Pause').click(); want(await text.evaluate((b) => { const s = [...b.children], n = s.findIndex((e) => e.classList.contains('on')); return n > 0 && s.every((e, i) => e.classList.contains('vn-said') === i <= n); }), 'What was said and what is to come don’t meet at the lit word.'); await p.locator('.vn [role=slider]').focus(); await p.keyboard.press('ArrowLeft'); want(Number(await p.locator('.vn [role=slider]').getAttribute('aria-valuenow')) <= 2, 'The keyboard doesn’t move in the sound.');
       // Its menu has no Edit, and it is found by what was said.
       await p.locator('.bub', { has: p.locator('.vn') }).hover(); await btn('More').last().click(); await p.getByRole('menuitem', { name: 'Forward…' }).waitFor(); want(!await p.getByRole('menuitem', { name: 'Edit' }).count(), 'A voice note can be edited.'); await p.keyboard.press('Escape');
+      // A teacher keeps a copy: a recording in My Files like any other, with the words as its script.
+      await p.locator('.bub', { has: p.locator('.vn') }).hover(); await btn('More').last().click(); await p.getByRole('menuitem', { name: 'Save to My Files' }).click(); await p.getByText('The voice note is in My Files').waitFor();
+      const kept = await store(p, (all) => Object.entries(all).filter(([k, v]) => /^users\/[^/]+\/archive\//.test(k) && /^Voice note from/.test(v.name ?? '')).map(([, v]) => ({ ...v, sound: all[`users/${v.home.classId.slice(5)}/media/${v.home.mediaId}`] })));
+      want(kept.length === 1 && /^Voice note from me, \d+ [A-Z][a-z]+$/.test(kept[0].name) && kept[0].kind === 'audio' && kept[0].duration === m.voice.secs, 'The copy in My Files: ' + JSON.stringify(kept).slice(0, 300));
+      want(kept[0].script.map((l) => l.text).join(' ') === words && kept[0].script.length === 4, 'The words are not its script.');
       // Older words are written again from the same menu, once, and stay when that fails.
       const again = async () => { await p.locator('.bub', { has: p.locator('.vn') }).hover(); await btn('More').last().click(); await p.getByRole('menuitem', { name: 'Forward…' }).waitFor(); const n = await p.getByRole('menuitem', { name: 'Write the words again' }).count(); if (n) await p.getByRole('menuitem', { name: 'Write the words again' }).click(); else await p.keyboard.press('Escape'); return n; };
       want(!await again(), 'New words can be written again.');
@@ -61,6 +66,31 @@ export const voiceJourneys = ({ session, BASE, axe, FOUND }) => {
       await p.getByRole('searchbox').first().fill('politely'); await p.locator('.pp-side').getByText(/politely/).first().waitFor(); await p.getByRole('searchbox').first().fill('');
       await p.goto(`${BASE}/people?c=${d.miaChat}&tab=shared`); await p.locator('.pp-thing', { hasText: `Voice note · ${secs}` }).waitFor();
       return quiet(s);
+    },
+    'Voice notes: a misheard word is put right in a teacher’s note and only suggested in a learner’s': async (b) => {
+      const { s, p, d, btn } = await start(b), word = (t) => p.locator('.vn-words span', { hasText: new RegExp('^' + t + '$') }).last(), at = () => p.locator('.vn [role=slider]').last().getAttribute('aria-valuenow').then(Number);
+      const unsure = (x = p) => x.evaluate(() => { sessionStorage.setItem('mockVoiceUnsure', '["whether","walk"]'); sessionStorage.setItem('mockVoiceCheck', '{"whether":"weather","walk":"walked"}'); });
+      await says(p, 'Yesterday I walk to work and the whether was very cold'); await unsure(); await note(p, btn, 3000);
+      await p.locator('.vn-fixed', { hasText: 'weather' }).waitFor(); want((await word('walk').getAttribute('class')).includes('vn-unsure'), 'A learner’s kind of mistake lost its mark.');
+      // Pressing the word plays from there, and says what was heard first.
+      await word('weather').click(); await btn('Pause').waitFor(); want(await at() >= 1, 'It did not play from the word.'); await p.getByText('First heard: whether').waitFor(); await btn('Pause').click();
+      if (axe) await axe(p, 'A word put right in a voice note', FOUND);
+      await word('walk').click(); await p.getByText('First heard: whether').waitFor({ state: 'detached' }); await btn('Pause').click();
+      await word('weather').focus(); await p.keyboard.press('Enter'); await p.getByText('First heard: whether').waitFor(); await btn('Pause').click();
+      await p.getByRole('searchbox').first().fill('weather'); await p.locator('.pp-side').getByText(/weather/).first().waitFor(); await p.getByRole('searchbox').first().fill('');
+      await p.getByRole('button', { name: 'Put “whether” back in place of “weather”' }).click(); await word('whether').waitFor(); want(!await p.locator('.vn-fixed').count() && !await p.getByText('First heard').count(), 'The mark stays after the word was put back.');
+      // Mia's own note, on her phone: her words stay as she said them.
+      await quiet(s); const state = await p.evaluate(() => JSON.stringify({ ...localStorage })), ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), q = await ctx.newPage(), qb = by(q), errors = [];
+      try {
+        q.on('pageerror', (e) => errors.push(e.message)); await ctx.addInitScript(speakingMic); await ctx.addInitScript((x) => { if (!localStorage.getItem('mockfs')) for (const [k, v] of Object.entries(JSON.parse(x))) localStorage.setItem(k, v); }, state);
+        await q.goto(`${BASE}/dev.html?as=Mia`); await q.waitForFunction(() => window.__mockDone); await q.goto(`${BASE}/people?c=${d.miaChat}`); await qb('Record a voice note').waitFor();
+        await says(q, 'He go out because the whether is nice'); await unsure(q); await qb('Record a voice note').tap(); await qb('Pause').waitFor(); await q.waitForTimeout(2600); await qb('Send').tap();
+        const mine = q.locator('.vn-words').last(); await mine.filter({ hasText: 'whether' }).waitFor(); await mine.locator('.vn-unsure[role=button]').waitFor(); want((await mine.innerText()).trim() === 'He go out because the whether is nice', 'A learner’s words were changed.');
+        await mine.locator('.vn-unsure').tap(); await q.getByText('Perhaps: weather').waitFor(); await qb('Pause').waitFor(); await qb('Pause').tap(); want(!await q.getByText(/^Put/).count(), 'There is a button to change a learner’s word.');
+        if (axe) await axe(q, 'A word that may be wrong, on a phone', FOUND);
+        want(!errors.length, errors.join('; '));
+      } finally { await ctx.close(); }
+      return s;
     },
     'Voice notes: thrown away, left half made or refused, nothing said is lost': async (b) => {
       const { s, p, btn } = await start(b), bar = p.locator('.vn-bar'), kept = p.locator('.vn-kept');
@@ -101,6 +131,17 @@ export const voiceJourneys = ({ session, BASE, axe, FOUND }) => {
         want(await p.locator('.vn-play[aria-label=Pause]').count() === 1, 'Two notes play at once.');
         const cdp = await ctx.newCDPSession(p), at = async () => { const m = await btn('Record a voice note').boundingBox(); return { x: m.x + m.width / 2, y: m.y + m.height / 2 }; };
         const T = (type, o) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [o] });
+        // A finger on a word, on the gap after it or just above its line plays from there; only holding opens what can be done with the note.
+        if (await btn('Pause').count()) await btn('Pause').first().tap();
+        const line = p.locator('.vn-words').first(), spot = (k, dx, dy) => line.evaluate((e, [k, dx, dy]) => { const r = e.children[k].getBoundingClientRect(); return { x: dx < 0 ? r.right - dx : r.left + r.width / 2, y: r.top + dy }; }, [k, dx, dy]);
+        for (const [what, k, dx, dy] of [['a word', 3, 0, 8], ['the gap after a word', 3, -1, 8], ['just above a word', 3, 0, -1]]) {
+          await line.scrollIntoViewIfNeeded(); await p.waitForTimeout(400); const o = await spot(k, dx, dy); await T('touchStart', o); await p.waitForTimeout(90); await T('touchEnd');
+          await p.locator('.vn-play').first().and(btn('Pause')).waitFor({ timeout: 4000 }).catch(() => { throw Error(`A tap on ${what} did not play the note.`); });
+          want(!await p.getByRole('dialog').count(), `A tap on ${what} opened the message’s menu.`); want(await line.evaluate((e, k) => e.children[k].classList.contains('vn-said'), k - 1), `A tap on ${what} did not play from there.`);
+          await btn('Pause').first().tap(); await p.waitForTimeout(400);
+        }
+        const hold = await spot(3, 0, 8); await T('touchStart', hold); await p.waitForTimeout(800); await T('touchEnd'); await p.getByRole('button', { name: 'Forward…' }).waitFor(); want(!await p.getByRole('button', { name: 'Save to My Files' }).count(), 'A learner is offered My Files.');
+        await p.keyboard.press('Escape'); await p.getByRole('button', { name: 'Forward…' }).waitFor({ state: 'detached' });
         const count = () => notes(p).then((l) => l.length), had = await count(), sent = async (n) => p.waitForFunction((n) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => /^chats\/[^/]+\/msgs\//.test(k) && v.voice).length === n, n, { timeout: 10000 });
         // Hold and let go: it goes after five seconds, and Undo brings it back to the bar until then. What was playing stops.
         let o = await at(); await T('touchStart', o); await p.locator('.vn-slide').waitFor(); await p.locator('.vn-bar .vn-time', { hasText: '0:01' }).waitFor(); want(!await p.locator('.vn-play[aria-label=Pause]').count(), 'A note plays on while recording.'); await T('touchEnd');

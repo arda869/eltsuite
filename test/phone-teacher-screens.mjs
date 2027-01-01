@@ -76,7 +76,7 @@ async function teaching(s, BASE, axe) {
   }, { root, d, KEYS });
   const f = await device(s, 390, 844), url = `${BASE}/class/${d.classId}/lesson/${d.itemId}`, bar = f.getByRole('group', { name: 'Teaching', exact: true }), press = (name) => bar.getByRole('button', { name, exact: true });
   const top = f.locator('.suite-topbar'), sheet = (name) => f.getByRole('dialog', { name, exact: true }), close = (box) => box.getByRole('button', { name: 'Close', exact: true }).tap(), live = () => f.evaluate((k) => JSON.parse(localStorage.mockfs)[k], `classes/${d.classId}/live/state`);
-  await teachOnPhone(f, url); await bar.waitFor(); await top.getByText('Task 1 of 2', { exact: true }).waitFor(); await top.getByText('Live · 2 here').waitFor();
+  await teachOnPhone(f, url); await bar.waitFor(); await top.getByText('Task 1 of 2', { exact: true }).waitFor(); await top.getByText('Following you · 2 here').waitFor();
   assert.deepEqual((await bar.locator('button:visible').allInnerTexts()).map((t) => t.trim()), ['Previous', 'Your class', 'Show answers', 'Tools', 'Next']);
   assert.ok(await press('Previous').isDisabled(), 'there is nothing before the first'); assert.equal(await f.locator('.frame-foot, .tb-teach').count(), 0, 'each thing is in one place');
   // Who needs you.
@@ -96,7 +96,7 @@ async function teaching(s, BASE, axe) {
   // Answers: all of them, away again; then one at a time.
   const shown = () => f.locator('.frame-body .gap-result, .frame-body .gap-revealed, .frame-body [data-revealed]').count();
   await press('Show answers').tap(); await press('Hide answers').waitFor(); assert.equal((await live()).revealed.one, -1); await pic(f, 'answers-on'); await press('Hide answers').tap(); await press('Show answers').waitFor(); assert.ok(!(await live()).revealed.one, `answers stay: ${await shown()}`);
-  await press('Tools').tap(); await axe(f, 'Tools on a phone'); await sheet('Tools').getByRole('switch', { name: /^Follow me/ }).tap(); await until(f, 'nobody follows', async () => (await live()).sync === true); await pic(f, 'tools');
+  await press('Tools').tap(); await axe(f, 'Tools on a phone'); await sheet('Tools').getByRole('switch', { name: /^Follow me/, checked: true }).tap(); await until(f, 'they still follow', async () => (await live()).sync === false); await sheet('Tools').getByRole('switch', { name: /^Follow me/, checked: false }).tap(); await until(f, 'nobody follows', async () => (await live()).sync === true); await pic(f, 'tools');
   await sheet('Tools').getByRole('button', { name: /^How to show answers/ }).tap(); await sheet('How to show answers').getByRole('radio', { name: /^One at a time/ }).tap(); await top.getByText('Following you').waitFor();
   await press('Show answers').tap(); await press('Next answer').tap(); await press('Hide answers').tap(); await press('Show answers').waitFor();
   // The timer: its time is on the button.

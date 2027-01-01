@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
 import { useQuickUnmount } from './quickUnmount';
 import { useSmoothTyping } from '../typing/smooth';
@@ -21,13 +21,38 @@ import { useEditorKeys } from './editorKeys';
 // Older notes saved as plain text open as paragraphs.
 export const textToDoc = (text: string): JSONContent => ({ type: 'doc', content: (text || '').split('\n').map((l) => (l ? { type: 'paragraph', content: [{ type: 'text', text: l }] } : { type: 'paragraph' })) });
 
-export function NotesEditor({ doc, text, onChange, placeholder, className = '', label = 'Notes' }: { doc?: JSONContent | null; text: string; onChange: (doc: JSONContent, text: string) => void; placeholder: string; className?: string; label?: string }) {
+export function NotesEditor({ doc, text, onChange, placeholder, className = '', label = 'Notes', writeNow }: { doc?: JSONContent | null; text: string; onChange: (doc: JSONContent, text: string) => void; placeholder: string; className?: string; label?: string; /** It opens because they pressed on the notes to write: the cursor is in it at once. */ writeNow?: boolean }) {
   const editor = useEditor({
     extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, HeadingSigns, EmojiText, Link.configure({ openOnClick: true, autolink: true }), Placeholder.configure({ placeholder })],
     content: doc ?? textToDoc(text),
+    autofocus: writeNow ? 'end' : false,
     editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label } },
     onUpdate: ({ editor }) => onChange(editor.getJSON(), editor.getText({ blockSeparator: '\n' })),
   });
+  // The cursor takes a moment to get here. Letters typed meanwhile wait, and go in together in the order they were typed.
+  const now = useRef(editor);
+  now.current = editor;
+  useLayoutEffect(() => {
+    if (!writeNow) return;
+    let typed = '', tries = 0, t = 0;
+    const here = () => !!now.current && !now.current.isDestroyed && now.current.view.hasFocus();
+    const keep = (e: KeyboardEvent) => {
+      if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || (here() && !typed)) return;
+      e.preventDefault(); e.stopImmediatePropagation(); typed += e.key;
+    };
+    const stop = () => { window.clearTimeout(t); window.removeEventListener('keydown', keep, true); };
+    const look = () => {
+      const at = document.activeElement, away = !!at && at !== document.body && !here();
+      if (!here() && !away && ++tries < 100) { t = window.setTimeout(look, 20); return; }
+      stop();
+      const e = now.current;
+      if (typed && e && !e.isDestroyed) e.view.dispatch(e.state.tr.insertText(typed));
+    };
+    window.addEventListener('keydown', keep, true);
+    look();
+    return stop;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useQuickUnmount(editor);
   useSmoothTyping(editor);
   // A different task: load its notes.

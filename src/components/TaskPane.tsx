@@ -13,7 +13,8 @@ import { recordingsIn, withCaught } from '../lib/caughtParts';
 import { interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
 import { isLevel } from '../lib/identity';
-import { groupVersions, groupingPatch, groupingToFill, inEachGroup, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
+import { setTaskGroups } from '../lib/teachCopies';
+import { groupVersions, groupingToFill, inEachGroup, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { setTaskWay } from '../lib/teachCopies';
 import { isOpen, saysPairs, sketchOf, suggestionFor } from '../lib/interactionChoice';
@@ -192,17 +193,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
 
   // One grouping a task: the teacher choosing it also moves who sees the task and its versions to the same
   // groups. Filled in by the pane itself (byTeacher false), only the grouping is saved (groupingPatch).
-  const pickGrouping = (id: string, byTeacher = true) => {
-    const patch = groupingPatch({ audience: main.audience, dist: d }, id, byTeacher, sets.map((s) => s.id));
-    return Promise.all([
-      ...fam.filter((f) => f.id !== main.id).map((f) => setTaskFlags(classId, itemId, f.id, { grouping: id })),
-      setTaskFlags(classId, itemId, main.id, definedFields({
-        grouping: id,
-        audience: patch.audience ? definedFields(patch.audience) : undefined,
-        dist: patch.dist ? definedFields(patch.dist) : undefined,
-      })),
-    ]).catch(failed);
-  };
+  const pickGrouping = (id: string, byTeacher = true) => setTaskGroups(classId, itemId, fam.length ? fam : [main], id, sets.map((s) => s.id), byTeacher).catch(failed);
   // What the pane shows is what is saved: a task done in groups with no grouping chosen yet takes the one
   // chosen in the Teach live bar, or the class's first, so the rooms learners get are the pairs listed here.
   const whoId = useId();

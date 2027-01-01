@@ -7,6 +7,7 @@ import { Meter, Panel, useNote } from './ui';
 // month (space is on its own below them). Its admins see them here with what is used; the app and the database rules stop
 // anyone going past them (see firestore.rules, orgHasRoom and countedIn).
 export function OrgLimitsPanel({ org, classes, owner, note }: { org: Org; /** Its classes, as they are now. */ classes: OrgClass[]; owner: boolean; note: (what: string, detail?: string) => void }) {
+  const today = { classes: classes.length, learners: classes.reduce((n, c) => n + (c.learnerCount ?? 0), 0) };
   const [edit, setEdit] = useState(false);
   const saved = () => Object.fromEntries(LIMITS.map(({ k }) => [k, orgLimit(org, k)?.toString() ?? ''])) as Record<LimitKey, string>;
   const [draft, setDraft] = useState(saved);
@@ -19,7 +20,7 @@ export function OrgLimitsPanel({ org, classes, owner, note }: { org: Org; /** It
     const next: OrgLimits = {};
     for (const { k } of LIMITS) if (draft[k].trim() !== '') next[k] = Number(draft[k]);
     try {
-      await saveOrgLimits(org, next);
+      await saveOrgLimits(org, next, today);
       note('Changed the organisation’s limits', LIMITS.map(({ k, label }) => `${label}: ${next[k] ?? 'no limit'}`).join(', '));
       setEdit(false);
     } catch {
@@ -47,12 +48,12 @@ export function OrgLimitsPanel({ org, classes, owner, note }: { org: Org; /** It
           const limit = orgLimit(org, k);
           // With a limit, the count it is held to. Without one nothing is counted as it is added, only every 15 minutes
           // (scripts/space.mjs), so the figure comes from the classes themselves.
-          const used = limit === null && k === 'classes' ? classes.length : limit === null && k === 'learners' ? classes.reduce((n, c) => n + (c.learnerCount ?? 0), 0) : orgUsed(org, k);
+          const used = limit === null && k === 'classes' ? today.classes : limit === null && k === 'learners' ? today.learners : orgUsed(org, k);
           return (
             <li key={k} className="lim-row">
               <span className="lim-t">
                 <b>{label}</b>
-                <span>{k === 'callMinutes' ? `${about} In ${month}${org.usage?.recordedMinutes ? `, ${org.usage.recordedMinutes} recorded` : ''}.` : about}</span>
+                <span>{k === 'callMinutes' ? `${about} This month: ${month}${org.usage?.recordedMinutes ? `, with ${org.usage.recordedMinutes} recorded` : ''}.` : about}</span>
               </span>
               {edit ? (
                 <input className="hq-in lim-in" type="number" min={0} inputMode="numeric" placeholder="No limit" aria-label={`${label}: limit`} value={draft[k]} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))} />

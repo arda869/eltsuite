@@ -123,7 +123,7 @@ test('Young learner and Exam Prep', async () => {
 });
 
 // What the fixtures call each element. Some are older ones the window no longer has, still in lessons.
-const KEY = { cuecards: 'activity-cue', shortAnswer: 'gap', 'tt-custom': 'tt-org', 'activity caseConference': 'activity-cue', 'activity hangman': 'gap', picture: 'image', text: 'textbox', boxedText: 'info', 'x media': 'media', 'x inlineMedia': 'inline-video', multi: 'radio', 'x timeline': 'timeline', 'x diagram': 'dg-mind', 'x subTask': 'subtask', 'x pdfBlock': 'pdf', 'x columnBreak': 'column' };
+const KEY = { cuecards: 'drawcard', shortAnswer: 'gap', 'tt-custom': 'tt-org', 'activity caseConference': 'activity-cue', 'activity hangman': 'gap', picture: 'image', text: 'textbox', boxedText: 'info', 'x media': 'media', 'x inlineMedia': 'inline-video', multi: 'radio', 'x timeline': 'timeline', 'x diagram': 'dg-mind', 'x subTask': 'subtask', 'x pdfBlock': 'pdf', 'x columnBreak': 'column' };
 const keyOf = (kind) => KEY[kind] ?? (kind.startsWith('activity ') ? 'activity-' + kind.slice(9) : kind.startsWith('x reading ') ? 'read-' + kind.slice(10) : kind === 'minigame' ? 'mini-bridge' : kind);
 
 test('everything in the Add window is decided, and does what was decided', async () => {
@@ -141,9 +141,9 @@ test('everything in the Add window is decided, and does what was decided', async
     if (what === 'question') assert.ok(deck.slides.some((s) => s.kind === 'answers') || m.kind === 'bank', `${say} has its answers after it`);
     if (what === 'drawing' && m.kind !== 'picture') assert.ok(els.some((e) => e.k === 'pic'), `${say} is drawn`);
     if (what === 'shapes') assert.ok(els.some((e) => e.k === 'table' || e.k === 'shape' || (e.k === 'text' && e.shape)), `${say} has shapes that can be edited`);
-    if (['screen', 'print', 'link'].includes(what)) assert.deepEqual([...new Set(why)], [{ screen: 'live', print: 'print', link: 'link' }[what]], `${say} is named in the window`);
+    if (['screen', 'print', 'link', 'partner'].includes(what)) assert.deepEqual([...new Set(why)], [{ screen: 'live', print: 'print', link: 'link', partner: 'cards' }[what]], `${say} is named in the window`);
     else if (what !== 'nothing') assert.deepEqual(why, [], `${say} leaves nothing out`);
-    if (['text', 'question', 'shapes', 'print'].includes(what)) assert.ok(els.some((e) => e.k !== 'line'), `${say} is on the slide`);
+    if (['text', 'question', 'shapes', 'print', 'partner'].includes(what)) assert.ok(els.some((e) => e.k !== 'line'), `${say} is on the slide`);
   }
   // Small things inside a sentence, which are not in the Add window on their own.
   assert.deepEqual(bare.filter((k) => !/^x /.test(k)), [], 'every fixture has its key');
@@ -187,4 +187,15 @@ test('the head of a task has its own number, kind and pictures', async () => {
   const [cozy, dense] = [await file(rich()), await file(rich(), { dense: true })];
   wellMade(dense.deck, dense.slides, 'dense');
   assert.ok(dense.slides.length < cozy.slides.length, `${dense.slides.length} slides, not ${cozy.slides.length}`);
+});
+
+test('what one partner has is never on a slide: it is in the notes, and the window says where to print it', async () => {
+  const words = (text) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
+  const item = (id, title, text, extra = {}) => ({ type: 'activityItem', attrs: { id, title, ...extra }, content: words(text).content });
+  const activity = (kind, settings, content) => ({ type: 'doc', content: [{ type: 'communicativeActivity', attrs: { id: kind, kind, instruction: '', settings }, content }] });
+  const task = (title, content) => ({ id: title, kind: 'task', title, instructions: 'Work in pairs.', content, keyed: true });
+  const { deck, slides, notes } = await file([task('Two cafés', activity('cue', { useful: 'How much is…?' }, [item('a', 'Card A', 'The soup costs four pounds.'), item('b', 'Card B', 'The cake costs three pounds.')]))], {}).then((x) => ({ deck: x.deck, slides: JSON.stringify(x.deck.slides.map((s) => ({ ...s, notes: undefined }))), notes: JSON.stringify(x.deck.slides.map((s) => s.notes)) }));
+  for (const half of ['soup costs', 'cake costs']) { assert.ok(!slides.includes(half), half); assert.ok(notes.includes(half), 'in the notes: ' + half); }
+  assert.ok(slides.includes('Look at your card.') && slides.includes('How much is…?'));
+  assert.ok(deck.left.some((l) => l.why === 'cards'));
 });

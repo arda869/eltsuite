@@ -12,7 +12,7 @@ import './class-pick.css';
 // A drop-down in the app's own style, in place of the browser's: the choice with a chevron, and
 // a list under it with a tick by the current one. Arrow keys, Enter and Escape work.
 
-export type Option<T extends string> = { v: T; label: string; hint?: string; icon?: string; /** A picture before the words, such as a class’s cover (ClassPick.tsx). */ pic?: React.ReactNode; /** The first of a part of its own: a thin line, and these words when there are any. */ part?: string };
+export type Option<T extends string> = { v: T; label: string; hint?: string; icon?: string; /** A picture before the words, such as a class’s cover (ClassPick.tsx). */ pic?: React.ReactNode; /** The first of a part of its own: a thin line, and these words when there are any. */ part?: string; /** It can’t be chosen; its hint says why. */ off?: boolean };
 
 // The page that the button is in: the lesson pane can be in a window of its own (LivePopout.ts).
 const homeOf = (el: HTMLElement | null) => el?.ownerDocument ?? document;
@@ -80,7 +80,7 @@ export function Select<T extends string>({ value, options: all, onChange, label,
     view.addEventListener('resize', resized);
     return () => (view.document.removeEventListener('mousedown', down), view.removeEventListener('scroll', away, true), view.removeEventListener('resize', resized));
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pick = (v: T) => (onChange(v), setOpen(false), btn.current?.focus());
+  const pick = (v: T) => !all.find((o) => o.v === v)?.off && (onChange(v), setOpen(false), btn.current?.focus());
   // The highlighted choice stays in sight as the arrow keys move.
   useEffect(() => {
     const menu = list.current, option = menu?.querySelector<HTMLElement>('.sel-o.hi');
@@ -138,7 +138,7 @@ export function Select<T extends string>({ value, options: all, onChange, label,
       typed.current = { s: (now - typed.current.at < 700 ? typed.current.s : '') + e.key.toLowerCase(), at: now };
       const q2 = typed.current.s;
       const i = options.findIndex((o) => o.label.toLowerCase().startsWith(q2));
-      if (i < 0) return;
+      if (i < 0 || options[i].off) return;
       e.preventDefault();
       if (open) setHi(i);
       else onChange(options[i].v);
@@ -161,7 +161,7 @@ export function Select<T extends string>({ value, options: all, onChange, label,
             <div id={uid + '-list'} role="listbox" aria-label={label}>
             {options.map((o, i) => (<Fragment key={o.v}>
               {o.part !== undefined && <span className={'sel-part' + (o.part ? '' : ' is-line')} aria-hidden="true">{o.part}</span>}
-              <button id={`${uid}-o${i}`} type="button" tabIndex={-1} role="option" aria-selected={o.v === value} data-value={o.v} aria-label={o.pic ? o.label : undefined} aria-description={o.pic ? o.hint : undefined} className={'sel-o' + (o.pic ? ' has-pic' : '') + (i === hi ? ' hi' : '') + (o.v === value ? ' on' : '')} onMouseMove={() => mouse.current && i !== hi && setHi(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o.v)}>
+              <button id={`${uid}-o${i}`} type="button" tabIndex={-1} role="option" aria-selected={o.v === value} aria-disabled={o.off || undefined} data-value={o.v} aria-label={o.pic ? o.label : undefined} aria-description={o.pic ? o.hint : undefined} className={'sel-o' + (o.pic ? ' has-pic' : '') + (i === hi ? ' hi' : '') + (o.v === value ? ' on' : '')} onMouseMove={() => mouse.current && i !== hi && setHi(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o.v)}>
                 {o.pic ?? <span className="sel-tick" aria-hidden="true">
                   {o.icon ? <UiIcon name={o.icon} size={16} /> : o.v === value && (
                     <svg width="12" height="12" viewBox="0 0 12 12">

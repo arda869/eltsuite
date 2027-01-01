@@ -546,7 +546,9 @@ export const ADMIN_CAN = [
 ];
 export const ADMIN_SEE = 'Your name, email, job title, your profile, if they ask for one, and your class lists. They can add learners to your classes, and see, change and print their PINs. They can’t see your lessons, files or messages unless you share them.';
 
-export async function inviteTeachers(o: Org, rows: { name: string; email: string; title?: string; admin?: boolean }[], by: { uid: string; name: string }) {
+type InviteRow = { name: string; email: string; title?: string; admin?: boolean };
+const invitation = (o: Org, r: InviteRow, by: { uid: string; name: string }) => ({ org: o.id, orgName: o.name, logo: o.brand?.wide || o.brand?.logo || '', email: lower(r.email), name: r.name.trim(), title: (r.title ?? '').trim(), ...(r.admin ? { admin: true } : {}), by: by.uid, byName: by.name, at: Date.now(), status: 'pending' });
+export async function inviteTeachers(o: Org, rows: InviteRow[], by: { uid: string; name: string }) {
   let n = 0;
   // One invitation for each person: somebody whose invitation is still waiting isn't sent another.
   const waiting = new Set((await getDocs(query(collection(db, 'orgInvites'), where('org', '==', o.id)))).docs.filter((d) => d.data().status === 'pending').map((d) => lower(String(d.data().email ?? ''))));
@@ -554,7 +556,7 @@ export async function inviteTeachers(o: Org, rows: { name: string; email: string
     const email = r.email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(email) || waiting.has(email)) continue;
     waiting.add(email);
-    await addDoc(collection(db, 'orgInvites'), { org: o.id, orgName: o.name, logo: o.brand?.wide || o.brand?.logo || '', email, name: r.name.trim(), title: (r.title ?? '').trim(), ...(r.admin ? { admin: true } : {}), by: by.uid, byName: by.name, at: Date.now(), status: 'pending' });
+    await addDoc(collection(db, 'orgInvites'), invitation(o, r, by));
     n++;
   }
   return n;
@@ -570,6 +572,17 @@ export function useOrgInvites(o: Org | null) {
     );
   }, [o?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return list;
+}
+/** A waiting invitation with another name or address: the old one goes, and its link with it, as a new one is sent. False when it has been answered. */
+export async function changeInvite(o: Org, old: OrgInvite, row: InviteRow, by: { uid: string; name: string }) {
+  const { runTransaction } = await import('firebase/firestore');
+  return runTransaction(db, async (tx) => {
+    const ref = doc(db, 'orgInvites', old.id), now = await tx.get(ref);
+    if (now.data()?.status !== 'pending') return false;
+    tx.delete(ref);
+    tx.set(doc(collection(db, 'orgInvites')), invitation(o, row, by));
+    return true;
+  });
 }
 export const cancelInvite = async (id: string) => (await import('firebase/firestore')).deleteDoc(doc(db, 'orgInvites', id));
 // Somebody invited as a teacher becomes an admin too when they say yes (super admins only, firestore.rules).
@@ -752,11 +765,13 @@ export const limitMessage = (o: Org, k: LimitKey, to: 'teacher' | 'admin' | 'sup
     : `${o.name} has reached its limit of ${l} ${what.unit}. Ask an admin of ${o.name} to raise it with ELT Suite.`;
 };
 // A super admin sets them; an empty one means no limit.
-export function saveOrgLimits(o: Org, limits: OrgLimits) {
+/** `now`: what there is today. Only what has a limit is counted as it is added, so a new limit starts from that, not from the last recount. */
+export function saveOrgLimits(o: Org, limits: OrgLimits, now?: { classes: number; learners: number }) {
   const clean: OrgLimits = {};
   for (const { k } of LIMITS) {
     const v = limits[k];
     if (typeof v === 'number' && Number.isFinite(v) && v >= 0) clean[k] = Math.round(v);
   }
-  return updateDoc(doc(db, 'orgs', o.id), { limits: clean });
+  const start = now ? Object.fromEntries((['classes', 'learners'] as const).filter((k) => clean[k] !== undefined && orgLimit(o, k) === null).map((k) => [`usage.${k}`, now[k]])) : {};
+  return updateDoc(doc(db, 'orgs', o.id), { limits: clean, ...start });
 }

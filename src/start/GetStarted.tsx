@@ -29,7 +29,7 @@ export function GetStarted({ auto, classAt }: { auto: Partial<Record<StepId, boo
     setBusy(true);
     try { await setStartHidden(true); } finally { setBusy(false); }
   };
-  // One line at the foot of Home until the teacher asks for the steps: it never stands before their own work.
+  // One line at the top of Home, until it is finished or closed. All the steps come when the teacher asks for them.
   if (!steps) return (
     <section className="gs-line" aria-label="Get started">
       <span><b>New here?</b> {n} of {STEPS.length} steps done. Next: {next.title[0].toLowerCase() + next.title.slice(1)}.</span>
@@ -72,8 +72,8 @@ export function GetStarted({ auto, classAt }: { auto: Partial<Record<StepId, boo
   );
 }
 
-// The guide for the step you are trying, in the corner of the page it opened. It never covers the
-// work: a small card with two or three tips, gone when you close it or the step is done.
+// The guide for the step you are trying: a line in the page, under the bar at the top, so it never covers the work. It is
+// not there inside a file or a lesson. When the step is done it says so, and then it is the next step's.
 export function StartGuide() {
   const { user, profile } = useAuth();
   const s = useStart(profile?.role === 'teacher' ? user?.uid : null);
@@ -87,24 +87,22 @@ export function StartGuide() {
     return () => window.removeEventListener(GUIDE_EVENT, f);
   }, []);
   const step = STEPS.find((x) => x.id === id);
-  const done = !!(step && s?.done[step.id]);
-  useEffect(() => { if (done) { const t = window.setTimeout(() => setGuide(''), 4000); return () => window.clearTimeout(t); } }, [done]);
-  if (!step || !s || location.pathname === '/') return null;
+  const done = !!(step && s?.done[step.id]), next = s && STEPS.find((x) => !s.done[x.id]), nextId = next?.id ?? '', here = !!s && !!step && location.pathname !== '/';
+  useEffect(() => { if (done && here) { const t = window.setTimeout(() => setGuide(nextId), 5000); return () => window.clearTimeout(t); } }, [done, here, nextId]);
+  if (!step || !here) return null;
   const i = STEPS.indexOf(step);
   return (
-    <aside className={'gs-guide' + (small ? ' small' : '') + (done ? ' ok' : '')} aria-label={`Guide: ${step.title}`}>
-      <header>
-        <span className="gs-k">{done ? 'Done' : `Step ${i + 1} of ${STEPS.length}`}</span>
-        <button type="button" className="gs-x" aria-label={small ? 'Show the guide' : 'Make the guide smaller'} data-tip={small ? 'Show' : 'Smaller'} onClick={() => setSmall((v) => !v)}>{small ? '+' : '–'}</button>
+    <aside className={'gs-guide' + (small ? ' small' : '') + (done ? ' ok' : '')} aria-label={`Guide: ${step.title}`} role={done ? 'status' : undefined}>
+      <span className="gs-k">{done ? <><UiIcon name="check" size={14} /> Done</> : `Step ${i + 1} of ${STEPS.length}`}</span>
+      <div className="gs-gt">
+        <b>{done && next ? `Next: ${next.title[0].toLowerCase() + next.title.slice(1)}` : done ? 'You’ve finished all the steps.' : step.title}</b>
+        {!small && !done && step.tips.map((t) => <span key={t}>{t} </span>)}
+      </div>
+      <span className="gs-acts">
+        {!small && !done && <button type="button" className="gs-link" onClick={() => { setGuide(''); navigate('/'); }}>Back to the list</button>}
+        {!done && <button type="button" className="gs-x" aria-label={small ? 'Show the guide' : 'Make the guide smaller'} data-tip={small ? 'Show' : 'Smaller'} onClick={() => setSmall((v) => !v)}>{small ? '+' : '–'}</button>}
         <button type="button" className="gs-x" aria-label="Close the guide" data-tip="Close" onClick={() => setGuide('')}>×</button>
-      </header>
-      <b className="gs-gt">{done ? `Well done. You’ve finished “${step.title}”.` : step.title}</b>
-      {!small && !done && <ul>{step.tips.map((t) => <li key={t}>{t}</li>)}</ul>}
-      {!small && (
-        <footer>
-          <button type="button" className="gs-link" onClick={() => { setGuide(''); navigate('/'); }}>Back to the list</button>
-        </footer>
-      )}
+      </span>
     </aside>
   );
 }

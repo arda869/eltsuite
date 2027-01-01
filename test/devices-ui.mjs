@@ -110,7 +110,7 @@ try {
   await device(2).getByRole('button', { name: /Teach live/ }).first().click({ timeout: 60000 });
   await device(2).getByText('End the lesson').waitFor();
   await page.getByText('Practice. Your class sees nothing.').waitFor();
-  await device(2).getByRole('button', { name: 'Follow me' }).click();
+  await device(2).getByRole('button', { name: 'Follow me', pressed: true }).waitFor();
   await device(1).getByText('You’re following').first().waitFor();
   await device(2).getByText('End the lesson').click();
   await device(2).getByRole('button', { name: /^End/ }).last().click();

@@ -364,8 +364,8 @@ export function MediaArchive() {
   const foreignDocs = useMemo(() => (docsWithMe ?? []).filter((d) => d.owner !== uid).map((d): Entry => ({ ...entryOfDoc(d), foreign: true })), [docsWithMe, uid]);
   const pool = useMemo(() => [...entries, ...foreignDocs], [entries, foreignDocs]);
   const starred = useMemo(() => [...new Set([...starredHere, ...entries.filter((e) => appStars[appStar(e)]).map((e) => e.key)])], [starredHere, entries, appStars]);
-  const withClasses = useAppOn()('classes');
-  const [addingTo, setAddingTo] = useState<SharedDoc | null>(null), [placing, setPlacing] = useState<{ d?: SharedDoc; media?: ArchiveItem } | null>(null);
+  const appOn = useAppOn(), withClasses = appOn('classes');
+  const [addingTo, setAddingTo] = useState<SharedDoc | null>(null), [placing, setPlacing] = useState<{ d?: SharedDoc; school?: string; media?: ArchiveItem } | null>(null);
   const [sharingLesson, setSharingLesson] = useState<ClassLesson | null>(null);
   const [exporting, setExporting] = useState<ClassLesson | null>(null);
   const [lessonWarned, setLessonWarned] = useState(false), [copyingLesson, setCopyingLesson] = useState<ClassLesson | null>(null);
@@ -807,7 +807,7 @@ export function MediaArchive() {
     if (en.hand || en.project || en.foreign)
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
-        ...(en.foreign && en.doc && libraries.some((f) => f.id === en.doc!.folder) ? libraryCopyRows(en.doc, () => void copyToMine(en.doc!), withClasses ? () => setAddingTo(en.doc!) : undefined) : []),
+        ...(en.foreign && en.doc && libraries.some((f) => f.id === en.doc!.folder) ? libraryCopyRows(en.doc, () => void copyToMine(en.doc!), withClasses ? () => setPlacing({ d: en.doc!, school: libName(myOrg) }) : undefined) : []),
       ];
     if (en.doc && notWhole(en))
       return [
@@ -930,7 +930,7 @@ export function MediaArchive() {
     ...(phone ? photos.rows : []),
     uploadRow,
     'sep',
-    ...newFileRows((k, mode) => void makeDoc(k, mode), { own: { recording: () => setDialog({ tab: 'record' }), video: () => open('/media/video/new') } }),
+    ...newFileRows((k, mode) => void makeDoc(k, mode), { own: { recording: () => setDialog({ tab: 'record' }), video: () => open('/media/video/new') }, on: appOn }),
   ];
   useShortcutPlace(['files', 'start']);
   useNewHere(inClasses(folder) ? [] : [{ label: 'Folder', letter: 'F', icon: 'folder', run: () => void newFolder() }]);
@@ -1509,9 +1509,9 @@ export function MediaArchive() {
                 <button type="button" className="btn" onClick={() => void keepWord()}>
                   Keep it as a Word file
                 </button>
-                <button type="button" className="btn primary" disabled={!word.html} onClick={() => void wordToCollab()}>
+                {appOn('collab') && <button type="button" className="btn primary" disabled={!word.html} onClick={() => void wordToCollab()}>
                   Make a Collab document
-                </button>
+                </button>}
       </>}
     >
       {words.length > 1 && <p className="hint">{words.length - 1 === 1 ? 'There’s one more Word file after this one.' : `There are ${words.length - 1} more Word files after this one.`}</p>}
@@ -1542,7 +1542,7 @@ export function MediaArchive() {
         {exporting && <WorksheetDialog classId={exporting.classId} itemId={exporting.itemId} onClose={() => setExporting(null)} />}
         {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={addFiles} onClose={() => setDialog(null)} onPick={() => setDialog(null)} onMake={(kind) => openMaker(kind, { into: 'files', classId: space, folder })} />}
         {pdf && <PdfPreview bytes={pdf.bytes} name={pdf.name} onClose={() => setPdf(null)} />}
-        {toOrg && <ToOrgDialog d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
+        {toOrg && <ToOrgDialog school={libName(myOrg)} d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
         {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f) && !moving.folders.some((x) => inTree(f, x)))} names={[...moving.folders.map(leafOf), ...moving.list.map((entry) => entry.name)]} count={moving.list.length + moving.folders.length} from={moving.list.length + moving.folders.length === 1 ? moving.list[0]?.folder ?? parentOf(moving.folders[0]) : null} onClose={() => setMoving(null)}
           onMove={(to) => (void (moving.folders.length ? relocate([...moving.list.map((x) => x.key), ...moving.folders.map((f) => 'f:' + f)], to) : moveTo(moving.list, to)), setMoving(null))} />}
         {placing && <Suspense fallback={null}><AddFile {...placing} onClose={() => setPlacing(null)} /></Suspense>}
@@ -1810,7 +1810,7 @@ function Detail({ uid, item, folders, shared, onOpen, onShare, onClose }: { onSh
 }
 
 // A copy of a file into a folder of the organisation library.
-function ToOrgDialog({ d, folders, me, onClose }: { d: SharedDoc; folders: DriveFolder[]; me: { uid: string; name: string }; onClose: () => void }) {
+function ToOrgDialog({ d, school, folders, me, onClose }: { d: SharedDoc; /** What the school's files are called. */ school: string; folders: DriveFolder[]; me: { uid: string; name: string }; onClose: () => void }) {
   const recentKey = 'recent-org-folders:' + me.uid;
   const [recent] = useState<string[]>(() => {try{return JSON.parse(localStorage.getItem(recentKey) || '[]');}catch{return [];}});
   const [to, setTo] = useState(folders.find(folder => folder.id === recent[0])?.id ?? folders[0]?.id ?? '');
@@ -1824,22 +1824,22 @@ function ToOrgDialog({ d, folders, me, onClose }: { d: SharedDoc; folders: Drive
       await copyFile(d, me, f as unknown as Parameters<typeof copyFile>[2]);
       try {localStorage.setItem(recentKey,JSON.stringify([f.id,...recent.filter(id => id !== f.id)].slice(0,6)));}catch {/* local history is optional */}
       onClose();
-      void tell(`${d.title} is in ${f.name} now. Your own copy stays in My Files.`);
+      void tell(`${d.title} is in ${f.name} now, in ${school}. Your own copy stays in My Files.`);
     } catch (e) {
       console.error(e);
       setBusy('');setError('We couldn’t make the copy. Try again.');
     }
   };
   return (
-    <Window title="Copy to the organisation library" label="Copy to the organisation library" onClose={onClose} closeDisabled={!!busy} size="md" steady className="wn-dest"
+    <Window title={`Copy to ${school}`} label={`Copy to ${school}`} onClose={onClose} closeDisabled={!!busy} size="md" steady className="wn-dest"
       note={busy ? <span role="status">{busy}</span> : undefined}
       actions={<>
         <button type="button" className="btn" onClick={onClose} disabled={!!busy}>Cancel</button>
         <button type="button" className="btn primary" disabled={!to || !!busy} onClick={() => void go()}>Copy</button>
       </>}>
         <span className="hint">Teachers who can open the folder can use the copy of “{d.title}”. Your own file stays as it is.</span>
-        <DestinationPicker label="Organisation folders" items={[...folders].sort((a,b) => {const ai = recent.indexOf(a.id),bi = recent.indexOf(b.id);return (ai < 0 ? 100 : ai) - (bi < 0 ? 100 : bi) || a.name.localeCompare(b.name);}).map(folder => ({id:folder.id,label:folder.name,detail:recent.includes(folder.id) ? 'Recently used' : 'Organisation library'}))} selected={to} onSelect={setTo} breadcrumbs="Organisation library"/>
-        {to && <div className="destination-summary"><strong>{folders.find(folder => folder.id === to)?.name}</strong><br/>{folders.find(folder => folder.id === to)?.access.all !== 'none' ? 'Everyone who can open this folder in the organisation’s library can see the copy.' : 'Only the people and groups with access to this folder can see the copy.'} Your original stays in My Files.</div>}
+        <DestinationPicker label="Organisation folders" items={[...folders].sort((a,b) => {const ai = recent.indexOf(a.id),bi = recent.indexOf(b.id);return (ai < 0 ? 100 : ai) - (bi < 0 ? 100 : bi) || a.name.localeCompare(b.name);}).map(folder => ({id:folder.id,label:folder.name,detail:recent.includes(folder.id) ? 'Recently used' : school}))} selected={to} onSelect={setTo} breadcrumbs={school}/>
+        {to && <div className="destination-summary"><strong>{folders.find(folder => folder.id === to)?.name}</strong><br/>{folders.find(folder => folder.id === to)?.access.all !== 'none' ? 'Everyone who can open this folder can see the copy.' : 'Only the people and groups with access to this folder can see the copy.'} Your original stays in My Files.</div>}
         {error && <p className="error" role="alert">{error}</p>}
     </Window>
   );

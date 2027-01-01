@@ -33,8 +33,8 @@ export function lessonWork(itemId: string, n: number, tasks: Task[]): LessonWork
   return { of: itemId, n, units: [...units.values()] };
 }
 
-/** A task is done when it is checked, handed in or, with no Check, when every answer is saved. */
-export const unitDone = (u: WorkUnit, answers: AnswerDoc[]) => answers.some((a) => u.t.includes(a.taskId) && ((a.checked && !a.spoken) || (!!u.own && Object.values(a.responses ?? {}).filter(isDone).length >= u.own)));
+/** A task is done when it is checked, handed in, taken in by the end of a live lesson or, with no Check, when every answer is saved. */
+export const unitDone = (u: WorkUnit, answers: AnswerDoc[]) => answers.some((a) => u.t.includes(a.taskId) && (((a.checked || a.takenIn) && !a.spoken) || (!!u.own && Object.values(a.responses ?? {}).filter(isDone).length >= u.own)));
 /** Self-practice that was checked once stays done while the learner does it again. Anywhere else, work that is open again isn't done. */
 export const stillDone = (item: { type?: string } | null | undefined, answers: AnswerDoc[]) => (item?.type !== 'practice' ? answers : answers.map((a) => (a.checked || !a.attempts ? a : { ...a, checked: true })));
 /** A learner's own count of a lesson, the same on their Home and at the end of the lesson: the tasks they have, without

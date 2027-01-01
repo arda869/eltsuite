@@ -8,7 +8,7 @@ import { CantAdd, type UploadKind } from './uploadPlan';
 
 // One file, kept in My Files as what it is: a picture, a PDF to write on, a sound or video to play, or the
 // file itself. What can't be taken says why (CantAdd). The PDF tools load only when there is a PDF.
-export type SaveOptions = { me: { uid: string; name: string }; folder: string; picture: PicQuality; sound: SoundQuality; at?: (part: number) => void; /** A file waits for this before it is listed, so it comes after those chosen before it. */ turn?: () => Promise<unknown>; make?: InLine['make'] };
+export type SaveOptions = { me: { uid: string; name: string }; folder: string; picture: PicQuality; sound: SoundQuality; at?: (part: number) => void; /** A file waits for this before it is listed, so it comes after those chosen before it. */ turn?: () => Promise<unknown>; make?: InLine['make']; create?: InLine['create']; /** Whose space it takes, when that isn't the teacher's own. */ whose?: string };
 export const MOST_VIDEO = 100 * 1024 * 1024, MOST_MINUTES = 20;
 const bare = (name: string) => name.replace(/\.[a-z0-9]+$/i, '').trim();
 const big = (n: number) => new CantAdd(`it’s larger than ${n} MB, which is the limit for one file. Make it smaller, then add it again.`);
@@ -27,7 +27,7 @@ export async function saveUpload(f: File, kind: UploadKind, o: SaveOptions): Pro
     if (f.size > MAX_FILE) throw big(30);
     return await saveAnyFile(o.me, f, o.folder, o.at, o);
   } catch (e) {
-    if ((e as { code?: string })?.code === 'permission-denied') throw new CantAdd('you may not have enough space left. Delete something you don’t need, then add it again.');
+    if ((e as { code?: string })?.code === 'permission-denied') throw new CantAdd(o.whose ? `there may not be enough space left for “${o.whose}”. Ask one of your organisation’s admins.` : 'you may not have enough space left. Delete something you don’t need, then add it again.');
     throw e;
   }
 }

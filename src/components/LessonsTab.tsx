@@ -20,7 +20,7 @@ import { NextBanner } from './NextBanner';
 import { ask, askText, tell } from '../lib/ask';
 import { askDelete } from '../lib/askDelete';
 import { mayClose } from '../lib/closingExam';
-import { isLive, liveRef, type LiveState } from '../lib/live';
+import { isLive, liveRef, taughtIn, type LiveState } from '../lib/live';
 import { onSnapshot } from 'firebase/firestore';
 import { copyLesson } from '../lib/copy';
 import { copying, NOT_COPIED } from '../lib/fileJobs';
@@ -259,9 +259,10 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const navigate = useNavigate();
   const sortedTopics = [...topics].sort((a, b) => a.order - b.order);
   const folds = useFolds(c.id), phone = usePhone();
+  const [recapOf, setRecapOf] = useState<Item | null>(null);
   const [adding, setAdding] = useState<Adding | null>(null);
   // The class's times: none, for a teacher without Calendar.
-  const times = useClassSessionsState(c.id), withCalendar = useAppOn()('timetable');
+  const times = useClassSessionsState(c.id), appOn = useAppOn(), withCalendar = appOn('timetable');
   const sessions = useMemo(() => (withCalendar ? times : []), [times, withCalendar]);
   const byTopic = (id: string) => items.filter((i) => i.topicId === id).sort((a, b) => a.order - b.order);
   const loose = items.filter((i) => !i.topicId || !topics.some((t) => t.id === i.topicId)).sort((a, b) => a.order - b.order);
@@ -310,7 +311,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const data = useMemo<RowData>(() => ({ ...work, edits: teaches, keeps, sessions: sessions ?? [], online, talks, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces, teaches, keeps, sessions, talks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const noLesson = !items.some((i) => i.type === 'lesson'), topicNow = () => topicForNew(sortedTopics, folded, nextLesson(items)?.topicId, (t) => !byTopic(t.id).length);
-  const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicNow(), setAdding, navigate, topicId !== undefined, noLesson);
+  const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicNow(), setAdding, navigate, appOn, topicId !== undefined, noLesson);
   // A new lesson, or self-practice made of tasks, opens straight away, ready to write in. A topic and a
   // flashcard set stay in the list.
   const added = (id: string, topicId: string | null, opens: boolean) => {
@@ -351,7 +352,8 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
       {keeps && (ready || !learners?.length) && <FirstSteps c={c} learners={learners?.length ?? 0} ready={ready} topicNow={topicNow} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
       {user && <CoverCard c={c} uid={user.uid} />}
       <NextLesson c={c} live={live} items={items} topics={topics} sessions={sessions} edits={teaches} />
-      {teaches && user && last ? <LastTime classId={c.id} uid={user.uid} last={last}>{needs}</LastTime> : needs}
+      {teaches && user && last ? <LastTime classId={c.id} uid={user.uid} last={last} onRecap={hasReports(modeOfItem(last.item)) ? () => setRecapOf(last.item) : undefined}>{needs}</LastTime> : needs}
+      {recapOf && <RecapDialog c={c} item={recapOf} items={items} onClose={() => setRecapOf(null)} />}
       {user && <TaughtBefore c={c} uid={user.uid} items={items} last={last?.item.id} />}
       {!!talks?.length && <TalksLine talks={talks} />}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
@@ -409,7 +411,7 @@ function FirstSteps({ c, learners, ready, topicNow, onLearners, onAdd }: { c: Cl
 // dates, offers the next one in the list. While a lesson is being taught, the way back to that one.
 function NextLesson({ c, live, items, topics, sessions, edits }: { live: LiveState | null; c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
   const [printing, setPrinting] = useState(false), phone = usePhone();
-  const coming = sessions ? comingUp(sessions, { [c.id]: items })[0] : undefined, next = coming?.item ?? suggested(items, topics), blank = useNotWritten(c.id, next);
+  const coming = sessions ? comingUp(sessions, { [c.id]: items })[0] : undefined, next = coming?.item ?? suggested(items, topics, undefined, taughtIn(live)), blank = useNotWritten(c.id, next);
   const now = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   if (now) return <NextBanner c={c} live when="Teaching now" title={now.title} what={<><ItemTile item={now} size="sm" /><span>{kindLabel(now)}</span></>}
     acts={<Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}${edits ? '?teach=1' : ''}`}>{edits ? 'Back to the lesson' : 'Open the lesson'}</Link>} />;
@@ -436,7 +438,7 @@ const firstPiece = (pieces: Piece[]) => pieces.find((p) => !onlySay(p.answer)) ?
 // AI conversations whose feedback waits to be checked, on a line of their own: they open on their own page.
 function TalksLine({ talks }: { talks: Waiting[] }) {
   const n = talks.reduce((sum, t) => sum + t.n, 0);
-  return <Link className="cw-needs" to={talks[0].link}><b>{n}</b>{' '}<span>{n === 1 ? 'conversation to check' : 'conversations to check'} {talks.length === 1 ? `in “${talks[0].title}”` : `in ${talks.length} places`}</span><span className="cw-needs-go">Check them</span></Link>;
+  return <Link className="cw-needs" to={talks[0].link}><b>{n}</b>{' '}<span>{n === 1 ? 'conversation to check' : 'conversations to check'} {talks.length === 1 ? `in “${talks[0].title}”` : `in ${talks.length} places`}</span><span className="cw-needs-go">{n === 1 ? 'Check the conversation' : 'Check them'}</span></Link>;
 }
 
 // The one line for what waits for the teacher: answers to mark, corrections to look at, or both. It
@@ -458,7 +460,7 @@ function NeedsLine({ classId, answers, items, onMark }: { classId: string; answe
   </> : <>
     <b>{all.mark || all.corrections}</b>{' '}
     <span>{all.mark ? mark : fix}{all.mark && all.corrections ? ` and ${all.corrections} ${fix}` : ''}{held ? ` and ${held} ${heldWord(all)} to release` : ''} {where}</span>
-    <span className="cw-needs-go">{all.mark ? 'Mark them' : 'Look at them'}</span>
+    <span className="cw-needs-go">{all.mark ? (all.mark === 1 ? 'Mark the answer' : 'Mark them') : all.corrections === 1 ? 'Look at the correction' : 'Look at them'}</span>
   </>;
   return onMark && !exams
     ? <button type="button" className="cw-needs" onClick={onMark}>{words}</button>

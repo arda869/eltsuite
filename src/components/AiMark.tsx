@@ -17,8 +17,9 @@ export function CreditIcon({ size = 16 }: { size?: number }) {
   return <svg className="ai-credit-icon" width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="8" fill="#262420"/><path d="M8 3c.75 2.95 2.05 4.25 5 5-2.95.75-4.25 2.05-5 5-.75-2.95-2.05-4.25-5-5 2.95-.75 4.25-2.05 5-5Z" fill="#ffd25e"/></svg>;
 }
 // The badge is for the eye; the button carries the words as its description, so its name stays the action.
+const creditWords = (credits = 1) => `Uses ${credits} AI credit${credits === 1 ? '' : 's'}`;
 export function CreditCost({ credits = 1, id }: { credits?: number; id?: string }) {
-  const words = `Uses ${credits} AI credit${credits === 1 ? '' : 's'}`;
+  const words = creditWords(credits);
   return <span className="ai-credit" title={words}><span aria-hidden="true" className="ai-credit-face"><CreditIcon />{credits}</span>{id && <span id={id} hidden>{words}</span>}</span>;
 }
 
@@ -30,7 +31,7 @@ export function AiButton({ children, working = false, credits, uses, className =
   const old = !week.on && !!credits, stopped = !!week.stop && !working;
   const described = [props['aria-describedby'], old || stopped || week.percent !== null ? id : ''].filter(Boolean).join(' ') || undefined;
   return <>
-    <button {...props} disabled={props.disabled || stopped} aria-describedby={described} className={'ai-button '+className}><AiMark active={working}/>{children}
+    <button data-tip={old ? creditWords(credits) : undefined} {...props} disabled={props.disabled || stopped} aria-describedby={described} className={'ai-button '+className}><AiMark active={working}/>{children}
       {old ? <CreditCost credits={credits} id={id} />
         : week.percent !== null && week.said ? <span id={id} hidden>{stopped ? week.words : usesWords(week.percent)}</span>
         : week.percent !== null ? <span className="ai-credit is-week" title={stopped ? week.words : usesWords(week.percent)}><span aria-hidden="true">{week.percent > 100 ? 'Over a week' : week.percent < 1 ? '<1%' : pct(week.percent)}</span><span id={id} hidden>{stopped ? week.words : usesWords(week.percent)}</span></span>

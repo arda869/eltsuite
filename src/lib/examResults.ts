@@ -18,7 +18,8 @@ const GRACE_MS = 60_000; // EXAM_GRACE_MS, which can't be imported here without 
 export function joinMark(kept: Mark | undefined, later: Mark | undefined): Mark | undefined {
   if (!kept || !later) return later ?? kept;
   const points = later.score == null ? kept : later, max = points.max ?? kept.max ?? later.max;
-  return { score: points.score ?? null, ...(max == null ? {} : { max }), comment: later.comment?.trim() ? later.comment : kept.comment ?? '', ...(points.crit ? { crit: points.crit } : {}), ...(later.given || kept.given ? { given: true } : {}), ...(later.say || kept.say ? { say: later.say ?? kept.say } : {}), ...(later.fields || kept.fields ? { fields: { ...kept.fields, ...later.fields } } : {}) };
+  const by = later.by ?? kept.by;
+  return { ...(by ? { by } : {}), score: points.score ?? null, ...(max == null ? {} : { max }), comment: later.comment?.trim() ? later.comment : kept.comment ?? '', ...(points.crit ? { crit: points.crit } : {}), ...(later.given || kept.given ? { given: true } : {}), ...(later.say || kept.say ? { say: later.say ?? kept.say } : {}), ...(later.fields || kept.fields ? { fields: { ...kept.fields, ...later.fields } } : {}) };
 }
 export function joinGiven(kept: Given | undefined, later: Given | undefined): Required<Given> {
   const marks = { ...(kept?.marks ?? {}) };

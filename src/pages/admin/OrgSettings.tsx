@@ -36,6 +36,7 @@ import {
   type OrgPolicy,
   type Plan,
   type ProfileField,
+  libName,
 } from '../../lib/admin';
 import { RECORDING_DAYS, watchRecordingSwitches } from '../../lib/recordings';
 import { CALL_NAMES, HoursSelect, KIND_NAMES, WHO_NAMES } from '../../components/ClassTalk';
@@ -60,7 +61,7 @@ export function OrgRules({ d }: { d: OrgData }) {
   const setTalk = (x: Partial<MessagePolicy>, what: string) => void saveTalk(org, { messages: { ...talk, ...x } }).then(() => d.note('Changed a rule', what));
   const teachers = Object.keys(org.teachers).length;
   const changeApp = async (k: { k: string; name: string }, v: boolean) => {
-    if (!v && teachers && !(await askAppOff(k.name, `${plural(teachers, 'teacher')} in ${org.name}`))) return;
+    if (!v && teachers && !(await askAppOff(k, `${plural(teachers, 'teacher')} in ${org.name}`))) return;
     set({ apps: { ...(p.apps ?? {}), [k.k]: v } }, `${k.name}: ${on(v)}`);
   };
   return (
@@ -439,7 +440,7 @@ export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
           <b>{fmtBytes(used)}</b> used of {fmtGb(bought)}
         </p>
         <Meter used={used} of={bought * GB} />
-        <p className="hint">{used >= bought * GB ? `Your space is full, so nobody in ${org.name} can add files until there’s more room. Nothing has been deleted.` : 'The space includes your teachers’ files, lessons and media, and the library. When the space is full, nobody can add files.'}</p>
+        <p className="hint">{used >= bought * GB ? `Your space is full, so nobody in ${org.name} can add files until there’s more room. Nothing has been deleted.` : `The space includes your teachers’ files, lessons and media, and ${libName(org)}. When the space is full, nobody can add files.`}</p>
         <Setting
           title="Space for each teacher"
           about={`Each teacher can use up to ${fmtGb(perTeacher)}${custom.length ? `, except ${custom.map(([, t]) => `${t.name || t.email} (${fmtGb(t.gb ?? 0)})`).join(', ')}` : '. You can give one teacher their own amount in Teachers'}.`}
@@ -451,8 +452,8 @@ export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
             {overs.length === 1 ? '1 teacher uses' : `${overs.length} teachers use`} more than {overs.every(({ t }) => t.gb === undefined) ? fmtGb(perTeacher) : 'their space'}. They keep their files but can’t add more.
           </p>
         )}
-        {given > bought && <p className="hint">Together, the amounts for teachers and the library come to {fmtGb(given)}, more than the {fmtGb(bought)} you have. You can still add files until you reach {fmtGb(bought)}.</p>}
-        <Setting title="Space for the library" about={toLibrary ? `${fmtGb(toLibrary)} in all. You can set an amount for each section.` : 'You can set an amount for each section.'}>
+        {given > bought && <p className="hint">Together, the amounts for teachers and {libName(org)} come to {fmtGb(given)}, more than the {fmtGb(bought)} you have. You can still add files until you reach {fmtGb(bought)}.</p>}
+        <Setting title={`Space for ${libName(org)}`} about={toLibrary ? `${fmtGb(toLibrary)} in all. You can set an amount for each section.` : 'You can set an amount for each section.'}>
           <button type="button" className="btn small-btn" onClick={() => go({ tab: 'library' })}>
             Library
           </button>

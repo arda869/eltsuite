@@ -17,13 +17,14 @@ import { tasksCol, type Task } from '../lib/tasks';
 import { useNotebook } from '../lib/notebook';
 import { useLessonResponses } from '../lib/survey';
 import { useAttendance, useClassAnswers, useKeptShared } from '../lib/reports';
+import { firstSaid, YOUR_TEACHER } from '../lib/teacherName';
 import { buildRecaps, parentLink, parentLinkSays, revokeParentLink, rosterWithUids, saveComment, saveRecaps, shareRecap, useRecaps, type Recap } from '../lib/recap';
 
 const dateText = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 // The recap itself, as the learner or a parent sees it. While the teacher writes, their words are typed
 // on the page itself (`comment`).
-export function RecapView({ r, learnerLinks, comment }: { r: Omit<Recap, 'uid' | 'learnerId' | 'token'>; learnerLinks?: boolean; comment?: ReactNode }) {
+export function RecapView({ r, learnerLinks, tasksAt, comment }: { r: Omit<Recap, 'uid' | 'learnerId' | 'token'>; learnerLinks?: boolean; /** The lesson’s address, where its tasks can be opened. */ tasksAt?: string; comment?: ReactNode }) {
   const scored = r.tasks.filter((t) => t.total);
   const score = scored.reduce((s, t) => s + (t.score ?? 0), 0);
   const total = scored.reduce((s, t) => s + (t.total ?? 0), 0);
@@ -35,7 +36,7 @@ export function RecapView({ r, learnerLinks, comment }: { r: Omit<Recap, 'uid' |
         <p>{dateText(r.date)} · for {r.name}{r.minutes != null ? ` · in class ${r.minutes} min` : ''}</p>
       </header>
       {(comment || r.comment) && <section className="recap-words">
-        <h2>From {r.teacherName}</h2>
+        <h2>From {r.teacherName === 'Teacher' || r.teacherName === YOUR_TEACHER ? 'your teacher' : r.teacherName}</h2>
         {comment ?? <p>{r.comment}</p>}
       </section>}
       {r.tasks.length > 0 && <section>
@@ -44,7 +45,7 @@ export function RecapView({ r, learnerLinks, comment }: { r: Omit<Recap, 'uid' |
           {r.tasks.map((t) => (
             <li key={t.id} className={t.done ? 'done' : ''}>
               <i aria-hidden="true">{t.done && <UiIcon name="check" size={14} />}</i>
-              <span>{t.title || 'Task'}{t.done && !t.total && <span className="sr-only"> (done)</span>}</span>
+              <span>{tasksAt ? <Link to={`${tasksAt}?task=${encodeURIComponent(t.id)}`}>{t.title || 'Task'}</Link> : t.title || 'Task'}{t.done && !t.total && <span className="sr-only"> (done)</span>}</span>
               {t.total ? <b>{t.score} / {t.total}</b> : !t.done && t.talk && <span className="recap-talk">in class</span>}
             </li>
           ))}
@@ -74,7 +75,7 @@ export function RecapView({ r, learnerLinks, comment }: { r: Omit<Recap, 'uid' |
 // Teacher: review the drafts, add a comment, share.
 export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: Item; items: Item[]; onClose: () => void }) {
   const { user } = useAuth();
-  const me = useMemo(() => (user ? { uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true } : null), [user]);
+  const me = useMemo(() => (user ? { uid: user.uid, name: firstSaid(user.displayName), teacher: true } : null), [user, user?.displayName]);
   const existing = useRecaps(c.id, item.id);
   useEffect(() => notice(['recap']), []);
   const answers = useClassAnswers(c.id);

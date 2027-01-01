@@ -19,6 +19,7 @@ import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { DELETE_AFTER_DAYS, restoreClass } from '../lib/deletion';
 import { ClassInvite } from '../components/ClassInvite';
+import { coverOver, endedCover } from '../lib/cover';
 import { canEdit, emailKey, keepsClass, roleIn } from '../lib/coteach';
 import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import type { Learner, MovedLearner } from '../lib/learners';
@@ -178,6 +179,11 @@ export function ClassPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId, why.attempt]);
 
+  // Their days as its cover teacher have ended: said by name, and nothing of the class is shown.
+  const [covered, setCovered] = useState(''), coverDone = coverOver(c, user?.uid);
+  useEffect(() => { if (coverDone) { keepKnown(`class ${classId}`, undefined); setCovered(c!.name); setC(null); } }, [coverDone]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (why.code === 'permission-denied' && user) void endedCover(classId, user.uid).then(setCovered); else if (c && !coverDone) setCovered(''); }, [why.code, classId, user?.uid, c, coverDone]);
+
   // Invited, but the invitation isn’t answered yet: the class opens by itself once it is accepted.
   const asked = !!c && !roleIn(c, user?.uid) && !!user?.email && !!c.invites?.[emailKey(user.email)];
   const ok = !!c && !asked;
@@ -251,7 +257,9 @@ export function ClassPage() {
         {c && !asked && phone && (!over || over.more) && <span className="cw-bar-more">{over ? <button type="button" className="icon-btn cw-more" aria-label={`More for ${over.title}`} aria-haspopup="dialog" onClick={over.more}><UiIcon name="more" size={18} /></button> : <MoreButton label="Class actions" items={() => actions(c)} />}</span>}
       </TopBar>
 
-      {c === null && (
+      {c === null && (covered ? (
+        <ClassMissing title="Your days as cover teacher have ended" back={{ label: 'Back to your classes', to: '/classes' }}>{`What you marked and wrote stays with ${covered}.`}</ClassMissing>
+      ) : (
         <ClassMissing title={why.code === 'deleted' ? 'We couldn’t find this class' : why.code === 'unavailable' ? 'We couldn’t reach the class' : 'This class can’t be opened'}
           detail={why.code === 'deleted' ? undefined : `Class ${classId} · ${why.code || 'unknown'}`} onRetry={why.code === 'deleted' ? undefined : () => (setC(undefined), setWhy({ code: '', attempt: 0 }))} back={{ label: 'Back to your classes', to: '/classes' }}>
           {why.code === 'deleted'
@@ -262,7 +270,7 @@ export function ClassPage() {
                 ? 'Check your connection and try again.'
                 : 'We couldn’t open it. Try again in a moment.'}
         </ClassMissing>
-      )}
+      ))}
       {c === undefined && <Loader full label="Opening the class" />}
       {c && projectQr && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} onClose={() => setProjectQr(false)} />}
       {c && asked && <div className="class-missing"><h1 className="page-title">You’re invited to this class</h1><p className="hint">Accept the invitation to open the class here and in your Classes.</p><section className="invite-card" aria-label="Invitation"><ClassInvite c={c} onDecline={() => navigate('/classes')} /></section></div>}

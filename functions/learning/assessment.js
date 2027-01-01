@@ -10,6 +10,7 @@ import { cleanExtra, minutesFor } from './extra-time.js';
 import { keepForTeacher } from './shared-copy.js';
 import { readSharedPicks } from './shared-picks.js';
 import { keptVersion, versionsAfter } from './versions.js';
+import { takeInMine } from './taken-in.js';
 import { joinGiven, keptGiven, placeGiven, placeNotes, sharedWith, waitingFor } from './exam-given.js';
 import { teachesNow } from './cover-rules.js';
 
@@ -78,6 +79,14 @@ export function resultOf({ content, key, sharedPicks, forms = [] }, responses, a
   return { ...total, ungradedIds: Object.keys(key).filter(id => key[id]?.ungraded), toMark: [...toMarkIds(questions, key, responses), ...forms], ...(Object.keys(blank).length ? { blank } : {}) };
 }
 
+/** The same for a saved answer. A task checked part by part is scored on what each part held when it was checked (check-subtask.js). */
+export function scoreOf(paper, answer, agreed, exam = false) {
+  const responses = answer?.responses ?? {};
+  if (!answer?.checkedParts?.length) return resultOf(paper, responses, agreed, exam);
+  const { toMark } = resultOf(paper, responses, agreed, exam);
+  return { ...resultOf(paper, { ...responses, ...(answer.checkedResponses ?? {}) }, agreed, exam), toMark };
+}
+
 // The fields an answer gets when it is checked. `was`: what was decided when an exam was handed in. One handed in on
 // time stays on time, also when the due date is moved earlier before the results are shared.
 export const checkedFields = (answer, result, at, due, was) => ({
@@ -89,7 +98,8 @@ export const checkedFields = (answer, result, at, due, was) => ({
 // (versions.js), so the new version waits for the teacher.
 export function handInFields(answer, result, at, due, questions, responses, emptied, forms) {
   const next = versionsAfter(answer, questions, responses, at, emptied, forms);
-  return next ? { ...checkedFields({ ...answer, ...next }, result, at, due), ...next, handedIn: FieldValue.delete() } : checkedFields(answer, result, at, due);
+  const fields = next ? { ...checkedFields({ ...answer, ...next }, result, at, due), ...next, handedIn: FieldValue.delete() } : checkedFields(answer, result, at, due);
+  return answer?.takenIn ? { ...fields, takenIn: FieldValue.delete() } : fields;
 }
 
 // What is different in a score worked out again (remark.js), or null. Never the answers, the marks given by hand, or when
@@ -266,6 +276,7 @@ const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.a
 export const assessTask = onCall({ region: 'us-central1', maxInstances: 10 }, request => request.data?.shared === true && request.data?.action === 'keep'
   ? keepForTeacher(getFirestore(), getDatabaseWithUrl(RTDB), request.auth, request.data) : request.data?.shared === true
   ? assessCopyForLearner(getFirestore(), getDatabaseWithUrl(RTDB), request.auth, request.data)
+  : request.data?.action === 'end' ? takeInMine(getFirestore(), request.auth, request.data)
   : assessTaskForLearner(getFirestore(), request.auth, request.data));
 
 export async function resubmitCorrectionForLearner(db, auth, data, now = Date.now()) {

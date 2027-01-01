@@ -467,7 +467,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
           <header className="post-head">
             <span className="post-by">{writer(x, me, c)}</span>
             <span className="post-when">{ago(x.at)}{p?.edited ? ' · edited' : ''}</span>
-            {!x.approved && <span className="cw-note wait">{x.by === me.uid ? 'Your teacher is reading it' : runs ? 'Only you can see this until you approve it' : 'Waits for approval'}</span>}
+            {!x.approved && <span className="cw-note wait">{x.by === me.uid ? 'Your teacher is reading it' : runs ? 'Learners can’t see this until you approve it' : 'Waits for approval'}</span>}
             {x.hidden && <span className="cw-note">Hidden from learners</span>}
             {me.teacher && Object.keys(x.reported ?? {}).length > 0 && <span className="cw-note wait">Reported</span>}
           </header>

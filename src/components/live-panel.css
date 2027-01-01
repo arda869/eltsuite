@@ -60,8 +60,8 @@ html:root .live-popout-head .win-acts { flex-direction: row; gap: 6px; } html:ro
 .lgrid .lg-head { padding: 0 0 8px; border-bottom: 0; background: var(--page); }
 /* A column is as wide as its name: a number, or a word (“Reflect 1”). With many, the names of the learners stay and the rest scrolls. */
 .lgrid .lg-q { min-width: 22px; padding: 0 2px 8px; align-items: center; gap: 4px; border: 0; border-radius: 6px 6px 0 0; }
-.lgrid .lg-q .lg-n { font: 600 13px/20px var(--serif); }
-.lgrid:has(.is-mini) .lg-q .lg-n { overflow-wrap: anywhere; }
+.lgrid .lg-q .lg-n { font: 600 13px/20px var(--serif); white-space: nowrap; }
+.lgrid:has(.is-mini) .lg-q .lg-n { white-space: normal; overflow-wrap: anywhere; }
 .lg-bar { display: block; width: 18px; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--wrong) 30%, var(--page)); }
 .lg-bar i { display: block; height: 100%; background: var(--right); }
 .lgrid .lg-name { position: sticky; left: 0; z-index: 1; background: var(--page); min-width: 0; min-height: 36px; padding: 0; gap: 8px; border-bottom: 0; font-size: 13px; }

@@ -1,4 +1,5 @@
 import { useSpokenChat } from '../messages/spoken';
+import { firstSaid } from '../lib/teacherName';
 import { onPhone } from '../lib/useMedia';
 import { endsFromRight } from '../lib/direction';
 import { said } from '../lib/said';
@@ -19,7 +20,7 @@ import '../components/message-windows.css';
 import './people/chat.css';
 import { MicButton, VoiceAbove, VoiceBar, useVoiceNote } from '../messages/voice/VoiceBar';
 import { VoiceNote } from '../messages/voice/VoiceNote';
-import { forwardVoice, useMaySpeak, useOldWords, writeAgain } from '../messages/voice/voice';
+import { forwardVoice, keepVoice, useMaySpeak, useOldWords, writeAgain } from '../messages/voice/voice';
 import '../messages/classChat/lesson-chat.css';
 import { useTalk } from '../messages/classChat/useTalk';
 import { ChatFileCard, FILE_ACCEPT, fileStop, sendFile } from '../messages/files/chatFile';
@@ -48,7 +49,7 @@ import { Fragment, memo, startTransition, useEffect, useLayoutEffect, useMemo, u
 import { Link, useNavigate } from 'react-router-dom';
 import { collection, getDocs, type DocumentData } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { emptyBox, hearSelection, messageBox, writeAtEnd } from '../lib/chatCursor';
 import { chatDraft } from '../lib/drafts';
@@ -70,6 +71,7 @@ import { ownClassIds } from '../lib/clip';
 import { ownDocuments } from '../lib/ownDocuments';
 import { carryMedia, remap } from '../lib/fullcopy';
 import { allTeacherClasses, canEdit } from '../lib/coteach';
+import { useAppOn } from '../lib/admin';
 import { ShareFiles } from './people/ShareFiles';
 import { TaskEditor } from '../editor/TaskEditor';
 import { TaskRenderer } from '../components/TaskRenderer';
@@ -589,6 +591,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     if (editor && files.length) void addPictureFiles(editor, 'chat:' + c.id, files);
   };
   const photos = usePhotos(addPhotos, { title: 'Add a picture', many: true });
+  const games = useAppOn()('minigames');
   const addGame = (g: MiniGame) => {
     setGaming(false);
     const editor = boxRef.current?.querySelector<HTMLElement & { editor?: Editor }>('.ProseMirror')?.editor;
@@ -606,7 +609,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     ...(!teacher && talk.can('files') ? [{ label: 'File from this device…', icon: 'folder', onClick: () => filePick.current?.click() } as MenuItem] : []),
     ...(teacher && !isSelf(c) ? [{ label: 'File from My Files…', icon: 'folder', onClick: () => (plus(), setSharing(true)) } as MenuItem] : []),
     ...(elementsOk ? [{ label: 'Question to answer…', icon: 'task', onClick: () => (plus(), setAsking(true)) } as MenuItem] : []),
-    ...(teacher ? [{ label: 'Minigame…', icon: 'minigames', onClick: () => (plus(), setGaming(true)) } as MenuItem] : []),
+    ...(teacher && games ? [{ label: 'Minigame…', icon: 'minigames', onClick: () => (plus(), setGaming(true)) } as MenuItem] : []),
     ...(teacher && colleaguesHere.length ? [{ label: 'Record together…', icon: 'mic', onClick: () => void startSessionWith(me, colleaguesHere.map((k) => ({ key: k, name: c.names[k] ?? 'Colleague', role: 'teacher' as const })), '', c) } as MenuItem] : []),
     ...(editing ? [] : [{ label: 'Send later…', icon: 'timer', onClick: () => (plus(), openLater()) } as MenuItem]),
     'sep',
@@ -732,7 +735,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         {(replyTo || editing) && (
           <span className="chat-replying is-now">
             <span>
-              <b><UiIcon name={editing ? 'edit' : 'reply'} size={13} /> {editing ? 'Editing your message' : `Replying to ${replyTo!.name.split(' ')[0]}`}</b>
+              <b><UiIcon name={editing ? 'edit' : 'reply'} size={13} /> {editing ? 'Editing your message' : `Replying to ${firstSaid(replyTo!.name)}`}</b>
               {editing && !phone && <span className="hint"> {editing.text.slice(0, 90)}</span>}
               {replyTo && <span className="hint"> {replyTo.text.slice(0, 90) || (replyTo.blocks ? 'A task element' : '')}</span>}
             </span>
@@ -791,7 +794,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
       </div>}
       </>}
       {asking && (
-        <AskQuestion teacher={teacher} fromClass={c.classId ?? ''} draft={asked} onDraft={keepAsked} space={'chat:' + c.id} people={people} from={me.name.split(' ')[0]} onSend={sendAsked} onClose={() => setAsking(false)}
+        <AskQuestion teacher={teacher} fromClass={c.classId ?? ''} draft={asked} onDraft={keepAsked} space={'chat:' + c.id} people={people} from={firstSaid(me.name)} onSend={sendAsked} onClose={() => setAsking(false)}
           sendLabel={isSelf(c) ? 'Add to your notes' : c.kind === 'group' ? 'Send to the group' : `Send to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}`}
           group={c.members.length < 3 ? null : c.members.some((k) => k !== me.key && c.roles[k] === 'learner') ? 'learners' : 'people'} />
       )}
@@ -903,6 +906,7 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
   const kept = teacherAndLearner(c, teacher), gone = !!m.deleted, reportGone = gone && !!m.kept && kept && !mine && !m.takenDown;
   const remove = () => void deleteWithUndo(c, m).then(() => showUndo(kept ? 'Message deleted. We keep a hidden copy for 30 days. Nobody reads the copy unless there is a report.' : 'Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message. Check your connection and try again.'));
   const keep = (game: MiniGame) => void keepCopy(c.id, game, { uid: me.key, name: me.name }).then(() => showToast('Your copy is in My Files'), (e) => { console.error(e); void tell('We couldn’t keep a copy. Check your connection and try again.'); });
+  const saveVoice = () => void keepVoice(auth.currentUser!.uid, c.id, m, mine ? 'me' : who).then(() => showToast('The voice note is in My Files'), (e) => { console.error(e); void tell('We couldn’t save the voice note. Check your connection and the space left in My Files, then try again.'); });
   const playable = (attrs: JSONContent['attrs']) => <GameCard attrs={attrs} m={m} chatId={c.id} me={me} past={past} sender={who.split(' ')[0]} two={c.members.length < 3} onKeep={teacher && !mine ? keep : undefined} onLesson={teacher && !mine ? onCopy : undefined}
     openFile={m.file && teacher && !mine ? <Link className="btn link small" to={`/doc/${m.file.id}`}>Open the file</Link> : undefined} />;
   const words = m.text && !gifAlone && !m.att && !fileOf(m) && !m.place && !callOf(m) && !m.voice ? m.text : '';
@@ -917,6 +921,7 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
     ...(hasTask ? [{ label: 'Copy the task', icon: 'copyall', onClick: () => { const t = taskOnly(); void writeClip(t, plainOf({ type: 'doc', content: t.content })); } } as MenuItem]
       : words ? [{ label: 'Copy', icon: 'copyall', onClick: () => void navigator.clipboard?.writeText(words).catch(() => {}) } as MenuItem] : []),
     ...(teacher && m.blocks ? [{ label: 'Add to a lesson…', icon: 'plus', onClick: onCopy } as MenuItem] : []),
+    ...(teacher && m.voice && !m.waiting ? [{ label: 'Save to My Files', icon: 'archive', onClick: saveVoice } as MenuItem] : []),
     ...(!past && m.voice && oldWords ? [{ label: 'Write the words again', icon: 'sync', onClick: () => void writeAgain(c.id, m.id).then((why) => { if (why) void tell(why); }) } as MenuItem] : []),
     ...(!past && mine && !isSelf(c) ? [{ label: 'Message info', icon: 'info', onClick: onInfo } as MenuItem] : []),
     ...(!mine ? ['sep', report] as MenuItem[] : []),
@@ -953,7 +958,7 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
         <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '') + (faces ? ` is-emoji of-${faces}` : '') + (m.edited && !m.deleted ? ' is-edited' : '') + (!m.deleted && !m.blocks && endsFromRight(m.text ?? '') ? ' is-from-right' : '')} onClick={(e) => (!gone || (phone && reportGone)) && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && (phone ? !document.documentElement.hasAttribute('data-keyboard') && act() : setSel((v) => !v))}>
           {m.replyTo && !m.deleted && (
             <button type="button" className="bub-quote" onClick={(e) => e.currentTarget.closest('.chat')?.querySelector(`[data-mid="${CSS.escape(m.replyTo!.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
-              <b>{m.replyTo.name.split(' ')[0]}</b> {m.replyTo.text}
+              <b>{firstSaid(m.replyTo.name)}</b> {m.replyTo.text}
             </button>
           )}
           {m.deleted ? (
@@ -964,7 +969,7 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
             <>
               {m.fwd && (
                 <span className="bub-fwd-h">
-                  <ForwardIcon /> Forwarded · {m.fwd.name.split(' ')[0]}, {dayText(m.fwd.at)} {clock(m.fwd.at)}
+                  <ForwardIcon /> Forwarded · {firstSaid(m.fwd.name)}, {dayText(m.fwd.at)} {clock(m.fwd.at)}
                 </span>
               )}
               {m.att && <ChatFileCard att={m.att} chatId={c.id} />}

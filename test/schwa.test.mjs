@@ -152,3 +152,11 @@ test('Not now is for good for that tip, and three in a row are a quiet month', (
   assert.equal(L.maySay('several', k, T0 + 29 * DAY, T0), false);
   assert.equal(L.maySay('several', k, T0 + 31 * DAY, T0), true);
 });
+
+test('a teacher who asks about their own name gets their own name, at once, and never a learner’s', () => {
+  for (const q of ['How do I change the name my learners see?', 'How do I change my own name?', 'What name do my learners see?', 'change my name']) {
+    const m = match(q);
+    assert.equal(m.kind, 'answer', q); assert.equal(m.answer.id, 'profile-picture', q);
+  }
+  assert.equal(match('How do I change a learner’s name?').answer.id, 'learner-rename');
+});

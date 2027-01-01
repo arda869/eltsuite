@@ -75,6 +75,8 @@ export async function standaloneLinksGone(s, base) {
   // Teaching.
   await p.locator('.mode-btn').click();
   await p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+  // Follow me is on at the start. The learner below opens the tasks one by one, so it is turned off.
+  await p.getByRole('button', { name: 'Follow me', exact: true, pressed: true }).click();
   for (const t of TASKS) {
     await p.locator('.task-list .task-row').filter({ hasText: t.title }).first().click();
     await shown(p, t.sentence, `Teaching, ${t.title}`);

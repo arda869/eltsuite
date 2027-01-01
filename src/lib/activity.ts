@@ -49,6 +49,7 @@ export async function fromAnswer(a: AnswerDoc, classId: string, items: Item[]): 
   const pct = a.checked && a.total && !(item?.type === 'exam' && answerNeeds(a, item).mark) ? Math.round(((a.score ?? 0) / a.total) * 100) : null;
   const where = item ? `${item.title} · ${task}` : task;
   const base = { where, itemId: a.itemId, taskId: a.taskId, classId, learnerId: a.learnerId, late: item ? stillLate(a, item.due) : !!a.late };
+  if (a.takenIn && !a.checked) return { ...base, at: a.takenIn, kind: 'submit', title: 'Answered in the lesson', pct: null };
   if (a.submittedAt) return { ...base, at: Math.max(a.submittedAt, ms(a.updatedAt)), kind: 'submit', title: 'Handed in', pct };
   if (a.checked) return { ...base, at: ms(a.updatedAt), kind: 'check', title: pct === null ? 'Checked their answers' : `Checked: ${a.score ?? 0} of ${a.total}`, pct };
   return { ...base, at: ms(a.updatedAt), kind: 'work', title: 'Worked on' };
@@ -72,7 +73,7 @@ export function useLearnerTimeline(classId: string, uid: string, learnerId: stri
         ['live lessons', async () => (await getDocs(query(collection(db, 'classes', classId, 'attendance'), where('uid', '==', uid)))).docs.map((d) => {
           const a = d.data() as Attendance;
           const mins = Math.round((a.corrected ?? a.minutes) || 0);
-          return { at: a.firstAt, kind: 'live' as const, title: `In the live lesson, ${mins} min`, where: items.find((i) => i.id === a.itemId)?.title ?? 'a lesson', itemId: a.itemId };
+          return { at: a.firstAt, kind: 'live' as const, title: `In ${a.minutes ? 'the live lesson' : 'the lesson'}, ${mins} min`, where: items.find((i) => i.id === a.itemId)?.title ?? 'a lesson', itemId: a.itemId };
         })],
         ['files', async () => (await getDocs(query(collection(db, 'classes', classId, 'files'), where('owner', '==', uid)))).docs.map((d) => d.data() as { name?: string; taskId?: string; createdAt?: unknown }).filter((f) => f.name) // without a name it is a part of a file
           .map((f) => ({ at: ms(f.createdAt), kind: 'file' as const, title: 'Added a file', where: f.name, taskId: f.taskId }))],

@@ -29,7 +29,7 @@ export async function setSeen(c: Pick<ClassDoc, 'id' | 'name'>, item: Item, hidd
   if (!ids.length) return showUndo(said, back);
   const too = () => void setHidden(c.id, item.id, ids, false).then(() => showUndo(one ? 'The task is shown to learners too.' : `The ${ids.length} tasks are shown to learners too.`, () => setHidden(c.id, item.id, ids, true)),
     () => void tell(`We couldn’t show the ${one ? 'task' : 'tasks'}. Check your connection and try again.`));
-  showUndo(`${said} ${one ? '1 task in it is' : `${ids.length} tasks in it are`} still hidden.`, back, false, { act: one ? 'Show it too' : 'Show them too', run: too });
+  showUndo(`${said} ${one ? '1 task in this lesson is' : `${ids.length} tasks in this lesson are`} still hidden.`, back, false, { act: one ? 'Show the task too' : 'Show the tasks too', run: too });
 }
 
 /** From the lesson's bar, where a button is easily pressed: an exam and a hidden topic ask first. */

@@ -382,7 +382,7 @@ export function ColleagueJoin() {
   const accept = async () => {
     setState('busy');
     try {
-      await acceptColleague(token, { uid: user!.uid, name: user!.displayName || user!.email?.split('@')[0] || 'A colleague', email: user!.email ?? '' });
+      await acceptColleague(token, { uid: user!.uid, name: user!.displayName || 'A colleague', email: user!.email ?? '' });
       setState('done');
     } catch (e) {
       setState((e as Error).message === 'self' ? 'self' : (e as Error).message === 'org' ? 'org' : 'error');

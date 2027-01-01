@@ -227,7 +227,7 @@ export function DocPage() {
   const into = qs.get('for') ? { classId: qs.get('for')!, topicId: qs.get('topic') ?? '', at: qs.get('due') ?? '', ...(qs.has('fresh') ? { fresh: { done: () => setQs((was) => { const next = new URLSearchParams(was); next.delete('fresh'); return next; }, { replace: true }) } } : {}) } : undefined, addsTo = addName(kind);
   const props = { docKey, title, modes, teacher, me: { uid, name }, classId, author: d?.ownerName, mediaSpace: lesson ? classId : 'doc:' + d!.id, display: 'inline' as const, canDownload: true, known, onNamed };
   // After the path, for anyone but the owner: whose file it is and what they can do with it.
-  const note = lesson ? `${qs.get('cn') ? qs.get('cn') + ' · ' : ''}Shared with the class` : !teacher && d ? <span className="dp-sub">{`${d.ownerName}’s ${(KIND_LABEL[kind] ?? 'File').toLowerCase()} · ${ROLES.find((r) => r.k === role)?.label.toLowerCase()}`}</span> : undefined;
+  const note = lesson ? `${qs.get('cn') ? qs.get('cn') + ' · ' : ''}Shared with the class` : !teacher && d ? <span className="dp-sub">{`${d.ownerName}’s ${(KIND_LABEL[kind] ?? 'File').replace(/^(File|Flash|Less|Mini|Surv|Map|Chart|Writ|Pron|Game)/, (w) => w.toLowerCase())} · ${ROLES.find((r) => r.k === role)?.label.toLowerCase()}`}</span> : undefined;
   return (
     <div className={'dp k-' + kind + (tool ? ' k-tool' : '')}>
       {kind === 'lesson' ? (
@@ -298,7 +298,8 @@ function TakeCopy({ d, me, onClose }: { d: SharedDoc; me: { uid: string; name: s
   const go = useNavigate();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const owner = (d.ownerName ?? '').split(' ')[0] || 'Your colleague';
+  // The whole name: an organisation's file has the organisation's, which isn't a first name and a surname.
+  const owner = d.ownerName || 'Your colleague';
   const take = async () => {
     setBusy(true); setErr('');
     await makeThing({ ...makingCopy(d), failed: (e) => { console.error(e); setErr('We couldn’t make the copy. Check your connection and try again.'); } }, async () => `/doc/${await copyFile(d, me, null)}`, (to) => go(to, { replace: true }));
@@ -306,7 +307,7 @@ function TakeCopy({ d, me, onClose }: { d: SharedDoc; me: { uid: string; name: s
   };
   return (
     <Window title={`Make a copy of “${d.title}”`} label="Make a copy" size="sm" onClose={onClose} actions={<>
-      <button type="button" className="btn" onClick={onClose}>View only</button>
+      <button type="button" className="btn" onClick={onClose}>Cancel</button>
       <button type="button" className="btn primary" disabled={busy} onClick={() => void take()}>{busy ? 'Making your copy…' : 'Make my copy'}</button>
     </>}>
       <p>Your copy goes into My Files, and it’s yours to change. {owner}’s original stays as it is.</p>

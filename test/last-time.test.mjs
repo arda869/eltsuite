@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
 const out = await build({ entryPoints: ['src/lib/lastTime.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
-const { lastTime, notesFrom } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const { keptBefore, lastTime, notesFrom } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 const t = (ms) => ({ toMillis: () => ms }), HOUR = 36e5, start = 1e12, items = [{ id: 'a', title: 'Food' }], live = (more) => ({ itemId: 'a', taskId: 'two', teacherUid: 'me', teacherName: 'Arda', startedAt: t(start), updatedAt: t(start + HOUR), ...more });
 
 test('the last lesson and where it stopped', () => {
@@ -15,6 +15,12 @@ test('the last lesson and where it stopped', () => {
 test('nothing while a lesson is on, when there was none, when it is deleted, or when it was only opened for a moment', () => {
   assert.equal(lastTime(live(), true, items), null); assert.equal(lastTime(null, false, items), null); assert.equal(lastTime(live({ itemId: 'gone' }), false, items), null);
   assert.equal(lastTime(live({ updatedAt: t(start + 20_000) }), false, items), null); assert.equal(lastTime({ itemId: 'a', taskId: '' }, false, items), null);
+});
+test('a lesson started by mistake keeps the one really taught before it', () => {
+  const taught = live(), before = keptBefore(taught), both = [...items, { id: 'b', title: 'Travel' }], slip = { itemId: 'b', taskId: 'x', teacherUid: 'me', teacherName: 'Arda', startedAt: t(start + 2 * HOUR), updatedAt: t(start + 2 * HOUR + 5000), before };
+  assert.deepEqual(lastTime(slip, false, both, 'me'), { item: both[0], taskId: 'two', at: start, by: '' }); assert.equal(lastTime(slip, true, both, 'me'), null);
+  assert.deepEqual(keptBefore(slip), before, 'a second slip keeps it too'); assert.equal(lastTime({ ...slip, updatedAt: t(start + 3 * HOUR) }, false, both, 'me').item.id, 'b', 'one really taught takes its place');
+  assert.equal(keptBefore(null), null);
 });
 test('only notes from that lesson, oldest first', () => {
   const n = (id, at, more) => ({ id, itemId: 'a', text: ` ${id} `, at, ...more });

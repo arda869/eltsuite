@@ -154,7 +154,7 @@ function creditSlides(th: Theme, lines: CreditLine[]): Slide[] {
   for (const p of paras) { const last = pages[pages.length - 1]; if (last.length && heightOf([...last, p], w) > foot - top) pages.push([p]); else last.push(p); }
   return pages.map((page, i) => ({ kind: 'credits', name: pages.length > 1 ? `${CREDITS_TITLE}, ${i + 1} of ${pages.length}` : CREDITS_TITLE, back: th.back, notes: [], number: true, els: [...cardOf(th), ...textEls(CREDITS_TITLE, title, { x, y, w, h: top - y }, th), ...textEls('Credits', page, { x, y: top, w, h: heightOf(page, w) }, th)] }));
 }
-const TEACHER = ['How to play', 'Words to call', 'Differences'];
+const TEACHER = ['How to play', 'Words to call', 'Differences', 'Cards'];
 const isReveal = (_t: WsTask, heading: string) => heading !== 'Answers' && !TEACHER.includes(heading);
 /** The sounds and videos of a task, in order. */
 export function mediaIn(t: WsTask): string[] {

@@ -46,7 +46,7 @@ const A = [
   ['results', 'Where are my learners’ results?', 'scores marks grades answers report progress check how did students do', 'Open the class, then Reports. Results shows each lesson and each learner.', ['@class', 'button:Reports', 'button:Results']],
   ['see-answers', 'How do I see a learner’s answer?', 'what students wrote written work read look at one', 'Open the class, then Reports and Results. Choose the lesson, then the learner. While you teach live, the answers show at the side.', ['@class', 'button:Reports', 'button:Results']],
   ['to-mark', 'Where is the work I need to mark?', 'marking correct writing check feedback homework grade waiting to mark', 'Open the class, then Reports and To mark.', ['@class', 'button:Reports', 'button:To mark*']],
-  ['attendance', 'How do I take attendance?', 'register present absent late roll who came', 'Open the class, then Reports and Attendance.', ['@class', 'button:Reports', 'button:Attendance']],
+  ['attendance', 'How do I take attendance?', 'register present absent late roll who came was there paper printouts lesson not live tick names away', 'Teaching live records it for you. After any other lesson, choose it in the calendar, then Tick names, and untick who was away. It’s all in the class’s Reports, under Attendance.', ['@class', 'button:Reports', 'button:Attendance']],
   ['mistakes', 'What does my class get wrong?', 'common mistakes errors difficult weak problem areas revise typical class', 'Open the class, then Reports and Common mistakes.', ['@class', 'button:Reports', 'button:Common mistakes']],
   ['report-download', 'How do I download the results?', 'export report spreadsheet excel csv save marks download', 'Open the class, then Reports, and press Download.', ['@class', 'button:Reports', 'button:Download']],
 
@@ -129,6 +129,7 @@ const A = [
   ['cards-sound', 'How do I add pronunciation to flashcards?', 'ipa symbols voice accent british american hear cards', 'Open the set, then Language. Pronunciation adds the symbols, and the voices are in the same menu.', ['@cards', 'menu:Language', 'item:Pronunciation']],
 
   // Calendar and People
+  ['call-teach', 'How do I teach something from My Files in a call?', 'teach live lesson minigame game flashcards library organisation show share together video meeting colleague', 'In the call, press Teach live, then choose a lesson, a minigame or another file. Everyone sees what you choose beside the call. Press Teaching to stop.', ['@calendar']],
   ['session', 'How do I add a lesson to my calendar?', 'timetable session schedule meeting event plan time book', 'Open Calendar and press New. Choose a class, a day and a time.', ['@calendar', 'button:New']],
   ['repeat', 'How do I make a session repeat every week?', 'weekly recurring timetable regular same time class', 'Open Calendar and press New. In the session, open Repeat and choose Every week.', ['@calendar', 'button:New', 'button:Repeat']],
   ['call', 'How do I call a learner or a colleague?', 'video call phone ring audio talk online', 'Open Calendar and press Call a colleague or learner.', ['@calendar', 'button:Call a colleague or learner']],

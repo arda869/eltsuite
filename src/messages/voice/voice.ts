@@ -1,22 +1,22 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { arrayUnion, doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { arrayUnion, doc, getDoc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { aiAnswer, aiCallable, askAiYes } from '../../lib/aiYes';
 import { db } from '../../lib/firebase';
 import { currentOrg } from '../../lib/admin';
-import { hereNow, pieceIds, soundUrl, toBase64 } from '../../lib/archive';
+import { archiveAdd, dropMedia, hereNow, pieceIds, saveSound, soundUrl, toBase64 } from '../../lib/archive';
 import { msgsCol, sendMsg, type Chat, type Msg, type Person } from '../../lib/chat';
 import type { Directory } from '../../lib/directory';
 import { mediaCol, mediaDoc } from '../../lib/media';
 import { serverNow } from '../../lib/serverTime';
 import { voiceLine } from '../../../functions/messaging/preview.js';
-import { WORDS_NOW } from '../../../functions/messaging/voice-words.js';
+import { scriptOf, WORDS_NOW } from '../../../functions/messaging/voice-words.js';
 
 // Voice notes in chats. A note is a message with `voice`: its sound (an MP3 every browser plays, kept with the chat in
 // pieces), its length and its levels. Our server writes down what is said in it, a moment later and once
 // (functions/messaging/voice-notes.js): the page only reads the words.
 
 export type Voice = NonNullable<Msg['voice']>;
-export type Said = { state: 'writing' | 'ready' | 'none' | 'off' | 'limit' | 'failed'; at?: number; tries?: number; w?: string[]; t?: number[]; /** Places of the words the service wasn’t sure of. */ u?: number[]; /** When it isn’t English. */ lang?: string; made?: number };
+export type Said = { state: 'writing' | 'ready' | 'none' | 'off' | 'limit' | 'failed'; at?: number; tries?: number; w?: string[]; t?: number[]; /** Places of the words the service wasn’t sure of. */ u?: number[]; /** A teacher’s misheard words that were put right, by place: what was heard first. */ first?: Record<string, string>; /** In a learner’s note nothing is changed: what an unsure word may have been, by place. */ maybe?: Record<string, string>; /** When it isn’t English. */ lang?: string; made?: number };
 const PIECE = 450 * 1024;
 
 /** Whether this person may send voice notes here: their organisation decides, and it is on unless it was turned off. */
@@ -46,6 +46,17 @@ export const voiceUrl = (chatId: string, v: Voice) => soundUrl('chat:' + chatId,
 export async function forwardVoice(from: Chat, m: Msg, to: Chat, me: Person, fwd: Msg['fwd']) {
   const blob = await (await fetch(await voiceUrl(from.id, m.voice!))).blob();
   await sendVoice(to, me, { blob, secs: m.voice!.secs, levels: m.voice!.levels, from: { chat: from.id, msg: m.id } }, { fwd });
+}
+
+/** A copy in the teacher's My Files: a recording like any other, with its words as the script when they are written down. */
+export async function keepVoice(uid: string, chatId: string, m: Msg, who: string) {
+  const v = m.voice!, space = 'user:' + uid, blob = await (await fetch(await voiceUrl(chatId, v))).blob();
+  const said = (await getDoc(doc(db, 'chats', chatId, 'voice', m.id)).catch(() => null))?.data() as Said | undefined;
+  const script = said?.w?.length && said.t?.length === said.w.length * 2 ? scriptOf(said.w, said.t, said.lang) : [];
+  const name = `Voice note from ${who}, ${new Date(m.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`;
+  const { mediaId, bytes } = await saveSound(space, blob, { title: name, script, duration: v.secs });
+  await archiveAdd(uid, { kind: 'audio', name, folder: '', tags: [], size: Math.round((bytes * 4) / 3), home: { classId: space, mediaId }, script, duration: v.secs, kept: true })
+    .catch(async (e) => { await dropMedia(space, mediaId).catch(() => {}); throw e; });
 }
 
 export const heardIt = (m: Msg, me: string) => m.by === me || !!m.heard?.includes(me);
@@ -81,3 +92,5 @@ export async function writeAgain(chatId: string, msgId: string): Promise<string>
   } catch (e) { console.error(e); return 'We couldn’t write the words again. Check your connection and try again. The older words are still here.'; }
 }
 export const askAgain = (chatId: string, msgId: string) => aiCallable('voiceNoteWords', { timeout: 240000 })({ chatId, msgId });
+/** What was first heard goes back in the place of a word we put right. */
+export const putBack = (chatId: string, msgId: string, place: number) => aiCallable('voiceNoteWords', { timeout: 20000 })({ chatId, msgId, putBack: place });

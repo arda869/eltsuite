@@ -27,6 +27,8 @@ const SHAPES = {
   mapmaker: '<path d="M4 13.5 17 8v31L4 44.5z" class="d"/><path d="M17 8l14 5.5v31L17 39z" class="l"/><path d="M31 13.5 44 8v31l-13 5.5z" class="d"/><path d="M29 3.5a9.5 9.5 0 0 1 9.5 9.5c0 6.5-9.5 15-9.5 15s-9.5-8.5-9.5-15A9.5 9.5 0 0 1 29 3.5z" class="do"/><circle cx="29" cy="13" r="3.6" class="w"/>',
   chartmaker: '<rect x="5" y="24" width="10" height="18" rx="3" class="l"/><rect x="19" y="6" width="10" height="36" rx="3" class="d"/><rect x="33" y="15" width="10" height="27" rx="3" class="l"/>',
   aitalk: '<path d="M22 17h17a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5h-2v5l-6.5-5H22a5 5 0 0 1-5-5V22a5 5 0 0 1 5-5z" class="l"/><path d="M9 4h22a5.5 5.5 0 0 1 5.5 5.5v14A5.5 5.5 0 0 1 31 29H19l-8 6.5V29H9a5.5 5.5 0 0 1-5.5-5.5v-14A5.5 5.5 0 0 1 9 4z" class="do"/><path d="M12.5 14v5M20 10.500v12M27.5 14v5" class="sw"/>',
+  // A speech bubble with the melody of a voice in it.
+  cantonese: '<path d="M24 5c11 0 19 7.500 19 16.500S35 38 24 38c-2.200 0-4.300-.300-6.200-.900L8.500 43l1.700-9.300C7 30.700 5 26.300 5 21.500 5 12.500 13 5 24 5z" class="d"/><path d="M12.500 15.500H21" class="sl"/><path d="M12.500 28C20 28.500 26 26.500 35.500 14.500" class="sw"/>',
   pronounce: '<path d="M24 5c11 0 19 7.500 19 16.500S35 38 24 38c-2.200 0-4.300-.300-6.200-.900L8.500 43l1.700-9.300C7 30.700 5 26.300 5 21.500 5 12.500 13 5 24 5z" class="d"/><rect x="11.500" y="18" width="4" height="7" rx="2" class="l"/><rect x="18" y="15" width="4" height="13" rx="2" class="l"/><rect x="24.500" y="9.500" width="4.500" height="24" rx="2.250" class="w"/><rect x="31.500" y="16" width="4" height="11" rx="2" class="l"/>',
   languagefeedback: '<rect x="4" y="4" width="28" height="36" rx="5" class="d"/><rect x="10" y="11" width="16" height="3.8" rx="1.9" class="w"/><rect x="10" y="18.5" width="7" height="3.8" rx="1.9" class="w"/><path d="M24 19h15a6 6 0 0 1 6 6v9a6 6 0 0 1-6 6h-1.500v5.500L30.500 40H24a6 6 0 0 1-6-6v-9a6 6 0 0 1 6-6z" class="lo"/><rect x="23.5" y="26.5" width="3.8" height="6" rx="1.9" class="d"/><rect x="29.6" y="23.5" width="3.8" height="12" rx="1.9" class="d"/><rect x="35.7" y="26" width="3.8" height="7" rx="1.9" class="d"/>',
   task: '<rect x="6" y="5" width="36" height="38" rx="6" class="d"/><path d="M12.5 16l3 3 5-6" class="sw"/><rect x="25" y="14" width="11" height="3.8" rx="1.9" class="w"/><path d="M12.5 31l3 3 5-6" class="sl2"/><rect x="25" y="29" width="11" height="3.8" rx="1.9" class="l"/>',
@@ -87,6 +89,7 @@ export const FOLD = 'M26 1.5 38 13.5h-8.5a3.5 3.5 0 0 1-3.5-3.5z';
 export const APP_COLOURS = {
   home: '#8f4a35', classes: '#c8764a', lessons: '#a8553c', timetable: '#b98a24', files: '#2f6f9f', collab: '#3f63a8', pdf: '#1f7a7a', media: '#3f7a50',
   resourcehub: '#8b3d6b', minigames: '#5856a8', surveys: '#66752b', people: '#7a4fa3', superadmin: '#2f2e2d', orgadmin: '#5d6f80',
+  cantonese: '#b4435c',
 } as const;
 
 // The Extra tools' colours. They are smaller things than apps, so they borrow an app's colour where it fits.

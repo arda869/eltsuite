@@ -70,7 +70,7 @@ async function importedTask(s, BASE, axe) {
     await openLesson(p, `${BASE}/class/${d.classId}/lesson/${d.itemId}`); await p.locator('.task-insert').last().locator('summary').click(); await p.getByRole('tab', { name: 'Import a task' }).click();
     const w = p.getByRole('dialog', { name: 'Import a task' }); await w.getByLabel('Upload existing materials').setInputFiles({ name: 'worksheet.txt', mimeType: 'text/plain', buffer: Buffer.from('Alex writes an email. Which day?') });
     await w.getByRole('button', { name: 'Next: mark the part' }).click(); await w.getByLabel('I have permission to use and adapt these materials.').check(); await w.getByRole('button', { name: 'Make the task', exact: true }).click();
-    await w.getByLabel('I’ve checked the content, answer keys and notes.').check({ timeout: 30000 }); await pic(p, 'W1-import-check'); await axe(p, 'The import window’s check'); await w.getByRole('button', { name: 'Add to the lesson', exact: true }).click(); await w.waitFor({ state: 'detached' });
+    await w.getByRole('region', { name: 'Answer key', exact: true }).waitFor({ timeout: 30000 }); await w.getByText('Learners won’t see the task until you show it.').waitFor(); await pic(p, 'W1-import-check'); await axe(p, 'The import window’s check'); await w.getByRole('button', { name: 'Add to the lesson', exact: true }).click(); await w.waitFor({ state: 'detached' });
     const id = Object.keys(await under(p, `${I}/tasks/import-task-`)).filter((k) => !k.includes('/private/')).at(-1); return id;
   };
   const one = await bring(), said = p.locator('.undo-toast'); await said.getByText('The task is in your lesson, hidden from learners.').waitFor(); await pic(p, 'F4-1-imported');
@@ -79,7 +79,7 @@ async function importedTask(s, BASE, axe) {
   // A second one left hidden: showing the lesson says so.
   await p.evaluate(() => localStorage.removeItem('mockMaterialJobs')); await p.evaluate((I) => { const fs = JSON.parse(localStorage.mockfs); fs[I].hidden = true; localStorage.mockfs = JSON.stringify(fs); }, I);
   const two = await bring(); await p.goto(`${BASE}/class/${d.classId}`); const row = p.locator('#item-' + d.itemId); await row.getByRole('button', { name: /^More/ }).first().click(); await p.getByRole('menuitem', { name: /^Show/ }).first().click();
-  await said.getByText('“Present perfect: experiences” is shown to learners. 1 task in it is still hidden.').waitFor(); await pic(p, 'F4-2-lesson-shown'); await said.getByRole('button', { name: 'Show it too' }).click();
+  await said.getByText('“Present perfect: experiences” is shown to learners. 1 task in this lesson is still hidden.').waitFor(); await pic(p, 'F4-2-lesson-shown'); await said.getByRole('button', { name: 'Show the task too' }).click();
   await said.getByText('The task is shown to learners too.').waitFor(); assert.equal((await read(p, two)).hidden, false); assert.equal((await read(p, I)).taskCount, Object.entries(await under(p, `${I}/tasks/`)).filter(([k, t]) => !k.includes('/private/') && t.kind !== 'section' && !t.hidden && !(t.family && !k.endsWith('/' + t.family))).length);
 }
 

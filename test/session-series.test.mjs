@@ -177,6 +177,7 @@ test('what comes next: one list, each lesson once', () => {
   assert.equal(m.suggested(list.filter((i) => i.id !== 'two'), topics, now).id, 'zero');
   assert.equal(m.suggested([list[1], list[4]], topics, now).id, 'zero', 'only one before it is left');
   assert.equal(m.suggested([list[1]], topics, now), undefined);
+  assert.equal(m.suggested(list, topics, now, 'three')?.id === 'three', false, 'one just taught live isn’t the next one'); assert.equal(m.suggested([list[1]], topics, now, list[1].id), undefined);
 });
 
 test('a session named after its lesson has the class’s name in the other weeks', () => {

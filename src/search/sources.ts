@@ -12,7 +12,8 @@ import { isImageFile, pictureOfDoc, pictureOfItem } from '../lib/pictures';
 import { chatTitle, isSelf, useEveryChat } from '../lib/chat';
 import { chatMessages } from './chatWords';
 import { SUITE_APPS, switchOf } from '../components/AppGrid';
-import { useOrgs, useSuper, useTeachers } from '../lib/admin';
+import { isOwner } from '../lib/phonAudio';
+import { libName, useAppOn, useOrgs, useSuper, useTeachers } from '../lib/admin';
 import { useColleagues } from '../lib/sharing';
 import { usePublishedHubResources } from '../resourceHub/usePublishedHubResources';
 import { kvGet, kvSet } from './kv';
@@ -25,7 +26,7 @@ import { learnersOpenIt, MODE_ICON, modeOfItem, type LessonMode } from '../lib/l
 import { groupOf, isAlone, isSelfPractice, KIND_ICON, kindLabel, kindOfItem } from '../lib/itemKind';
 import { onModeChange } from '../lib/lessonModeSwitch';
 import type { FileKind } from '../components/FileIcon';
-import { useAppOn } from '../lib/admin';
+import { appOfKind } from '../lib/kindApp';
 import { useThreads } from '../lib/discussion';
 import { useLearning } from '../lib/learning';
 import { learningPath } from '../lib/learningTab';
@@ -45,7 +46,6 @@ const lessonIcon = (x: { type?: unknown; ltype?: unknown; mode?: unknown; tool?:
 const modeKeys = (icon: string) => (icon === MODE_ICON.online ? 'online lesson' : icon === MODE_ICON.devices ? 'face-to-face f2f devices' : icon === MODE_ICON.printouts ? 'face-to-face f2f printouts paper' : icon === KIND_ICON.self ? 'self-practice homework practice' : undefined);
 // Names an app had before, or goes by elsewhere: searching for one still finds it.
 const OLD_NAMES: Record<string, string> = { feedback: 'Writing feedback Speaking feedback Pronunciation feedback AI conversation', timetable: 'Timetable Rooms Room Video rooms Video call Audio call Phone call someone Calendar Schedule', collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', surveys: 'Survey look Questionnaire Form Poll Feedback Needs analysis Dashboard Theme Design', minigames: 'Games Play Word bridge Pop-ups Maze run Hangman Top prize Double up Double or nothing Quiz', media: 'Recordings Recording Sound editor Videos Video editor Video studio Record together', orgadmin: 'Organisation', people: 'Messages Colleagues chats' };
-const APP_OF_KIND: Record<string, string> = { doc: 'collab', pdf: 'pdf', lesson: 'lessons', minigame: 'minigames', survey: 'surveys' };
 const DOC_ICON: Record<string, string> = { map: 'files', chart: 'files', talk: 'feedback', write: 'feedback', say: 'feedback', doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', game: 'games', minigame: 'minigames', survey: 'surveys', file: 'archive' };
 // Each setting, opening straight to its part of Settings.
 const SETTINGS: [string, string, string][] = [
@@ -69,7 +69,7 @@ const SETTINGS: [string, string, string][] = [
   ['Get started list', '/settings#set-home', 'Home checklist, show or hide'],
   ['Text toolbar', '/settings#set-text-toolbar', 'Formatting tools, toolbar order'],
   ['Spelling', '/settings#set-spelling', 'British, American, spelling rules for answers'],
-  ['Calendar', '/settings#set-calendar', 'Calendar feed, time zone'],
+  ['Calendar', '/settings#set-calendar', 'Calendar feed, time zone, public holidays, country'],
   ['Picture quality', '/settings#set-pictures', 'Pictures, quality, size'],
   ['Sound effects', '/settings#set-sounds', 'Your own sound effects'],
   ['Sound recordings', '/settings#set-sounds', 'Accents, phonemic chart recordings, British, American'],
@@ -282,7 +282,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     // What is in an app that is off for this teacher isn't found either (components/AppGate).
     const has = (...apps: string[]) => !teacher || apps.some((k) => appOn(k));
     if (teacher && has('minigames')) out.push(...MINI_ENTRIES);
-    for (const a of SUITE_APPS) if (a.to && (teacher ? !a.only && (a.k === 'people' ? has('messages', 'colleagues') : has(switchOf(a.k))) : !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
+    for (const a of SUITE_APPS) if (a.to && (teacher ? a.only === 'owner' ? isOwner() : !a.only && (a.k === 'people' ? has('messages', 'colleagues') : has(switchOf(a.k))) : !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
     if (teacher) {
       if (has('timetable')) out.push({ key: 'calls:history', group: 'Apps', title: 'Call history', text: 'Who came to your classes, meetings and calls, and for how long', sub: 'Calendar', to: '/timetable?history', icon: 'timetable', keys: 'Rooms attendance recent calls video call' });
       for (const [t, to, about] of SETTINGS) out.push({ key: 'set:' + t, group: 'Settings', title: t, sub: t === 'Settings' ? about : 'Settings', keys: about, to, icon: 'settings' });
@@ -292,10 +292,10 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         for (const t of allTeachers ?? []) out.push({ key: 'sat:' + t.uid, group: 'Admin', title: t.name || t.email, sub: 'Teacher · Super Admin', keys: t.email, to: `/admin?tab=teachers&q=${encodeURIComponent(t.email || t.name)}`, icon: 'person' });
       }
       for (const o of adminOrgs ?? []) {
-        for (const [t, tab, about] of ORG_PAGES) out.push({ key: `oa:${o.id}:${tab}`, group: 'Admin', title: t, sub: `${o.name} · Organisation admin`, keys: about, to: `/org-admin?org=${encodeURIComponent(o.id)}&tab=${tab}`, icon: 'groups' });
+        for (const [t, tab, about] of ORG_PAGES) out.push({ key: `oa:${o.id}:${tab}`, group: 'Admin', title: tab === 'library' ? libName(o) : t, sub: `${o.name} · Organisation admin`, keys: tab === 'library' ? `Library ${about}` : about, to: `/org-admin?org=${encodeURIComponent(o.id)}&tab=${tab}`, icon: 'groups' });
         for (const [tuid, t] of Object.entries(o.teachers)) out.push({ key: `oat:${o.id}:${tuid}`, group: 'Admin', title: t.name || t.email, sub: `Teacher at ${o.name}`, keys: [t.email, t.title].filter(Boolean).join(' '), to: `/org-admin?org=${encodeURIComponent(o.id)}&tab=teachers&q=${encodeURIComponent(t.email || t.name)}`, icon: 'person' });
       }
-      for (const d of allDocs) if (has('files', APP_OF_KIND[d.kind] ?? 'files')) out.push({ key: 'doc:' + d.id, group: 'Files', title: d.title || 'Untitled', sub: [KIND_LABEL[d.kind] ?? 'File', d.owner !== uid ? `from ${d.ownerName}` : '', d.path || d.folder || ''].filter(Boolean).join(' · '), text: [textOf[d.id], d.file?.name].filter(Boolean).join('\n'), to: `/doc/${d.id}`, at: ms(d.updatedAt) || ms(d.createdAt), icon: d.kind === 'lesson' ? lessonIcon(d, DOC_ICON.lesson) : DOC_ICON[d.kind] ?? 'archive', file: { kind: d.kind as FileKind, sub: d.kind === 'lesson' ? modeOfItem(d) ?? d.ltype : undefined }, keys: d.kind === 'lesson' ? modeKeys(lessonIcon(d, '')) : undefined, picture: isImageFile(d) ? pictureOfDoc(d) : undefined });
+      for (const d of allDocs) if (has('files', appOfKind(d.kind))) out.push({ key: 'doc:' + d.id, group: 'Files', title: d.title || 'Untitled', sub: [KIND_LABEL[d.kind] ?? 'File', d.owner !== uid ? `from ${d.ownerName}` : '', d.path || d.folder || ''].filter(Boolean).join(' · '), text: [textOf[d.id], d.file?.name].filter(Boolean).join('\n'), to: `/doc/${d.id}`, at: ms(d.updatedAt) || ms(d.createdAt), icon: d.kind === 'lesson' ? lessonIcon(d, DOC_ICON.lesson) : DOC_ICON[d.kind] ?? 'archive', file: { kind: d.kind as FileKind, sub: d.kind === 'lesson' ? modeOfItem(d) ?? d.ltype : undefined }, keys: d.kind === 'lesson' ? modeKeys(lessonIcon(d, '')) : undefined, picture: isImageFile(d) ? pictureOfDoc(d) : undefined });
       for (const a of archive ?? []) if (!a.deletedAt && has('files', a.kind === 'image' ? 'files' : 'media')) out.push({ key: 'arc:' + a.id, group: 'Files', title: a.name, sub: [...(a.kind === 'audio' ? ['Media Editor', 'Recording'] : a.kind === 'video' ? ['Media Editor', 'Video'] : ['My Files', 'Picture']), a.folder].filter(Boolean).join(' · '), text: [a.tags.join(' '), (a.script ?? []).map((l) => l.text).join(' '), scriptOf[a.id]].filter(Boolean).join('\n'), to: a.kind === 'audio' && a.home && !a.link ? `/media/recording/${a.id}` : a.kind === 'video' && a.home && !a.link ? `/media/video/file-${a.id}` : `/my-files?show=files&q=${encodeURIComponent(a.name)}`, at: a.updatedAt || a.createdAt, icon: a.kind === 'audio' ? 'recordings' : a.kind === 'video' ? 'video' : 'archive', file: { kind: a.kind as FileKind }, picture: a.kind === 'image' ? pictureOfItem(a) : undefined });
       const hubList = has('resourcehub') ? (hub.items ?? []).filter((a) => a.status === 'ready') : [];
       const seen = new Set<string>();

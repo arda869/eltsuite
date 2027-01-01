@@ -29,7 +29,7 @@ export function TaskInsert({label,text,onChoose,onFound,ai=true,ownAi=false,hub=
     ] : []),
     ...(ownAi ? [{ k: 'own' as const, label: 'Use your own AI', icon: 'paste', about: 'Paste an answer from the AI chat you use.' }] : []),
     ...(canFind && classes ? [{ k: 'classes' as const, label: 'From another lesson', icon: 'classes', about: 'Any task from a lesson in your classes.' }] : []),
-    ...(hub ? [{ k: 'hub' as const, label: 'From the Resource Hub', icon: 'bank', about: 'Ready-made activities.' }] : []),
+    ...(hub ? [{ k: 'hub' as const, label: 'From the Resource Hub', icon: 'bank', about: classes ? 'Ready-made activities, chosen for this class.' : 'Ready-made activities.' }] : []),
     ...(canFind ? [{ k: 'search' as const, label: 'Search', icon: 'search', about: classes ? 'Every lesson in your classes and the Resource Hub.' : 'Activities in the Resource Hub.' }] : []),
   ];
   const add = async () => {

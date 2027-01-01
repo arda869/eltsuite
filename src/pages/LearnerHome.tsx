@@ -36,16 +36,17 @@ import { miniLookOf, strongAccent } from '../lib/lessonStyle';
 import { onGamePhone } from '../minigames/phone/phone';
 import { dueText, shownItems, whatNext } from '../lib/lessonOpen';
 import { theme } from '../lib/themes';
-import { isLive, liveRef, type LiveState } from '../lib/live';
+import { isLive, joinTo, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
 import { Practise, dueWordCount, useFlash } from '../components/Practise';
-import { teacherOf, useNewFeedback } from '../lib/newFeedback';
+import { useNewFeedback } from '../lib/newFeedback';
 import { mistakesDue, useMistakes } from '../lib/mistakes';
 import { usePresenceBeat } from '../lib/presenceBeat';
 import { NoticeToasts } from '../components/NoticeToasts';
 import { AnnouncementCards } from '../components/AnnouncementCards';
 import { LiveWho } from '../components/LiveWho';
 import { AvatarPicker } from '../components/AvatarPicker';
+import { useOpenCall } from '../lib/calls';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { hostOf } from '../editor/linkUrl';
 import { AskLearner } from '../beside/AskCard';
@@ -99,6 +100,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const topics = topicsData ?? [];
   const items = itemsData ?? [];
   // First visit: invite the learner to choose a picture.
+  const inCall = !!useOpenCall(); // a picture can wait until the call is over
   const [askPicture, setAskPicture] = useState(() => {
     if (isProxyTab() || onDevice) return false; // a teacher viewing as the learner is not asked to choose their picture
     try { return sessionStorage.getItem(`ll.pictureLater:${user?.uid ?? ''}`) !== '1'; }
@@ -366,7 +368,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           ) : allDone && <p className="lh-alldone"><UiIcon name="check" size={20} />You’ve done everything for now. Well done.</p>;
   const freshCard = fresh.length > 0 && (
     <Link className="lh-carry is-read" to={`/learn/${fresh[0].itemId}?task=${encodeURIComponent(fresh[0].taskId)}&see=${encodeURIComponent(fresh[0].qid)}`}>
-      <span className="lh-carry-title">{tr(`${teacherOf(c)} has looked at your ${fresh[0].is}`)}</span>
+      <span className="lh-carry-title">{tr(`${fresh[0].by ?? 'Your teacher'} has looked at your ${fresh[0].is}`)}</span>
       <span className="hint">{items.find((i) => i.id === fresh[0].itemId)?.title}{fresh.length > 1 ? ` · ${fresh.length - 1} more to read after this` : ''}</span>
       <span className="lh-carry-go">Read the feedback</span>
     </Link>
@@ -379,7 +381,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
       <AnnouncementCards live={live} classId={classId} learnerId={profile?.role === 'learner' ? profile.learnerId : ''} />
       <NoticeToasts classId={classId} to={profile?.role === 'learner' ? profile.learnerId : ''} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
       <LearnerBar classId={classId} c={c} title={onlyLessons ? 'Lessons' : 'Home'} on={onlyLessons ? 'lessons' : 'home'} />
-      {profile && !profile.avatar && askPicture && !inLesson && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
+      {profile && !profile.avatar && askPicture && !inLesson && !inCall && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
 
       {c === null || c?.status === 'deleted' ? (
         <p className="placeholder">{tr(NOT_IN_CLASS)}</p>
@@ -416,7 +418,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                   Join call
                 </a>
               )}
-              <Link className="btn primary" to={`/learn/${liveNow.id}`} onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); joinLiveLesson(c, live!, hasVideoRoom(modeOfItem(liveNow)), navigate); }}>
+              <Link className="btn primary" to={joinTo(live!)} onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); joinLiveLesson(c, live!, hasVideoRoom(modeOfItem(liveNow)), navigate); }}>
                 Join lesson
               </Link>
             </section>
@@ -571,7 +573,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                   {(allPast ? past : past.slice(0, 4)).map(({ i, r }) => (
                     <li key={i.id}>
                       <Link to={`/learn/${i.id}`}>{i.title}</Link>
-                      <span className="hint">{inWords(i) || r.status === 'marked' ? learnerStatusText(i, r) : 'Done'}</span>
+                      <span className="hint">{inWords(i) || r.status === 'marked' ? learnerStatusText(i, r) : 'Done'}{r.late ? ' · late' : ''}</span>
                     </li>
                   ))}
                 </ul>

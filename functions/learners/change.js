@@ -67,7 +67,7 @@ export async function renameLearnerIn(db, auth, data) {
     const [code, member, profile] = await Promise.all([tx.get(codeRef), tx.get(memberRef), tx.get(userRef)]);
     if (!theirs(profile, classId, learnerId)) throw someoneElse();
     const roster = code.get('roster') ?? [];
-    if (roster.some(r => r.id !== learnerId && looseName(r.name) === looseName(name))) throw say('already-exists', `There is already a learner called ${name} in this class. Use a surname initial to tell them apart.`);
+    if (roster.some(r => r.id !== learnerId && looseName(r.name) === looseName(name))) throw say('already-exists', `There is already a learner called ${name} in this class. Add something to tell them apart, such as a surname initial or a middle name.`);
     tx.update(learner.ref, { displayName: name });
     if (member.exists) tx.update(memberRef, { displayName: name });
     tx.update(userRef, { displayName: name });

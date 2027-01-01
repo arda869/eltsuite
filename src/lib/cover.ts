@@ -28,6 +28,18 @@ export const coverUntil = (c: Pick<ClassDoc, 'coverTeachers'> | null | undefined
 /** Those whose days aren't over, the next first. */
 export const coversOf = (c: Pick<ClassDoc, 'coverTeachers'>, now = serverNow()) => Object.entries(c.coverTeachers ?? {}).filter(([, x]) => x.until > now).sort((a, b) => a[1].from - b[1].from);
 
+/** This teacher's own days in the class are over, and nothing else lets them in. The rules refuse the class by then; here the page does too. */
+export const coverOver = (c: Pick<ClassDoc, 'teacherId' | 'coTeachers' | 'coverTeachers'> | null | undefined, uid?: string | null) => !!c && !!uid && c.teacherId !== uid && !c.coTeachers?.[uid] && !!c.coverTeachers?.[uid] && c.coverTeachers[uid].until <= serverNow();
+/** The name of a class that can't be opened because this teacher's days as its cover teacher ended, or ''. */
+export async function endedCover(classId: string, uid: string): Promise<string> {
+  const kept = lastKnown<CoverOf[]>(`covers ${uid}`)?.find((x) => x.classId === classId && (x.state === 'ending' || x.until <= serverNow()));
+  if (kept) return kept.className || 'this class';
+  // The notice that the server leaves for them when the days end (functions/learning/covers.js).
+  const told = (await getDoc(doc(db, 'reportNews', `cover_${classId}_${uid}_${uid}`)).catch(() => null))?.data();
+  return told?.what === 'ended' ? String(told.className || 'this class') : '';
+}
+export const COVER_ENDED = (name: string) => `Your days as cover teacher of ${name} have ended. What you marked and wrote stays with the class.`;
+
 /** Draws the page again at each of these moments. */
 export function useMoments(at: number[]) {
   const [, tick] = useState(0), now = serverNow(), next = Math.min(...at.filter((t) => t > now));

@@ -567,6 +567,7 @@ var isHandedIn = (q) => isMarkedByHand(q) || q.type === "reflect" || q.type === 
 var isMarkedByHand = (q) => q.type === "writing" || q.type === "upload" || q.type === "pronunciation";
 var isLetters = (r) => !!r && typeof r === "object" && !Array.isArray(r) && Object.keys(r).some((k) => /^\d+,\d+$/.test(k));
 var isAnswered = (r) => unheard(r) ? true : !!r && typeof r === "object" && !Array.isArray(r) && "files" in r ? (r.files?.length ?? 0) > 0 : !!r && typeof r === "object" && !Array.isArray(r) && "pick" in r ? Array.isArray(r.pick) ? r.pick.length > 0 : typeof r.pick === "number" : !!r && typeof r === "object" && !Array.isArray(r) && "mini" in r ? hasPlayed(r) : !!r && typeof r === "object" && !Array.isArray(r) && "cal" in r ? calAnswered(r) : isLetters(r) ? Object.values(r).some((x) => String(x ?? "").trim()) : !!r && typeof r === "object" && !Array.isArray(r) && "ratings" in r ? reflectAnswered(r) : !!(r !== void 0 && !(r && typeof r === "object" && !Array.isArray(r) && !textOf(r)) && r !== void 0 && r !== null && r !== "" && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
+var isGame = (q) => q.type === "miniGame";
 var matchWant = (entry, r) => {
   const { map, same } = entry, a = Array.isArray(r) ? r : [];
   return same ? map.map((m, i) => m >= 0 && a[i] >= 0 && same[a[i]] === same[m] ? a[i] : m) : map;
@@ -616,6 +617,7 @@ function toMarkIds(qs, key, responses) {
 }
 export {
   isAnswered,
+  isGame,
   isHandedIn,
   isMarkedByHand,
   keyWithSame,

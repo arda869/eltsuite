@@ -16,7 +16,7 @@ export function ClassMistakes({ rows, many, what = 'The most common mistakes', o
   return (
     <section className="cmk" aria-label="For your next lesson">
       <h2>For your next lesson</h2>
-      <p>{found.length ? `${what}, from ${rows.length} ${rows.length === 1 ? many.replace(/s$/, '') : many}. Only you see this.` : `No mistakes found in ${rows.length === 1 ? 'this ' + many.replace(/s$/, '') : `these ${rows.length} ${many}`}.`}</p>
+      <p>{found.length ? `${what}, from ${rows.length} ${rows.length === 1 ? many.replace(/s$/, '') : many}. Learners don’t see this.` : `No mistakes found in ${rows.length === 1 ? 'this ' + many.replace(/s$/, '') : `these ${rows.length} ${many}`}.`}</p>
       {shown.length > 0 && <ol>{shown.map((m) => {
         const on = open === m.label;
         return (

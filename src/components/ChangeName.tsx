@@ -6,8 +6,8 @@ import { useAuth } from '../lib/auth';
 
 // Change the name colleagues and learners see. It changes the sign-in account and the ELT Suite
 // profile; things already sent (messages, comments) keep the name they were sent with. In Settings the box
-// stands where the name is.
-export function ChangeName({ name, onClose }: { name: string; onClose: (said?: string) => void }) {
+// stands where the name is. `label` and `about` show above and under the box where nothing else says what it is for.
+export function ChangeName({ name, label, about, onClose }: { name: string; label?: string; about?: string; onClose: (said?: string) => void }) {
   const { user, setNameLocal } = useAuth();
   const [value, setValue] = useState(name);
   const [busy, setBusy] = useState(false);
@@ -38,11 +38,11 @@ export function ChangeName({ name, onClose }: { name: string; onClose: (said?: s
   };
   return (
     <form className="set-name-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <label className="sr-only" htmlFor="set-name-input">Your name</label>
+      <label className={label ? 'set-name-ask' : 'sr-only'} htmlFor="set-name-input">{label ?? 'Your name'}</label>
       <input id="set-name-input" autoFocus value={value} maxLength={80} autoComplete="name" onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && onClose()} aria-describedby="set-name-help" />
       <button type="submit" className="btn small-btn primary" disabled={busy || !!problem}>{busy ? 'One moment…' : 'Save'}</button>
       <button type="button" className="btn small-btn" onClick={() => onClose()}>Cancel</button>
-      <span id="set-name-help" className="hint">{problem || 'Colleagues and learners will see this name.'}</span>
+      <span id="set-name-help" className="hint">{(value || !about) && problem ? problem : about ?? 'Colleagues and learners will see this name.'}</span>
       {msg && <p role="alert" className="hint">{msg}</p>}
     </form>
   );

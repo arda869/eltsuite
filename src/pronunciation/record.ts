@@ -35,10 +35,11 @@ export const POOR: Record<Exclude<Quality['problem'], ''>, string> = {
   long: 'That was very long. Say only the sentence.',
 };
 
-export function useRecorder(onTake: (samples: Float32Array) => void) {
+/** onEars: what hears the microphone while it is on, for a screen that draws the voice as it comes. */
+export function useRecorder(onTake: (samples: Float32Array) => void, onEars?: (ears: AnalyserNode) => void) {
   const [state, setState] = useState<'idle' | 'asking' | 'on' | 'working'>('idle'), [error, setError] = useState(''), [secs, setSecs] = useState(0), [level, setLevel] = useState(0);
-  const now = useRef<{ stream: MediaStream; rec: MediaRecorder; ctx: AudioContext; timer: number } | null>(null), alive = useRef(true), done = useRef(onTake);
-  done.current = onTake;
+  const now = useRef<{ stream: MediaStream; rec: MediaRecorder; ctx: AudioContext; timer: number } | null>(null), alive = useRef(true), done = useRef(onTake), listens = useRef(onEars);
+  done.current = onTake; listens.current = onEars;
   const free = () => { const n = now.current; now.current = null; if (!n) return; window.clearInterval(n.timer); letGo(n.stream); void n.ctx.close().catch(() => {}); };
   useEffect(() => { alive.current = true; return () => { alive.current = false; if (now.current?.rec.state === 'recording') now.current.rec.stop(); free(); }; }, []);
   const stop = useCallback(() => { const r = now.current?.rec; if (r?.state === 'recording') { setState('working'); r.stop(); } }, []);
@@ -52,6 +53,7 @@ export function useRecorder(onTake: (samples: Float32Array) => void) {
     try {
       const rec = new MediaRecorder(stream), parts: Blob[] = [], ctx = new AudioContext(), ears = ctx.createAnalyser(), wave = new Float32Array((ears.fftSize = 1024)), at = Date.now();
       ctx.createMediaStreamSource(stream).connect(ears); void ctx.resume();
+      listens.current?.(ears);
       rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
       rec.onstop = async () => {
         free();

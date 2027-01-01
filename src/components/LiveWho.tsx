@@ -1,4 +1,5 @@
 import { useLeaving } from '../lib/leaving';
+import { firstSaid } from '../lib/teacherName';
 import { useState, useRef } from 'react';
 import { useOffline } from '../lib/useOffline';
 import { useDismiss } from '../lib/useDismiss';
@@ -13,7 +14,7 @@ export function LiveLine({ classId, itemId, teacherName, selfId }: { classId: st
   const here = usePresence(classId, !!at).filter((p) => p.itemId === itemId && isOnline(p)), counted = useSomeHere(classId, itemId).n, n = at && here.length ? here.length : counted;
   const ref = useDismiss<HTMLSpanElement>(!!at, () => setAt(null)), who = useRef<HTMLSpanElement>(null);
   useLeaving(who, !!at);
-  const teacher = teacherName?.split(' ')[0] ?? 'your teacher', offline = useOffline();
+  const teacher = teacherName ? firstSaid(teacherName) : 'your teacher', offline = useOffline();
   const people = [...here].sort((a, b) => (a.learnerId === selfId ? -1 : b.learnerId === selfId ? 1 : a.name.localeCompare(b.name)));
   if (offline) return <span className="live-line is-off">No internet</span>;
   return (

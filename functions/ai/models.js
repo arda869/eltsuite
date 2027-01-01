@@ -114,6 +114,7 @@ export const JOB_MODEL = {
   typing_suggestion: 'gpt-6-luna', // the next few words as a teacher writes: it has to be quick, and it costs next to nothing
   task_interaction: 'gpt-6-luna', // chooses one of three ways to do a task and says why in a sentence, so the smallest model does it
   task_suggestions: 'gpt-6-luna', // three short ideas while an empty task is being looked at, so it has to be quick; the task itself is made by the job activities
+  voice_note_check: 'gpt-6-luna', // one misheard word in a voice note: only the unsure words are looked at, and code decides what counts, so the smallest model does it
   // Around the suite
   teaching_definition: 'gpt-6.1-sol', // candidate: Terra
   classroom_game: 'gpt-6.1-sol', // candidate: Terra
@@ -127,6 +128,7 @@ export const JOB_MODEL = {
   writing_feedback: 'gpt-6.1-sol', // test both; a draft the teacher reads, changes and gives
   pronunciation_wording: 'gpt-6.1-sol', // candidate: Terra; says points the rules chose in simpler words, and is checked
   linguistics_analysis: 'gpt-6.1-sol', // test both
+  cantonese_phrase: 'gpt-6.1-sol', // the owner's own Cantonese phrases: spoken Cantonese, its Jyutping and the meaning, checked in code
   schwa_answer: 'gpt-6.1-terra', // chooses one of our answers, or writes three short sentences from the facts it is sent, so the smaller model does it
 };
 
@@ -181,6 +183,8 @@ const actions = [
   ['writing_feedback', 'Writing feedback', 'Draft feedback on a learner’s writing for the teacher to check.', 'suite'],
   ['pronunciation_wording', 'Pronunciation feedback wording', 'Say the points our rules chose in simple words. It can’t add a point.', 'suite'],
   ['linguistics_analysis', 'Linguistics analysis', 'Analyse language for teaching and learning.', 'suite'],
+  ['voice_note_check', 'Misheard words in voice notes', 'Look at the words of a voice note that the transcription wasn’t sure of, and suggest a word that sounds the same and fits.', 'suite'],
+  ['cantonese_phrase', 'Cantonese phrases', 'Write the owner’s phrases in spoken Cantonese, with Jyutping and the meaning.', 'suite'],
   ['schwa_answer', 'Schwa’s answers', 'Answer a teacher’s question about ELT Suite: choose one of our written answers, or write a short one from our own help facts.', 'suite'],
 ];
 const imageActions = new Set(['rebuild', 'importRepair', 'importSenseCheck', 'importKinds', 'importPictureCheck', 'image_review']);
@@ -203,7 +207,7 @@ export const PROVEN_MODELS = {
 };
 export const TEXT_ACTIONS = actions.map(([id, label, detail, group]) => ({
   id, label, detail, group, modality: 'text', defaultModel: JOB_MODEL[id],
-  defaultReasoningEffort: reviewActions.has(id) ? 'medium' : ['typing_suggestion', 'task_interaction', 'task_suggestions'].includes(id) ? 'none' : 'low',
+  defaultReasoningEffort: reviewActions.has(id) ? 'medium' : ['typing_suggestion', 'task_interaction', 'task_suggestions', 'voice_note_check'].includes(id) ? 'none' : 'low',
   ...(GATED_ACTIONS.has(id) ? { gated: true } : {}),
   ...(WHOLE_LESSON_ACTIONS.has(id) ? { wholeLesson: true } : SHARED_LESSON_ACTIONS.has(id) ? { tasksOnlyOnSlow: true } : {}),
   // DeepSeek image token accounting has not been verified for this integration.

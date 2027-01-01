@@ -79,7 +79,7 @@ export const AiOffLine = () => <p className="lesson-start__ai"><AiMark size={16}
 
 type Card = { key: string; title: string; detail: string; icon: ReactNode; run?: () => void };
 
-export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, aiOff, ideas, onAi, onImport, onOwnAi, onLesson, onHub }: {
+export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, aiOff, ideas, inClass = false, onAi, onImport, onOwnAi, onLesson, onHub }: {
   /** Where this lesson (or a later task of it) lives, so “started” is remembered for it alone. */
   lesson: string;
   /** A later task of the lesson, not its first. */
@@ -94,6 +94,8 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, aiOf
   aiOff?: boolean;
   /** What this task could be (lessons/TaskIdeas.tsx), while it is empty. Hidden with the rest. */
   ideas?: ReactNode;
+  /** Whether the lesson is in a class. A lesson in My Files has none. */
+  inClass?: boolean;
   onAi?: () => void;
   onImport?: () => void;
   onOwnAi?: () => void;
@@ -126,7 +128,7 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, aiOf
     { key: 'import', title: 'Import a task', detail: 'From a file, a photo or text you paste.', icon: <UiIcon name="upload" size={18} />, run: onImport },
     { key: 'own', title: 'Use your own AI', detail: `Paste text from an AI chat or anywhere else${phone ? '' : `. Press ${keyLabel('Mod+V')}`}, or copy our instructions for your AI here.`, icon: <UiIcon name="paste" size={18} />, run: onOwnAi },
     { key: 'lesson', title: 'From another lesson', detail: 'Copy tasks you’ve already made.', icon: <UiIcon name="copyall" size={18} />, run: onLesson },
-    { key: 'hub', title: 'From the Resource Hub', detail: 'Ready-made activities.', icon: <UiIcon name="bank" size={18} />, run: onHub },
+    { key: 'hub', title: 'From the Resource Hub', detail: inClass ? 'Ready-made activities, chosen for this class.' : 'Ready-made activities.', icon: <UiIcon name="bank" size={18} />, run: onHub },
   ] as Card[]).filter(card => !!card.run);
   return (
     <div className={'lesson-start' + (ways ? '' : ' is-pills')} ref={root} role="group" aria-label={!ways ? 'Add to this task' : task ? 'Ways to start this task' : 'Ways to start this lesson'}>

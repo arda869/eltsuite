@@ -45,7 +45,7 @@ export function HowItSounded({ a, where, fileId, from, sounds, written, about }:
   const save = async (v: string) => { setBusy(true); setError(''); try { await keepWritten(where, fileId, cleanWritten(v)); setText(null); } catch (e) { console.error(e); setError('We couldn’t save your symbols. Check your connection and try again. They’re still here.'); } setBusy(false); };
   const rows = written ? typedLines(phrases, written) : null;
   return <section className="sy-ipa" aria-label="What we heard">
-    <header><h3>What we heard</h3><small>Only you see this</small>{text === null && <button type="button" className="btn small-btn" onClick={start}>{written || any ? 'Change the symbols' : 'Type what you hear'}</button>}</header>
+    <header><h3>What we heard</h3><small>Learners don’t see this</small>{text === null && <button type="button" className="btn small-btn" onClick={start}>{written || any ? 'Change the symbols' : 'Type what you hear'}</button>}</header>
     <ul>{rows ? rows.map((r, i) => <Row key={i} phrases={r.phrases} usual={r.usual} typed={r.heard} {...{ picked, from, pick }} />) : phrases.map((p) => <Row key={p.from} phrases={[p]} usual={p.usual} heard={p.heard} {...{ picked, from, pick }} />)}</ul>
     {text !== null && <div className="sy-ipa-edit"><label>What you hear<input ref={input} lang="en-fonipa" value={text} spellCheck={false} maxLength={600} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void save(text); }} /></label>
       <div onMouseDown={(e) => e.preventDefault()}><Chart accent="RP" onPick={add} marks={[['|', 'pause']]} /></div>

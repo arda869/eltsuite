@@ -129,6 +129,7 @@ test('minimal pairs take a number for each row, as on screen', () => {
   const doc = { type: 'doc', content: [...pq('pairs', { items: [{ say: 'ship', options: ['ship', 'sheep'] }, { say: 'live', options: ['live', 'leave'] }, { say: '', options: [] }] }).content, { type: 'mcq', attrs: { id: 'q2', options: ['a', 'b'] } }] };
   assert.deepEqual(m.numberQuestions(doc).numbers, { q1: 1, q2: 3 });
   assert.deepEqual(m.answeredOf(doc, { q1: [0, -1] }), { answered: 1, of: 3 });
+  assert.deepEqual(m.answeredOf(doc, { q1: [-2, 1] }), { answered: 2, of: 3 }, 'a word skipped for want of a sound is not asked for again');
 });
 
 test('word snake: bigger letters in shorter rows on a phone', () => {

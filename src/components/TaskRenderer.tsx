@@ -967,7 +967,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     // Feedback in its parts: what went well, their marks against the guide, and one thing to try next.
     if (given && said) return (
       <div className="t-mark gfb">
-        <span className="t-mark-head"><span className="eyebrow">Your teacher</span></span>
+        <span className="t-mark-head"><span className="eyebrow">{given.by ?? 'Your teacher'}</span></span>
         <FeedbackBand areas={node.attrs?.getsBack?.kind === 'areas' ? node.attrs.getsBack.areas : []} mark={guide && given.crit ? shortMark(guide, given.crit) : ''}>{said.well}</FeedbackBand>
         <TaskTip>{said.tip}</TaskTip>
         {guide && given.crit && <CriteriaList guide={guide} crit={given.crit} />}
@@ -977,7 +977,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     return given && (given.score !== null || given.comment) && (
       <div className="t-mark">
         <span className="t-mark-head">
-          <span className="eyebrow">Your teacher</span>
+          <span className="eyebrow">{given.by ?? 'Your teacher'}</span>
           {!ungraded.has(id) && given.score !== null && (
             <span className="t-mark-score">
               {given.score} / {given.max ?? outOf(node.attrs)}
@@ -1030,7 +1030,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     const olds = versions?.[id] ?? [], beside = again && !wLocked, lastId = `last-${id}`, showLast = beside && lastOpen.includes(id);
     return (
       <div key={key} className="writing-q">
-        {num(id)}
+        {!leads.following.has(id) && num(id)}
         {(node.attrs?.genre || criteriaOf(node.attrs)) && (
           <span className="writing-meta">
             {node.attrs?.genre && <span className="writing-genre">{genreLabel(node.attrs.genre)}</span>}
@@ -1045,7 +1045,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         {(myAnns.length > 0 || corr) && (
           <div className="wr-review">
             <span className="eyebrow">
-              {corr?.status === 'open' ? 'Your teacher marked some things to correct' : corr?.status === 'resubmitted' ? 'Corrections sent. Your teacher will check them.' : corr?.status === 'approved' ? 'Your teacher approved your corrections' : 'Your teacher’s notes'}
+              {corr?.status === 'open' ? `${corr.by ?? 'Your teacher'} marked some things to correct` : corr?.status === 'resubmitted' ? 'Corrections sent. Your teacher will check them.' : corr?.status === 'approved' ? `${corr.by ?? 'Your teacher'} approved your corrections` : 'Your teacher’s notes'}
             </span>
             <AnswerMarkup of={id} text={corr?.before ?? text} anns={myAnns} codes={writingReview?.codes ?? []} />
             <CodeKey codes={writingReview?.codes ?? []} />
