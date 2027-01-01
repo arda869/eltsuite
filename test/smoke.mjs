@@ -10882,8 +10882,9 @@ const J = {
     const month = new Date().toISOString().slice(0, 7), mine = Object.entries(seeded).filter(([k, v]) => /^callLogs\/video-0-/.test(k) && new Date(v.startedAt).toISOString().startsWith(month)).length;
     const cells = async (row) => (await row.locator('td').allInnerTexts()).map((x) => x.trim());
     const [, taught, alone, calls, people] = await cells(maya);
-    // Learners come in one after the other, so the first seconds of a lesson are with one of them.
-    if (Math.abs(Number(taught) - mine) > mine * 0.02 || Number(alone.replace('Under ', '')) > mine * 0.02 || calls !== String(mine) || people !== '7') throw Error(`Maya’s row is wrong: ${[taught, alone, calls, people]}, for ${mine} calls`);
+    // Learners come in one after the other, so the first seconds of a lesson are with one of them. Early in a month that is
+    // “Under 0.1” of very few hours.
+    if (Math.abs(Number(taught) - mine) > mine * 0.02 || (alone !== 'Under 0.1' && Number(alone) > mine * 0.02) || calls !== String(mine) || people !== '7') throw Error(`Maya’s row is wrong: ${[taught, alone, calls, people]}, for ${mine} calls`);
     const text = await p.locator('.vu').innerText();
     if (/Secret/.test(text)) throw Error('A learner’s name is on the page');
     for (const t of ['All teachers', 'Average teacher', 'Middle teacher', 'Cost on Daily', 'Cost on our own tool']) if (!text.includes(t)) throw Error('The page has no ' + t);

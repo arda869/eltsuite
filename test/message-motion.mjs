@@ -14,7 +14,15 @@ const state = (p) => p.evaluate(() => {
   const s = document.querySelector('.chat-body'), c = document.querySelector('.chat-compose');
   return { flying: document.querySelectorAll('[data-flying]').length, moving: document.getAnimations().filter((a) => a.effect?.target?.closest?.('.chat') && !a.effect.target.closest('.typing-dots')).length, fromEnd: Math.round(s.scrollHeight - s.clientHeight - s.scrollTop), kept: c.style.minHeight };
 });
-const done = async (p) => { await p.waitForFunction(() => !document.querySelector('[data-flying]') && !document.getAnimations().some((a) => a.effect?.target?.closest?.('.chat') && !a.effect.target.closest('.typing-dots')), null, { timeout: 8000 }); assert.deepEqual(await state(p), { flying: 0, moving: 0, fromEnd: 0, kept: '' }, 'something is left behind, or the chat is not at its end'); };
+/** At rest: what is left is read in the same moment nothing moves, so a small movement that starts just after is not taken for one left behind. */
+const done = async (p) => {
+  const rest = await p.waitForFunction(() => {
+    const s = document.querySelector('.chat-body'), c = document.querySelector('.chat-compose');
+    if (document.querySelector('[data-flying]') || document.getAnimations().some((a) => a.effect?.target?.closest?.('.chat') && !a.effect.target.closest('.typing-dots'))) return null;
+    return { fromEnd: Math.round(s.scrollHeight - s.clientHeight - s.scrollTop), kept: c.style.minHeight };
+  }, null, { timeout: 8000 });
+  assert.deepEqual(await rest.jsonValue(), { fromEnd: 0, kept: '' }, 'something is left behind, or the chat is not at its end');
+};
 const speed = async (p) => { const c = await p.context().newCDPSession(p); await c.send('Animation.enable'); return (playbackRate) => c.send('Animation.setPlaybackRate', { playbackRate }); };
 const fill = async (p, id, n = 14) => { for (let i = 0; i < n; i++) await says(p, id, `Line ${i} of a long chat`, {}, i % 2 ? undefined : ['teacher1', 'Arda']); };
 const at = (p, words) => p.locator('.bub', { hasText: words }).last().locator('.bub-box').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); });
