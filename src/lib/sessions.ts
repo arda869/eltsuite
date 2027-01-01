@@ -302,6 +302,20 @@ export function suggested<T extends Dated & Pick<Item, 'topicId'>>(items: T[] | 
   const last = list.map((i) => !!i.schedule?.at && i.schedule.at < now).lastIndexOf(true);
   return list.slice(last + 1).find((i) => !i.schedule?.at) ?? list.find((i) => !i.schedule?.at);
 }
+export const NO_DATE = 'Next lesson · No date yet';
+type Made = { createdAt?: { toMillis?: () => number } };
+/** With no time set in any class: the class with the newest lesson that has no date yet. Which of its lessons is next is
+ *  for `suggested` to say, as on the class's own page. */
+export const classWithNext = <C extends { id: string }, T extends Dated>(classes: C[], items: Record<string, T[] | undefined>): C | undefined => {
+  const newest = (c: C) => Math.max(-1, ...(items[c.id] ?? []).filter((i) => isLesson(i) && !i.schedule?.at).map((i) => (i as T & Made).createdAt?.toMillis?.() ?? 0));
+  return classes.map((c) => ({ c, at: newest(c) })).filter((x) => x.at >= 0).sort((a, b) => b.at - a.at)[0]?.c;
+};
+/** The one lesson to teach next, the same on Home, in Classes and on the class's page: the lesson at the next time, or the
+ *  next one in the class's list (`fromList`). `loaded`: false while that list's topics come in. */
+export function useNextToTeach<C extends { id: string }, T extends Dated & Pick<Item, 'topicId'>>(classes: C[], items: Record<string, T[] | undefined>, next: Coming<T> | undefined, on = true): { c?: C; item?: T; fromList: boolean; loaded: boolean } {
+  const c = !on ? undefined : next ? classes.find((x) => x.id === next.classId) : classWithNext(classes, items), fromList = !!c && !next?.item, topics = useClassTopics(fromList ? c.id : undefined);
+  return { c, item: next?.item ?? (c && topics ? suggested(items[c.id], topics) : undefined), fromList, loaded: !fromList || !!topics };
+}
 // On now, or starting within the next minutes: the time to start or join.
 export const isNow = (o: Occurrence, early = 10) => Date.now() >= o.start - early * 60000 && Date.now() <= o.end;
 

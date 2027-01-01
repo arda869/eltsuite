@@ -35,7 +35,7 @@ import { NewClassDialog } from '../components/NewClassDialog';
 import { LearnerActivity } from '../components/LearnerActivity';
 import { countWords } from '../lib/classList';
 import { dayAndTime, dayDiff, time } from '../lib/days';
-import { comingUp, FROM_LIST, suggested, useClassTopics, useTeacherSessionsState, whenNext, type Coming } from '../lib/sessions';
+import { comingUp, FROM_LIST, NO_DATE, useNextToTeach, useTeacherSessionsState, whenNext, type Coming } from '../lib/sessions';
 import { NextBanner, NextComing } from '../components/NextBanner';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
@@ -169,8 +169,8 @@ export function TeacherHome() {
     if (!active.every((c) => items[c.id]) || (withCalendar && !loaded)) return null;
     return comingUp(withCalendar ? sessions.filter((s) => s.kind === 'class') : [], Object.fromEntries(active.map((c) => [c.id, items[c.id]]))).filter((x) => active.some((c) => c.id === x.classId));
   }, [active, items, sessions, loaded, withCalendar]);
-  const topics = useClassTopics(coming?.[0] && !coming[0].item ? coming[0].classId : undefined);
-  // The lesson to show at the top: one being taught now, then the next, otherwise the newest.
+  const teach = useNextToTeach(active, items, coming?.[0], coming !== null);
+  // The lesson to show at the top: one being taught now, or the next.
   const liveClass = active.find((c) => isLive(live[c.id]));
   const featured = useMemo((): { c: ClassDoc; item?: ItemWithTime; next?: Coming<ItemWithTime>; isLive: boolean } | null => {
     if (liveClass) {
@@ -179,23 +179,12 @@ export function TeacherHome() {
     }
     if (coming === null) return null;
     const next = coming[0];
-    if (next) {
-      const c = active.find((x) => x.id === next.classId)!;
-      return { c, item: next.item ?? (topics ? suggested(items[c.id], topics) : undefined), next, isLive: false };
-    }
-    let best: { c: ClassDoc; item: ItemWithTime; t: number } | null = null;
-    for (const c of active)
-      for (const it of items[c.id] ?? []) {
-        if (it.type !== 'lesson') continue; // only lessons are taught live
-        const t = it.createdAt?.toMillis?.() ?? 0;
-        if (!best || t > best.t) best = { c, item: it, t };
-      }
-    return best ? { c: best.c, item: best.item, isLive: false } : null;
-  }, [active, items, live, liveClass, coming, topics]);
+    return teach.c && (next || teach.item) ? { c: teach.c, item: teach.item, next, isLive: false } : null;
+  }, [active, items, live, liveClass, coming, teach.c, teach.item]);
 
   const phone = usePhone(), starts = !!featured?.item && canTeachLive(modeOfItem(featured.item)) && !phone; // a phone opens lessons, and starts none
   // Its room is kept until it is known, so the classes under it don't drop when it comes.
-  const nextComing = !featured && (classes === null ? !mine.error : active.length > 0 && coming === null) || !!featured?.next && !featured.item && !featured.next.item && !topics;
+  const nextComing = !featured && (classes === null ? !mine.error : active.length > 0 && coming === null) || !liveClass && coming !== null && !teach.loaded;
 
   // The rest of today, after the one at the top.
   const laterToday = (coming ?? []).filter((x) => x !== featured?.next && !(featured?.isLive && x.item?.id === featured.item?.id) && dayDiff(Date.now(), x.at) === 0 && x.at > Date.now()).slice(0, 4);
@@ -253,8 +242,8 @@ export function TeacherHome() {
           )}
 
           {nextComing ? <NextComing /> : featured && (
-            <NextBanner c={featured.c} live={featured.isLive} when={featured.isLive ? 'Teaching now' : featured.next ? whenNext(featured.next) : 'Latest lesson'} title={featured.item?.title ?? featured.c.name}
-              what={[featured.item ? featured.c.name : 'No lesson yet', featured.next && !featured.next.item && featured.item && FROM_LIST, featured.item?.taskCount && `${featured.item.taskCount} ${featured.item.taskCount === 1 ? 'task' : 'tasks'}`, featured.item?.hidden && 'hidden from learners'].filter(Boolean).join(' · ')}
+            <NextBanner c={featured.c} live={featured.isLive} when={featured.isLive ? 'Teaching now' : featured.next ? whenNext(featured.next) : NO_DATE} title={featured.item?.title ?? featured.c.name}
+              what={[featured.item ? featured.c.name : 'No lesson yet', !featured.isLive && !featured.next?.item && featured.item && FROM_LIST, featured.item?.taskCount && `${featured.item.taskCount} ${featured.item.taskCount === 1 ? 'task' : 'tasks'}`, featured.item?.hidden && 'hidden from learners'].filter(Boolean).join(' · ')}
               acts={<>
                 {featured.item && canEdit(featured.c, user?.uid) && (featured.isLive || starts) && (
                   <Link className="btn primary" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>

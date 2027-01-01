@@ -13,7 +13,7 @@ import type { LessonMode } from '../lib/lessonMode';
 import { allTaught, dateOnRow, nextLesson, topicForNew } from '../lib/classList';
 import { dayAndTime } from '../lib/days';
 import { useAppOn } from '../lib/admin';
-import { comingUp, FROM_LIST, suggested, useClassSessionsState, whenNext, type Session } from '../lib/sessions';
+import { comingUp, FROM_LIST, NO_DATE, suggested, useClassSessionsState, whenNext, type Session } from '../lib/sessions';
 import { NextBanner } from './NextBanner';
 import { ask, askText, tell } from '../lib/ask';
 import { askDelete } from '../lib/askDelete';
@@ -431,7 +431,7 @@ function NextLesson({ c, live, items, topics, sessions, edits }: { live: LiveSta
   const mode = modeOfItem(next), acts = edits && !(phone && canTeachLive(mode)), to = `/class/${c.id}/lesson/${next.id}`, tasks = next.taskCount ?? 0;
   const link = next.schedule?.url || (c.video?.url ? '' : c.meeting?.url);
   return <>
-    <NextBanner c={c} when={coming ? whenNext(coming, 'Next lesson') : 'Next lesson · No date yet'} title={next.title}
+    <NextBanner c={c} when={coming ? whenNext(coming, 'Next lesson') : NO_DATE} title={next.title}
       what={<><ItemTile item={next} size="sm" /><span>{kindLabel(next)} · {tasks ? countOf(tasks, 'task') : 'no tasks yet'}{coming?.item ? '' : ` · ${FROM_LIST}`}{next.hidden ? ' · hidden from learners' : ''}</span></>}
       acts={<>
         {!acts ? null : canTeachLive(mode) ? <Link className="btn primary" to={`${to}?teach=1`}>Teach live</Link> : <button type="button" className="btn primary" onClick={() => setPrinting(true)}>Print</button>}
