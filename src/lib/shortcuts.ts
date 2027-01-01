@@ -23,11 +23,20 @@ let learner = true;
 export const keysForLearner = (on: boolean) => { learner = on; if (on) lettersOn = true; };
 /** A window, a question or a full-page view over the page, that can be seen (some are kept behind, put away). `within`: the part that asks, which may be in one itself. */
 export function covered(within?: Element | null): boolean {
-  return [...document.querySelectorAll('.wn-back:not(.wn-hidden), [role="dialog"][aria-modal="true"], dialog[open], .ask-scrim')].some((x) => (!within || !x.contains(within)) && x.getClientRects().length > 0);
+  return [...document.querySelectorAll('.wn-back:not(.wn-hidden), [role="dialog"][aria-modal="true"], dialog[open], .ask-scrim')].some((x) => (!within || !x.contains(within)) && !x.closest('[data-leaving]') && x.getClientRects().length > 0);
 }
 const inList = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('[role="menu"], [role="listbox"], [role="combobox"], [role="menubar"]');
+// Somebody typing in a window goes on for a moment when it closes under them (a space pressed a button in it). Those letters
+// are no shortcuts for the page behind, until they pause. Enter and Escape end the typing: the next letter counts.
+// A letter that a window used itself (the lists of G and N) was no typing. `begun`: the key went down in a window, which may have closed before the page behind hears of it.
+let typed: KeyboardEvent | null = null, runningOn = false, begun = false;
+if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => {
+  const inWindow = begun = covered(), letter = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+  runningOn = !inWindow && letter && !!typed && !typed.defaultPrevented && e.timeStamp - typed.timeStamp < 800;
+  typed = letter && (inWindow || runningOn) ? e : e.key === 'Shift' ? typed : null;
+}, true);
 /** Letters, numbers and signs pressed alone: only where nobody writes, chooses in a list or has a window open, and not when switched off. */
-export const letterFree = (e: KeyboardEvent, within?: Element | null) => lettersOn && !typingIn(e.target) && !typingIn(document.activeElement) && !inList(e.target) && !covered(within);
+export const letterFree = (e: KeyboardEvent, within?: Element | null) => lettersOn && !runningOn && !(begun && !covered()) && !typingIn(e.target) && !typingIn(document.activeElement) && !inList(e.target) && !covered(within);
 /** Is this key press the shortcut? Everything the rules ask for is checked here, so no page has to. */
 export function pressed(e: KeyboardEvent, id: ShortcutId, within?: Element | null): boolean {
   const s: Shortcut = SHORTCUTS[id], combo = comboOf(e);

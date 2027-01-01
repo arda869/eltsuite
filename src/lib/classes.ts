@@ -189,11 +189,12 @@ export const deleteTopic = (classId: string, topicId: string) => deleteDoc(doc(d
 
 // A new lesson (its type is `mode`) or new self-practice. New exams can't be made: a lesson file that
 // was meant to become one (`ltype`) becomes self-practice.
-/** A new lesson is hidden until the teacher shows it or teaches it live (lib/live.ts). What learners do on their own is theirs at once. */
+/** A new lesson is hidden until the teacher shows it or teaches it live (lib/live.ts), and so is what an exam's file becomes.
+ *  What learners do on their own is theirs at once. */
 export async function addItem(classId: string, topicId: string | null, title: string, order: number, asked: Item['type'] = 'lesson', due: number | null = null, extra: Partial<Pick<Item, 'deck' | 'deckUse' | 'mode' | 'schedule' | 'tool' | 'taskCount' | 'fromFile'>> = {}, id?: string) {
   const type = asked === 'exam' ? NEW_SELF_PRACTICE : asked;
   const all = collection(db, 'classes', classId, 'items'), ref = id ? doc(all, id) : doc(all);
-  await setDoc(ref, { topicId, type, title, order, hidden: type === 'lesson', locked: false, ...(due ? { due } : {}), ...extra, createdAt: serverTimestamp() });
+  await setDoc(ref, { topicId, type, title, order, hidden: type === 'lesson' || asked === 'exam', locked: false, ...(due ? { due } : {}), ...extra, createdAt: serverTimestamp() });
   if (type === 'lesson') markStep('lesson');
   return ref.id;
 }
