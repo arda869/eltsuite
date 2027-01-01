@@ -73,7 +73,7 @@ export function useLearnerTimeline(classId: string, uid: string, learnerId: stri
         ['live lessons', async () => (await getDocs(query(collection(db, 'classes', classId, 'attendance'), where('uid', '==', uid)))).docs.map((d) => {
           const a = d.data() as Attendance;
           const mins = Math.round((a.corrected ?? a.minutes) || 0);
-          return { at: a.firstAt, kind: 'live' as const, title: `In the live lesson, ${mins} min`, where: items.find((i) => i.id === a.itemId)?.title ?? 'a lesson', itemId: a.itemId };
+          return { at: a.firstAt, kind: 'live' as const, title: `In ${a.minutes ? 'the live lesson' : 'the lesson'}, ${mins} min`, where: items.find((i) => i.id === a.itemId)?.title ?? 'a lesson', itemId: a.itemId };
         })],
         ['files', async () => (await getDocs(query(collection(db, 'classes', classId, 'files'), where('owner', '==', uid)))).docs.map((d) => d.data() as { name?: string; taskId?: string; createdAt?: unknown }).filter((f) => f.name) // without a name it is a part of a file
           .map((f) => ({ at: ms(f.createdAt), kind: 'file' as const, title: 'Added a file', where: f.name, taskId: f.taskId }))],

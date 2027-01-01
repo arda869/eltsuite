@@ -24,6 +24,10 @@ import { useWaitingInStep } from '../lib/waitingSync';
 import { answersToRead, namesOf, pieceId, pieceName, piecesToMark, type Piece } from '../lib/markWork';
 import { textOf } from '../lib/tasks';
 import { useGameScores } from '../lib/gameScores';
+import { dayName } from '../lib/days';
+import { recordOf, timeOfRegister, useRegisters, type Register } from '../lib/register';
+import { useClassSessionsState } from '../lib/sessions';
+import { NotWrittenDown, useWho } from './WhoWasThere';
 import { useSpokenWork, withSpokenWork } from '../lib/spokenWork';
 import { useAuth } from '../lib/auth';
 import { showUndo } from './UndoToast';
@@ -72,6 +76,9 @@ function Pct({ v }: { v: number | null }) {
 /** A score in words, or the first and the latest when a learner did the work again. */
 const Score = ({ r }: { r: ItemResult }) => (r.first ? <>{triesSay(r)}</> : <>{r.score} / {r.total} · <Pct v={r.pct} /></>);
 
+/** A column of Attendance: a lesson taught live, or one written down for a time in the calendar (`reg`). */
+type Taught = { id: string; title: string; reg?: Register };
+
 /** A learner's average, and what it is from. */
 const Avg = ({ pct, n }: { pct: number | null; n: number }) => <><Pct v={pct} />{pct !== null && <small className="rp-from">{fromPieces(n)}</small>}</>;
 
@@ -84,6 +91,8 @@ function Cell({ v, now, late, status, toMark, game }: { /** What a minigame's sc
 export function Reports({ c, items: all, learners, moved = [], topics = [], initialItem, start, onLearner, onInside }: { /** On a phone: what is open over the class's tabs. */ onInside?: (x: Inside | null) => void; /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; /** Set work in a hidden or locked topic is closed too. */ topics?: Topic[]; learners: Learner[]; /** Moved to another class since: their work is still here, outside the averages. */ moved?: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
   const kept = useClassAnswers(c.id);
   const attendance = useAttendance(c.id);
+  // What the teacher wrote down for lessons that weren't taught live, and the calendar they were in.
+  const registers = useRegisters(c.id, !c.session), sessions = useClassSessionsState(c.session ? undefined : c.id), who = useWho(c.id, learners);
   // Speaking leaves no answer to read or mark: it counts in the results only.
   const spoken = useSpokenWork(c.id, all, attendance), answers = useMemo(() => withSpokenWork(kept, spoken), [kept, spoken]);
   const gameScore = useGameScores(c.id, kept);
@@ -94,8 +103,8 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
   const [type, setType] = useState<'' | Group>('');
   const [every, setEvery] = useState(false);
   const [by, setBy] = useState<'learners' | 'lessons'>('learners'), [came, setCame] = useState('');
-  // A lesson with printouts has nothing to report, unless it was taught on screen before.
-  const items = useMemo(() => all.filter((i) => isWork(i) && (hasReports(modeOfItem(i)) || answers.some((a) => a.itemId === i.id) || attendance.some((a) => a.itemId === i.id))), [all, answers, attendance]);
+  // A lesson with printouts has nothing to report, unless it was taught on screen before. Who was there is under Attendance.
+  const items = useMemo(() => all.filter((i) => isWork(i) && (hasReports(modeOfItem(i)) || answers.some((a) => a.itemId === i.id) || attendance.some((a) => a.itemId === i.id && a.minutes > 0))), [all, answers, attendance]);
   const list = useMemo(() => items.filter((i) => !type || groupOf(i) === type).sort((a, b) => a.order - b.order), [items, type]);
   const roster = [...learners].sort((a, b) => a.displayName.localeCompare(b.displayName));
   const everyone = useMemo(() => [...learners, ...moved], [learners, moved]);
@@ -120,7 +129,15 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
   };
   const firstNote = (of: Item[], uid = '') => of.some((i) => roster.some((l) => (!uid || l.authUid === uid) && itemResult(i, byLearner(l.authUid), l.id).first)) && <p className="hint rp-first">{FIRST_COUNTS}</p>;
   const inClass = (uid: string) => timeInClass(attendance, uid);
-  const liveItems = items.filter((i) => attendance.some((a) => a.itemId === i.id)).sort((a, b) => a.order - b.order);
+  // A column each: a lesson taught live, or one the teacher wrote down (`reg`), which may have no lesson of its own.
+  const liveItems = useMemo((): Taught[] => {
+    const regs = registers ?? [], keys = new Set(attendance.map((a) => a.itemId));
+    const lessons = all.filter((i) => isWork(i) && (keys.has(i.id) || regs.some((r) => r.key === i.id))).sort((a, b) => a.order - b.order);
+    return [...lessons.map((i): Taught => ({ id: i.id, title: i.title, reg: attendance.some((a) => a.itemId === i.id && a.minutes > 0) ? undefined : regs.find((r) => r.key === i.id) })),
+      ...regs.filter((r) => !lessons.some((i) => i.id === r.key)).sort((a, b) => a.start - b.start).map((r): Taught => ({ id: r.key, title: all.find((i) => i.id === r.itemId)?.title ?? (r.title && r.title !== c.name ? r.title : 'No lesson chosen'), reg: r }))];
+  }, [all, attendance, registers, c.name]);
+  // What was written down opens as it was; the names of a lesson taught live lead to its results.
+  const openTaught = ({ id, reg }: Taught) => { if (!reg) return openItem(id); const o = timeOfRegister(c.id, reg), item = all.find((i) => i.id === reg.itemId); who.open({ o, item, kept: recordOf(o, item, registers ?? [], attendance) }); };
   // Lessons taught and deleted since: their minutes still count, together in a column of their own.
   const liveIds = liveItems.map((i) => i.id), goneLive = new Set(attendance.filter((a) => !liveIds.includes(a.itemId)).map((a) => a.itemId)).size;
 
@@ -154,8 +171,8 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
       context: `${c.name} · ${tr('learner')} report`,
       summary: [
         ['average', a === null ? '–' : `${a}%`],
-        ['live lessons', String(att.lessons)],
-        ['minutes live', String(att.minutes)],
+        ['lessons attended', String(att.lessons)],
+        ['minutes in lessons', String(att.minutes)],
         ['mistakes to practise again', String(mistakes.filter((m) => m.learnerUid === uid && !m.done).length)],
       ],
       columns: ['Item', 'Type', 'Status', 'Score', 'Percent', 'Handed in'],
@@ -186,15 +203,15 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
     title: 'Attendance',
     context: c.name,
     summary: [
-      ['live lessons', String(liveItems.length + goneLive)],
+      ['lessons', String(liveItems.length + goneLive)],
       [tr('learners'), String(roster.length)],
     ],
-    columns: [tr('Learner'), ...liveItems.map((i) => i.title), ...(goneLive ? ['Deleted lessons'] : []), 'Total minutes'],
+    columns: [tr('Learner'), ...liveItems.map((i) => (i.reg ? `${i.title}, ${dayName(i.reg.start)}` : i.title)), ...(goneLive ? ['Deleted lessons'] : []), 'Total minutes'],
     rows: roster.map((l) => {
       const mine = inClass(l.authUid), mins = liveItems.map((i) => { const a = mine.in(i.id); return a ? Math.round(minutesOf(a)) : 0; });
       return [l.displayName, ...mins, ...(goneLive ? [mine.outside(liveIds)] : []), mine.minutes];
     }),
-    note: tr('Minutes each learner spent in live lessons.'),
+    note: tr('Minutes each learner spent in lessons.'),
   });
   const mistakesReport = (): Report => {
     const open = mistakes.filter((m) => !m.done);
@@ -371,7 +388,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                   average
                 </span>
                 <span>
-                  <strong>{inClass(learnerId).lessons}</strong> live lessons · <strong>{inClass(learnerId).minutes}</strong> min
+                  <strong>{inClass(learnerId).lessons}</strong> lessons attended · <strong>{inClass(learnerId).minutes}</strong> min
                 </span>
                 <span>
                   <strong>{mistakes.filter((m) => m.learnerUid === learnerId && !m.done).length}</strong> mistakes to practise again
@@ -482,11 +499,11 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
       {view === 'attendance' && (
         <>
           {!liveItems.length && !goneLive ? (
-            <p className="cw-topic rp-empty">No attendance yet. It’s recorded for you while you teach live.</p>
+            <p className="cw-topic rp-empty">No attendance yet. It’s recorded for you while you teach live. For any other lesson in your calendar, tick the names when it’s over.</p>
           ) : phone ? (
-            <ul className="cw-topic pc-list" aria-label="Lessons taught live">
-              {[...liveItems].map((i) => ({ i, at: Math.max(...attendance.filter((a) => a.itemId === i.id).map((a) => a.firstAt || 0)), n: roster.filter((l) => { const a = inClass(l.authUid).in(i.id); return a && minutesOf(a) > 0; }).length })).sort((a, b) => b.at - a.at).map(({ i, at, n }) => (
-                <li key={i.id}><button type="button" className="pc-row" onClick={() => setCame(i.id)}><span className="pc-what"><b>{i.title}</b><small>{[at ? when(at) : '', `${n} of ${roster.length} came`].filter(Boolean).join(' · ')}</small></span><UiIcon name="next" size={16} /></button></li>
+            <ul className="cw-topic pc-list" aria-label="Lessons taught">
+              {[...liveItems].map((i) => ({ i, at: i.reg?.start ?? Math.max(...attendance.filter((a) => a.itemId === i.id).map((a) => a.firstAt || 0)), n: roster.filter((l) => { const a = inClass(l.authUid).in(i.id); return a && minutesOf(a) > 0; }).length })).sort((a, b) => b.at - a.at).map(({ i, at, n }) => (
+                <li key={i.id}><button type="button" className="pc-row" onClick={() => (i.reg && canMark ? openTaught(i) : setCame(i.id))}><span className="pc-what"><b>{i.title}</b><small>{[at ? when(at) : '', `${n} of ${roster.length} came`].filter(Boolean).join(' · ')}</small></span><UiIcon name="next" size={16} /></button></li>
               ))}
               {goneLive > 0 && <li><button type="button" className="pc-row" onClick={() => setCame('gone')}><span className="pc-what"><b>Deleted lessons</b><small>{goneLive} {goneLive === 1 ? 'lesson' : 'lessons'}</small></span><UiIcon name="next" size={16} /></button></li>}
             </ul>
@@ -497,7 +514,8 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                   <tr>
                     <th>{tr('Learner')}</th>
                     {liveItems.map((i) => (
-                      <th key={i.id} title={i.title}><button type="button" className="rp-th" onClick={() => openItem(i.id)}><span className="rp-th-name">{i.title}</span></button></th>
+                      <th key={i.id} title={[i.title, i.reg?.did].filter(Boolean).join('. ')}>{i.reg && !canMark ? <span className="rp-th"><span className="rp-th-name">{i.title}</span><small>{dayName(i.reg.start)}</small></span>
+                        : <button type="button" className="rp-th" aria-haspopup={i.reg ? 'dialog' : undefined} onClick={() => openTaught(i)}><span className="rp-th-name">{i.title}</span>{i.reg && <small>{dayName(i.reg.start)}</small>}</button>}</th>
                     ))}
                     {goneLive > 0 && <th title={`Minutes in ${goneLive === 1 ? 'a lesson' : `${goneLive} lessons`} you’ve since deleted`}>Deleted lessons</th>}
                   </tr>
@@ -521,9 +539,10 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
               </table>
             </div>
           )}
+          {canMark && registers && sessions && <NotWrittenDown classId={c.id} learners={learners} sessions={sessions} items={all} registers={registers} attendance={attendance} onOpen={who.open} />}
           {phone && came && <Came classId={c.id} title={came === 'gone' ? 'Deleted lessons' : liveItems.find((i) => i.id === came)?.title ?? ''} itemId={came} learners={roster} attendance={attendance} canMark={canMark && came !== 'gone'} minutes={(l) => { const mine = inClass(l.authUid), a = mine.in(came); return came === 'gone' ? mine.outside(liveIds) || null : a ? Math.round(minutesOf(a)) : null; }} onClose={() => setCame('')} />}
           {!phone && (liveItems.length > 0 || goneLive > 0) && <span className="rp-foot">
-            <span className="hint">{tr(`Minutes each learner spent in the live lesson.${canMark ? ' Choose a number or a dash to change it.' : ''}`)}</span>
+            <span className="hint">{tr(`Minutes each learner spent in the lesson.${canMark ? ' Choose a number or a dash to change it.' : ''}`)}</span>
           </span>}
         </>
       )}
@@ -537,6 +556,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
         </>
       )}
       {view === 'discussion' && <Participation faces={faces} c={c} learners={roster.map((l) => ({ id: l.id, uid: l.authUid, name: l.displayName }))} onLearner={openLearner} />}
+      {who.window}
       {phone && (view === 'class' || download) && <PhoneMore rows={[
         ...(view === 'class' && !c.session ? [{ label: 'Common mistakes', onClick: () => setView('mistakes') }, ...(discussionSettings(c).track ? [{ label: 'Discussion', onClick: () => setView('discussion') }] : [])] : []),
         ...(download ? [{ label: 'Download the report', onClick: () => setSaving(true) }] : []),
@@ -565,7 +585,7 @@ function Came({ classId, itemId, title, learners, attendance, canMark, minutes, 
   const open = (l: Learner) => { setV(String(minutes(l) ?? '')); setWho(l); };
   const set = (n: number | null) => { if (who) changeMinutes(classId, itemId, who, a ?? undefined, n, failed); setWho(null); };
   return (
-    <PhoneSheet title={who ? who.displayName : title} sub={who ? title : tr('Minutes each learner spent in the live lesson.')} back={who ? () => setWho(null) : undefined} onClose={onClose}>
+    <PhoneSheet title={who ? who.displayName : title} sub={who ? title : tr('Minutes each learner spent in the lesson.')} back={who ? () => setWho(null) : undefined} onClose={onClose}>
       {who ? (
         <form className="pc-came" onSubmit={(e) => { e.preventDefault(); set(v === '' ? null : Number(v)); }}>
           <label>Minutes in the lesson<input autoFocus inputMode="numeric" maxLength={4} value={v} placeholder={String(length)} onChange={(e) => setV(e.target.value.replace(/\D/g, ''))} /></label>
