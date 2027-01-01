@@ -19,8 +19,8 @@
 .vn-words.vn-going span { color: var(--to-come); }
 .vn-words.vn-going span.vn-said { color: var(--ink); }
 .vn-words.vn-going span.on { background: var(--said); box-shadow: 0 0 0 1.5px var(--said); }
-.vn { --said: color-mix(in srgb, var(--accent) 30%, var(--paper)); --to-come: color-mix(in srgb, var(--ink) 74%, var(--paper)); }
-:root[data-theme='dark'] .vn { --said: color-mix(in srgb, var(--accent) 46%, var(--paper)); --to-come: color-mix(in srgb, var(--ink) 74%, var(--paper)); }
+.vn { --said: color-mix(in srgb, var(--accent) 50%, var(--paper)); --to-come: color-mix(in srgb, var(--ink) 74%, var(--paper)); }
+:root[data-theme='dark'] .vn { --said: color-mix(in srgb, var(--accent) 60%, var(--paper)); --to-come: color-mix(in srgb, var(--ink) 74%, var(--paper)); }
 .vn-words .vn-unsure { text-decoration: underline dotted 1.5px color-mix(in srgb, currentColor 60%, transparent); text-underline-offset: 4px; }
 @media (hover: hover) { .vn-words span:not(.on):hover { background: color-mix(in srgb, var(--ink) 8%, transparent); } }
 /* Folded: four lines, and the lines that go on fade out. */
