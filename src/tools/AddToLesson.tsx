@@ -1,3 +1,4 @@
+import { GETS_COPY, GETS_OWN } from '../lib/giveWords';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
@@ -44,12 +45,12 @@ type Kind = ToolKind | 'task' | 'flash' | 'minigame' | 'survey' | 'pdf' | 'recor
 const NOTE: Partial<Record<Kind, string>> = {
   write: 'You get a writing task in the lesson. When learners hand in, you’ll find their texts here and in the lesson.',
   say: 'The lesson gets the practice, with your examples. When learners send their recordings, you’ll find them here and in the lesson.',
-  flash: 'The lesson gets a copy of the cards. You choose in the lesson how learners practise the cards.',
+  flash: 'You choose in the lesson how learners practise the cards.',
   talk: 'Learners can start talking when they open the lesson.',
-  minigame: 'The lesson gets a copy of the game, with the pictures and sounds. When you change the game here later, the lesson stays as it was.',
+  minigame: 'The pictures and sounds go with the game.',
   survey: 'Learners answer the survey in the lesson. You see their answers here, in Surveys.',
-  pdf: 'The lesson gets the learner’s copy: the gaps are empty, and your answers and notes are left out. When you change the PDF later, the lesson stays as it was.',
-  recording: 'The lesson gets the recording, with the script. When you change the recording later, the lesson changes only when you choose Update lessons.',
+  pdf: 'The lesson gets the learner’s copy: the gaps are empty, and your answers and notes are left out.',
+  recording: 'The lesson gets the recording, with the script. To change it there too later, choose Update lessons.',
   task: 'The task goes at the end of the lesson. Learners can do the task when they can see the lesson.',
   video: 'The lesson gets the video, with the script.',
 };
@@ -57,13 +58,12 @@ const NOTE: Partial<Record<Kind, string>> = {
 const NOTE_ALONE: Partial<Record<Kind, string>> = {
   write: 'Learners open the writing task from the class. When they hand in, you’ll find their texts here and in the class.',
   say: 'Learners open the practice from the class. When they send their recordings, you’ll find them here and in the class.',
-  flash: 'Learners get a copy of the cards. When you change the set later, their copy stays as it was.',
   talk: 'Learners open the conversation from the class and can start talking.',
-  minigame: 'Learners open the game from the class and play on their own. When you change the game here later, their copy stays as it was.',
+  minigame: 'Learners open the game from the class and play on their own.',
 };
 
 /** A material: what learners do with it is chosen here, and it goes on its own in the class, or in a lesson as before. */
-export type Stand = { note?: string; more?: ReactNode; /** Something is handed in. */ dated?: boolean; /** Never as a task in a lesson from here. */ only?: boolean; give: (at: { classId: string; className: string; topicId: string | null; due: number | null; /** The name typed in the window, where it asks for one. */ title: string }) => Promise<string> };
+export type Stand = { note?: string; /** Learners open the file itself, not a copy. */ own?: boolean; more?: ReactNode; /** Something is handed in. */ dated?: boolean; /** Never as a task in a lesson from here. */ only?: boolean; give: (at: { classId: string; className: string; topicId: string | null; due: number | null; /** The name typed in the window, where it asks for one. */ title: string }) => Promise<string> };
 export function AddToLesson({ stand, inLesson, d: file, tool = file?.tool, media, task, onAdded, lack: missing = '', named, put, into, onClose }: { stand?: Stand; /** In a lesson only: the window it was opened from puts it in the class itself. */ inLesson?: boolean; into?: Into; d?: SharedDoc; /** What is on the page now, when it is open. */ tool?: ToolContent; /** A recording or a video, in place of a file. */ media?: ArchiveItem; /** A task just made for one class, in place of a file: the class is known, and the lesson it came from is left out. With `put`. */ task?: { title: string; classId: string; not: string }; onAdded?: () => void; /** What is still missing before it can go in a lesson. */ lack?: string; /** Its task can be given another title. */ named?: boolean; /** Puts it in the lesson itself, for what the server checks first: a PDF. What it says when it can’t is shown (`said`). */ put?: (place: Place, title: string) => Promise<{ itemId: string }>; onClose: () => void }) {
   const { user } = useAuth();
   const [taskName, setTaskName] = useState(file?.title ?? '');
@@ -169,7 +169,7 @@ export function AddToLesson({ stand, inLesson, d: file, tool = file?.tool, media
   const copied: Thing | null = kind === 'pdf' || kind === 'task' || kind === 'doc' || kind === 'survey' || stand?.only ? null : { kind, name: d.title, from: { at: media ? 'media' : 'file', id: d.id }, ...(ways.length ? { way } : {}) };
   const line = (x: Item) => [kindLabel(x), rows!.when[x.id] ? day(rows!.when[x.id]) : x.topicId ? rows!.topics[x.topicId] : '', x.hidden ? 'hidden from learners' : ''].filter(Boolean).join(' · ');
   return (
-    <Window title={task || inLesson || (media && !stand) ? 'Add to a lesson' : addName(kind)} sub={named ? file!.title : d.title} size="md" steady onClose={onClose} closeDisabled={busy} bodyClassName="xt-add"
+    <Window title={task || inLesson || (media && !stand) ? 'Add to a lesson' : addName(kind)} kicker={named ? file!.title : d.title} sub={alone && stand?.own ? GETS_OWN : GETS_COPY} size="md" steady onClose={onClose} closeDisabled={busy} bodyClassName="xt-add"
       note={lack ? undefined : copied ? <CopyLater thing={copied} disabled={busy} error={error} onCopied={onClose} /> : error ? <span className="xt-err" role="alert">{error}</span> : undefined}
       actions={alone ? <button type="button" className="btn primary" disabled={busy || !!lack || !chosen.length} onClick={() => void give()}>{busy ? 'Adding…' : chosen.length ? `Add to ${said}` : 'Add to a class'}</button>
         : <button type="button" className="btn primary" disabled={busy || !!lack || !picked || !to} onClick={() => void go()}>{busy ? 'Adding…' : 'Add to lesson'}</button>}>
@@ -185,7 +185,7 @@ export function AddToLesson({ stand, inLesson, d: file, tool = file?.tool, media
             {(!stand || stand.dated) && <DateTimeField label="Due (optional)" time="23:59" value={due} onChange={setDue} next={next} />}
           </div>
           {kind === 'flash' && <Suspense fallback={<p className="xt-wait" role="status">One moment…</p>}><HowUsed use={use} onUse={setUse} disabled={busy} /></Suspense>}
-          {stand ? <>{stand.more}{stand.note && <p className="xt-note">{stand.note}</p>}</> : <p className="xt-note">{NOTE_ALONE[kind]}</p>}
+          {stand ? <>{stand.more}{stand.note && <p className="xt-note">{stand.note}</p>}</> : NOTE_ALONE[kind] && <p className="xt-note">{NOTE_ALONE[kind]}</p>}
         </> : <>
         {!task && <label className="field"><span>Class</span>
           <ClassSelect value={classId} disabled={!classes || busy} classes={classes ?? []} placeholder="One moment…" onChange={setClassId} />

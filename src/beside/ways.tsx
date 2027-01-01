@@ -7,8 +7,8 @@ import { docWrites, type DocWay } from './give';
 
 const DOES: [DocRole, string][] = [['view', 'Only read it'], ['suggest', 'Suggest changes and comment'], ['edit', 'Write in it']];
 const SAYS: Record<string, string> = {
-  view: 'Learners open the document and read it. They see the changes you make later.',
-  class: 'Everyone in the class works in the same document, and it’s your own document. They hand in when they finish.',
+  view: 'Learners open the document and read it.',
+  class: 'Everyone in the class works in the same document. They hand in when they finish.',
   group: 'Each group gets a copy of its own, with the words that are in the document now. They hand in when they finish.',
   solo: 'Each learner gets a copy of their own, with the words that are in the document now. They hand in when they finish.',
 };

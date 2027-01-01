@@ -15,7 +15,7 @@ export function AddFile({ d, media, onClose }: { d?: SharedDoc; media?: ArchiveI
 }
 export function AddDoc({ d, into, onClose }: { d: SharedDoc; into?: Into; onClose: () => void }) {
   const [way, setWay] = useState(DOC_WAY);
-  return <AddToLesson d={{ ...d, title: d.title || 'Document' }} into={into} onClose={onClose} stand={{ only: true, dated: docWrites(way.role), more: <DocHow way={way} set={setWay} />, give: (at) => giveDoc(d, way, at) }} />;
+  return <AddToLesson d={{ ...d, title: d.title || 'Document' }} into={into} onClose={onClose} stand={{ only: true, own: !docWrites(way.role) || way.scope === 'class', dated: docWrites(way.role), more: <DocHow way={way} set={setWay} />, give: (at) => giveDoc(d, way, at) }} />;
 }
 export function AddMedia({ media, onClose }: { media: ArchiveItem; onClose: () => void }) {
   const { user } = useAuth(), [script, setScript] = useState(true);
