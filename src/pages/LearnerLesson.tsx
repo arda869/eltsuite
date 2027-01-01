@@ -82,7 +82,7 @@ import { outcomeSays } from '../lib/outcomeSay';
 import { lookAt, rightSay, type LookAt } from '../lib/rightSay';
 import { TICK } from '../components/TheAnswer';
 import { handsIn, taskEnd } from '../lib/lessonEnd';
-import { lessonWork, tasksSay, unitDone } from '../lib/lessonWork';
+import { lessonWork, stillDone, tasksSay, unitDone } from '../lib/lessonWork';
 import type { ExportTask } from '../lib/textformat';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -1100,7 +1100,9 @@ export function LearnerLesson() {
   // Sending a recording hands the task in when it is all there is in it (src/pronunciation/SayActivity.tsx).
   const sayAlone = !scope && !copies.shared && !checked && task?.afterCheck !== 'none' && qs.length === 1 && qs[0].type === 'pronunciation';
   const sayLesson = { exam: !!scope && examState !== 'released', ...(sayAlone ? { handIn: () => void check() } : {}) };
-  // A phone, when nothing else is left to press here: the way on is the wide button.
+  // Self-practice can always be done again: the wrong answers first, and the whole task once there are none.
+  const practising = item?.type === 'practice' && !copies.shared, someWrong = checked && (practising || retryMode) && score < result.total;
+  // A phone, when nothing else is left to press here: the way on is the wide button. So it is after self-practice that is all right.
   // Finish checks this task too, when it has a Check and some answers. What has no answer is asked about first.
   const finishChecks = !checked && qs.length > 0 && !savesItself && !scope && !copies.shared && !groupedChecking && !task?.needsLevel && !task?.locked && answered > 0;
   const toEnd = () => setParams({ end: '1' });
@@ -1116,7 +1118,7 @@ export function LearnerLesson() {
   const handInFirst = finishChecks && handsIn(task?.content, qs);
   // One piece of writing: the foot counts its words while there are fewer than the teacher asked for.
   const wordsOf = !checked && qs.length === 1 && qs[0].type === 'writing' && answered > 0 ? wordsShort(task?.content, responses) : null;
-  const wideNext = phone && !!nextOpen && !synced && scope === null && (qs.length === 0 || savesItself || (checked && !(item?.type === 'practice' && !copies.shared) && !(retryMode && score < result.total)));
+  const wideNext = (phone || (checked && practising)) && !!nextOpen && !synced && scope === null && (qs.length === 0 || savesItself || (checked && !someWrong));
   // An exam: the wide button goes to the next part, and handing in is on the last one only.
   const nextPart = scope?.kind === 'item' && examState === 'running' && !!nextOpen && !synced;
   const finishNext = checked || qs.length === 0 || savesItself || examState === 'submitted' || examState === 'released';
@@ -1144,7 +1146,7 @@ export function LearnerLesson() {
     };
     const isDone = (t: Task) => {
       if (wholeExam) return examIn || ['done', 'check'].includes(taskEnd({ ...t, exam: t.exam ?? { minutes: null } }, of(t.id)).state);
-      return handed.includes(t.id) || unitDone(units.find((u) => u.t.includes(t.id))!, myWork);
+      return handed.includes(t.id) || unitDone(units.find((u) => u.t.includes(t.id))!, stillDone(item, myWork));
     };
     const todo = open.filter((t) => units.some((u) => u.t.includes(t.id)));
     return { todo: new Set(todo.map((t) => t.id)), done: new Set(todo.filter(isDone).map((t) => t.id)) };
@@ -1512,16 +1514,14 @@ export function LearnerLesson() {
                     <span className="hint saved-auto">{Object.keys(responses).length ? tr(games ? 'Your teacher can see your score.' : 'Your teacher can see your answers.') : ''}</span>
                   ) : qs.length > 0 &&
                     (checked ? (
-                      item?.type === 'practice' && !copies.shared ? (
-                        <button className={'btn' + (canFinish ? '' : ' primary')} onClick={() => tryWrongAgain(true)}>
-                          Try again
+                      someWrong ? (
+                        <button className="btn primary" onClick={() => tryWrongAgain()}>
+                          Try the wrong ones again
                         </button>
-                      ) : (
-                        retryMode && score < result.total && (
-                          <button className="btn primary" onClick={() => tryWrongAgain()}>
-                            Try the wrong ones again
-                          </button>
-                        )
+                      ) : practising && (
+                        <button className="btn" onClick={() => tryWrongAgain(true)}>
+                          Do it again
+                        </button>
                       )
                     ) : groupedChecking ? null : copies.shared && !copies.group ? (
                       <span className="hint">{tr('Your teacher will show the answers.')}</span>
@@ -1531,7 +1531,7 @@ export function LearnerLesson() {
                       </button>
                     ))}
                   {canFinish && (handInFirst || (solo && counted && !checked)) ? null : canFinish ? (
-                    <button type="button" className={'btn foot-finish' + (finishNext && !(checked && retryMode && score < result.total) ? ' primary' : '')} disabled={busy} onClick={() => onwards(finish)}>Finish</button>
+                    <button type="button" className={'btn foot-finish' + (finishNext && !someWrong ? ' primary' : '')} disabled={busy} onClick={() => onwards(finish)}>Finish</button>
                   ) : examIn && !nextOpen && !synced ? (
                     <button type="button" className="btn primary foot-finish" onClick={() => setExamSeen('')}>{examState === 'released' ? 'See all my results' : 'Finish'}</button>
                   ) : wideNext || nextPart ? (

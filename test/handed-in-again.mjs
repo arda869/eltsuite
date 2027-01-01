@@ -25,7 +25,7 @@ async function newVersion(s, BASE) {
   await practice(T, d, 'home', [letter, poster]);
   const M = await asLearner(ctx, BASE), work = async (n) => (await store(M, answers + n))[0];
   M.on('pageerror', (e) => s.errors.push('Crash: ' + e.message));
-  const box = M.locator('.writing-q textarea'), handIn = M.getByRole('button', { name: 'Hand in', exact: true }), again = M.getByRole('button', { name: 'Try again', exact: true });
+  const box = M.locator('.writing-q textarea'), handIn = M.getByRole('button', { name: 'Hand in', exact: true }), again = M.getByRole('button', { name: 'Do it again', exact: true });
   const toMark = async () => { await T.goto(`${BASE}/class/${d.classId}?tab=reports`); await T.getByRole('tab', { name: /^To mark/ }).click({ timeout: 30000 }); };
   const open = async (words) => { await toMark(); await T.locator('.rp-marks button').filter({ hasText: words }).first().click(); await T.locator('.mark-box').waitFor(); };
   const done = () => T.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
@@ -43,9 +43,9 @@ async function newVersion(s, BASE) {
   }, { d, uid });
   await M.locator('.am-coded').filter({ hasText: 'goed' }).waitFor();
 
-  // Try again keeps the words, and the mark goes with the version it was for.
+  // Do it again keeps the words, and the mark goes with the version it was for.
   await again.click(); await box.waitFor();
-  assert.equal(await box.inputValue(), 'Dear Anna, I goed to Izmir.', 'Try again emptied the writing');
+  assert.equal(await box.inputValue(), 'Dear Anna, I goed to Izmir.', 'Do it again emptied the writing');
   const old = M.locator('.ver-old'), last = M.locator('.wr-last'); await M.locator('.wr-last-b').click(); await last.waitFor();
   assert.match(await last.innerText(), /You wrote this last time · .+\n[\s\S]*7 \/ 10[\s\S]*Check the past\./);
   assert.equal(await M.locator('.writing-q .t-mark').count(), await last.locator('.t-mark').count(), 'the mark is shown for the new words');
@@ -164,7 +164,7 @@ async function gapsAndFoot(s, BASE) {
   await M.locator('.writing-q textarea').fill('Hello.'); await M.getByRole('button', { name: 'Hand in', exact: true }).click();
   const foot = M.locator('.frame-foot .score, .frame-foot > .hint').first(); await foot.getByText('Your teacher has your writing', { exact: true }).waitFor();
   assert.ok(await foot.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), 'the words at the foot are cut off');
-  await M.locator('.writing-q').first().waitFor(); await M.getByRole('button', { name: 'Try again', exact: true }).click(); await M.locator('.writing-q textarea').fill('');
+  await M.locator('.writing-q').first().waitFor(); await M.getByRole('button', { name: 'Do it again', exact: true }).click(); await M.locator('.writing-q textarea').fill('');
   const button = M.getByRole('button', { name: 'Hand in', exact: true });
   await until(M, 'an empty task can be handed in', () => button.isDisabled());
   const look = () => button.evaluate((e) => getComputedStyle(e).backgroundColor), away = await (await M.mouse.move(5, 5), await M.waitForTimeout(400), look());
@@ -173,7 +173,7 @@ async function gapsAndFoot(s, BASE) {
 }
 
 export const againJourneys = {
-  'Try again keeps a learner’s writing and files, and a new version goes back to the teacher with the old mark beside it': newVersion,
+  'Do it again keeps a learner’s writing and files, and a new version goes back to the teacher with the old mark beside it': newVersion,
   'A mark reaches the learner with Done, and a file is handed in when the learner says so: Home, To mark and the learner agree': sentWithDone,
   'A learner’s gaps by keyboard, and the foot of a task on a phone: offline, handed in and opened again': gapsAndFoot,
 };

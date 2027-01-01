@@ -185,9 +185,9 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       return { responses, checked: false, key: null };
     }
     if (action === 'reset') {
-      // Self-practice can be done again from the start as often as the learner likes. Anywhere else
-      // the teacher chooses it (Checking: Try again), and what was right stays.
-      const again = t.afterCheck === 'retry' || (i.type === 'practice' && all && t.afterCheck !== 'none');
+      // Self-practice can be done again as often as the learner likes: the wrong answers, or all of it. Anywhere
+      // else the teacher chooses it (Checking: Try again), and what was right stays.
+      const again = t.afterCheck === 'retry' || (i.type === 'practice' && t.afterCheck !== 'none');
       if (!answer.get('checked') || !again || scope) throw denied();
       // Their writing and files always stay, ready to change, and the teacher keeps what was handed in (versions.js).
       const kept = {}, version = keptVersion(answer.data(), questions), first = firstTry(answer.data(), questions);

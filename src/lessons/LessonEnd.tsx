@@ -6,7 +6,7 @@ import type { Item } from '../lib/classes';
 import { isSelfPractice, kindNoun, toolOf } from '../lib/itemKind';
 import { loadMyRun } from '../lib/exam';
 import { endLabel, taskEnd, tidy } from '../lib/lessonEnd';
-import { lessonWork, tasksDone, tasksSay, unitDone } from '../lib/lessonWork';
+import { lessonWork, stillDone, tasksDone, tasksSay, unitDone } from '../lib/lessonWork';
 import { pointsOf, useMyAnswersState } from '../lib/reports';
 import type { ResponseSaveQueue } from '../lib/responseSaveQueue';
 import type { Task } from '../lib/tasks';
@@ -47,7 +47,7 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
   // The tasks with something to do, counted as the learner's Home counts them (lib/lessonWork).
   const { count, todo, did, answered } = useMemo(() => {
     // An exam's own task is done once its run is handed in, whatever its answers say yet.
-    const mine = [...list.filter((a) => a.itemId === item.id), ...work.filter((t) => runs?.[t.id]).map((t) => ({ learnerUid: uid, learnerId, itemId: item.id, taskId: t.id, responses: {}, checked: true }))];
+    const mine = [...stillDone(item, list.filter((a) => a.itemId === item.id)), ...work.filter((t) => runs?.[t.id]).map((t) => ({ learnerUid: uid, learnerId, itemId: item.id, taskId: t.id, responses: {}, checked: true }))];
     const units = lessonWork(item.id, 0, work.filter((t) => t.content))?.units ?? [], at = (t: Task) => units.find((u) => u.t.includes(t.id));
     const rows = work.flatMap((t) => { const u = at(t); return u ? [{ t, end: taskEnd(t, mine.find((a) => a.taskId === t.id), !!runs?.[t.id]), done: unitDone(u, mine) }] : []; });
     // What a finished task got. A score the teacher keeps back isn't said, and an exam's waits for its results.

@@ -35,6 +35,8 @@ export function lessonWork(itemId: string, n: number, tasks: Task[]): LessonWork
 
 /** A task is done when it is checked, handed in or, with no Check, when every answer is saved. */
 export const unitDone = (u: WorkUnit, answers: AnswerDoc[]) => answers.some((a) => u.t.includes(a.taskId) && ((a.checked && !a.spoken) || (!!u.own && Object.values(a.responses ?? {}).filter(isDone).length >= u.own)));
+/** Self-practice that was checked once stays done while the learner does it again. Anywhere else, work that is open again isn't done. */
+export const stillDone = (item: { type?: string } | null | undefined, answers: AnswerDoc[]) => (item?.type !== 'practice' ? answers : answers.map((a) => (a.checked || !a.attempts ? a : { ...a, checked: true })));
 /** A learner's own count of a lesson, the same on their Home and at the end of the lesson: the tasks they have, without
  *  the ones their teacher hasn't opened (`closed`). */
 export function tasksDone(units: WorkUnit[], answers: AnswerDoc[], learnerId?: string, closed: string[] = []): { done: number; of: number } {
@@ -48,10 +50,10 @@ export const tasksSay = ({ done, of }: { done: number; of: number }) =>
 /** The lesson says what there is to do in it as it is now. */
 export const says = (item: { id: string; taskCount?: number; work?: LessonWork | null }) => !!item.work && item.work.of === item.id && item.work.n === item.taskCount;
 /** The tasks this learner has to do and how many of them are done; null when the lesson doesn't say. */
-export function workDone(item: { id: string; taskCount?: number; work?: LessonWork | null }, answers: AnswerDoc[], learnerId?: string): { done: number; of: number } | null {
+export function workDone(item: { id: string; type?: string; taskCount?: number; work?: LessonWork | null }, answers: AnswerDoc[], learnerId?: string): { done: number; of: number } | null {
   const w = item.work;
   if (!w || !says(item)) return null;
-  return tasksDone(w.units, answers, learnerId);
+  return tasksDone(w.units, stillDone(item, answers), learnerId);
 }
 
 const plain = (w?: LessonWork | null) => JSON.stringify(w ? [w.of, w.n, w.units.map((u) => [u.t, u.to ?? null, u.own ?? 0])] : null);
