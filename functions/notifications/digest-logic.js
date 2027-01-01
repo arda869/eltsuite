@@ -47,7 +47,7 @@ export async function collectSummaryBatch(source, cursor, cutoff, uid, { pageSiz
       const ids = eligible.filter((message) => message.at === at).map((message) => message.id);
       marker = { at, ids: at === marker.at ? [...new Set([...marker.ids, ...ids])] : ids };
       for (const message of eligible) {
-        if (message.by === uid || message.deleted || skip.has(message.by)) continue;
+        if (message.by === uid || message.deleted || message.event || skip.has(message.by)) continue;
         count += 1;
         preview.push(message);
         if (preview.length > 5) preview.shift();

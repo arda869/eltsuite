@@ -14,6 +14,7 @@ import { useClassAnswers } from '../lib/reports';
 import { useWaitingInStep } from '../lib/waitingSync';
 import { answersToRead, piecesToMark, type Piece } from '../lib/markWork';
 import { sameNames } from '../lib/sameNames';
+import { learnerGone } from '../messages/classChat/shut';
 import { addLearners, changeProblem, giveLearnerPin, removeLearner, resetPin, type Learner, type MovedLearner } from '../lib/learners';
 import { MoveLearner, RenameLearner } from './LearnerChange';
 import { LANGUAGES, saveLearnerLangs } from '../lib/langs';
@@ -197,11 +198,12 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
   }
 
   async function remove(l: Learner) {
-    if (!(await ask(`Remove ${l.displayName} from ${c.name}? Their sign-in stops working and they leave the class. You can’t undo this.`, { ok: 'Remove learner' }))) return;
+    if (!(await ask(`Remove ${l.displayName} from ${c.name}? Their sign-in stops working, and you won’t see their work here any more. They leave the class chat and every group. You can still read your own chat with them. You can’t undo this.`, { ok: 'Remove learner' }))) return;
     setBusy(l.id);
     try {
       rowsWillMove('.lr-row');
       await removeLearner(c, l, pins[l.id] ?? '');
+      learnerGone(l.id, c.name);
     } catch (err) {
       console.error(err);
       setError(`We couldn’t remove ${l.displayName}. Try again.`);
