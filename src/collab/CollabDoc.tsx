@@ -49,7 +49,7 @@ import { download } from '../lib/fileJobs';
 import { OverflowToolbar } from '../components/OverflowToolbar';
 import { NSelect, Select } from '../components/Select';
 import { BUILD, NewerGuard, OlderCopyBanner } from './guard';
-import { OpensWhole } from '../beside/opens';
+import { HandInHere, OpensWhole } from '../beside/opens';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../lib/auth';
 import { doc as fsDoc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
@@ -330,7 +330,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [waiting, setWaiting] = useState(false);
   // On a phone a document opens to be read. The pen (Edit) brings the keyboard and the writing bar; Done, or Back, puts it down.
   // In a task the words are read where they stand, and written on a page of their own: the same one, the same way (`big`).
-  const phone = usePhone(), own = phone && !page, opens = useContext(OpensWhole), [big, setBig0] = useState(!!opens), setBig = (on: boolean) => (!on && typeof opens === 'function' ? opens() : setBig0(on)), under = typeof opens === 'function' ? 'your class' : 'the task', handheld = phone && (!!page || big), [pen, setPen] = useState(false), [textOpen, setTextOpen] = useState(false), [toolOpen, setToolOpen] = useState<ToolName | ''>(''), [allText, setAllText] = useState<'' | 'all' | 'Paragraph'>('');
+  const phone = usePhone(), own = phone && !page, opens = useContext(OpensWhole), handing = useContext(HandInHere), [big, setBig0] = useState(!!opens), setBig = (on: boolean) => (!on && typeof opens === 'function' ? opens() : setBig0(on)), under = typeof opens === 'function' ? 'your class' : 'the task', handheld = phone && (!!page || big), [pen, setPen] = useState(false), [textOpen, setTextOpen] = useState(false), [toolOpen, setToolOpen] = useState<ToolName | ''>(''), [allText, setAllText] = useState<'' | 'all' | 'Paragraph'>('');
   const eff: CollabMode = locked || waiting ? 'view' : mode, writes = eff === 'edit' || eff === 'suggest', reading = phone && writes && !(page ? pen : big);
   useBackCloses(!!page && phone && pen, () => setPen(false));
   useBackCloses(big, () => setBig(false));
@@ -1225,12 +1225,14 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         : <SettingsPane label="Side panel" first="Comments" off front={paneFront}><div className="cd-side">{commentsBody()}</div></SettingsPane>)}
     </div>
   );
+  // On its own in the class, over the whole page: Hand in is here, not under it. The document closes to what was handed in.
+  const handIn = handing && big && !locked ? <button type="button" className="btn primary cd-hand" disabled={handing.off || handing.busy} onClick={() => { setBig(false); handing.run(); }}>{handing.busy ? 'One moment…' : 'Hand in'}</button> : null;
   const body = (
     <div className={'cd' + (big ? ' big' : '') + ' m-' + eff + (locked ? ' is-locked' : '') + (paneOpen ? ' has-pane' : '')} style={docked ? { ['--rw' as string]: `min(${paneWidth}px, max(${PANE_WIDTHS.right}px, 100vw - 760px))` } : undefined}>
       {pageTools}
       {own && big && <PhoneHead back={{ label: under, onClick: () => setBig(false) }} title={title || 'Shared document'}>
         {mayRead && <button type="button" className="pho-tool cd-own-cmt" onClick={() => setSide(side === 'none' ? 'notes' : 'none')} aria-label="Comments and suggestions"><UiIcon name="discuss" size={22} />{nSugg + open.length > 0 && <b>{nSugg + open.length}</b>}</button>}
-        {writes && <button type="button" className="btn link cd-own-done" onClick={() => setBig(false)}>Done</button>}
+        {handIn ?? (writes && <button type="button" className="btn link cd-own-done" onClick={() => setBig(false)}>Done</button>)}
       </PhoneHead>}
       {!(page && toolSlot) && !(own && big) && <div className="cd-top">
         <span className="cd-title">
@@ -1275,6 +1277,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             <UiIcon name={big ? 'fullscreenOff' : 'fullscreen'} size={16} />
           </button>
         ) : null}
+        {handIn}
       </div>}
       {page && writing && <span className="document-page-setup"><EditorClassContext.Provider value={{ classId: mediaSpace || classId, classmates: [] }}><PageTools editor={editor} layout={{ ...layout, pageNumbers: hf.numbered }} setLayout={applySetup} part="setup" openRequest={pageSetupRequest} onRunning={eff === 'edit' && !locked ? () => void hf.write('header') : undefined} /></EditorClassContext.Provider></span>}
       {page && writing && profileTeacher && <span className="document-citation"><CiteTool editor={editor} openRequest={citationRequest} /></span>}
@@ -1606,7 +1609,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             {(() => {
               const hostEl = (
                 <div className={'editor-host' + (page ? ' cd-host' : '') + (paged ? ' pg-host' : '')} ref={setHost} hidden={viewing} data-doc-styles={styleScope} data-reading={writing ? undefined : ''}>
-                  <EditorContent editor={editor} className={page ? 'doc cd-doc' : undefined} />
+                  <EditorContent editor={editor} className="doc cd-doc" />
                   {writing && !inRunning && <BlockHandles editor={editor} host={host} space={classId} elements={(type) => hasElementBar(type, DOC_OWN_TOOLS)} />}
                   {writing && !inRunning && <ElementBar editor={editor} host={host} space={classId} skip={DOC_OWN_TOOLS} />}
                   {writing && !inRunning && <TableHandles editor={editor} host={host} />}
@@ -1614,7 +1617,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                 </div>
               );
               const contents = <>
-                {viewing && <div className={'cd-view' + (page ? ' doc cd-doc' : ' doc')} ref={setViewEl} data-doc-styles={styleScope}>
+                {viewing && <div className="cd-view doc cd-doc" ref={setViewEl} data-doc-styles={styleScope}>
                   <DocLook.Provider value={docLook}><TaskRenderer content={viewDoc} responses={viewResp} onChange={(id, r) => setViewResp((x) => ({ ...x, [id]: r }))} classId={classId} /></DocLook.Provider>
                 </div>}
                 {hostEl}

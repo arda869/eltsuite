@@ -104,8 +104,8 @@ import { SayActivity } from '../pronunciation/SayActivity';
 import type { SayAnswer } from '../pronunciation/model';
 import type { CollabAttrs } from '../collab/CollabTask';
 import { LinkCardView } from '../editor/LinkCard';
-import { DocHandIn } from '../beside/DocHandIn';
-import { docIn } from '../beside/docIn';
+import { DocHandIn, TheirDoc } from '../beside/DocHandIn';
+import { docHandedIn, docIn } from '../beside/docIn';
 import { IpaText } from '../editor/Ipa';
 import { ReflectBlock } from './ReflectBlock';
 import type { ReflectAnswer, RItem } from '../editor/Reflect';
@@ -1203,6 +1203,11 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             {kids()}
           </ol>
         );
+      // A tick list of a Collab document, to read: the boxes as they are, as the editor draws them.
+      case 'taskList':
+        return <ul key={key} data-type="taskList">{kids()}</ul>;
+      case 'taskItem':
+        return <li key={key} data-bk={key} data-checked={!!node.attrs?.checked}><label><input type="checkbox" checked={!!node.attrs?.checked} disabled aria-label={node.attrs?.checked ? 'Done' : 'Not done'} /></label><div>{kids()}</div></li>;
       case 'listItem':
         return (
           <li key={key} data-bk={key}>
@@ -1490,6 +1495,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       case 'investigation':
         return node.attrs?.embedId ? <InlineInvestigation key={key} embedId={String(node.attrs.embedId)} compact={!classId||classId.startsWith('chat:')} readOnly={!!teacher} retired/> : null;
       case 'collab':
+        if (work) return node.attrs?.docKey && !docHandedIn(contentSaved) ? <TheirDoc key={key} doc={node.attrs as CollabAttrs} classId={classId ?? ''} /> : null;
         return node.attrs?.docKey ? (
           <div key={key} data-bk={key} className="task-collab">
             <CollabTask a={node.attrs as CollabAttrs} classId={classId ?? ''} teacher={teacher} selfId={selfId} classmates={classmates} itemId={itemId} taskId={taskId} />

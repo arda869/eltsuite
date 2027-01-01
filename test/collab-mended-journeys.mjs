@@ -115,4 +115,27 @@ export const collabMendedJourneys = ({ session, BASE }) => ({
     need((await text.innerText()).includes('At the market'), 'Undo emptied the document'); need(!(await text.innerText()).includes('Where is'), 'Undo did nothing');
     return s;
   },
+  'Collab: a class writes together, hands in from the document, and the teacher opens what they wrote': async (b) => {
+    const s = await session(b), { p, demo } = s, id = await newDoc(p, BASE, 'Group writing');
+    const tick = (text) => ({ type: 'taskItem', attrs: { checked: false }, content: [P(text)] });
+    await put(p, [H('Write', 2), P('Start here.'), { type: 'table', content: [{ type: 'tableRow', content: ['Part', 'Main idea'].map((t) => ({ type: 'tableHeader', content: [P(t)] })) }, { type: 'tableRow', content: ['Beginning', ''].map((t) => ({ type: 'tableCell', content: [P(t)] })) }] }, { type: 'taskList', content: [tick('We checked our spelling'), tick('Everyone wrote something')] }]); await saved(p);
+    // A tick box and its words stand on one line; the lines of the table are the same for everybody.
+    const look = (pg) => pg.evaluate(() => { const l = document.querySelector('.ProseMirror ul[data-type=taskList]'), b = l.querySelector('input').getBoundingClientRect(), w = l.querySelector('li > div p').getBoundingClientRect(), th = getComputedStyle(document.querySelector('.ProseMirror th')); return { bullet: getComputedStyle(l).listStyleType, side: w.left > b.right && w.top < b.bottom, head: th.backgroundColor, line: th.borderLeftWidth }; });
+    const teachers = await look(p); need(teachers.side && teachers.bullet === 'none', 'The teacher’s own list: ' + JSON.stringify(teachers));
+    const item = await p.evaluate(async ([c, id]) => { const [give, { doc, getDoc }] = await Promise.all(['/src/beside/give.ts', '/test/mock/firestore.ts'].map((f) => import(f))); return give.giveDoc({ ...(await getDoc(doc({}, 'sharedDocs', id))).data(), id }, { role: 'edit', scope: 'class' }, { classId: c, className: 'Demo class', topicId: null }); }, [demo.classId, id]);
+    const m = await learner(s, BASE); await m.goto(`${BASE}/learn/${item}`); const paper = m.locator('.cd-overlay .ProseMirror'); await paper.getByText('Start here.').waitFor(); await m.waitForTimeout(800);
+    need(JSON.stringify(await look(m)) === JSON.stringify(teachers), 'A learner’s view is not the teacher’s: ' + JSON.stringify([await look(m), teachers]));
+    await paper.getByText('Start here.').click(); await m.keyboard.press('End'); await m.keyboard.type(' Last summer our class went to a festival.'); await m.waitForTimeout(1500); await picture(m, 'learner-hand-in-beside-the-text');
+    await m.locator('.cd-overlay').getByRole('button', { name: 'Hand in', exact: true }).click(); await m.locator('.cd-overlay').waitFor({ state: 'detached' });
+    await m.getByRole('dialog').getByRole('button', { name: /^Hand in/ }).click({ timeout: 2500 }).catch(() => {});
+    await m.waitForFunction((id) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.includes('/answers/') && v.itemId === id && v.checked), item); await picture(m, 'learner-handed-in');
+    // Opened to read again: the same list, with its boxes.
+    await m.locator('.cd-open').click(); const again = m.locator('.cd-overlay :is(.cd-view, .ProseMirror):visible').first(); await again.getByText('We checked our spelling').waitFor(); need(await again.locator('li input[type=checkbox]').count() === 2, 'The tick boxes are gone once it is handed in');
+    // Marking: one card, and it opens what they wrote.
+    await p.goto(`${BASE}/class/${demo.classId}`); await p.getByText('Mark the answer', { exact: true }).click();
+    const w = p.getByRole('dialog', { name: /Mia/ }); await w.waitFor(); await p.waitForTimeout(800); await picture(p, 'marking-one-card');
+    need(await w.getByRole('button', { name: 'Open the document', exact: false }).count() === 1, 'There is more than one card for the document');
+    const [theirs] = await Promise.all([s.ctx.waitForEvent('page'), w.getByRole('button', { name: 'Open the document' }).click()]); await theirs.getByText('Last summer our class went to a festival.').first().waitFor({ timeout: 60000 }); await theirs.close();
+    return s;
+  },
 });
