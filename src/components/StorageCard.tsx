@@ -27,7 +27,7 @@ export function StorageCard({ uid }: { uid: string }) {
     ['Collab documents', of.documents, 'k-docs'],
     ['PDFs', of.pdfs, 'k-pdf'],
     ['Other files', of.others, 'k-file'],
-    ['Recycle bin', of.bin, 'k-bin'],
+    ['Recently deleted', of.bin, 'k-bin'],
   ];
   const counted = total - lessonBytes; // what noteSpace keeps: lessons are counted by the server
   const ready = useArchive(uid, true) !== null && mine !== null;

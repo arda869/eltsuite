@@ -6,6 +6,10 @@
 .gv-ink path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 
 .gv-card { width: 100%; max-width: 1100px; margin: 16px auto 32px; display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 16px; }
+/* The whole screen scrolls, and the card's head stays in sight with Hand in (a lesson's shell is as high as the window and cuts the rest off). */
+html:not([data-phone]) .shell.wide.gv-learner { height: calc(100dvh - var(--proxy-h, 0px)); overflow: hidden auto; outline: none; }
+html:not([data-phone]) .gv-learner.gv-learner > .topbar { position: relative; }
+html:not([data-phone]) .gv-learner > .gv-card { flex: none; box-sizing: border-box; }
 .gv-head { position: sticky; top: 0; z-index: 12; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 24px; border-bottom: 1px solid var(--hair-strong); border-radius: 16px 16px 0 0; background: linear-gradient(color-mix(in srgb, var(--accent) 8%, var(--paper)), var(--paper)); }
 .gv-what { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .gv-what strong { color: var(--accent-strong); font-size: 15px; overflow-wrap: anywhere; }

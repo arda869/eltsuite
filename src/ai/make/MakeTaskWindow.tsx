@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { AiButton, AiMark } from '../../components/AiMark';
 import { AiSteps } from '../../components/AiSteps';
@@ -41,9 +41,9 @@ export function MakeTaskWindow({ job, lesson = '', near, classId, sound, place, 
   sound?: { onRetry: (a: MadeMedia, way?: MadeMedia['way']) => void };
   /** Where it goes, when that isn’t settled already. */
   place?: { value: string; onChange: (id: string) => void; tasks: { id: string; title: string }[] };
-  adding: boolean; onAdd: () => void; onClose: () => void; onMinimise?: () => void; minimised?: boolean; detail: string;
+  adding: boolean; /** `leaveOut`: the places of the tasks that stay out. */ onAdd: (leaveOut: number[]) => void; onClose: () => void; onMinimise?: () => void; minimised?: boolean; detail: string;
 }) {
-  const phone = usePhone(), narrow = useMedia('(max-width: 860px)') || phone, box = useRef<HTMLElement | null>(null);
+  const [out, setOut] = useState<number[]>([]), phone = usePhone(), narrow = useMedia('(max-width: 860px)') || phone, box = useRef<HTMLElement | null>(null);
   const [sheet, setSheet] = useState(false), [change, setChange] = useState(''), [heard, setHeard] = useState<string[]>([]);
   const { request: r, patch, draft, busy } = job, at = draft ? 'done' : busy ? 'work' : 'ask', off = busy || adding;
   const listens = !!sound && (r.aim === 'listening' || aimsIn(r.direction).includes('listening'));
@@ -53,7 +53,8 @@ export function MakeTaskWindow({ job, lesson = '', near, classId, sound, place, 
   const again = () => { setHeard([]); setSheet(false); void job.start(change.trim()).then((done) => { if (done) setChange(''); }); };
   // A picture and a recording are jobs of their own: the button counts the ones that were asked for. A recording is counted as about a minute and a half.
   const adds: AiUse[] = [...(sound && r.includeImage ? ['taskPicture' as const] : []), ...(listens ? [['lessonAudio', 1200] as AiUse] : [])];
-  const media = draft?.media ?? [], waiting = media.some((a) => a.status !== 'ready'), listenFirst = !allHeard(media, heard), n = draft?.tasks.length ?? 1, changeIt = n > 1 ? 'Change the tasks' : 'Change the task';
+  const media = draft?.media ?? [], waiting = media.some((a) => a.status !== 'ready'), listenFirst = !allHeard(media, heard), n = draft?.tasks.length ?? 1, changeIt = n > 1 ? 'Change the tasks' : 'Change the task', going = n - out.length;
+  useEffect(() => setOut([]), [draft?.tasks.length]);
 
   const way = <WayChoice label="How people speak" value={r.way} onChange={(v) => patch({ way: v })} disabled={off} />;
   const pane = at !== 'done' ? <>
@@ -90,9 +91,9 @@ export function MakeTaskWindow({ job, lesson = '', near, classId, sound, place, 
         {a.status === 'failed' && <button type="button" className={'btn small-btn' + (noVoice(a) ? ' lesson-tool-media-retry-later' : '')} disabled={off} onClick={() => sound?.onRetry(a)}>{noVoice(a) ? 'Retry after credit is restored' : 'Retry'}</button>}</li>)}</ul>}
       {media.filter(toHear).map((a) => <ListeningCheck key={hearKey(a)} asset={a} classId={classId} heard={heard.includes(hearKey(a))} disabled={off} onHeard={(key) => setHeard((all) => (all.includes(key) ? all : [...all, key]))} onAgain={(as) => sound?.onRetry(a, as)} />)}
       {draft!.tasks.map((t, i) => <section key={i} className="mkt-one" aria-label={n > 1 ? `Task ${i + 1}` : undefined}>
-        {n > 1 && <span className="mkt-n">{`Task ${i + 1}`}</span>}
-        <AiTaskCard title={t.title} instructions={t.instructions}><TaskRenderer classId={classId} content={t.content as JSONContent} responses={{}} disabled teacher reviewAllParts revealed={t.key} /></AiTaskCard>
-        {t.notes && <details className="ai-task-notes"><summary><Chevron side />Notes for you</summary><p>{t.notes}</p></details>}
+        {n > 1 && <span className="mkt-n"><span>{out.includes(i) ? `Task ${i + 1} · left out` : `Task ${i + 1}`}</span>{(out.includes(i) || going > 1) && <button type="button" className="btn small-btn" aria-label={out.includes(i) ? `Put task ${i + 1} back` : `Leave task ${i + 1} out`} disabled={off} onClick={() => setOut((all) => (all.includes(i) ? all.filter((x) => x !== i) : [...all, i]))}>{out.includes(i) ? 'Put back' : 'Leave out'}</button>}</span>}
+        {!out.includes(i) && <><AiTaskCard title={t.title} instructions={t.instructions}><TaskRenderer classId={classId} content={t.content as JSONContent} responses={{}} disabled teacher reviewAllParts revealed={t.key} /></AiTaskCard>
+        {t.notes && <details className="ai-task-notes"><summary><Chevron side />Notes for you</summary><p>{t.notes}</p></details>}</>}
       </section>)}
     </div>;
 
@@ -107,7 +108,7 @@ export function MakeTaskWindow({ job, lesson = '', near, classId, sound, place, 
       {at === 'done' && <button type="button" className="btn" disabled={off} onClick={job.again}>Back</button>}
       {at !== 'work' && <span className="mks-go" data-tip={phone ? undefined : keyLabel('Ctrl+Enter')}>{at === 'ask'
         ? <AiButton type="button" className="btn primary mks-main" credits={1 + adds.length} uses={[['taskMake', Math.max(0, r.howMany - 1)], ...adds]} disabled={off} onClick={start}>{`Make ${r.howMany > 1 ? tasksOf(r.howMany) : 'the task'}`}</AiButton>
-        : <button type="button" className="btn primary mks-main" disabled={off || waiting || listenFirst} onClick={onAdd}>{adding ? 'Adding…' : n > 1 ? `Add ${n} tasks` : 'Add to the lesson'}</button>}</span>}
+        : <button type="button" className="btn primary mks-main" disabled={off || waiting || listenFirst} onClick={() => onAdd(out)}>{adding ? 'Adding…' : n > 1 ? `Add ${going === 1 ? '1 task' : `${going} tasks`}` : 'Add to the lesson'}</button>}</span>}
     </>}>
     <div className="mks-two">
       <div className="mks-left" {...(at === 'done' ? { tabIndex: 0, role: 'region', 'aria-label': n > 1 ? 'Your new tasks' : 'Your new task' } : {})}>{left}</div>

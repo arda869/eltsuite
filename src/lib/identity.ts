@@ -83,6 +83,8 @@ export const versionLetter = (label: string | null | undefined): string => {
   const m = /^(?:(?:learner|version|student|role)\s+)?([A-Z])$/i.exec(String(label ?? '').trim());
   return m ? m[1].toUpperCase() : '';
 };
+/** A version made for how hard it is (“Supported”, “Standard”). Its name is for the teacher: learners never read it on screen or paper. */
+export const isLevel = (label: string | null | undefined): boolean => /^(easier|standard|challenge|supported|stretch|level \d+)$/i.test(String(label ?? '').trim());
 
 export function resolveRef(a: RefAttrs, targets: RefTarget[] | null): RefView {
   if (a.kind === 'version') {

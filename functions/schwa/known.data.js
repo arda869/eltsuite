@@ -237,6 +237,7 @@ export const DATA = {
   ],
   menus: [
     ["lesson",["File"],"New task",""],
+    ["lesson",["File"],"Recently deleted…","restore, bring back, bin, undo delete"],
     ["lesson",["File"],"Earlier versions of this task…","version history, restore"],
     ["lesson",["File"],"Show to learners","publish, visible",1],
     ["lesson",["File"],"Hide from learners","unpublish",1],

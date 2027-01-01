@@ -44,24 +44,27 @@ const choose = (prompt: string, options: string[], right: string): JSONContent =
 const said = (n: number, unit?: string) => (unit && /^[%°]/.test(unit) ? `${n}${unit}` : String(n));
 
 /** Questions a chart can answer: the biggest, the smallest, a figure to find, and a difference to work out. */
-export function chartQuestions(f: ChartFigure): JSONContent[] {
+export const chartQuestions = (f: ChartFigure): JSONContent[] => chartAsks(f).map((a) => a.node);
+/** The same, each with what it asks, so that a question made earlier is found again when the chart changes (chartAnswers.ts). */
+export type ChartAsk = { asks: 'most' | 'least' | 'one' | 'difference'; node: JSONContent };
+export function chartAsks(f: ChartFigure): ChartAsk[] {
   const names = f.categories, sets = f.series.filter((s) => names.some((_, i) => Number.isFinite(s.values[i])));
   if (names.length < 2 || !sets.length) return [];
   const about = (s: ChartFigure['series'][number]) => (sets.length > 1 && s.name.trim() ? ` for ${s.name.trim()}` : '');
-  const out: JSONContent[] = [], options = names.length > 5 ? null : names;
+  const out: ChartAsk[] = [], options = names.length > 5 ? null : names;
   const extreme = (s: ChartFigure['series'][number], most: boolean) => {
     const v = names.map((_, i) => Number(s.values[i]) || 0), top = most ? Math.max(...v) : Math.min(...v), at = v.indexOf(top);
     if (v.filter((x) => x === top).length !== 1) return;
     // With many names, the choices are the answer and the ones beside it in size.
     const close = options ?? [...names.keys()].filter((i) => i !== at).sort((a, b) => Math.abs(v[a] - top) - Math.abs(v[b] - top)).slice(0, 3).concat(at).sort((a, b) => a - b).map((i) => names[i]);
-    if (new Set(close).size === close.length) out.push(choose(`Which has the ${most ? 'highest' : 'lowest'} number${about(s)}?`, close, names[at]));
+    if (new Set(close).size === close.length) out.push({ asks: most ? 'most' : 'least', node: choose(`Which has the ${most ? 'highest' : 'lowest'} number${about(s)}?`, close, names[at]) });
   };
   extreme(sets[0], true);
   extreme(sets.at(-1)!, false);
   const s = sets[0], mid = Math.floor(names.length / 2), n = Number(s.values[mid]) || 0;
-  out.push(para(text(`What is the number for ${names[mid]}${sets.length > 1 && s.name.trim() ? `, ${s.name.trim()}` : ''}? `), gap([...new Set([said(n, f.unit), String(n)])])));
+  out.push({ asks: 'one', node: para(text(`What is the number for ${names[mid]}${sets.length > 1 && s.name.trim() ? `, ${s.name.trim()}` : ''}? `), gap([...new Set([said(n, f.unit), String(n)])])) });
   const a = Number(s.values[0]) || 0, b = Number(s.values[names.length - 1]) || 0, gapSize = Number(Math.abs(a - b).toFixed(2));
-  if (gapSize) out.push(para(text(`What is the difference between ${names[0]} and ${names.at(-1)}${about(s)}? `), gap([...new Set([said(gapSize, f.unit), String(gapSize)])])));
+  if (gapSize) out.push({ asks: 'difference', node: para(text(`What is the difference between ${names[0]} and ${names.at(-1)}${about(s)}? `), gap([...new Set([said(gapSize, f.unit), String(gapSize)])])) });
   return out;
 }
 

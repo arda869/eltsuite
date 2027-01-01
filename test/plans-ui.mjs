@@ -84,13 +84,13 @@ export async function planAndUsage(s, BASE, axe, found) {
   await bars.click();
   const part = p.locator('.set-sec[data-group=plan]'); await part.getByText('Teacher with video').waitFor(); await part.getByText('of 10 GB used').waitFor(); await part.getByText('40% used').waitFor();
   const words = await part.innerText(); need(/One-to-one lessons are unlimited\. Group lessons: 5 hours every week\./.test(words) && !/learner hour|\$|£/.test(words), 'Plan and usage says something it shouldn’t: ' + words);
-  need(!await part.getByText('Recycle bin').isVisible(), 'What uses space is open before anyone asks.');
+  need(!await part.getByText('Recently deleted').isVisible(), 'What uses space is open before anyone asks.');
   await axe(p, 'Settings: Plan and usage', found);
   // The weekly allowance of AI is on: its bar comes first, as a percentage alone.
   await put(p, { ...use(2), 'publicSettings/aiWeek': { on: true }, 'aiWeekUse/teacher1': { week: new Date((Math.floor(Date.now() / 864e5) - ((Math.floor(Date.now() / 864e5) + 3) % 7)) * 864e5).toISOString().slice(0, 10), percent: 29 } });
   await p.reload(); await part.getByText('29% used').waitFor(); await part.getByText('40% used').waitFor(); const both = (await part.locator('.wk:has(.wk-when)').innerText()).replace(/\s+/g, ' '); need(/^AI 29% used Group video 40% used 3 of 5 hours left this week This week\. Starts again on \w+day\.$/.test(both), 'The week’s bars are wrong: ' + both);
   await put(p, { 'publicSettings/aiWeek': { on: false } });
-  await p.goto(BASE + '/settings#set-what-uses-space'); await p.reload(); await part.getByText('Recycle bin').waitFor();
+  await p.goto(BASE + '/settings#set-what-uses-space'); await p.reload(); await part.getByText('Recently deleted').waitFor();
   for (const [hours, line] of [[4.5, /Most of this week’s group video is used\./], [5.2, /This week’s group video is used\./]]) { await put(p, use(hours)); await p.reload(); await part.getByText(line).waitFor(); need(!/stop|can’t|paused/i.test(await part.innerText()), 'It says something is stopped.'); }
   // In an organisation: its own words, no plan to choose, no bar.
   await put(p, { 'accounts/teacher1': { org: 'hill' }, 'orgs/hill': { name: 'Hill School', plan: 'school', limitGb: 50, perTeacherGb: 5, adminEmails: [], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } } } });

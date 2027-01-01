@@ -3,7 +3,7 @@ import { fitActivity, foldColumns } from './activityFit';
 import { SHARES, TIGHT, WIDE_SHARE, planDense, planPages } from './densePlan';
 import { worksheetMeasurementScript } from './worksheetMeasure';
 import { collectionLevel, collectionLevelColour, openFloorSvg, packArtOf, packColour, packSvg, usesOpenFloor } from './collectionHeader';
-import { identityCss, identityHtml, learnerHtml, refHtml, versionLetter, versionSignHtml } from './identity';
+import { identityCss, identityHtml, isLevel, learnerHtml, refHtml, versionLetter, versionSignHtml } from './identity';
 import { printActivity, type ActivityPrintPiece } from '../communicative/print';
 import { CARDS_PAPER, lettersLine, paperKind, VERSIONS_PAPER, WIDE_KINDS, isPairSheet, type PaperForm } from '../communicative/paperKinds';
 import { ACTIVITY_LABELS } from '../communicative/model';
@@ -445,7 +445,7 @@ const headingFor = (title: string, items: WsItem[], letter = ''): { title: strin
   const names = [...new Set(items.flatMap((i) => (i.kind === 'task' && i.task.variant ? [i.task.variant] : [])))];
   if (letter || names.length !== 1) return { title, letter, headed: !!letter };
   const own = versionLetter(names[0]);
-  return { title: own ? title : `${title} · ${names[0]}`, letter: own, headed: true };
+  return { title: own || isLevel(names[0]) ? title : `${title} · ${names[0]}`, letter: own, headed: true };
 };
 
 // ---------------------------------------------------------------- Worksheets

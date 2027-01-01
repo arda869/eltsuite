@@ -92,7 +92,7 @@ async function asks({ p }, BASE, { axe }) {
   const size = async () => { const b = await win(p).boundingBox(); return `${Math.round(b.width)}x${Math.round(b.height)}`; };
   const was = await size();
   await ask(p, 'where do i find deleted files');
-  await win(p).getByText('Open My Files, then Recycle bin.').waitFor();
+  await win(p).getByText('Open My Files, then Recently deleted.').waitFor();
   must((await size()) === was, 'The window changed size');
   await axe(p, 'Schwa’s answer');
   // The two nearest questions are under the answer, when there is room.
@@ -116,8 +116,8 @@ async function asks({ p }, BASE, { axe }) {
   await win(p).getByRole('button', { name: 'Show me' }).click();
   const at = await still(p);
   must(at && new URL(p.url()).pathname === '/my-files', 'Show me did not go to My Files');
-  must(/Press Recycle bin/.test(await say(p)), 'The line did not say what to press');
-  must(await p.evaluate(({ x, y }) => /Recycle bin/.test(document.elementFromPoint(x, y).closest('a, button')?.innerText ?? ''), at), 'Schwa did not point at the Recycle bin, or covered it');
+  must(/Press Recently deleted/.test(await say(p)), 'The line did not say what to press');
+  must(await p.evaluate(({ x, y }) => /Recently deleted/.test(document.elementFromPoint(x, y).closest('a, button')?.innerText ?? ''), at), 'Schwa did not point at the Recycle bin, or covered it');
   await p.keyboard.press('Escape');
   await wait(p, async () => (await state(p)) === 'doze', 4000) ?? must(false, 'Escape did not end Show me');
   // Something that isn’t there is said, and nothing is pointed at.

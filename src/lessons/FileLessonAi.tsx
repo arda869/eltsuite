@@ -72,11 +72,11 @@ export function FileLessonAi({ fileId, selectedTaskId, selectedTask, beforeOpen,
   // What was there last time and never looked at is opened; anything else starts with an empty box.
   const makeNew = () => { if (!enabled) return; if (job.seen) job.clear(); setMaking(true); };
   const closeMaking = () => { setMaking(false); job.seeEnd(); };
-  const addMade = async () => {
+  const addMade = async (leaveOut: number[]) => {
     if (adding) return;
     setAdding(true); job.setError('');
     try {
-      const reply = (await call({ action: 'fileTaskAiApply', fileId, requestId: job.id })).data;
+      const reply = (await call({ action: 'fileTaskAiApply', fileId, requestId: job.id, ...(leaveOut.length ? { leaveOut } : {}) })).data;
       if (!reply.applied) throw Error('We couldn’t add the draft. Your lesson hasn’t changed. Try again.');
       job.clear(); setMaking(false); onApplied(reply.taskIds ?? [reply.taskId ?? ''], 'next');
     } catch (cause) { job.setError((cause as Error).message); } finally { setAdding(false); }
@@ -172,7 +172,7 @@ export function FileLessonAi({ fileId, selectedTaskId, selectedTask, beforeOpen,
         <ActionsPanel onChosen={() => menu.current?.removeAttribute('open')} tiles={tiles} footnote="To see how learners are doing, open the lesson in Classes." />
       </div>
     </details>}
-    {making && <MakeTaskWindow job={job} lesson={lesson} near={tasks ?? []} classId={'user:' + fileId} adding={adding} onAdd={() => void addMade()} onClose={closeMaking} detail="You can close this window and open it again later." />}
+    {making && <MakeTaskWindow job={job} lesson={lesson} near={tasks ?? []} classId={'user:' + fileId} adding={adding} onAdd={(leaveOut) => void addMade(leaveOut)} onClose={closeMaking} detail="You can close this window and open it again later." />}
     {mode && dialogOpen && <AiTaskWindow title={labels[mode]} sub={own ? `“${own.title || 'This task'}”` : undefined} place={place} onClose={close}
       note={place === 'ask' ? `AI will read ${own ? 'this task and the lesson' : 'this lesson'}. ${stays}` : place === 'done' ? stays : 'Your lesson stays as it is.'}
       nowStays={mode === 'edit'} asked={direction.trim() || (mode === 'answers' ? undefined : mode === 'differentiate' ? (variantLabel === 'Stretch' ? 'More challenge' : 'More support') : 'More support')} onChange={busy || live.showing ? undefined : askAgain}

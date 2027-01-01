@@ -69,6 +69,8 @@ export function SurveyToClass(p: ToClass) {
 export function PdfToClass(p: ToClass) {
   const me = useMe(), files = useSavedFiles(['pdf']), school = useSchoolFiles(['pdf']), own = useCopies(me), [mine, setMine] = useState<SharedDoc[]>([]), navigate = useNavigate(), here = placeOf(useLocation(), p.c.name);
   const all = Array.isArray(files) ? [...mine, ...files] : files;
+  // One uploaded just now has no boxes to write in yet, so it opens for that first.
+  const isNew = (d: SharedDoc) => mine.some((m) => m.id === d.id);
   return <FileToClass {...p} what={{
     title: 'PDF', thing: 'PDF', files: all, school, copies: true, line: day, due: false, button: 'Next', none: 'No PDFs yet. Upload one, and it’s kept in My Files too.',
     starts: [{ name: 'Upload a PDF', about: 'From your computer or phone', accept: '.pdf,application/pdf', file: async (f) => {
@@ -76,8 +78,8 @@ export function PdfToClass(p: ToClass) {
       if (id) setMine((l) => [{ id, title: f.name.replace(/\.pdf$/i, '') } as SharedDoc, ...l]);
       return id;
     } }],
-    add: async (d, at) => { const id = await own(d, async (mine) => mine.id); p.onClose(); navigate(addAddress(id, { classId: p.c.id, ...at }), { state: { from: here } }); return ''; },
-    more: (d) => d && <p className="xt-note">The PDF opens next. There you choose whether learners read it, or each write on a copy.</p>,
+    add: async (d, at) => { const id = await own(d, async (mine) => mine.id); p.onClose(); navigate(addAddress(id, { classId: p.c.id, ...at }, isNew(d)), { state: { from: here } }); return ''; },
+    more: (d) => d && <p className="xt-note">{isNew(d) ? `The PDF opens next. Put in boxes for the answers if you want them, then choose Add to a class. ${p.c.name} is chosen there already.` : 'The PDF opens next. There you choose whether learners read it, or each write on a copy.'}</p>,
   }} />;
 }
 

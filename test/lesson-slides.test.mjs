@@ -106,6 +106,9 @@ test('one version of a task, or all of them', async () => {
   const only = await deckOf(rich(), { version: 'B' }), said = JSON.stringify(only.slides);
   assert.ok(said.includes('The market opens at nine') && !said.includes('The last bus leaves at 11.40'));
   assert.ok(!only.slides.some((s) => s.els.some((e) => e.name === 'Version')), 'one version needs no letter');
+  // Versions made for how hard they are say nothing to learners.
+  const level = rich().map((t) => (t.family ? { ...t, variant: t.family === t.id ? 'Standard' : 'Supported' } : t));
+  assert.ok(!(await deckOf(level, {})).slides.some((s) => s.els.some((e) => e.name === 'Version')), 'a learner reads which one is easier');
 });
 
 test('Young learner and Exam Prep', async () => {

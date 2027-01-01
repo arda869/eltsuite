@@ -36,7 +36,7 @@ import { pageBefore } from '../lib/backStep';
 import { ask, askChoice, tell } from '../lib/ask';
 import { InstrView } from '../editor/InstrEditor';
 import { IdentityMark, RefsContext, VersionName } from '../components/Identity';
-import { refTargets, versionLetter } from '../lib/identity';
+import { isLevel, refTargets, versionLetter } from '../lib/identity';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 import { LiveLine } from '../components/LiveWho';
@@ -1363,7 +1363,7 @@ export function LearnerLesson() {
             <div className="frame-inner">
               {!notBegun && <div className={'frame-head' + (copies.shared || copies.visiting ? ' has-faces' : '')}>
                 {(copies.shared || copies.visiting) && <span className="task-tools"><Faces size={30} label="In this copy" people={facesIn(copies.people, user?.uid, classAvatars.byLearner)} /></span>}
-                {!task.levels && (task.variant || task.family || (task.variants?.length ?? 0) > 0) && (
+                {!task.levels && !isLevel(task.variant) && (task.variant || task.family || (task.variants?.length ?? 0) > 0) && (
                   <span className="ver-badge">
                     {versionLetter(task.variant) || !task.variant ? <VersionName word={/^learner/i.test(task.variant ?? '') ? 'Learner' : 'Version'} v={versionLetter(task.variant) || 'A'} /> : <><i aria-hidden="true" />{task.variant}</>}
                   </span>

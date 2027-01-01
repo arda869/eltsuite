@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
 const stub = { name: 'stub', setup(b) { b.onLoad({ filter: /[\\/]src[\\/]lib[\\/]firebase\.ts$/ }, () => ({ contents: 'export const db={},app={},rtdb={},auth={},storage={};' })); } };
-const out = await build({ stdin: { contents: "export { itemResult, itemProgress, timeInClass, statusText, learnerStatusText } from './src/lib/reports.ts'; export * from './src/lib/lessonWork.ts'; export { learnerCount, lessonMark } from './src/lib/learnerCount.ts'; export { examSays, partLabel, partResult } from './src/lib/lessonEnd.ts'; export { parentLinkSays } from './src/lib/recap.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], logLevel: 'error', banner: { js: "import { createRequire } from 'module'; const require = createRequire('" + import.meta.url + "');" } });
-const { itemResult, itemProgress, timeInClass, statusText, learnerStatusText, parentLinkSays, lessonWork, sameWork, tasksDone, tasksSay, examSays, partLabel, partResult, learnerCount, lessonMark } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const out = await build({ stdin: { contents: "export { itemResult, itemProgress, timeInClass, statusText, learnerStatusText } from './src/lib/reports.ts'; export * from './src/lib/lessonWork.ts'; export { answerNeeds } from './src/lib/needs.ts'; export { learnerCount, lessonMark } from './src/lib/learnerCount.ts'; export { examSays, partLabel, partResult } from './src/lib/lessonEnd.ts'; export { parentLinkSays } from './src/lib/recap.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], logLevel: 'error', banner: { js: "import { createRequire } from 'module'; const require = createRequire('" + import.meta.url + "');" } });
+const { itemResult, itemProgress, timeInClass, statusText, learnerStatusText, parentLinkSays, lessonWork, sameWork, tasksDone, tasksSay, examSays, partLabel, partResult, learnerCount, lessonMark, answerNeeds } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 
 const doc = (...content) => ({ type: 'doc', content: [{ type: 'paragraph', content }] });
 const read = doc({ type: 'text', text: 'Read this.' }), gap = (id) => doc({ type: 'gap', attrs: { id, answers: ['a'] } }), reflect = (id) => ({ type: 'doc', content: [{ type: 'reflect', attrs: { id } }] });
@@ -101,4 +101,11 @@ test('an exam’s results count only what is marked, and say what isn’t', () =
   assert.equal(examSays([right, part([], {})]).text, 'You have 10.5 of 15 points.');
   assert.deepEqual([partLabel(right), partLabel(writing), partLabel({ ...right, waits: ['writing'] })], ['3 of 5', 'Not marked yet', '3 of 5 so far']);
   assert.equal(partResult({ content: read }, undefined, () => { throw Error('nothing to count'); }), null);
+});
+test('a PDF each learner writes on is handed in only with Hand in, not when every box has an answer', () => {
+  const pdf = { ...lesson({ id: 't', content: gap('g'), afterCheck: 'none' }), givenPdf: { file: 'f', task: 't', say: '', by: 'x', at: 1 } }, full = mia('t', { checked: false, toMark: ['g'], waiting: true });
+  assert.equal(pdf.work.units[0].own, 1, 'with No checking, a task like any other is done when it is saved');
+  assert.equal(itemResult({ ...pdf, givenPdf: undefined }, [full], 'M').status, 'submitted');
+  assert.equal(itemResult(pdf, [full], 'M').status, 'in-progress'); assert.equal(answerNeeds(full, pdf).mark, false, 'nothing waits for the teacher yet');
+  const sent = { ...full, checked: true }; assert.equal(itemResult(pdf, [sent], 'M').status, 'submitted'); assert.equal(answerNeeds(sent, pdf).mark, true);
 });
