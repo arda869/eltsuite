@@ -103,7 +103,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
   const title = isClass ? c?.name ?? 'Class' : s.title || 'Meeting';
   const own = isClass && name && name !== c?.name && name !== item?.title ? name : '';
   const link = joinUrl(s), phone = usePhone();
-  // While the class is on, its video comes first. Then the lesson opens from its own line; otherwise from the button. A class
+  // While the class is on, its video has a button here. Then the lesson opens from its own line; otherwise from the button. A class
   // with no lesson has nothing else to start.
   const video = videoWay(o, item, c), opens = !!item && !canTeachLive(modeOfItem(item)) || (!!item && phone);
   const go = video && (opens || !item) ? null : sessionGo(s, item, online);
@@ -163,14 +163,14 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
       {phone && item && isNow(o, VIDEO_EARLY) && canTeachLive(modeOfItem(item)) && <p className="hint">{ON_COMPUTER}</p>}
       {(go || video || mine) && (
         <div className="ttb-card-go">
-          {video && (
-            <button type="button" className="btn ttb-go primary" onClick={() => (onClose(), video())} data-autofocus>
-              Open the video
+          {go && (
+            <button type="button" className={'btn ttb-go' + (isClass || isNow(o) || s.live ? ' primary' : '')} onClick={onStart} data-autofocus>
+              {go.label}
             </button>
           )}
-          {go && (
-            <button type="button" className={'btn ttb-go' + (video ? '' : isClass || isNow(o) || s.live ? ' primary' : '')} onClick={onStart} data-autofocus={!video || undefined}>
-              {go.label}
+          {video && (
+            <button type="button" className={'btn ttb-go' + (go ? '' : ' primary')} onClick={() => (onClose(), video())} data-autofocus={!go || undefined}>
+              Open the video
             </button>
           )}
           {mine && (

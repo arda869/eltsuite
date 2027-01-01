@@ -219,13 +219,13 @@ export function HomePage() {
       )}
     </div>
   );
-  // at: when it is next, for a lesson with a time. While an online one is on, its video comes first, as on its card in the Calendar.
+  // at: when it is next, for a lesson with a time. While an online one is on, its video is beside it, as on its card in the Calendar. Teaching it live comes first, and opens the video too.
   const lessonActs = (c: ClassDoc, i: Item, at?: Coming) => {
     const mode = modeOfItem(i), teach = canTeachLive(mode) && !phone, o = at?.o;
     const on = at && { start: at.at, end: at.end, s: o?.s ?? { kind: 'class' as const, online: true } }, video = on && videoWay(on, i, c);
     return <>
-      {video && <button type="button" className="btn primary" onClick={video}><UiIcon name="video" size={16} /> Open the video</button>}
-      {teach && <button type="button" className={'btn' + (video ? '' : ' primary')} onClick={() => (o ? void startSession(o, i, c, { uid, name: user?.displayName || 'Teacher' }, navigate) : navigate(lessonAt(c, i) + '?teach=1'))}><UiIcon name="present" size={16} /> Teach live</button>}
+      {teach && <button type="button" className="btn primary" onClick={() => (o ? void startSession(o, i, c, { uid, name: user?.displayName || 'Teacher' }, navigate) : navigate(lessonAt(c, i) + '?teach=1'))}><UiIcon name="present" size={16} /> Teach live</button>}
+      {video && <button type="button" className={'btn' + (teach ? '' : ' primary')} onClick={video}><UiIcon name="video" size={16} /> Open the video</button>}
       <Link className={'btn' + (teach || video ? '' : ' primary')} to={lessonAt(c, i)}>Open the lesson</Link>
       {canPrint(mode) && !phone && <Link className="btn" to={lessonAt(c, i) + '?print=1'}><UiIcon name="print" size={16} /> Print</Link>}
       {phone && on && canTeachLive(mode) && isNow(on as Occurrence, VIDEO_EARLY) && <p className="hint">{ON_COMPUTER}</p>}
