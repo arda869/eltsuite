@@ -137,6 +137,7 @@ import { phoneDocsJourneys } from './phone-docs.mjs';
 import { phonePdfJourneys } from './phone-pdf.mjs';
 import { phoneParityJourneys } from './phone-parity.mjs';
 import { phonePeopleJourneys } from './phone-people.mjs';
+import { phonePhotoJourneys } from './phone-photos.mjs';
 import { phoneLessonEditorJourneys } from './phone-lesson-editor.mjs';
 import { phoneStartJourneys } from './phone-start.mjs';
 import { phoneRecordJourneys } from './phone-record.mjs';
@@ -1713,7 +1714,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...interactionJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneFeelJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...lighterPhoneJourneys, ...coverTeacherJourneys, ...taskLineJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...interactionJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneFeelJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phonePhotoJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...lighterPhoneJourneys, ...coverTeacherJourneys, ...taskLineJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -9029,7 +9030,8 @@ const J = {
     await faces.waitFor({ state: 'detached' }); await line.click(); await s.p.waitForTimeout(150); await s.p.keyboard.type(' Mia');
     if (!/^Well done \S+ Mia$/u.test(await line.evaluate(e => e.editor.getText()))) throw Error('The emoji did not go into the message: ' + await line.evaluate(e => e.editor.getText()));
     await s.p.keyboard.press('Control+a'); await s.p.keyboard.press('Backspace');
-    await s.p.getByRole('button', { name: 'GIF', exact: true }).click();
+    // While the box is empty on a phone the camera is in the bar, and GIF is in the + menu.
+    await s.p.getByRole('button', { name: 'Add', exact: true }).click(); await s.p.locator('.pho-sheet').getByText('GIF…').click();
     const picker = s.p.getByRole('dialog', { name: 'GIFs' });
     await picker.getByRole('button', { name: 'Happy cat' }).waitFor();
     await picker.getByText('Powered by GIPHY').waitFor();
@@ -9064,7 +9066,7 @@ const J = {
     await f.goto(`${BASE}/messages`);
     await f.getByRole('searchbox', { name: 'Find a person, group or message' }).fill('Mia');
     await f.getByRole('option', { name: /Mia Chan/ }).click();
-    await f.getByRole('button', { name: 'GIF', exact: true }).click();
+    await f.getByRole('button', { name: 'Add', exact: true }).click(); await f.locator('.pho-sheet').getByText('GIF…').click();
     const full = f.getByRole('dialog', { name: 'GIFs' }), find = full.getByRole('searchbox', { name: 'Search for a GIF' });
     await full.locator('.gif-i').nth(20).waitFor(); await f.waitForTimeout(400);
     const top = (await find.boundingBox()).y, finger = await hand.newCDPSession(f);

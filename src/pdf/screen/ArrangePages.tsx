@@ -10,7 +10,7 @@ import type { Unit } from '../pagePlan';
 import { Ic, Panel } from './ui';
 import { hintOf, pressed } from '../../lib/shortcuts';
 import { openMenuAt } from '../../components/ContextMenu';
-import { PhoneMain } from '../../components/phone';
+import { PhoneMain, PhotoRows, usePhotos } from '../../components/phone';
 import { SelectionBar } from '../../components/FileTile';
 import { UiIcon } from '../../components/UiIcon';
 
@@ -129,7 +129,7 @@ export function ArrangeGrid({ src, rev, first, pages, titles, units, setUnits, r
 
 // Pages from another PDF, photos, or empty ones. They go after the chosen page, or at the end.
 export function AddPages({ me, fileId, count, pick, run, busy, onClose }: { me: string; fileId: string; count: number; pick: number[]; run: Arrange['run']; busy: string; onClose: () => void }) {
-  const file = useRef<HTMLInputElement>(null), photo = useRef<HTMLInputElement>(null);
+  const file = useRef<HTMLInputElement>(null), [shot, setShot] = useState({ at: '', n: 0 });
   const [from, setFrom] = useState<{ name: string; bytes: Uint8Array; pdf: PDFDocumentProxy; sizes: PageSize[] } | null>(null), [some, setSome] = useState<number[]>([]), [say, setSay] = useState(''), [error, setError] = useState('');
   const { mine, withMe } = useMyDocs(me), docs = useMemo(() => [...(mine ?? []), ...(withMe ?? [])].filter((d) => d.kind === 'pdf' && d.id !== fileId), [mine, withMe, fileId]);
   const after = pick.length ? Math.max(...pick) : count - 1, where = pick.length ? `after page ${after + 1}` : 'at the end';
@@ -140,6 +140,9 @@ export function AddPages({ me, fileId, count, pick, run, busy, onClose }: { me: 
     finally { setSay(''); }
   };
   const put = async (bytes: Uint8Array, pages: number[]) => { if (await run({ kind: 'insert', after, bytes, pages }, 'Adding pages…')) setFrom(null); };
+  // Each photo goes in after the one before it, so several pages can be taken one after the other.
+  const at = pick.join(), shots = shot.at === at ? shot.n : 0;
+  const photos = usePhotos((l) => void photosToPdf(l).then((b) => run({ kind: 'insert', after: photos.phone && pick.length ? after + shots : after, bytes: b, pages: l.map((_, i) => i) }, 'Adding pages…')).then((ok) => { if (ok) setShot({ at, n: shots + l.length }); }).catch(() => setError('We couldn’t use one of those photos. Try JPG or PNG pictures.')), { title: 'Add pages', many: true, label: 'Choose photos' });
   return (
     <Panel icon="plus" title="Add pages" onClose={onClose}>
       <p className="pds-lead">New pages go {pick.length ? where : 'at the end, or after the page you choose'}.</p>
@@ -157,11 +160,12 @@ export function AddPages({ me, fileId, count, pick, run, busy, onClose }: { me: 
       <span className="arr-or">
         <button type="button" className="btn" disabled={!!busy} onClick={() => void run({ kind: 'blank', after }, 'Adding a page…')}><Ic n="blank" size={17} /> Blank page</button>
         <button type="button" className="btn" disabled={!!busy} onClick={() => void run({ kind: 'blank', after, paper: 'lined' }, 'Adding a page…')}><Ic n="lined" size={17} /> Lined page</button>
-        <button type="button" className="btn" disabled={!!busy} onClick={() => photo.current?.click()}><Ic n="photo" size={17} /> Photos of pages</button>
+        {!photos.phone && <button type="button" className="btn" disabled={!!busy} onClick={photos.choose}><Ic n="photo" size={17} /> Photos of pages</button>}
       </span>
+      {photos.phone && <><PhotoRows photos={photos} again={shots > 0} disabled={!!busy} />{(busy || shots > 0) && <p className="hint" role="status">{busy || (shots === 1 ? '1 photo added.' : `${shots} photos added.`)}</p>}</>}
       {docs.length > 0 && <label className="pds-f"><span>Another PDF from My Files</span><NSelect aria-label="Another PDF from My Files" value="" onChange={(e) => { const d = docs.find((x) => x.id === e.target.value); if (d) void take(d.title || 'PDF', () => loadPdf('file:' + d.id, '', Date.now())); }}><option value="">Choose a PDF…</option>{docs.map((d) => <option key={d.id} value={d.id}>{d.title || 'PDF'}</option>)}</NSelect></label>}
       <input ref={file} type="file" accept="application/pdf,.pdf" hidden aria-label="Choose a PDF" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (f.size > MAX_PDF) return setError(`“${f.name}” is larger than 30 MB. Make it smaller first, for example by saving it with smaller pictures.`); void take(f.name.replace(/\.pdf$/i, ''), async () => new Uint8Array(await f.arrayBuffer())); }} />
-      <input ref={photo} type="file" accept="image/*" multiple hidden aria-label="Choose photos" onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; if (l.length) void photosToPdf(l).then((b) => put(b, l.map((_, i) => i))).catch(() => setError('We couldn’t use one of those photos. Try JPG or PNG pictures.')); }} />
+      {photos.fields}
     </Panel>
   );
 }

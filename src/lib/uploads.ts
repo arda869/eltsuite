@@ -1,5 +1,6 @@
 import { collection, deleteDoc, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
+import { isHeic, redrawn, withoutPlace } from './picturePrepare';
 
 // Files learners hand in for a "File upload" question. Without file storage on the free plan,
 // a file is kept in parts in the database (a document holds up to 1 MB), with a short record
@@ -29,22 +30,10 @@ const toBase64 = (bytes: Uint8Array) => {
 
 // Photos are made smaller first when the teacher asks (most phone photos shrink to under 1 MB).
 export async function shrinkPhoto(f: File): Promise<File> {
-  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 900 * 1024) return f;
-  try {
-    const bmp = await createImageBitmap(f);
-    const scale = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width * scale);
-    c.height = Math.round(bmp.height * scale);
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#fff';
-    g.fillRect(0, 0, c.width, c.height);
-    g.drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise<Blob>((res) => c.toBlob((b) => res(b!), 'image/jpeg', 0.84));
-    return blob.size < f.size ? new File([blob], f.name.replace(/\.(png|webp)$/i, '.jpg'), { type: 'image/jpeg' }) : f;
-  } catch {
-    return f;
-  }
+  const heic = isHeic(f);
+  if (!heic && (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 900 * 1024)) return withoutPlace(f);
+  const small = await redrawn(f, 2200, 0.84);
+  return small && (heic || small.size < f.size) ? small : withoutPlace(f);
 }
 
 export async function sendFile(classId: string, owner: string, learnerId: string, taskId: string, f: File, onProgress?: (p: number) => void, /** The lesson it is sent in: a closed one takes no new files. */ itemId = '', /** What it is for: 'say' is a pronunciation recording, which goes when its lesson does (lesson-deleted.js). */ use = ''): Promise<SentFile> {

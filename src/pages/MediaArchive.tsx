@@ -26,7 +26,7 @@ import { SharePeople } from '../components/SharePeople';
 import { copiesOfLesson } from '../lib/emailCopies';
 import { shareLesson, sendLessonInChat, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
 import { useDirectory } from '../lib/directory';
-import { PhoneMain, PhoneSheet, RowSwipe, usePhone } from '../components/phone';
+import { PhoneMain, PhoneSheet, RowSwipe, usePhone, usePhotos } from '../components/phone';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArchiveDocs, SharedPlace, downloadTask } from './ArchiveLibrary';
 import { type LibTask } from '../lib/libtasks';
@@ -270,7 +270,6 @@ export function MediaArchive() {
     return v === 'high' || v === 'small' ? v : 'standard';
   };
   // A picture copied anywhere (a screenshot, a map) can be pasted straight into the folder.
-  const picIn = useRef<HTMLInputElement>(null);
   const addRef = useRef<(l: File[]) => void>(() => {});
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
@@ -909,16 +908,18 @@ export function MediaArchive() {
     const to = inClasses(folder) ? '' : folder;
     void makeFile({ ...makingFile(k, mode), ...(to ? { where: `“${leafOf(to)}”` } : {}) }, () => newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k, '', to, { ...(mode ? { mode } : {}), toOpen: true }));
   };
+  const photos = usePhotos(addFiles, { title: 'Add photos', many: true }), uploadRow: MenuItem = { label: 'Upload files…', icon: 'upload', onClick: () => anyIn.current?.click() };
   const newMenu: MenuItem[] = [
     { label: 'New folder', drawn: <FolderIcon size={22} />, onClick: () => void newFolder() },
-    { label: 'Upload files…', icon: 'upload', onClick: () => anyIn.current?.click() },
+    ...(phone ? photos.rows : []),
+    uploadRow,
     'sep',
     ...newFileRows((k, mode) => void makeDoc(k, mode), { own: { recording: () => setDialog({ tab: 'record' }), video: () => open('/media/video/new') } }),
   ];
   useShortcutPlace(['files', 'start']);
   useNewHere(inClasses(folder) ? [] : [{ label: 'Folder', letter: 'F', icon: 'folder', run: () => void newFolder() }]);
   const emptyMenu: MenuItem[] = [
-    ...(inClasses(folder) ? [] : [{ label: 'New folder', icon: 'folder', onClick: () => void newFolder() }, newMenu[1], { label: 'New', icon: 'plus', next: true, onClick: () => openNext(newMenu.slice(3)) } as MenuItem, 'sep' as const]),
+    ...(inClasses(folder) ? [] : [{ label: 'New folder', icon: 'folder', onClick: () => void newFolder() }, ...(phone ? photos.rows : []), uploadRow, { label: 'New', icon: 'plus', next: true, onClick: () => openNext(newMenu.slice(newMenu.indexOf('sep') + 1)) } as MenuItem, 'sep' as const]),
     ...(cutIds.length?[{label:'Paste items here',icon:'folder',hint:hintOf('paste'),disabled:inClasses(folder),onClick:()=>void pasteCut()} as MenuItem]:[]),
     ...(order.length ? [{ label: 'Select all', icon: 'selectAll', hint: hintOf('all'), onClick: picks.all } as MenuItem] : []),
   ];
@@ -1479,7 +1480,7 @@ export function MediaArchive() {
             onClose={() => setDetails(false)}
           />
         )}
-        <input ref={picIn} type="file" accept="image/*" multiple hidden onChange={(e) => (e.target.files && addFiles(Array.from(e.target.files)), (e.target.value = ''))} />
+        {photos.fields}
         <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (e.target.files?.[0] && addFiles([e.target.files[0]]), (e.target.value = ''))} />
         <input ref={anyIn} type="file" multiple hidden onChange={(e) => (e.target.files?.length && addFiles(Array.from(e.target.files)), (e.target.value = ''))} />
         {pdfBusy && <span className="ma-toast" role="status">{pdfBusy}</span>}

@@ -3,12 +3,12 @@ import { archiveAdd, resourceFolderForClass } from './archive';
 import { auth } from './firebase';
 import { isLearnerEmail } from './learners';
 import { saveImage } from './media';
-import { PIC_QUALITY, preparePicture, shrinkPicture as shrink, type PicQuality } from './picturePrepare';
+import { openPicture, PIC_QUALITY, preparePicture, shrinkPicture as shrink, type PicQuality } from './picturePrepare';
 
 // Picture quality when uploading: smaller files take less space in the resources library.
 // Shrinks a picture and stores it with the class: "media:<id>", its size and a small preview.
 export async function uploadPictureFull(classId: string, file: Blob, quality: PicQuality = 'standard') {
-  const bmp = await createImageBitmap(file);
+  const bmp = await openPicture(file);
   const p = PIC_QUALITY.find((x) => x.k === quality) ?? PIC_QUALITY[1];
   const { blob } = await shrink(bmp, p.max[0], p.max[1], p.q, p.limit);
   const thumb = await shrink(bmp, 240, 180, 0.7, 24);

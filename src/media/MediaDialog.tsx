@@ -8,6 +8,7 @@ import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
 import { decodeSound } from '../lib/sound';
 import { ArchivePicker } from '../editor/PictureDialog';
+import { PhotoRows, usePhotos } from '../components/phone/Photos';
 import { UiIcon } from '../components/UiIcon';
 import { AddWindow } from '../components/AddWindow';
 import type { SoundSource } from './SoundEditor';
@@ -35,7 +36,7 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
   const [busy, setBusy] = useState('');
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
-  const file = useRef<HTMLInputElement>(null);
+  const file = useRef<HTMLInputElement>(null), photos = usePhotos((l) => take2(l), { title: 'Add photos', many: true });
   const [over, setOver] = useState(false);
 
   // In the resources library one window adds everything: pictures go straight in, a sound opens the editor.
@@ -145,6 +146,7 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
     >
       {tab === 'upload' || tab === 'record' ? (
         <>
+          {onPictures && photos.phone && <><PhotoRows photos={photos} />{photos.fields}</>}
           <div
             className={'pic-drop' + (over ? ' over' : '')}
             onDragOver={(e) => (e.preventDefault(), setOver(true))}

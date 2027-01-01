@@ -35,7 +35,7 @@ html:root .phv-start > .btn { width: 100%; height: 52px; justify-content: center
   .phv .pe-main { grid-template: minmax(0, 1fr) auto auto auto / 42% minmax(0, 1fr); } .phv-screen { grid-area: 1 / 1; height: 100%; min-height: 0; } .phv .pe-say { grid-area: 2 / 1; padding-block: 0; font-size: 13px; } .phv .pe-play { grid-area: 3 / 1; align-self: auto; } .phv-time { grid-area: 4 / 1; padding-bottom: 4px; } .phv .pe-desk { grid-area: 1 / 2 / 5 / 3; }
   .phv .pe-play .pe-go { width: 44px; height: 44px; } .phv .pe-play button { width: 44px; height: 44px; }
   .phv-over .phv-sheet { width: 58%; max-width: none; max-height: calc(100% - 12px); margin: 0 0 0 auto; }
-  .phv-start > i { display: none; }
+  .phv-start > i { display: none; } .phv-start { max-width: 640px; } .phv-start > div { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
 }
 
 /* Finish on a phone */

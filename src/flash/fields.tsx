@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
+import { usePhotos } from '../components/phone/Photos';
+import { whyNotPicture } from '../lib/picturePrepare';
 import { TaskEditor } from '../editor/TaskEditor';
 import { IpaField } from '../editor/Ipa';
 import { InstrEditor } from '../editor/InstrEditor';
@@ -20,8 +22,8 @@ import { isDoc } from './text';
 export async function mediaValue(type: FieldType, f: File): Promise<string | null> {
   try {
     return type === 'image' ? await imageToData(f) : await fileToData(f);
-  } catch {
-    void tell(type === 'image' ? 'We couldn’t use that picture. Try another one.' : 'That recording is too large. Keep it under 650 KB.');
+  } catch (e) {
+    void tell(type === 'image' ? whyNotPicture(e, 'We couldn’t use that picture. Try another one.') : 'That recording is too large. Keep it under 650 KB.');
     return null;
   }
 }
@@ -54,6 +56,7 @@ export function MediaInput({ field, v, onSave, none = 'None' }: { field: Field; 
   const ref = useRef<HTMLInputElement>(null);
   const pick = (f: File) => mediaValue(field.type, f).then((x) => x && onSave(x));
   const { rec, record } = useRecorder((f) => void pick(f));
+  const photos = usePhotos(([f]) => void pick(f), { title: field.name });
   return (
     <span className="fs-media">
       {v ? <Value field={field} v={v} /> : none && <span className="hint">{none}</span>}
@@ -62,7 +65,7 @@ export function MediaInput({ field, v, onSave, none = 'None' }: { field: Field; 
           {rec ? 'Stop' : 'Record'}
         </button>
       )}
-      <button type="button" className="btn small-btn" onClick={() => ref.current?.click()}>
+      <button type="button" className="btn small-btn" onClick={() => (field.type === 'image' ? photos.open() : ref.current?.click())}>
         Upload
       </button>
       {field.type === 'image' && (
@@ -75,7 +78,7 @@ export function MediaInput({ field, v, onSave, none = 'None' }: { field: Field; 
           Remove
         </button>
       )}
-      <input ref={ref} type="file" hidden accept={field.type === 'image' ? 'image/*' : 'audio/*'} onChange={(e) => (e.target.files?.[0] && void pick(e.target.files[0]), (e.target.value = ''))} />
+      {field.type === 'image' ? photos.fields : <input ref={ref} type="file" hidden accept="audio/*" onChange={(e) => (e.target.files?.[0] && void pick(e.target.files[0]), (e.target.value = ''))} />}
     </span>
   );
 }

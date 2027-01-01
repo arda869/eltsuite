@@ -74,7 +74,7 @@ import { TaskEditor } from '../editor/TaskEditor';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { ChatWords } from '../components/Coming';
 import { Loader } from '../components/Loader';
-import { PhoneBack, PhoneSheet, SheetRow, usePhone } from '../components/phone';
+import { PhoneBack, PhoneSheet, SheetRow, usePhone, usePhotos } from '../components/phone';
 import { UiIcon } from '../components/UiIcon';
 import { SharedWindow } from './SharedPage';
 import { PersonFace } from '../components/avatars';
@@ -218,7 +218,7 @@ const KIND_WORDS: Record<Kind, string> = { pictures: 'pictures', gifs: 'GIFs', v
 const FEW = 24;
 /** `lesson`: beside an online lesson. Its line at the top takes the place of the chat's own. */
 export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Chat; me: Person; dir: Directory; teacher: boolean; onBack: () => void; page?: ChatPage; lesson?: { top?: ReactNode } }) {
-  const talk = useTalk(c), filePick = useRef<HTMLInputElement>(null), photoTake = useRef<HTMLInputElement>(null), photoPick = useRef<HTMLInputElement>(null);
+  const talk = useTalk(c), filePick = useRef<HTMLInputElement>(null);
   const phone = usePhone();
   const { msgs, hasOlder, loadOlder } = useMessageHistory(c.id);
   // From search: go to the message found, and show it for a moment.
@@ -587,18 +587,21 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     const editor = boxRef.current?.querySelector<HTMLElement & { editor?: Editor }>('.ProseMirror')?.editor;
     if (editor && files.length) void addPictureFiles(editor, 'chat:' + c.id, files);
   };
+  const photos = usePhotos(addPhotos, { title: 'Add a picture', many: true });
   const addGame = (g: MiniGame) => {
     setGaming(false);
     const editor = boxRef.current?.querySelector<HTMLElement & { editor?: Editor }>('.ProseMirror')?.editor;
     window.setTimeout(() => editor?.chain().focus().insertContent([gameNode(g), { type: 'paragraph' }]).run(), 60);
   };
   const write = () => window.setTimeout(() => boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus(), 60);
+  // On a phone the camera is in the bar while the box is empty, where GIF is once there are words; GIF is then in the + menu.
+  const camera = phone && !editing && (teacher || talk.can('pictures')) && isEmptyContent(content);
   const adds: MenuItem[] = [
     ...(!(teacher || talk.can('pictures')) ? [] : !phone ? [{ label: 'Picture…', icon: 'picture', onClick: () => inBox() }] : [
-      { label: 'Take a photo', icon: 'camera', onClick: () => photoTake.current?.click() },
-      { label: 'Photos from this phone', icon: 'picture', onClick: () => photoPick.current?.click() },
+      ...photos.rows,
       teacher ? { label: 'More pictures…', icon: 'search', onClick: () => inBox() } : { label: 'Picture from My Files…', icon: 'folder', onClick: () => inBox() },
     ]) as MenuItem[],
+    ...(camera && (teacher || talk.can('gifs')) ? [{ label: 'GIF…', icon: 'play', onClick: () => (setEmojiOpen(false), setGifOpen(true)) } as MenuItem] : []),
     ...(!teacher && talk.can('files') ? [{ label: 'File from this device…', icon: 'folder', onClick: () => filePick.current?.click() } as MenuItem] : []),
     ...(teacher && !isSelf(c) ? [{ label: 'File from My Files…', icon: 'folder', onClick: () => (plus(), setSharing(true)) } as MenuItem] : []),
     ...(elementsOk ? [{ label: 'Question to answer…', icon: 'task', onClick: () => (plus(), setAsking(true)) } as MenuItem] : []),
@@ -747,7 +750,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         {err && <span className="error">{err}</span>}
         {(busy || onWay > 0) && <span className="hint chat-sending" role="status">Sending your message…</span>}
         <VoiceAbove v={voice} />
-        {phone && [photoTake, photoPick].map((r, i) => <input key={i} ref={r} type="file" accept="image/*" {...(i ? { multiple: true } : { capture: 'environment' as const })} hidden aria-hidden="true" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; addPhotos(f); }} />)}
+        {phone && photos.fields}
         {!teacher && <input ref={filePick} type="file" accept={FILE_ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void sendOne(f); }} />}
         {/* The writing box starts as one line, with its buttons at the right. When the words reach
             them, the box grows and the buttons move under the words, as in Teams. */}
@@ -764,7 +767,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
               <Glyph icon="emoji" />
             </button>
             {emojiOpen && <EmojiWindow stay anchor={emojiBtn} onClose={() => setEmojiOpen(false)} onPick={(emoji) => { const ed = (boxRef.current?.querySelector('.ProseMirror') as (Element & { editor?: Editor }) | null)?.editor; if (ed) insertEmoji(ed, emoji, phone); if (!phone) write(); }} />}
-            {(teacher || talk.can('gifs')) && <button type="button" className={'icon-btn chat-gif' + (gifOpen ? ' on' : '')} onClick={() => (setEmojiOpen(false), setGifOpen((v) => !v))} aria-label="GIF" aria-expanded={gifOpen} data-tip="Send a GIF">
+            {camera ? <button type="button" className="icon-btn chat-camera" onClick={photos.take} aria-label="Take a photo"><UiIcon name="camera" size={22} /></button> : (teacher || talk.can('gifs')) && <button type="button" className={'icon-btn chat-gif' + (gifOpen ? ' on' : '')} onClick={() => (setEmojiOpen(false), setGifOpen((v) => !v))} aria-label="GIF" aria-expanded={gifOpen} data-tip="Send a GIF">
               GIF
             </button>}
             {mic ? <MicButton v={voice} /> : <button type="button" className="chat-send" disabled={busy || isEmptyContent(content)} onMouseDown={(e) => e.preventDefault() /* the cursor, and a phone’s keyboard, stay */} onClick={() => void send()} data-hold={editing ? undefined : ''} onContextMenu={editing ? undefined : (e) => (e.preventDefault(), openLater())} aria-label={editing ? 'Save' : 'Send'} data-tip={editing ? 'Save' : 'Send. Hold or right-click to send it later'}>

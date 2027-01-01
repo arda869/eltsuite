@@ -11,7 +11,8 @@ import { AttrWords } from '../communicative/richText';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useEditorClass } from './context';
-import { type PicQuality } from '../lib/picturePrepare';
+import { whyNotPicture, type PicQuality } from '../lib/picturePrepare';
+import { usePhotos } from '../components/phone/Photos';
 import { uploadActivityPicture, uploadPicture } from '../lib/uploadPicture';
 import { useImageSrc } from '../lib/imageSrc';
 import { listLabel } from '../lib/listLabel';
@@ -265,8 +266,8 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
   const { classId } = useEditorClass();
   const a = node.attrs as { w: number; h: number; src: string; alt: string; credit?:string; size: PicSize; mark: PicMark; crop: string; ar: number; filter: string; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string; generatedBrief?: Record<string, unknown>; align?: string };
   const [briefOpen, setBriefOpen] = useState(false);
-  const replacementFile = useRef<HTMLInputElement>(null);
   const [replacementError, setReplacementError] = useState('');
+  const photos = usePhotos(async ([file]) => { try { if (!file.type.startsWith('image/')) throw new Error('Choose a picture file.'); const src = await uploadPicture(classId, file, 'standard', a.alt); updateAttributes({ src }); setReplacementError(''); } catch (cause) { setReplacementError(whyNotPicture(cause, (cause as Error).message || 'We couldn’t replace the picture.')); } }, { title: 'Replace the picture' });
   // “Replace” (its small bar and its tab): the one picture window, and the new picture takes this one's place.
   const [replacing, setReplacing] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -358,8 +359,8 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
         </PicFrame>
       </span>
       <NodeViewContent as="span" contentEditable={editor.isEditable} role="textbox" aria-label="Picture description" className={'pic-caption' + (node.content.size ? ' has-text' : '')} data-placeholder={editor.isEditable ? 'Add description…' : undefined} />
-      {editor.isEditable && a.generatedBrief && <span className="pic-brief-actions" contentEditable={false}><button type="button" className="btn ghost small" onClick={() => replacementFile.current?.click()}>Replace</button><button type="button" className="btn ghost small" onClick={() => setBriefOpen(true)}>Brief</button><small>Teachers only</small></span>}
-      {editor.isEditable && a.generatedBrief && <input type="file" accept="image/*" hidden ref={replacementFile} onChange={async event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; try { if (!file.type.startsWith('image/')) throw new Error('Choose a picture file.'); const src = await uploadPicture(classId, file, 'standard', a.alt); updateAttributes({ src }); setReplacementError(''); } catch (cause) { setReplacementError((cause as Error).message || 'We couldn’t replace the picture.'); } }} />}
+      {editor.isEditable && a.generatedBrief && <span className="pic-brief-actions" contentEditable={false}><button type="button" className="btn ghost small" onClick={photos.open}>Replace</button><button type="button" className="btn ghost small" onClick={() => setBriefOpen(true)}>Brief</button><small>Teachers only</small></span>}
+      {editor.isEditable && a.generatedBrief && photos.fields}
       {replacementError && <span role="alert" className="error">{replacementError}</span>}
       {editor.isEditable && briefOpen && a.generatedBrief && <BriefDialog brief={briefOf(a.generatedBrief)} onBrief={value => updateAttributes({ generatedBrief: value })} onClose={() => setBriefOpen(false)} onUse={async made => {
         if (made.kind !== 'image') throw new Error('Choose a picture.');
@@ -497,7 +498,6 @@ registerElement('picture', {
 function PrintVersionRow({ classId, bw, activity, onChange }: { classId: string; bw: string; activity: boolean; onChange: (bw: string) => void }) {
   const url = useImageSrc(classId, bw);
   const [busy, setBusy] = useState('');
-  const file = useRef<HTMLInputElement>(null);
   const add = async (f?: File) => {
     if (!f) return;
     setBusy('Uploading…');
@@ -505,10 +505,11 @@ function PrintVersionRow({ classId, bw, activity, onChange }: { classId: string;
       const src = classId ? (activity ? await uploadActivityPicture(classId, f) : await uploadPicture(classId, f, 'standard')) : await imageToData(f, 1100);
       onChange(src);
       setBusy('');
-    } catch {
-      setBusy('We couldn’t upload that picture. Try a smaller one. The colour picture is still here.');
+    } catch (e) {
+      setBusy(whyNotPicture(e, 'We couldn’t upload that picture. Try a smaller one. The colour picture is still here.'));
     }
   };
+  const photos = usePhotos(([f]) => void add(f), { title: 'Black-and-white print' });
   return (
     <div className="el-field pic-bw-row">
       <span className="el-label">Black-and-white print</span>
@@ -516,17 +517,17 @@ function PrintVersionRow({ classId, bw, activity, onChange }: { classId: string;
         <span className="pic-bw">
           {url ? <img src={url} alt="" /> : <span className="pic-bw-wait" />}
           <span className="pic-bw-text">Used when you print in black and white.</span>
-          <button type="button" className="btn" onClick={() => file.current?.click()}>Change</button>
+          <button type="button" className="btn" onClick={photos.open}>Change</button>
           <button type="button" className="btn" onClick={() => onChange('')}>Delete</button>
         </span>
       ) : (
         <span className="pic-bw">
-          <button type="button" className="btn" onClick={() => file.current?.click()} disabled={busy.endsWith('…')}>Add a black-and-white version</button>
+          <button type="button" className="btn" onClick={photos.open} disabled={busy.endsWith('…')}>Add a black-and-white version</button>
           <span className="pic-bw-text">Optional. If you don’t add one, this picture prints in grey.</span>
         </span>
       )}
       {busy && <span className={busy.endsWith('…') ? 'el-hint' : 'error small'} role="status">{busy}</span>}
-      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => (void add(e.target.files?.[0]), (e.target.value = ''))} />
+      {photos.fields}
     </div>
   );
 }

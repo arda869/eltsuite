@@ -1,5 +1,7 @@
 import { Window } from './Window';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePhotos } from './phone/Photos';
+import { whyNotPicture } from '../lib/picturePrepare';
+import { useEffect, useMemo, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -28,7 +30,6 @@ export function AvatarPicker({ classIds, onClose }: { classIds: string[]; onClos
       .catch(() => {});
   }, [profile]);
   const teacher = profile?.role !== 'learner';
-  const fileIn = useRef<HTMLInputElement>(null);
   const upload = async (f: File) => {
     if (!user) return;
     setBusy('photo');
@@ -36,12 +37,14 @@ export function AvatarPicker({ classIds, onClose }: { classIds: string[]; onClos
     try {
       await savePhoto(user.uid, f);
       await pick(photoKey(user.uid), true);
-    } catch {
-      setErr('We couldn’t use that photo. Try another one.');
+    } catch (e) {
+      setErr(whyNotPicture(e, 'We couldn’t use that photo. Try another one.'));
     } finally {
       setBusy('');
     }
   };
+
+  const photos = usePhotos(([f]) => void upload(f), { title: 'Your photo', front: true });
 
   async function pick(k: string, force = false) {
     if (!user || taken[k] || (busy && !force)) return;
@@ -59,12 +62,12 @@ export function AvatarPicker({ classIds, onClose }: { classIds: string[]; onClos
 
   const photo = photosOk && (
     <div className="av-photo-row">
-      <button type="button" className={'av-opt av-upload' + (mine?.startsWith('photo:') ? ' on' : '')} onClick={() => fileIn.current?.click()} disabled={!!busy}>
+      <button type="button" className={'av-opt av-upload' + (mine?.startsWith('photo:') ? ' on' : '')} onClick={() => photos.open()} disabled={!!busy}>
         {mine?.startsWith('photo:') ? <Avatar k={mine} size={52} /> : <span className="av-plus">+</span>}
         <span className="av-label">{busy === 'photo' ? 'Adding…' : mine?.startsWith('photo:') ? 'Change photo' : 'Your photo'}</span>
       </button>
       <span className="hint">Your photo is cropped to a circle{teacher ? '.' : ', and everyone in your class sees it.'}</span>
-      <input ref={fileIn} type="file" accept="image/*" hidden onChange={(e) => (e.target.files?.[0] && void upload(e.target.files[0]), (e.target.value = ''))} />
+      {photos.fields}
     </div>
   );
   return (

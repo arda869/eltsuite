@@ -3,6 +3,7 @@ import { collection, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, se
 import { db } from './firebase';
 import { plainOf, type CardValue } from '../flash/text';
 import { newId } from './tasks';
+import { openPicture } from './picturePrepare';
 
 // A flashcard set: the teacher decides what each card holds (word, meaning, example, IPA,
 // a picture, a recording, a translation…) and which fields go on the front and back. The cards
@@ -143,7 +144,7 @@ export async function reorder(setId: string, ids: string[]) {
 
 // A picture made small enough to keep with the card.
 export async function imageToData(f: Blob, max = 720): Promise<string> {
-  const bmp = await createImageBitmap(f);
+  const bmp = await openPicture(f);
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = Math.round(bmp.width * scale);

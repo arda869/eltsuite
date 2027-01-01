@@ -1,5 +1,6 @@
 import { tapWords } from '../../lib/tapWords';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { usePhotos } from '../../components/phone/Photos';
 import { WordControls } from '../screen/WordControls';
 import { usePaneHead } from '../screen/ui';
 import { SHIPPED } from './fontChoice';
@@ -108,17 +109,17 @@ function Paragraph({ te, sees }: { te: TextEditing; sees: boolean }) {
 }
 
 function PictureControls({ te, sees }: { te: TextEditing; sees: boolean }) {
-  const p = te.picture!, page = te.chosen!.page, pick = useRef<HTMLInputElement>(null);
+  const p = te.picture!, page = te.chosen!.page, photos = usePhotos(([f]) => void te.replacePicture(p, page, f), { title: 'Replace the picture', label: 'Choose a picture', accept: 'image/png,image/jpeg,image/webp,image/gif' });
   return (
     <>
       <h3>This picture</h3>
       <p className="pte-lead">Drag the picture to move it. Drag a corner to change the size.</p>
       <div className="pte-row">
-        <button type="button" className="btn small-btn" onClick={() => pick.current?.click()}>Replace</button>
+        <button type="button" className="btn small-btn" onClick={photos.open}>Replace</button>
         <button type="button" className="btn small-btn" onClick={() => te.dropPicture(p, page)}>Delete</button>
       </div>
       {sees && p.edit && <button type="button" className="btn link small pte-del" onClick={te.putBack}>Restore the original picture</button>}
-      <input ref={pick} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden aria-label="Choose a picture" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void te.replacePicture(p, page, f); }} />
+      {photos.fields}
     </>
   );
 }

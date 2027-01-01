@@ -1,5 +1,5 @@
 import { onPhone } from '../lib/useMedia';
-import { SheetRow } from '../components/phone/PhoneSheet';
+import { PhotoRows, usePhotos } from '../components/phone/Photos';
 import { insideCommunicativeActivity } from '../communicative/pictureContext';
 import { copyPrivateActivityPicture } from '../communicative/privatePictures';
 import { MakePicture } from './MakePicture';
@@ -9,7 +9,7 @@ import { webPictures } from '../lib/webPictures';
 import { useStockOn } from '../lib/stock';
 import { type Editor } from '@tiptap/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { PIC_QUALITY, type PicQuality } from '../lib/picturePrepare';
+import { isHeic, PIC_QUALITY, whyNotPicture, type PicQuality } from '../lib/picturePrepare';
 import { uploadActivityPicture, uploadPicture } from '../lib/uploadPicture';
 import { useAuth } from '../lib/auth';
 import { mediaIn, type ArchiveItem } from '../lib/archive';
@@ -73,14 +73,13 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
   });
   const [busy, setBusy] = useState('');
   const [over, setOver] = useState(false);
-  const file = useRef<HTMLInputElement>(null), camera = useRef<HTMLInputElement>(null);
   const inActivity = () => (!!pick && !pick.task && !pick.open) || (!!editor && insideCommunicativeActivity(editor));
   const place = (srcs: string[], opts: Parameters<typeof insertPictures>[2]) => {
     if (pick) { if (srcs[0]) pick.onPick(srcs[0], { alt: opts?.alt ?? '', credit: opts?.credits?.[0] ?? opts?.credit ?? '' }); }
     else if (editor) insertPictures(editor, srcs, opts);
   };
   const upload = async (files: FileList | File[]) => {
-    const list = Array.from(files).filter((f) => f.type.startsWith('image/'));
+    const list = Array.from(files).filter((f) => f.type.startsWith('image/') || isHeic(f));
     if (!list.length) return;
     if (!pick && editor) { onClose(); addPictureFiles(editor, classId, list, { quality, size, mark, alt, caption: alt }); return; }
     setBusy(list.length > 1 ? `Uploading ${list.length} pictures…` : 'Uploading…');
@@ -97,10 +96,11 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
       }
       place(srcs, { size, mark, alt, caption: alt });
       onClose();
-    } catch {
-      setBusy('We couldn’t upload the picture. Try a smaller one, or a lower quality.');
+    } catch (e) {
+      setBusy(whyNotPicture(e, 'We couldn’t upload the picture. Try a smaller one, or a lower quality.'));
     }
   };
+  const photos = usePhotos((l) => void upload(l), { title: 'Photos and camera', many: !pick });
   const fromArchive = async (items: ArchiveItem[]) => {
     if (!user || !items.length) return;
     setBusy(items.length > 1 ? `Adding ${items.length} pictures…` : 'Adding…');
@@ -172,7 +172,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
       </label>
     </>
   );
-  const phone = onPhone(), myFiles = { k: 'archive' as const, label: 'My Files', icon: 'folder', about: 'Pictures in your folders. The last folder you used opens first.' };
+  const phone = photos.phone, myFiles = { k: 'archive' as const, label: 'My Files', icon: 'folder', about: 'Pictures in your folders. The last folder you used opens first.' };
   const SOURCES = [
     ...(phone ? [] : [myFiles]),
     { k: 'new' as const, label: phone ? 'Photos and camera' : 'Upload', icon: phone ? 'picture' : 'upload', about: phone ? 'Each picture is also saved in My Files.' : 'From your computer or phone. Each picture is also saved in My Files.' },
@@ -184,10 +184,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
     <AddWindow title={pick?.title ?? 'Add pictures'} sources={SOURCES} source={tab} onSource={(k) => { setTab(k); setBusy(''); }} onClose={onClose} options={pick ? pick.options : classId.startsWith('chat:') || phone ? undefined : look} status={busy} onDropFiles={(f) => void upload(Array.from(f).slice(0, pick ? 1 : undefined))} wide={SOURCES.some((s) => s.k === 'archive')}>
       {tab === 'new' ? (
         <>
-          {phone ? <div className="pic-ways">
-            <SheetRow icon="picture" label="Photos" hint={pick ? 'Choose a picture on this phone' : 'Choose one or more on this phone'} onClick={() => file.current?.click()} />
-            <SheetRow icon="camera" label="Take a photo" onClick={() => camera.current?.click()} />
-          </div> : <div
+          {phone ? <PhotoRows photos={photos} disabled={busy.endsWith('…')} /> : <div
             className={'pic-drop' + (over ? ' over' : '')}
             onDragOver={(e) => (e.preventDefault(), setOver(true))}
             onDragLeave={() => setOver(false)}
@@ -197,8 +194,8 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
               setOver(false);
               upload(e.dataTransfer.files);
             }}
-            onClick={() => file.current?.click()}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), file.current?.click())}
+            onClick={() => photos.choose()}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), photos.choose())}
             role="button"
             tabIndex={0}
           >
@@ -219,10 +216,9 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
         </>
       ) : tab === 'ai' ? null
         : tab === 'web' ? <PictureSearch key="web" source={web} onPick={fromSearch} find={pick?.find} />
-        : <ArchivePicker uid={user?.uid} kind="image" multiple={!pick} onPick={fromArchive} busy={!!busy} onUpload={() => file.current?.click()} />}
-      {phone && <input ref={camera} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo" onChange={(e) => { if (e.target.files) void upload(e.target.files); e.target.value = ''; }} />}
+        : <ArchivePicker uid={user?.uid} kind="image" multiple={!pick} onPick={fromArchive} busy={!!busy} onUpload={photos.open} />}
       {/* The chooser opens at once from every Upload in this window. */}
-      <input ref={file} type="file" accept="image/*" multiple={!pick} hidden onChange={(e) => { if (e.target.files) void upload(e.target.files); e.target.value = ''; }} />
+      {photos.fields}
       {/* Kept while the window is open, so a description or a picture being made isn’t lost by looking elsewhere. */}
       {canMake && <div hidden={tab !== 'ai'}><MakePicture onUse={useMade} /></div>}
     </AddWindow>
