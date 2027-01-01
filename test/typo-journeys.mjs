@@ -69,7 +69,11 @@ export const typoJourneys = ({ session: begin, BASE }) => {
     'Typos stay where a teacher may mean them: options, gaps, a task about mistakes, spell check turned off': async (b) => {
       const s = await session(b), p = s.p;
       await seed(s, [{ title: 'Travel', instructions: 'Choose.', content: doc(text('Look at this. '), { type: 'mcq', attrs: { id: 'q1', prompt: '', options: ['', ''], correct: [] } }) }, { title: 'Editing', instructions: 'Find the mistakes in this email.', content: doc(text()) }]); await open(s);
-      const top = p.locator(body).first().getByText('Look at this.'); await top.click(); await p.keyboard.press('End'); await awakeAtTop(p);
+      const top = p.locator(body).first().getByText('Look at this.'); 
+      // An empty question can still be arriving and take the cursor, so the cursor is checked to be in the line.
+      const inLine = () => p.evaluate(() => document.activeElement?.matches('.ProseMirror') && !/^Option/.test(document.activeElement.getAttribute('aria-label') ?? ''));
+      await top.click(); await p.waitForTimeout(400); for (let i = 0; i < 20 && !(await inLine()); i++) { await top.click(); await p.waitForTimeout(250); }
+      await p.keyboard.press('End'); await awakeAtTop(p);
       await p.locator(body).first().locator('.c-empty').first().click(); await p.locator(body).first().locator('.c-opt-in').first().click(); await p.waitForFunction(() => /^Option/.test(document.activeElement?.getAttribute('aria-label') ?? '')); await type(p, 'recieve teh ');
       const option = await p.evaluate(() => document.activeElement.textContent); want(option.trim() === 'recieve teh', `An option: “${option}”.`);
       // The mistakes in a task about mistakes stay.
