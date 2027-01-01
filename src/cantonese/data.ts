@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
-import { hasHan, syllablesOf, tidyJyutping } from '../../functions/cantonese/jyutping.js';
+import { hasHan, meaningsOf, syllablesOf, tidyJyutping } from '../../functions/cantonese/jyutping.js';
 import type { HeardSyllable } from '../../functions/cantonese/heard.js';
 import type { Part } from '../../functions/cantonese/sounds.js';
-import type { Did } from '../../functions/cantonese/levels.js';
+import { sayingFrom, sayingsIn, sayingsOf, type Did } from '../../functions/cantonese/levels.js';
 import { aiCallable } from '../lib/aiYes';
 import { db } from '../lib/firebase';
 import type { Range, Sign, Span } from './melody';
+import type { Progress } from '../flash/evidence';
+import { localDay } from '../lib/days';
+import type { SayProgress, Side } from './spacing';
 
 // What the Cantonese app keeps, all of it under cantonese/{uid}, which only the owner can read (firestore.rules), and the
 // jobs the server does for it (functions/cantonese).
@@ -14,9 +17,9 @@ import type { Range, Sign, Span } from './melody';
 export type Try = { at: number; clear: boolean; tones: { i: number; syllable: string; tone: number; as?: number; sign?: Sign }[]; sounds?: { i: number; syllable: string; as?: string; part?: Part; missing?: boolean }[]; missed: number[]; stops: number[] };
 export type Better = { text: string; jyutping: string; english: string; why: string };
 export type Phrase = {
-  id: string; text: string; jyutping: string; english: string; note: string; typed: string; better: Better | null;
+  id: string; text: string; jyutping: string; english: string; /** How it is used: the AI's, until it is changed by hand. */ note: string; /** The owner's own note. */ mine?: string; typed: string; better: Better | null;
   tags: string[]; tagsAt?: number; /** “Recognise the characters”. */ learn: boolean; learnAt?: number;
-  own: Partial<Record<'text' | 'jyutping' | 'english', 'hand' | 'sheet'>>; state: 'waiting' | 'ready' | 'failed'; problem: string;
+  own: Partial<Record<'text' | 'jyutping' | 'english' | 'note', 'hand' | 'sheet'>>; state: 'waiting' | 'ready' | 'failed'; problem: string;
   row: { n: number; gone?: boolean; added?: boolean } | null; /** Deleted here, and kept only so that its row in the sheet doesn't bring it back. */ hidden?: boolean; /** Syllables whose reading isn't in our list. */ unsure?: number[]; made: number; changed: number; tries?: Try[];
 };
 export type SheetLink = { id: string; tab: number; title: string; tabTitle: string; columns: Record<string, number>; editor: boolean; progress: boolean; readAt?: number; wroteAt?: number; problem?: string };
@@ -24,7 +27,7 @@ export type Settings = { voice?: string; learn?: boolean; range?: Range; sheet?:
 export type SoundDoc = { phrase: string; voice: string; text: string; jyutping: string; audio: string; seconds: number; spans: Span[] | null; made: number };
 export type TakeDoc = { phrase: string; at: number; audio: string; seconds: number; jyutping: string; heard: HeardSyllable[] | null; text: string };
 export type Hard = { i: number; syllable: string; what: 'tone' | 'sound' | 'missing' | 'stop'; tone?: number; /** The tone it was nearer to, or for a sound the syllable that was heard. */ as?: number | string; sign?: Sign; part?: Part; missing?: boolean };
-export type LogEvent = { id: string; at: number; zone: string; session: string; phrase: string; text: string; jyutping: string; english: string; did: Did; result: string; hard: Hard[]; seconds: number; /** How well the phrase is known afterwards. None for a line without a phrase. */ level?: number; read?: boolean; times?: number; from?: 'list'; /** Syllables whose tone we couldn't tell. */ unsure?: number[]; logged?: string };
+export type LogEvent = { id: string; at: number; zone: string; session: string; phrase: string; text: string; jyutping: string; english: string; did: Did; result: string; hard: Hard[]; seconds: number; /** How well the phrase is known afterwards. None for a line without a phrase. */ level?: number; /** What that is about: saying it, following it by ear, or reading it. Older lines have none, or read. */ side?: Side; read?: boolean; times?: number; from?: 'list'; /** Syllables whose tone we couldn't tell. */ unsure?: number[]; logged?: string };
 
 const top = (uid: string) => doc(db, 'cantonese', uid);
 const part = (uid: string, kind: string, id: string) => doc(db, 'cantonese', uid, kind, id);
@@ -61,20 +64,37 @@ const goodOf = (list: SoundDoc[], p: Phrase, voice?: string) => list.filter((s) 
 export async function keptSound(uid: string, p: Phrase, voice?: string): Promise<SoundDoc | undefined> {
   return goodOf((await getDocs(query(collection(db, 'cantonese', uid, 'sounds'), where('phrase', '==', p.id)))).docs.map((d) => d.data() as SoundDoc), p, voice);
 }
-export async function soundDocOf(uid: string, p: Phrase, voice?: string): Promise<SoundDoc> {
+/** Words beside a phrase, in a note or a better way to say it: kept with the phrase, and not its own sound. */
+export type Words = Phrase & { other?: true };
+export async function soundDocOf(uid: string, p: Words, voice?: string): Promise<SoundDoc> {
   const was = await keptSound(uid, p, voice);
   if (was) return was;
-  await speak({ phrase: p.id, ...(voice ? { voice } : {}) });
+  await speak({ phrase: p.id, ...(voice ? { voice } : {}), ...(p.other ? { other: { text: p.text, jyutping: p.jyutping } } : {}) });
   const made = await keptSound(uid, p, voice);
   if (!made) throw Error('We couldn’t find this sound. Try again.');
   return made;
+}
+
+/** Saying and hearing had one record at first (study/speak). Each has its own now: hearing goes on from there, and saying starts
+ *  from what was really said. Done once; the old record stays as it was. */
+export async function splitStudy(uid: string) {
+  const [say, old] = await Promise.all([getDoc(part(uid, 'study', 'say')), getDoc(part(uid, 'study', 'speak'))]), cards = (old.data()?.cards ?? {}) as Progress;
+  if (say.data()?.from || !Object.keys(cards).length) return;
+  const [phrases, events, hear] = await Promise.all([getDocs(collection(db, 'cantonese', uid, 'phrases')), getDocs(collection(db, 'cantonese', uid, 'events')), getDoc(part(uid, 'study', 'hear'))]), by = new Map<string, LogEvent[]>();
+  for (const d of events.docs) { const e = d.data() as LogEvent; if (e.phrase) by.set(e.phrase, [...(by.get(e.phrase) ?? []), e]); }
+  const said: Record<string, SayProgress> = {};
+  for (const d of phrases.docs) { const list = sayingsIn(by.get(d.id) ?? []), x = sayingFrom(cards[d.id], list.length ? list : sayingsOf(d.data() as Phrase), localDay); if (x) said[d.id] = x; }
+  const b = writeBatch(db);
+  b.set(part(uid, 'study', 'hear'), clean({ from: 'speak', cards: { ...cards, ...(hear.data()?.cards ?? {}) } }), { merge: true });
+  b.set(part(uid, 'study', 'say'), clean({ from: 'speak', cards: { ...said, ...(say.data()?.cards ?? {}) } }), { merge: true });
+  await b.commit();
 }
 
 // ------------------------------------------------------------------ what the server does
 
 type Voices = { voices: { id: string; name: string; service: string; about?: string }[]; problems: string[] };
 export const fill = aiCallable<{ phrases: string[] }, { done: string[]; failed: string[] }>('cantoneseFill', { timeout: 120000 });
-export const speak = aiCallable<{ phrase?: string; phrases?: string[]; voice?: string; again?: true }, { sound?: string; sounds?: Record<string, string>; failed?: string[] }>('cantoneseSpeak', { timeout: 90000 });
+export const speak = aiCallable<{ phrase?: string; phrases?: string[]; voice?: string; again?: true; other?: { text: string; jyutping: string } }, { sound?: string; sounds?: Record<string, string>; failed?: string[] }>('cantoneseSpeak', { timeout: 90000 });
 export const voicesNow = aiCallable<object, Voices>('cantoneseVoices');
 export const hear = aiCallable<{ phrase: string; audio: string }, { text: string; heard: HeardSyllable[]; second?: unknown }>('cantoneseHear', { timeout: 60000 });
 export const sheetWork = aiCallable<Record<string, unknown>, Record<string, unknown>>('cantoneseSheet', { timeout: 90000 });
@@ -83,12 +103,15 @@ export const sorry = (e: unknown, otherwise: string) => { const m = (e as { mess
 
 // ------------------------------------------------------------------ changes
 
-/** Each line is a phrase. The ones that are there already are left out. */
+const plainly = (t: string) => t.normalize('NFKC').toLowerCase().replace(/’/g, "'").replace(/[.!?。！？]+$/, '').trim();
+/** Each line is a phrase. The ones that are there already are left out: `have` says which they are, by their Cantonese, by what
+ *  was typed, or by what they mean. */
 export function linesOf(typed: string, phrases: Phrase[]) {
-  const have = new Set(phrases.flatMap((p) => [p.text, p.typed]).map((t) => t.trim().toLowerCase()).filter(Boolean)), seen = new Set<string>();
+  const by = new Map<string, Phrase>(), seen = new Set<string>(), have: Phrase[] = [];
+  for (const p of phrases) { const m = meaningsOf(p.english); for (const t of [p.text, p.typed, p.english, m.first, ...m.rest]) { const k = plainly(t); if (k && !by.has(k)) by.set(k, p); } }
   const all = typed.split(/\n+/).map((l) => l.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '').trim().slice(0, 160)).filter(Boolean);
-  const fresh = all.filter((l) => { const k = l.toLowerCase(); if (have.has(k) || seen.has(k)) return false; seen.add(k); return true; });
-  return { fresh, again: all.length - fresh.length };
+  const fresh = all.filter((l) => { const k = plainly(l), was = by.get(k); if (was) { if (!have.includes(was)) have.push(was); return false; } if (seen.has(k)) return false; seen.add(k); return true; });
+  return { fresh, have };
 }
 export async function addPhrases(uid: string, lines: string[], { tags, learn }: { tags: string[]; learn: boolean }) {
   const at = Date.now(), ids: string[] = [];

@@ -45,7 +45,7 @@ export async function fillPhrases(db, uid, data, { generateImpl = generate, now 
     const { better, note, unsure, ...fields } = got.fields, own = p.own ?? {};
     // Changed by hand while this was being written: the owner's words stay.
     for (const k of Object.keys(fields)) if (own[k] && p[k]) delete fields[k];
-    tx.update(at(x.id), { ...fields, note, better, unsure: fields.jyutping ? unsure : [], state: 'ready', problem: '', changed: now() });
+    tx.update(at(x.id), { ...fields, ...(own.note ? {} : { note }), better, unsure: fields.jyutping ? unsure : [], state: 'ready', problem: '', changed: now() });
     return true;
   });
   const parts = Array.from({ length: Math.ceil(asked.length / A_CALL) }, (_, i) => asked.slice(i * A_CALL, (i + 1) * A_CALL));

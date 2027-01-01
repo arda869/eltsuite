@@ -3,18 +3,20 @@ import { useSearchParams } from 'react-router-dom';
 import { PageFrame } from '../components/PageFrame';
 import { TopBar } from '../components/TopBar';
 import { useAuth } from '../lib/auth';
+import { bareText } from '../../functions/cantonese/jyutping.js';
 import { useMedia } from '../lib/useMedia';
-import { addPhrases, change, fill, linesOf, speak, useBook, type Phrase } from './data';
+import { addPhrases, change, fill, linesOf, speak, splitStudy, useBook, type Phrase } from './data';
 import { useProgress } from '../flash/study';
 import { Log, StudiesContext, useStudies } from './log';
 import { Choice } from './parts';
-import { AddBox, PhraseList } from './PhraseList';
+import { AddBox, PhraseList, type OnAdd } from './PhraseList';
 import { PhrasePage } from './PhrasePage';
 import type { Kind } from './plan';
 import { Practice } from './Practice';
 import { Progress } from './Progress';
 import { SettingsPage } from './SettingsPage';
 import { useSheet } from './sheet';
+import type { Side } from './spacing';
 import './cantonese.css';
 
 // Cantonese: the owner's own app for learning spoken Cantonese. Only the owner's account opens it (main.tsx, firestore.rules
@@ -22,11 +24,14 @@ import './cantonese.css';
 
 export function CantonesePage() {
   const { user } = useAuth(), uid = user!.uid, [log, setLog] = useState<Log | null>(null);
-  const speak = useProgress('cantonese-speak', useMemo(() => ({ path: ['cantonese', uid, 'study', 'speak'] }), [uid])), read = useProgress('cantonese-read', useMemo(() => ({ path: ['cantonese', uid, 'study', 'read'] }), [uid]));
+  const say = useSide(uid, 'say'), hear = useSide(uid, 'hear'), read = useSide(uid, 'read'), [split, setSplit] = useState(false);
   useEffect(() => { const l = new Log(uid); setLog(l); return () => l.close(); }, [uid]);
-  const studies = useMemo(() => (log ? { log, speak, read } : null), [log, speak, read]);
+  // With no connection it goes on with what the device has, and the old record is taken over the next time.
+  useEffect(() => { let on = true; splitStudy(uid).catch((e) => console.error(e)).finally(() => { if (on) setSplit(true); }); return () => { on = false; }; }, [uid]);
+  const studies = useMemo(() => (log && split ? { log, say, hear, read } : null), [log, split, say, hear, read]);
   return studies && <StudiesContext.Provider value={studies}><Cantonese uid={uid} /></StudiesContext.Provider>;
 }
+const useSide = (uid: string, side: Side) => useProgress(`cantonese-${side}`, useMemo(() => ({ path: ['cantonese', uid, 'study', side] }), [uid, side]));
 
 type Place = 'phrases' | 'stats' | 'settings';
 function Cantonese({ uid }: { uid: string }) {
@@ -55,22 +60,22 @@ function Cantonese({ uid }: { uid: string }) {
     })();
   }, [phrases, settings.voice]);
   const again = (ids: string[]) => { ids.forEach((id) => tried.current.delete(id)); setProblem(''); void Promise.all(ids.map((id) => change(uid, id, { state: 'waiting', problem: '' }))).catch((e) => console.error(e)); };
-  const add = async (typed: string, tagged: string[]) => {
-    const { fresh, again } = linesOf(typed, phrases);
-    if (fresh.length) { const ids = await addPhrases(uid, fresh, { tags: tagged, learn: settings.learn ?? false }); if (ids.length === 1 && wide) go(ids[0]); }
-    return { added: fresh.length, again };
+  const add: OnAdd = async (typed, tagged, anyway) => {
+    const { fresh, have } = anyway ? { fresh: [typed.trim().slice(0, 160)], have: [] } : linesOf(typed, phrases), ids = fresh.length ? await addPhrases(uid, fresh, { tags: tagged, learn: settings.learn ?? false }) : [];
+    if (ids.length === 1 && wide) go(ids[0]);
+    return { ids, have };
   };
 
   const tabs = <Choice label="Cantonese" className="cy-places" value={place} onChange={turnTo} options={[{ v: 'phrases', label: 'Phrases' }, { v: 'stats', label: 'Progress' }, { v: 'settings', label: 'Settings' }]} />;
   const list = (
     <div className="cy-list">
       {tabs}
-      <AddBox tags={tags} onAdd={add} />
+      <AddBox tags={tags} tag={tag} onAdd={add} onOpen={go} onTagged={(ids) => void Promise.all(ids.map((id) => { const p = phrases.find((x) => x.id === id); return p && change(uid, id, { tags: [...new Set([...p.tags, tag])] }); })).catch((e) => console.error(e))} onAll={() => setAt(wide && at.get('p') ? { p: at.get('p')! } : {})} />
       {problem && <p className="cy-says is-off" role="alert">{problem} <button type="button" className="cy-link" onClick={() => again(phrases.filter((p) => p.state === 'waiting').map((p) => p.id))}>Try again</button></p>}
       <PhraseList uid={uid} book={book} tags={tags} tag={tag} onTag={(t) => setAt((was) => { const n = new URLSearchParams(was); if (t) n.set('tag', t); else n.delete('tag'); return n; }, { replace: true })} open={wide ? open?.id ?? null : null} onOpen={go} onPractise={(kind) => setAt(tag ? { practise: kind, tag } : { practise: kind })} />
     </div>
   );
-  const page = (p: Phrase) => <PhrasePage key={p.id} uid={uid} p={p} settings={settings} tags={tags} onGone={() => go(null)} onAgain={() => again([p.id])} />;
+  const page = (p: Phrase) => <PhrasePage key={p.id} uid={uid} p={p} settings={settings} tags={tags} phrases={phrases} twin={phrases.find((x) => x.id !== p.id && !!p.text && bareText(x.text) === bareText(p.text)) ?? null} onOpen={go} onGone={() => go(null)} onAgain={() => again([p.id])} />;
   const over = practise || (!wide && open);
   return (
     <div className={'shell cy' + (wide ? ' is-wide' : '')}>

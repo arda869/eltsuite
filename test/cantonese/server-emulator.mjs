@@ -28,6 +28,10 @@ try {
   await home.collection('study').doc('speak').set({ cards: { [r.filling[0]]: { box: 1, due: at, seen: 1, right: 1, wrong: 0, last: at } } });
   const go = () => sheetWork(db, 'o', { do: 'write', zone }, deps); assert.equal((await go()).written, 3); assert.deepEqual([(await go()).written, (await go()).rows], [0, 0]);
   assert.equal(google.values('Practice log').length, 4); assert.deepEqual(google.values('List')[2].slice(0, 3), ['早晨', 'zou2 san4', 'good morning']);
+  // Saying and hearing in one old record, and then each in its own.
+  const level = n => { const [head, , row] = google.values('List'); return row[head.indexOf(n)]; }; assert.equal(level('Following it by ear'), 'Learning'); assert.ok(!level('Saying it'));
+  await home.collection('study').doc('say').set({ from: 'speak', cards: { [r.filling[0]]: { box: 3, due: at, seen: 3, last: at, said: ['2027-01-01', '2027-01-02'] } } }); await home.collection('study').doc('hear').set({ cards: { [r.filling[0]]: { box: 4, due: at, seen: 3, last: at } } });
+  await go(); assert.deepEqual([level('Saying it'), level('Following it by ear'), level('How well I know it')], ['Known', 'Well known', 'Known']);
   for (const c of [env.unauthenticatedContext(), env.authenticatedContext('o', { email: OWNER, email_verified: true })]) { await assertFails(getDoc(doc(c.firestore(), 'cantoneseUse/o'))); await assertFails(setDoc(doc(c.firestore(), 'cantoneseUse/o'), { today: {} })); }
   console.log('PASS the Cantonese server with the real Firestore emulator');
 } finally { await env.cleanup(); }

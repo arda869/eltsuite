@@ -11,8 +11,7 @@
 
 /* ---- the page: a list, and a phrase beside it on a computer */
 .cy-list, .cy-page { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 760px; margin: 0 auto; }
-.cy-two { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 32px; align-items: start; max-width: 1360px; margin: 0 auto; }
-.cy-two .cy-side { position: sticky; top: 0; }
+.cy-two { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 32px; max-width: 1360px; margin: 0 auto; }
 .cy-two .cy-page { max-width: none; }
 .cy-quiet { margin: 0; color: var(--muted); font-size: 14px; }
 .cy-quiet.is-tall { padding: 64px 16px; text-align: center; }
@@ -27,6 +26,12 @@
 .cy-add textarea:focus-visible { outline: none; }
 .cy-addfoot { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 4px; }
 .cy-addfoot .btn { flex: none; min-height: 44px; }
+.cy-addsays.is-hint { padding: 0 12px 4px; font-size: 13px; }
+.cy-had { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.cy-had .cy-addsays { flex: 1 1 100%; padding-bottom: 0; }
+.cy-had .cy-link b { font-weight: 700; }
+.cy-had .cy-link span { color: var(--cy-deep); }
+.cy-link.is-quiet { color: var(--muted); font-weight: 400; }
 .cy-addsays { margin: 0; padding: 4px 12px 8px; color: var(--muted); font-size: 14px; }
 
 /* ---- the list */
@@ -95,8 +100,18 @@
 .cy-card .is-front { margin: auto 0; }
 .cy-card .is-front .cy-means { font-size: 28px; }
 .cy-chunk { margin: 32px 0; font-size: 52px; line-height: 1.3; text-align: center; }
-.cy-note.is-mid, .cy-learnrow { margin: 0; text-align: center; }
-.cy-learnrow .cy-link { color: var(--muted); font-size: 14px; font-weight: 400; }
+.cy-note.is-mid { margin: 0; text-align: center; }
+/* On a wide page the switch and the line beside it share a row, so that the levels under the card are seen too. */
+.cy-viewrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; }
+.cy-hear { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0 16px; }
+.cy-hear button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; cursor: pointer; font-size: 14px; font-weight: 600; }
+.cy-hear button[aria-pressed='true'] { background: var(--cy-tint); color: var(--cy-deep); }
+.cy-hear .cy-big { justify-content: center; width: 88px; height: 88px; padding: 0; border-radius: 50%; background: var(--app-deep, #b4435c); color: #fff; }
+.cy-hear .cy-big:disabled { opacity: .45; cursor: default; }
+.cy-mixed { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; padding: 8px 12px; border-radius: 14px; background: var(--cy-tint); }
+.cy-mixed b { font-weight: 700; }
+.cy-nexttime { margin: 0; padding: 12px 16px; border-radius: 14px; background: var(--cy-tint); }
+.cy-nexttime.is-left { margin-bottom: 12px; }
 .cy-options { display: grid; gap: 8px; width: 100%; max-width: 480px; margin: 8px auto 0; }
 .cy-options button { min-height: 52px; padding: 8px 16px; border: 1px solid var(--hair-strong); border-radius: 14px; background: var(--paper); cursor: pointer; font-size: 16px; text-align: left; }
 .cy-options button:hover { border-color: var(--cy-deep); }
@@ -111,29 +126,34 @@
 .cy-tiles > div { display: grid; grid-auto-rows: 1fr; gap: 8px; }
 .cy-tile { position: relative; min-height: 64px; padding: 8px 12px; border: 1px solid var(--hair-strong); border-radius: 14px; background: var(--paper); cursor: pointer; font-size: 15px; line-height: 1.35; text-align: left; transition: background var(--t-show) var(--e-out), opacity var(--t-show) var(--e-out); }
 .cy-tile b { font-weight: 700; }
-.cy-tile b:lang(yue-Hant-HK) { font-size: 20px; font-weight: 500; }
 .cy-tile.on { border-color: var(--cy-deep); background: var(--cy-tint); }
-.cy-tile.is-off { border-color: var(--ink); opacity: .55; }
+.cy-tile.is-off { border-color: var(--ink); border-style: dashed; }
 .cy-tile.is-done { border-color: transparent; background: var(--surface); color: var(--muted); cursor: default; }
 .cy-tile .ui-icon { position: absolute; top: 8px; right: 8px; color: var(--right); }
+.cy-tile.is-sound { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--cy-deep); }
+.cy-tile.is-sound .ui-icon { position: static; flex: none; color: inherit; }
+.cy-tile.is-sound.is-done { justify-content: flex-start; color: var(--ink); cursor: pointer; }
+.cy-matchsays { min-height: 24px; margin: 0; text-align: center; }
 .cy-over { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 620px; margin: 32px auto; text-align: center; }
 .cy-over h1 { margin: 0; font: 500 28px/1.3 var(--serif); }
-.cy-over > p { margin: 0; color: var(--muted); }
+.cy-over > p { margin: 0; }
 .cy-overdo { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .cy-overdo .btn { min-height: 44px; }
 .cy-overlist { width: 100%; margin: 16px 0 0; padding: 0; list-style: none; text-align: left; }
 .cy-overlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 12px 4px; border-top: 1px solid var(--hair); }
-.cy-overlist .cy-imarks { grid-column: 1 / -1; }
 .cy-overlist b { font-weight: 700; }
 .cy-overlist b:lang(yue-Hant-HK) { font-size: 19px; font-weight: 500; }
-.cy-overlist li > span:nth-child(3) { grid-row: 3; color: var(--muted); font-size: 14px; }
-.cy-overlist .cy-level { grid-row: 2 / 4; grid-column: 2; text-align: right; }
+.cy-overlist li > span:nth-child(2) { grid-row: 2; color: var(--muted); font-size: 14px; }
+.cy-overlevel { display: flex; grid-row: 1 / 3; grid-column: 2; flex-direction: column; align-items: flex-end; text-align: right; }
+.cy-overlevel small { color: var(--muted); font-size: 13px; }
 .cy-overlist .cy-level small { display: block; margin: 0; }
 .cy-known { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; }
 .cy-known div { display: flex; align-items: center; gap: 12px; }
 .cy-known dt { color: var(--muted); font-size: 14px; }
 .cy-known dd { margin: 0; }
-.cy-imarks { display: flex; gap: 2px; }
+.cy-marked > span { display: inline-block; text-align: center; }
+.cy-marked .cy-tone { display: block; margin: 0 auto; }
+.cy-marked.is-han > span { min-width: 24px; }
 .cy-itext { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 .cy-itext b { font-size: 20px; font-weight: 500; line-height: 1.35; }
 .cy-itext b:not(:lang(yue-Hant-HK)) { font-family: var(--sans); font-weight: 700; font-size: 18px; }
@@ -161,6 +181,25 @@
 .cy-link:hover { background: var(--surface); }
 .cy-says .cy-link { min-height: 0; padding: 4px 8px; text-decoration: underline; text-underline-offset: 3px; }
 .cy-link.is-off { color: var(--wrong); }
+.cy-notes { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.cy-onenote { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; width: 100%; }
+.cy-onenote > span { color: var(--muted); font-size: 14px; }
+.cy-onenote > p { grid-column: 1; margin: 0; line-height: 1.6; }
+.cy-onenote .cy-link { grid-row: 1 / 3; grid-column: 2; justify-content: center; min-width: 44px; }
+.cy-heard { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-height: 32px; margin: 2px 0; padding: 0 10px 0 6px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); color: var(--ink); cursor: pointer; font-size: 15px; text-align: left; vertical-align: middle; }
+.cy-heard .ui-icon { color: var(--cy-deep); }
+.cy-heard b { font-weight: 500; }
+.cy-bettertext .cy-heard { min-height: 44px; padding: 4px 16px 4px 12px; border-radius: 22px; }
+.cy-bettertext .cy-heard span { font-size: 16px; }
+.cy-noteedit { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.cy-noteedit label { display: flex; flex-direction: column; gap: 4px; }
+.cy-noteedit label span { color: var(--muted); font-size: 14px; }
+.cy-noteedit textarea { padding: 10px 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--paper); font-size: 17px; resize: vertical; }
+.cy-noteedit > div { display: flex; gap: 8px; }
+.cy-noteedit .btn { min-height: 44px; }
+.cy-edit .cy-odd { display: block; padding: 12px 16px; border-radius: 12px; background: var(--cy-tint); }
+.cy-odd p { margin: 0; }
+@media (max-width: 640px), (pointer: coarse) { .cy-heard { min-height: 44px; border-radius: 22px; } }
 .cy-edit label { display: flex; flex-direction: column; gap: 4px; }
 .cy-edit label span { color: var(--muted); font-size: 14px; }
 .cy-edit input { height: 48px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--paper); font-size: 17px; }
@@ -191,7 +230,8 @@
 .cy-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 40px 48px; padding: 8px 4px 24px; }
 .cy-figures .is-wide { grid-column: 1 / -1; }
 .cy-figures h2, .cy-settings h2 { margin: 0 0 12px; font: 500 20px/1.3 var(--serif); }
-.cy-levelbar + .cy-levelbar { margin-top: 20px; }
+.cy-levelbar + .cy-levelbar + .cy-note { margin-top: 12px; }
+.cy-levelbar { margin-top: 20px; }
 .cy-levelbar p { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
 .cy-levelbar > div { display: flex; gap: 2px; height: 14px; }
 .cy-levelbar > div i { flex: 1 1 0; min-width: 4px; }
@@ -234,6 +274,8 @@
 .cy-meter { height: 6px; border-radius: 3px; background: var(--hair); overflow: hidden; }
 .cy-meter i { display: block; height: 100%; border-radius: 3px; background: var(--cy-deep); }
 .cy-trouble button { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; width: 100%; padding: 12px 8px; border: 0; border-top: 1px solid var(--hair); background: none; text-align: left; cursor: pointer; }
+.cy-trouble.is-plain li { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 12px 8px; border-top: 1px solid var(--hair); }
+.cy-trouble.is-plain li:first-child { border-top: 0; }
 .cy-trouble button:hover { background: var(--surface); }
 .cy-trouble li:first-child button { border-top: 0; }
 .cy-trouble span { color: var(--muted); }
@@ -288,10 +330,9 @@
 .by-sound .cy-jyut { order: 1; color: var(--ink); font-size: 21px; font-weight: 700; }
 .by-sound .cy-char { order: 2; color: var(--muted); font-size: 17px; }
 .by-sound .cy-by { font-size: 12px; }
-.by-sound .cy-signs, .by-sound .cy-stop { order: 3; }
+.by-sound .cy-signs { order: 3; }
 .cy-cell[data-lit] .cy-jyut, .cy-cell[data-lit] .cy-char { color: var(--cy-deep); }
 .cy-pic { padding-left: 44px; }
-.cy-pic.is-small { padding-left: 0; }
 .cy-levels { position: absolute; z-index: 2; top: 0; bottom: 0; left: -44px; width: 36px; color: var(--muted); font-size: 11px; line-height: 16px; text-align: right; pointer-events: none; }
 .cy-levels i { font-style: normal; }
 .cy-levels > i { position: absolute; right: 0; transform: translateY(-50%); }
@@ -309,35 +350,49 @@
 .cy-signs.is-wait i { animation: cy-wait 1.2s ease-in-out infinite; }
 @keyframes cy-wait { 50% { opacity: .35; } }
 .cy-jyut .is-off { color: var(--cy-deep); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.cy-stop { position: absolute; z-index: 2; right: 0; transform: translate(50%, -50%); padding: 1px 6px; border-radius: 8px; background: var(--paper); color: var(--muted); font-size: 11px; }
-.cy-stop.is-last { transform: translate(0, -50%); }
-.cy-sum { min-height: 62px; }
+.cy-sumplace { width: 100%; scroll-margin-top: 16px; }
+.cy-says.cy-sum { min-height: 86px; margin: 0 auto; }
+.cy-says .cy-advice { margin-top: 2px; font-size: 15px; }
 .cy-isnt { margin: 0; color: var(--muted); font-size: 13.5px; text-align: center; text-wrap: balance; }
 .cy-try::after { content: ''; position: absolute; inset: -7px -2px; }
-.cy-try { position: relative; display: inline-flex; align-items: center; min-height: 30px; margin: 0 1px; padding: 0 8px; border: 0; border-radius: 8px; background: var(--cy-tint); color: var(--cy-deep); cursor: pointer; font-size: 1.05em; font-weight: 600; }
+.cy-try { position: relative; display: inline-flex; align-items: center; min-height: 30px; margin: 0; padding: 0 8px; border: 0; border-radius: 8px; background: var(--cy-tint); color: var(--cy-deep); cursor: pointer; font-size: 1.05em; font-weight: 600; }
 .cy-one { display: flex; gap: 8px; align-items: baseline; justify-content: center; text-align: left; }
 
 /* ---- real timing */
-.cy-time { position: relative; width: 100%; overflow-x: auto; scrollbar-width: thin; overscroll-behavior-x: contain; }
-.cy-time[data-after] { mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
-.cy-time[data-before] { mask-image: linear-gradient(90deg, transparent, #000 48px); }
-.cy-time[data-before][data-after] { mask-image: linear-gradient(90deg, transparent, #000 48px calc(100% - 48px), transparent); }
+.cy-timing { display: flex; flex-direction: column; gap: 8px; width: 100%; text-align: center; }
+.cy-time { position: relative; box-sizing: border-box; width: 100%; padding: 0 10px 0 48px; }
 .cy-time > div { position: relative; }
-.cy-time { padding: 0 10px; }
 .cy-time canvas { position: absolute; z-index: 1; top: 0; left: -10px; pointer-events: none; }
-.cy-tcell { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-right: 0; padding-left: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; font-size: 14px; }
+.cy-tcell { position: absolute; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; }
 .cy-tcell:hover { background: var(--cy-tint); }
-.cy-tcell span:lang(yue-Hant-HK) { font-size: 18px; line-height: 1.2; }
+.cy-tcell > span { position: absolute; z-index: 2; left: 50%; display: flex; justify-content: center; transform: translateX(-50%); }
+.cy-tname .cy-jyut { order: 0; color: var(--ink); font-size: 14px; font-weight: 600; line-height: 20px; }
+.cy-tsign { height: 20px; align-items: center; color: var(--muted); font-size: 14px; }
+.cy-tsign svg:not(.ui-icon, .cy-tone) { fill: none; stroke: var(--cy-deep); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.cy-tsign .is-clear { display: flex; color: var(--right); }
+.cy-tsign .is-off { color: var(--cy-deep); }
+.cy-time .cy-levels { bottom: auto; left: -48px; }
+.cy-time .cy-levels b { bottom: auto; color: var(--ink); font-size: 12px; font-weight: 700; }
 .cy-thead { position: absolute; z-index: 2; top: 0; left: -1px; width: 2px; border-radius: 1px; background: var(--cy-deep); opacity: .5; }
-.cy-lane { position: absolute; z-index: 2; left: 0; color: var(--muted); font-size: 12px; font-weight: 600; pointer-events: none; }
 
 /* ---- what to press: one row, always. On a phone it is a bar of its own at the bottom of the screen. */
 .cy-bar { display: flex; flex-direction: column; gap: 8px; align-items: center; width: 100%; }
-/* What is pressed stays in sight when a card is taller than the window. */
+/* On a computer the page stands still: the list, the phrase and a card each move by themselves, and the bar is under them, so it
+   never covers anything and every button stays in its place. */
+.cy-scroll { display: flex; flex-direction: column; gap: 16px; }
 @media (min-width: 641px) {
-  .cy-bar.is-run:not(:empty) { position: sticky; z-index: 5; bottom: 16px; flex-flow: row wrap; gap: 16px; justify-content: center; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 20px; background: var(--paper); }
-  .cy-bar.is-run .cy-acts, .cy-bar.is-run .cy-grades, .cy-bar.is-run .cy-next { flex: 1 1 260px; }
-  .cy-sum { min-height: 36px; }
+  html:root .cy.cy > .page-frame:has(.cy-two, .cy-page, .cy-run) { --frame-foot: 16px; }
+  .cy-two, .cy-run { height: 100%; }
+  .page-frame > .cy-page { height: 100%; }
+  .cy-two { grid-template-rows: minmax(0, 1fr); }
+  .cy-two .cy-list { min-height: 0; margin: 0 -8px; padding: 4px 8px 32px; overflow-y: auto; box-sizing: content-box; }
+  .cy-two .cy-together { bottom: -32px; }
+  .cy-two .cy-side { display: flex; flex-direction: column; min-height: 0; }
+  .cy-two .cy-page { flex: 1; min-height: 0; }
+  .cy-page .cy-scroll, .cy-run .cy-scroll { flex: 1 1 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+  .cy-bar:not(:empty) { flex: none; flex-flow: row wrap; gap: 16px; justify-content: center; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 20px; background: var(--paper); }
+  .cy-bar .cy-acts, .cy-bar .cy-grades, .cy-bar .cy-next { flex: 1 1 300px; }
+  .cy-says.cy-sum { min-height: 54px; }
 }
 html:root .cy .btn.primary:not(:disabled) { border-color: transparent; background: var(--app-deep, #b4435c); color: #fff; }
 .cy-acts { display: flex; gap: 8px; justify-content: center; width: 100%; max-width: 480px; }
@@ -346,7 +401,8 @@ html:root .cy .btn.primary:not(:disabled) { border-color: transparent; backgroun
 .cy-acts button:disabled { opacity: .45; cursor: default; }
 .cy-acts button[aria-pressed='true'] { background: var(--cy-tint); color: var(--cy-deep); }
 .cy-acts .cy-listen, .cy-acts .cy-listen:hover { background: var(--app-deep, #b4435c); color: #fff; }
-.cy-acts .cy-mic { border-color: var(--hair-strong); }
+.cy-acts .cy-mic { flex-grow: 1.35; border-color: var(--hair-strong); white-space: nowrap; }
+.cy-acts .cy-mic.is-main { border-color: transparent; background: var(--app-deep, #b4435c); color: #fff; }
 .cy-acts .cy-mic.on { border-color: transparent; background: var(--ink); color: var(--on-ink); }
 .cy-says { max-width: 460px; margin: 0; text-align: center; }
 .cy-says p { margin: 0; }
@@ -360,12 +416,13 @@ html:root .cy .btn.primary:not(:disabled) { border-color: transparent; backgroun
   html:root .cy.cy > .page-frame { --frame-foot: 16px; --frame-top: 12px; }
   .cy-paper { padding: 12px 12px 16px; border-radius: 18px; }
   .cy-pic { gap: 4px; }
-  .cy-page { padding-bottom: 92px; }
-  .cy-run { gap: 8px; padding-bottom: 148px; }
+  .cy-page, .cy-run { padding-bottom: calc(var(--cy-bar, 76px) + 16px); }
+  .cy-run { gap: 8px; }
+  .cy-run .cy-options button { min-height: 48px; }
   .cy .cy-card .fc { min-height: 52vh; }
-  .cy-together { position: fixed; z-index: 30; right: 0; bottom: 0; left: 0; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
-  .cy-list:has(.cy-together) { padding-bottom: 220px; }
-  .cy-bar.is-run:empty { display: none; }
+  .cy-together { position: fixed; z-index: 30; right: 0; bottom: max(var(--phone-bar, 0px), env(safe-area-inset-bottom)); left: 0; }
+  .cy-list:has(.cy-together) { padding-bottom: 240px; }
+  .cy-bar:empty { display: none; }
   .cy-acts { max-width: none; }
   .cy-say { gap: 8px; margin-top: 8px; }
   .cy-bar { position: fixed; z-index: 30; right: 0; bottom: 0; left: 0; max-width: none; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--hair); background: var(--paper); }
