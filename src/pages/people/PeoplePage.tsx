@@ -1,4 +1,4 @@
-import { listLine } from '../../lib/chatLast';
+import { listLine } from '../../lib/chatLine';
 import { teacherSaid } from '../../lib/teacherName';
 import { ReportNews } from '../../components/ReportNews';
 import { pinItem, usePins } from '../../messages/pins';

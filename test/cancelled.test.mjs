@@ -138,3 +138,43 @@ test('only what is still to come is cancelled, and a new session on those days i
   assert.equal(m.inHolidays(list, 'c', { start: at('2027-01-27T10:00'), mins: 60, tz }), undefined); assert.equal(m.inHolidays(list, null, { start: at('2027-01-21T10:00'), mins: 60, tz }), undefined);
   assert.equal(m.daysText({ from: '2027-12-20', to: '2028-01-03' }), '20 December 2027 to 3 January 2028'); assert.equal(m.daysText({ from: '2027-04-05', to: '2027-04-05' }), '5 April');
 }));
+
+const edit = async (next, name = 'Spring holiday') => { const h = days().find((x) => x.name === name), { id: _id, at: _at, ...was } = h; return { text: m.changeText(m.changesOf(h, { ...was, ...next }, saved(), days())), ...(await m.changeHoliday('u', h, { ...was, ...next }, saved(), days())) }; };
+test('days changed: what leaves them comes back with its lesson, what is now in them is cancelled, and one Undo', () => on('2027-01-02', async () => {
+  store([ses(), one({ id: 'other', classId: 'd', start: at('2027-01-20T18:00') })], { a: '2027-01-18T10:00', b: '2027-02-01T10:00', c: '2027-02-15T10:00' });
+  await m.cancelTimes([{ s: get(), weeks: [6] }]); // 15 February, by hand
+  await m.addHoliday('u', spring, saved()); const before = structuredClone(S);
+  const r = await edit({ name: 'Half-term', from: '2027-01-25', to: '2027-02-15' });
+  assert.equal(r.text, 'Two lessons come back. Two more are cancelled.'); assert.deepEqual([m.countOf(r.back), m.countOf(r.off)], [2, 2]);
+  assert.deepEqual(off(), ['2027-01-25 10:00 Half-term', '2027-02-01 10:00 Half-term', '2027-02-08 10:00 Half-term', '2027-02-15 10:00']);
+  assert.deepEqual([stamp(date('a').at), date('b'), date('c')], ['2027-01-18 10:00', null, null]); assert.ok(live().includes('2027-01-20 18:00'));
+  const [h] = days(); assert.deepEqual([h.name, h.from, h.to, h.at], ['Half-term', '2027-01-25', '2027-02-15', before[`users/u/holidays/${h.id}`].at]);
+  const after = structuredClone(S); await r.undo(); assert.deepEqual(S, before);
+  // Taken out after the change, only the one cancelled by hand is left.
+  for (const k of Object.keys(S)) delete S[k]; Object.assign(S, after); await m.removeHoliday('u', days()[0], saved(), days()); assert.deepEqual(off(), ['2027-02-15 10:00']); assert.equal(stamp(date('b').at), '2027-02-01 10:00');
+}));
+
+test('other classes, another name, and a lesson on the days that the teacher has put back', () => on('2027-01-02', async () => {
+  store([ses(), one({ id: 'other', classId: 'd', start: at('2027-01-20T18:00') })]); await m.addHoliday('u', spring, saved());
+  await m.putBack([{ s: get(), weeks: [2] }]);
+  assert.equal((await edit({ name: 'Ski week' })).text, 'No lessons change.'); assert.deepEqual(off(), ['2027-01-20 18:00 Ski week', '2027-01-25 10:00 Ski week'], 'the lesson put back stays on');
+  const r = await edit({ classes: ['c'] }, 'Ski week'); assert.equal(r.text, 'One lesson comes back.'); assert.deepEqual(off(), ['2027-01-25 10:00 Ski week']);
+  assert.equal((await edit({ classes: 'all', to: '2027-02-01' }, 'Ski week')).text, 'Two more lessons are cancelled.'); assert.equal(get('other').off[0].name, 'Ski week');
+  // Other days that cover a lesson keep it cancelled, under their name.
+  await m.addHoliday('u', { ...spring, name: 'Exams', from: '2027-01-25', to: '2027-01-25' }, saved());
+  assert.equal((await edit({ from: '2027-02-01', to: '2027-02-01' }, 'Ski week')).text, 'One lesson comes back.'); assert.deepEqual(off(), ['2027-01-25 10:00 Exams', '2027-02-01 10:00 Ski week']);
+}));
+
+test('a change never touches what is past, and is saved whole or not at all', async () => {
+  await on('2027-01-02', async () => { store([ses()]); await m.addHoliday('u', spring, saved()); });
+  await on('2027-01-20', async () => {
+    const held = structuredClone(S); globalThis.__refuse = () => true;
+    await assert.rejects(edit({ from: '2027-02-01', to: '2027-02-01' })); assert.deepEqual(S, held); globalThis.__refuse = undefined;
+    const r = await edit({ from: '2027-01-04', to: '2027-01-25', name: 'Break' }); assert.equal(r.text, 'No lessons change.'); assert.ok(live().includes('2027-01-11 10:00'), 'a lesson already taught was cancelled');
+    const s = await edit({ from: '2027-02-01', to: '2027-02-01' }, 'Break'); assert.equal(s.text, 'One lesson comes back. One more is cancelled. Lessons before now stay as they are.');
+    assert.deepEqual(off(), ['2027-01-18 10:00 Break', '2027-02-01 10:00 Break']);
+    await m.removeHoliday('u', days()[0], saved(), days()); assert.deepEqual(off(), ['2027-01-18 10:00 Break'], 'the past one stands by itself');
+    // The days were taken out on another page: nothing is written.
+    await m.addHoliday('u', { ...spring, from: '2027-02-08', to: '2027-02-08' }, saved()); const gone = days()[0], all = saved(); delete S[`users/u/holidays/${gone.id}`]; await assert.rejects(m.changeHoliday('u', gone, { ...spring, from: '2027-02-15', to: '2027-02-15' }, all, [gone]));
+  });
+});

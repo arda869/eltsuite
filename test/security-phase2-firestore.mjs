@@ -742,6 +742,9 @@ try {
     const spring = { name: 'Spring holiday', from: '2027-03-22', to: '2027-04-02', classes: 'all', at: 1 }, days = (who, id = 'h1') => doc(who, `users/teacher/holidays/${id}`);
     const both = writeBatch(teacher); both.set(days(teacher), spring); both.update(doc(teacher, 'sessions/s1'), { skip: [1, 2], off: [{ weeks: [1, 2], name: 'Spring holiday', holiday: 'h1' }] }); await both.commit();
     assert.equal((await getDoc(days(teacher))).data().name, 'Spring holiday');
+    const moved = writeBatch(teacher); moved.update(days(teacher), { ...spring, name: 'Half-term', to: '2027-03-26' }); moved.update(doc(teacher, 'sessions/s1'), { skip: [1], off: [{ weeks: [1], name: 'Half-term', holiday: 'h1' }] }); await moved.commit();
+    await denied('a co-teacher cannot change another teacher’s days off', () => updateDoc(days(co), { to: '2027-03-25' }));
+    await denied('days off cannot be changed to end before they start', () => updateDoc(days(teacher), { to: '2027-03-01' }));
     await denied('a co-teacher cannot read another teacher’s days off', () => getDoc(days(co)));
     await denied('nobody saves days off for another teacher', () => setDoc(days(co, 'h2'), spring));
     await denied('a learner keeps no days off', () => setDoc(doc(learner, 'users/learner/holidays/h1'), spring));
