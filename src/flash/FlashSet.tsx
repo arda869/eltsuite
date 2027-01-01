@@ -245,6 +245,10 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, onSharePeople, into, 
       { label: 'Delete', icon: 'trash', danger: true, swipe: 'Delete', onClick: () => remove(card) },
     ],
   };
+  // Leaving with a word still in the last row (the browser’s Back): it is a card, as leaving its box would make it.
+  const leaving = useRef(() => {});
+  leaving.current = () => { const word = typing.current.trim(); typing.current = ''; if (word && canEdit) actions.add({ word }, 'word'); };
+  useEffect(() => () => leaving.current(), []);
 
   // While a new order is saved, show it at once.
   const [order, setOrder] = useState<string[] | null>(null);

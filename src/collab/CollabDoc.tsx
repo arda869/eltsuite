@@ -144,7 +144,7 @@ import { startDocument } from './saveSuggestions';
 import { ShowMarks, marksKey } from './marks';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { FontStyle, PageTools, Paper, useLayout } from './pages';
-import { firstLayout, type Layout } from './documentLayout';
+import { firstLayout, savedPageDefault, type Layout } from './documentLayout';
 import { useRunningHeads } from './RunningHeads';
 import { useOnePanel } from '../components/SidePanel';
 import { RunningPane } from './RunningPane';
@@ -160,7 +160,6 @@ import { PhoneHead, PhoneMain, PhoneSheet, SheetRow, TextChoices, WritingBar } f
 import './narrow.css';
 import './phone-file.css';
 import './phone-task.css';
-import { savedPageDefault } from './PageSetup';
 import { stylesCss } from './documentLayout';
 import { textColor } from '../editor/TextColor';
 import { CITE_STYLES } from '../lib/cite';

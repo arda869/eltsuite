@@ -20,7 +20,7 @@ import { usePhone } from '../lib/useMedia';
 import { tell } from '../lib/ask';
 import { showUndo } from '../components/UndoToast';
 import { OrgLogo } from '../components/OrgLook';
-import { lazy, Suspense, useEffect, useState, useRef } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { auth } from '../lib/firebase';
@@ -36,7 +36,7 @@ import { NSelect } from '../components/Select';
 import { doc as fsDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { addName, isTool, noName, ownName, TOOL } from '../tools/model';
-import { ROLES, rolesFor, docLink, documentAccessLink, openDocumentLink, setDocumentLink, measureDoc, KIND_LABEL, type DocKind, modesFor, renameDoc, roleOf, looksOf, sendDocInChat, setMemberRole, shareWith, shareToRead, touchDoc, unshare, shareAgain, useSharedDoc, type DocRole, type SharedDoc } from '../lib/sharedDocs';
+import { ROLES, rolesFor, docLink, documentAccessLink, openDocumentLink, setDocumentLink, measureDoc, KIND_LABEL, type DocKind, modesFor, renameDoc, roleOf, looksOf, sendDocInChat, setMemberRole, shareWith, shareToRead, touchDoc, restoreSharedDoc, unshare, shareAgain, useSharedDoc, type DocRole, type SharedDoc } from '../lib/sharedDocs';
 import { useMyOrg } from '../lib/admin';
 import type { Person } from '../lib/chat';
 import { UiIcon } from '../components/UiIcon';
@@ -49,6 +49,7 @@ import { FILE_LOOK } from '../components/suiteIcons';
 import '../lessons/lessonFileHeader.css';
 
 import { loadStart } from '../lib/fileStore';
+import { cameBack, fileOpen } from '../lib/blankFiles';
 import { copyFile } from '../lib/copyFile';
 import { nameFailed } from '../lib/fileNames';
 import { useFileRows } from './fileRows';
@@ -99,8 +100,12 @@ export function DocPage() {
   const [linkError, setLinkError] = useState('');
   // By a link, the file isn't asked for until the link has let them in: a file that is refused and asked for again at the
   // same moment can stop everything else on the page from opening.
-  const d = useSharedDoc(id && (!shareToken || linkState === 'ready' || linkState === 'error') ? id : undefined, linkRetry);
+  const found = useSharedDoc(id && (!shareToken || linkState === 'ready' || linkState === 'error') ? id : undefined, linkRetry);
   const uid = user?.uid ?? auth.currentUser?.uid ?? '';
+  // One that went by itself because nothing was in it (lib/tidyFile.ts) opens as it was, after Back and Forward say, and is a file again.
+  const d = useMemo(() => (found?.tidied && found.owner === uid ? { ...found, deletedAt: undefined } : found), [found, uid]), tidied = !!found?.tidied && found.owner === uid;
+  useEffect(() => { if (tidied) void restoreSharedDoc(found!).then((t) => cameBack(found!.id, t)).catch(() => {}); }, [tidied]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (id ? fileOpen(id) : undefined), [id]);
   useEffect(() => {
     if (!id || !shareToken || !uid) return;
     let current = true;
