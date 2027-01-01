@@ -172,6 +172,7 @@ test('saying and hearing have their own columns; an old record is heard as it wa
   b.db.all.set('cantonese/o/study/say', { from: 'speak', cards: { [id]: { box: 3, due: T, seen: 5, last: T, said: ['a', 'b'] } } }); b.cards('hear', { [id]: { box: 1, due: T, seen: 9, last: T } }); await b.write();
   assert.equal(cell('Saying it'), 'Known'); assert.equal(cell('Following it by ear'), 'Learning'); assert.equal(cell('How well I know it'), 'Learning'); assert.equal(cell('Times practised'), 14); assert.equal(cell('Next practice'), daySerial('2027-01-05'));
 });
+test('a note after a question has no second full stop', () => { const text = partnerLines({ phrases: [{ id: 'q', text: '幾多錢呀？', jyutping: 'gei2 do1 cin2 aa3', english: 'How much is it?', note: 'At stalls', tries: [{ tones: [], missed: [1], stops: [] }] }], study: {}, events: [], zone: ZONE, now: T, log: 'x' }).join('\n'); assert.ok(text.includes('How much is it? At stalls.')); });
 test('figures of one phrase', () => {
   const level = more => logRow({ at: T, zone: ZONE, did: 'said', phrase: 'a', level: 2, ...more }, 1).values[10].userEnteredValue.stringValue; assert.deepEqual([level({ side: 'say' }), level({ side: 'hear' }), level({ read: true }), level({ read: true, side: 'read' }), level({})], ['Saying: Known', 'Following by ear: Known', 'Reading: Known', 'Reading: Known', 'Known']);
   const none = progressOf({ tries: [] }, { zone: ZONE }); assert.ok(Object.values(none).every(v => v === ''));

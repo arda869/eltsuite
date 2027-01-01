@@ -221,7 +221,7 @@ export const logHead = () => ({ values: LOG_HEAD.map(h => ({ userEnteredValue: {
 /* ---- For my AI partner ------------------------------------------------------------------------------------------ */
 const many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
 const long = secs => { const m = Math.round(secs / 60); return m < 1 ? 'less than a minute' : m < 60 ? many(m, 'minute') : `${many(Math.floor(m / 60), 'hour')}${m % 60 ? ` ${many(m % 60, 'minute')}` : ''}`; };
-const show = p => `${p.text} (${p.jyutping}): ${p.english}`, when = p => { const notes = [p.mine, p.note].map(words).filter(Boolean).map(n => (/[.?。？]$/.test(n) ? n : n + '.')); return notes.length ? `. ${notes.join(' ')}` : ''; };
+const show = p => `${p.text} (${p.jyutping}): ${p.english}`, when = p => { const notes = [p.mine, p.note].map(words).filter(Boolean).map(n => (/[.?。？]$/.test(n) ? n : n + '.')); return notes.length ? `${/[.?)]$/.test(p.english) ? '' : '.'} ${notes.join(' ')}` : ''; };
 /** What was done since `from`, from the app's own record. */
 export function sumUp(events, from) {
   const all = events.filter(e => e.at >= from), done = all.filter(e => e.phrase), kinds = new Map(), levels = new Map();
@@ -256,7 +256,7 @@ export function partnerLines({ phrases, study, events, zone, now, log, most = 25
     '', 'About me', 'I’m learning to speak Hong Kong Cantonese. I speak and listen first. I don’t write.', 'Use spoken Cantonese, not formal written Chinese. Give Jyutping with tone numbers and the meaning in English.',
     marked.length ? `I learn to recognise characters only as whole chunks, and only for these phrases: ${some(marked.map(p => p.text), 30)}.` : 'I’m not learning to read characters now, so always give Jyutping.',
     '', 'How to practise with me',
-    'Use the phrases I can say freely, and build on them.',
+    'Use the phrases I can say as often as you like, and build on them.',
     'For a phrase I’m learning to say, set up a real situation in which I need it. Don’t say the phrase first. Wait and give me time.',
     'Say the phrases I can follow in your own turns, and see whether I understand without English.',
     'Correct one thing at a time: the one that most gets in the way. Say it once, then let me try again.',
