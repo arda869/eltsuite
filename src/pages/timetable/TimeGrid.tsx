@@ -1,12 +1,13 @@
 import { said } from '../../lib/said';
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject, type RefObject } from 'react';
+import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject, type RefObject } from 'react';
 import type { Occurrence } from '../../lib/sessions';
 import { byTouch, carry, mayCarry, pinch } from '../../lib/touch';
 import { UiIcon } from '../../components/UiIcon';
 import type { Anchor } from './Pop';
 import { addDays, atMinutes, clock, clockRange, dayDiff, hourLabel, isToday, lengthText, minutesOf, mondayOf, snap, snapDown, SNAP, startOfDay } from './dates';
 import { buzz, within } from '../../lib/buzz';
-import { OffName } from './OffDays';
+import { OffName, useDayName } from './OffDays';
+import { PublicDays } from './publicDays';
 import { heldMenu, LIFT, liftCard } from './liftCard';
 import { useStrip, type StripHandle } from './strip';
 import { lessMotion, T } from '../../lib/motion';
@@ -383,12 +384,12 @@ const inert = (out: boolean) => (out ? ({ inert: '' } as object) : {}); // React
 
 /** A day's name and number over its column. */
 const DayHead = memo(function DayHead({ past, ...o }: OfDay & { past: boolean }) {
-  const { d, today, dir, out, acts } = o;
+  const { d, today, dir, out, acts } = o, named = useDayName()(d), pub = useContext(PublicDays);
   return (
-    <button type="button" data-dir={dir} {...inert(out)} style={placeOf(o)} className={'ttb-head-day' + (dir === undefined ? '' : ' ttb-slide') + (today ? ' today' : '') + (past ? ' past' : '')} onClick={() => acts.current.onDay(d)} aria-label={said(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
+    <button type="button" data-dir={dir} {...inert(out)} style={placeOf(o)} className={'ttb-head-day' + (dir === undefined ? '' : ' ttb-slide') + (today ? ' today' : '') + (past ? ' past' : '')} onClick={(e) => ((e.target as HTMLElement).closest('[data-public]') ? pub.open(d) : acts.current.onDay(d))} aria-label={`${said(d, { weekday: 'long', day: 'numeric', month: 'long' })}${named && `, ${named}`}, open the day`}>
       <b>{said(d, { weekday: 'short' })}</b>
       <i>{new Date(d).getDate()}</i>
-      <OffName day={d} />
+      <OffName day={d} inside />
     </button>
   );
 });

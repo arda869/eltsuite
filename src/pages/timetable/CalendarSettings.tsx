@@ -5,6 +5,8 @@ import { ask } from '../../lib/ask';
 import { askToken, forgetToken, googleClientId, ourEvents, prepareGoogle, removeAll, saveGcalSetting, setGoogleClientIdLocal, useGcalSetting } from '../../lib/gcal';
 import { cleanUrl, microsoftClientId, prepareMicrosoft, saveVideoPrefs, setMicrosoftClientIdLocal, useVideoPrefs, VIDEO_KINDS, warmTeams, type VideoKind } from '../../lib/meetings';
 import { Select } from '../../components/Select';
+import { usePublicHolidays } from '../../lib/publicHolidays';
+import { PublicCountry } from './PublicCountry';
 
 // Settings, Calendar: the switch for Google Calendar, and (for the owner) the app's Client ID.
 type RowT = ComponentType<{ title: string; hint?: string; children: ReactNode }>;
@@ -62,6 +64,7 @@ export function CalendarSettings({ uid, owner, Row, Toggle }: { uid: string; own
         </p>
       )}
       <VideoRows uid={uid} Row={Row} googleOn={!!g?.on} />
+      <PublicRows uid={uid} Row={Row} Toggle={Toggle} />
       {owner && <ClientIdRow Row={Row} doc_="google" label="Google Client ID (owner only)" hint="From Google Cloud, project lesson-lit. It’s public and safe here. Never paste the client secret anywhere." pattern={/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/} placeholder="1234-abc.apps.googleusercontent.com" read={googleClientId} onSaved={(id) => (setGoogleClientIdLocal(id), void prepareGoogle().then(setReady, () => setReady(false)))} />}
       {owner && <ClientIdRow Row={Row} doc_="microsoft" label="Microsoft Client ID (owner only)" hint="The Application (client) ID from Microsoft Entra, for Teams meetings. Public too; never paste a client secret." pattern={/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i} placeholder="00000000-0000-0000-0000-000000000000" read={microsoftClientId} onSaved={(id) => (setMicrosoftClientIdLocal(id), void prepareMicrosoft())} />}
     </>
@@ -105,6 +108,21 @@ function VideoRows({ uid, Row, googleOn }: { uid: string; Row: RowT; googleOn: b
           </button>
         </Row>
       )}
+    </>
+  );
+}
+
+// The country whose public holidays Calendar offers, and whether their names are on its days.
+function PublicRows({ uid, Row, Toggle }: { uid: string; Row: RowT; Toggle: ToggleT }) {
+  const p = usePublicHolidays(uid);
+  return (
+    <>
+      <Row title="Your country" hint="For the public holidays in Calendar.">
+        <PublicCountry country={p.country} region={p.region} onChange={(country, region) => void p.save({ country, region })} />
+      </Row>
+      <Row title="Show public holidays in Calendar" hint="Their names are on their days. Your lessons stay on until you add a day without lessons.">
+        <Toggle label="Show public holidays in Calendar" on={p.show} onChange={(show) => void p.save({ show })} />
+      </Row>
     </>
   );
 }

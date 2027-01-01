@@ -69,7 +69,7 @@ const SETTINGS: [string, string, string][] = [
   ['Get started list', '/settings#set-home', 'Home checklist, show or hide'],
   ['Text toolbar', '/settings#set-text-toolbar', 'Formatting tools, toolbar order'],
   ['Spelling', '/settings#set-spelling', 'British, American, spelling rules for answers'],
-  ['Calendar', '/settings#set-calendar', 'Calendar feed, time zone'],
+  ['Calendar', '/settings#set-calendar', 'Calendar feed, time zone, public holidays, country'],
   ['Picture quality', '/settings#set-pictures', 'Pictures, quality, size'],
   ['Sound effects', '/settings#set-sounds', 'Your own sound effects'],
   ['Sound recordings', '/settings#set-sounds', 'Accents, phonemic chart recordings, British, American'],
