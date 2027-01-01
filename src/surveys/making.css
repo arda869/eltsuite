@@ -1,7 +1,7 @@
 /* The survey's page (SurveyFile.tsx, Canvas.tsx): the survey written in place, drawn with the same parts people answer with. */
 .dp.k-survey { background: var(--page); height: 100dvh; min-height: 0; overflow: hidden; }
 body:has(.dock-bar) .dp.k-survey { height: calc(100dvh - var(--proxy-h, 0px) - var(--suite-dock-space, 0px)); }
-.dp.k-survey .dp-main { flex: 1; min-height: 0; overflow: hidden; padding: 0; }
+.dp.k-survey .dp-main { flex: 1; min-height: 0; overflow: hidden; overflow: clip; padding: 0; }
 .sv-file { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sv-file .center-col { display: flex; flex-direction: column; gap: 0; min-height: 0; }
 .sv-read { position: relative; flex: 1; min-height: 0; }
@@ -15,7 +15,8 @@ body:has(.dock-bar) .dp.k-survey { height: calc(100dvh - var(--proxy-h, 0px) - v
 .svc-sheet { position: relative; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgb(40 34 28 / .1), 0 12px 32px -20px rgb(40 34 28 / .45); transition: box-shadow var(--t-show) var(--e-move); }
 .svc-scale { position: relative; transform-origin: 0 0; }
 .svc-sheet .svy-frame { position: absolute; z-index: 0; }
-.svc-sheet .svy-page { overflow: hidden; }
+/* A page here never scrolls by itself, so the wheel over it scrolls the survey. */
+.svc-sheet .svy-page { overflow: hidden; overscroll-behavior: auto; }
 .svc-sheet .svy-body { animation: none; }
 .svc-sheet :is(.cut-up, .cut-rise) { animation: none !important; }
 .svc .svc-sheet .lka-strip.lka-strip { min-height: 262px; overflow: visible; pointer-events: none; } .svc .svc-sheet .lka-strip .lka-way, .svc .svc-sheet .lka-strip .lka-way svg { overflow: visible; } .svc .svc-sheet .svy-step { position: relative; z-index: 1; } .svc-sheet .svy-nav { margin-top: -1px; }

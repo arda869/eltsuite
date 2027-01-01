@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { surveyLanguageJourneys } from './surveys-languages-ui.mjs';
 import { surveyResultJourneys } from './surveys-results-ui.mjs';
+import { surveyEverydayJourneys } from './surveys-everyday-ui.mjs';
 import { surveySmoothJourneys } from './surveys-smooth-ui.mjs';
 
 const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
@@ -321,4 +322,5 @@ export const surveyJourneys = {
   ...surveyResultJourneys,
   ...surveyLanguageJourneys,
   ...surveySmoothJourneys,
+  ...surveyEverydayJourneys,
 };
