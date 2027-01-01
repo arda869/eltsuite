@@ -90,10 +90,10 @@ export function MakeTaskWindow({ job, lesson = '', near, classId, sound, place, 
         {a.status === 'failed' && a.error && <span className="lesson-tool-media-error" role="alert">{a.error}</span>}
         {a.status === 'failed' && <button type="button" className={'btn small-btn' + (noVoice(a) ? ' lesson-tool-media-retry-later' : '')} disabled={off} onClick={() => sound?.onRetry(a)}>{noVoice(a) ? 'Retry after credit is restored' : 'Retry'}</button>}</li>)}</ul>}
       {media.filter(toHear).map((a) => <ListeningCheck key={hearKey(a)} asset={a} classId={classId} heard={heard.includes(hearKey(a))} disabled={off} onHeard={(key) => setHeard((all) => (all.includes(key) ? all : [...all, key]))} onAgain={(as) => sound?.onRetry(a, as)} />)}
-      {draft!.tasks.map((t, i) => <section key={i} className={'mkt-one' + (out.includes(i) ? ' left-out' : '')} aria-label={n > 1 ? `Task ${i + 1}` : undefined}>
+      {draft!.tasks.map((t, i) => <section key={i} className="mkt-one" aria-label={n > 1 ? `Task ${i + 1}` : undefined}>
         {n > 1 && <span className="mkt-n"><span>{out.includes(i) ? `Task ${i + 1} · left out` : `Task ${i + 1}`}</span>{(out.includes(i) || going > 1) && <button type="button" className="btn small-btn" aria-label={out.includes(i) ? `Put task ${i + 1} back` : `Leave task ${i + 1} out`} disabled={off} onClick={() => setOut((all) => (all.includes(i) ? all.filter((x) => x !== i) : [...all, i]))}>{out.includes(i) ? 'Put back' : 'Leave out'}</button>}</span>}
-        <AiTaskCard title={t.title} instructions={t.instructions}><TaskRenderer classId={classId} content={t.content as JSONContent} responses={{}} disabled teacher reviewAllParts revealed={t.key} /></AiTaskCard>
-        {t.notes && <details className="ai-task-notes"><summary><Chevron side />Notes for you</summary><p>{t.notes}</p></details>}
+        {!out.includes(i) && <><AiTaskCard title={t.title} instructions={t.instructions}><TaskRenderer classId={classId} content={t.content as JSONContent} responses={{}} disabled teacher reviewAllParts revealed={t.key} /></AiTaskCard>
+        {t.notes && <details className="ai-task-notes"><summary><Chevron side />Notes for you</summary><p>{t.notes}</p></details>}</>}
       </section>)}
     </div>;
 
