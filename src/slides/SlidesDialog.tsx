@@ -22,7 +22,7 @@ import './slides.css';
 
 const ANSWERS: [Answers, string, string?][] = [
   ['slides', 'On a separate slide after each task', 'The same slide again, with the answers.'],
-  ['notes', 'In the speaker notes', 'Only you see them.'],
+  ['notes', 'In the speaker notes', 'Learners don’t see them on the board.'],
   ['none', 'Leave out'],
 ];
 const WHY: Record<LeftOut['why'], string> = {

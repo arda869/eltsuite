@@ -130,7 +130,7 @@ export const Reflect = Node.create({
   }),
   parseHTML: () => [{ tag: 'div[data-reflect]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-reflect': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(ReflectView, 'Reflection', { ownPanel: true, empty: (n) => (n.attrs.items?.length ? '' : 'Add questions in the settings. Learners answer them here, and only you see the answers.') })),
+  addNodeView: () => ReactNodeViewRenderer(withRest(ReflectView, 'Reflection', { ownPanel: true, empty: (n) => (n.attrs.items?.length ? '' : 'Add questions in the settings. Learners answer them here, and only the class’s teachers see the answers.') })),
 });
 
 export const newReflect = (about: 'self' | 'peer' = 'self') => ({ type: 'reflect', attrs: { id: newId(), about, title: '', items: [] } });

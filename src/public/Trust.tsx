@@ -62,9 +62,10 @@ export const TRUST: TrustDoc[] = [
       { id: 'see', h: 'Who can see it', body: <ul>
         <li>You decide who sees your files. Sharing a document, class or folder lets those people see it.</li>
         <li>A teacher sees the work of learners in their classes. Learners see their own work and what the teacher shares with the class.</li>
+        <li>Teacher’s notes in a lesson can be read by every teacher of the class, and by teachers you share the lesson with. Learners can’t see them.</li>
         <li>Everyone in a class can see its class notebook. While they have it open, they also see who else is there and where they’re writing. Teachers can hide pages and sections from learners.</li>
         <li>Your organisation’s admins can see its teachers, its classes with their class lists, and usage, as set in Organisation admin. They can add learners to those classes, and see, change and print their PINs.</li>
-        <li>When a teacher is away, they or their organisation’s admins can choose another teacher of the organisation to cover a class for set days. On those days the cover teacher can see the class, its learners’ work and its chats, and teach it. They can’t see PINs. After the last day they can’t open the class.</li>
+        <li>When a teacher is away, they or their organisation’s admins can choose another teacher of the organisation to cover a class for set days. On those days the cover teacher can see the class, its learners’ work, the teacher’s notes in its lessons and its chats, and teach it. They can’t see PINs. After the last day they can’t open the class.</li>
         <li>A small number of the ELT Suite team can see account information to give support or keep the service safe. We look only when we need to. To help with a problem, a super admin can open ELT Suite as a teacher or learner sees it. We keep a record each time.</li>
         <li>Only you can see your quick notes to yourself. Your learners, your colleagues, your organisation’s admins and super admins can’t open them in ELT Suite. When you delete your account or the class, we delete them. When you delete a lesson, its notes wait 30 days with the lesson, then we delete them.</li>
         <li>Only ELT Suite’s super admins can see the record of your visits. Your organisation’s admins and your colleagues can’t.</li>

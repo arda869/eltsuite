@@ -2,7 +2,7 @@ import { readFileSync, unlinkSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, getDocs, collection } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, collection, serverTimestamp } from 'firebase/firestore';
 const projectId = 'demo-ai-access';
 const env = await initializeTestEnvironment({ projectId, firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
 const output = 'test/.file-names-built.mjs';
@@ -53,7 +53,22 @@ try {
   const placed = await Promise.all(many.map(async f => { const d = (await getDoc(f.ref)).data(); return [d.path ?? d.folder, d.title ?? d.name]; }));
   assert.ok(placed.every(([folder]) => folder === 'Autumn term')); assert.equal(new Set(placed.map(([, n]) => n)).size, 60, 'every name is its own');
   assert.equal((await getDoc(many[1].ref)).data().title, 'Sheet 1');
-  console.log('File rules passed: many files moved in one step, concurrent names unique, private namespace protected, folder editor allowed, purge cannot be restored or forged.');
+  // A file from a teacher's device into an organisation's folder (src/lib/uploadToFolder.ts). It is the folder's owner's file from the
+  // start, made whole, with no size until its parts are in. Then only its size changes. Nothing else about it is theirs to change.
+  await env.withSecurityRulesDisabled(async c => {
+    await setDoc(doc(c.firestore(), 'users', 'looks'), { role: 'teacher' });
+    await setDoc(doc(c.firestore(), 'sharedFolders', 'school'), { org: 'o1', owner: 'teacher', name: 'Worksheets', members: { other: { role: 'edit' }, looks: { role: 'view' } }, memberIds: ['other', 'looks'] });
+  });
+  const looks = env.authenticatedContext('looks', { email: 'looks@example.com' }).firestore(), up = (by, more = {}) => ({ owner: 'teacher', ownerName: 'Teacher', createdBy: by, folder: 'school', folderNoted: 'school', title: 'Worksheet', kind: 'file', docKey: 'fworksheet1', uploadStatus: 'ready', size: 0,
+    file: { name: 'Worksheet.pdf', type: 'application/pdf', bytes: 4, parts: 1 }, members: { other: { role: 'edit' }, looks: { role: 'view' } }, memberIds: ['other', 'looks'], createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...more });
+  const sheet = (db) => doc(db, 'sharedDocs', 'worksheet'), part = (db) => doc(db, 'sharedDocs', 'worksheet', 'blob', 'p0');
+  await assertFails(setDoc(sheet(looks), up('looks')), 'who may only look adds nothing');
+  await assertSucceeds(setDoc(sheet(other), up('other')));
+  await assertFails(setDoc(part(looks), { part: 0, data: 'AAAA' })); await assertSucceeds(setDoc(part(other), { part: 0, data: 'AAAA' }));
+  await assertSucceeds(updateDoc(sheet(other), { size: 4, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(sheet(other), { file: { name: 'Other.exe', type: '', bytes: 1, parts: 1 } })); await assertFails(updateDoc(sheet(other), { uploadStatus: 'uploading' })); await assertFails(updateDoc(sheet(other), { owner: 'other' }));
+  await assertFails(deleteDoc(sheet(other))); await assertFails(updateDoc(sheet(looks), { size: 9 })); await assertSucceeds(getDoc(part(looks)));
+  console.log('File rules passed: an editor puts a file in an organisation’s folder, a viewer can’t. Many files moved in one step, concurrent names unique, private namespace protected, folder editor allowed, purge cannot be restored or forged.');
 } finally {
   delete globalThis.fileTestDb; delete globalThis.fileTestUid;
   try { unlinkSync(output); } catch {}

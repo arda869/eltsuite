@@ -30,6 +30,8 @@ html:root .suite-path a:focus-visible { outline: 2px solid var(--accent); outlin
 html:root .suite-sep { flex: none; }
 html:root .suite-note { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 html:root .suite-note::before { content: '·'; margin-right: 4px; }
+/* After a file's name there is nothing before it on its line to divide it from. */
+html:root .suite-line > .suite-note::before { content: none; }
 html:root .suite-note > .dp-sub { font: inherit; color: inherit; margin: 0; }
 html:root .suite-mark b.suite-title, html:root .suite-mark b.suite-title[style], html:root .suite-mark.dark b.suite-title { display: block; min-width: 0; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }
 html:root .suite-mark.is-file b.suite-title, html:root .is-file .suite-mark b.suite-title { max-width: 360px; }

@@ -10,7 +10,7 @@ const stub = { name: 'stub', setup(b) {
   b.onResolve({ filter: /^(@capacitor|firebase\/)/ }, (a) => ({ path: a.path, namespace: 'none' }));
   b.onLoad({ filter: /.*/, namespace: 'none' }, async (a) => ({ contents: a.path.startsWith('firebase') ? await named(a.path) : 'export const Capacitor = {}, registerPlugin = () => ({});' }));
 } };
-const out = await build({ stdin: { contents: `export { partsOf, unread, teacherOf } from './src/lib/newFeedback'; export { stillDone, tasksDone } from './src/lib/lessonWork'; export { mistakesDue } from './src/lib/mistakes'; export { classWithNext } from './src/lib/sessions';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'browser', define: { 'process.env.NODE_ENV': '"test"', 'import.meta.env': '{}' }, loader: { '.css': 'empty' }, treeShaking: true, plugins: [stub] });
+const out = await build({ stdin: { contents: `export { partsOf, unread } from './src/lib/newFeedback'; export { stillDone, tasksDone } from './src/lib/lessonWork'; export { mistakesDue } from './src/lib/mistakes'; export { classWithNext } from './src/lib/sessions';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'browser', define: { 'process.env.NODE_ENV': '"test"', 'import.meta.env': '{}' }, loader: { '.css': 'empty' }, treeShaking: true, plugins: [stub] });
 const m = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 const T0 = 1000, answer = (o = {}) => ({ itemId: 'i', taskId: 't', learnerUid: 'u', learnerId: 'l', checked: true, submittedAt: 2000, responses: { w: 'one two three four five six seven eight' }, ...o });
 const seenNow = (a, n = 0) => ({ t: { m: m.partsOf(a, T0).map((p) => p.is), n } });
@@ -35,8 +35,12 @@ test('a note, and a teacher’s reply in it, are new; the learner’s own reply 
   assert.equal(m.unread([answer()], note(), {}, T0).length, 1); const seen = seenNow(answer(), 3000); assert.deepEqual(m.unread([answer()], note({ at: 4000 }), seen, T0), []);
   assert.equal(m.unread([answer()], note({ at: 4000, teacher: true }), seen, T0).length, 1);
 });
-test('one teacher has a name; two are “Your teacher”', () => {
-  assert.equal(m.teacherOf({ teacherName: 'Arda', teacherIds: ['a'] }), 'Arda'); assert.equal(m.teacherOf({ teacherName: 'Arda', teacherIds: ['a', 'b'] }), 'Your teacher'); assert.equal(m.teacherOf(undefined), 'Your teacher');
+test('what there is to read says who wrote it, and an older mark says nobody', () => {
+  const by = (a, notes = []) => m.unread([a], notes, {}, T0).map((x) => x.by);
+  assert.deepEqual(by(answer({ marks: { w: { score: 4, comment: '', by: 'Tomás Silva' } } })), ['Tomás Silva']); assert.deepEqual(by(answer({ marks: { w: { score: 4, comment: '' } } })), [undefined]);
+  assert.deepEqual(by(answer({ corrections: { w: { status: 'open', at: 3000, by: 'Arda Uz' } } })), ['Arda Uz']);
+  // A mark that only gains the name of whoever gave it is the same mark.
+  const was = seenNow(answer({ marks: { w: { score: 4, comment: '' } } })); assert.deepEqual(m.unread([answer({ marks: { w: { score: 4, comment: '', by: 'Arda Uz' } } })], [], was, T0), []);
 });
 test('self-practice done again stays done; a lesson’s task opened again does not', () => {
   const units = [{ t: ['t'] }], again = [answer({ checked: false, attempts: 1 })], never = [answer({ checked: false })];

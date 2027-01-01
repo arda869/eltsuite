@@ -220,21 +220,21 @@ export type CmdId = 'go-home' | 'go-classes' | 'go-files' | 'go-messages' | 'go-
   | 'new-doc' | 'new-lesson' | 'new-recording' | 'new-video' | 'search' | 'copy-suite-script';
 // def: what a teacher's own keys are kept in (users/{uid}.keys), "G H" for a letter in the list G opens, "Mod+K" for a combination.
 // The ids and this form are from before the lists, so what people saved still works, also in a page opened before.
-export type Cmd = { id: CmdId; group: 'Go to' | 'New' | 'Everywhere'; label: string; def: string; to?: string; make?: 'doc' | 'lesson'; icon?: string };
+export type Cmd = { id: CmdId; group: 'Go to' | 'New' | 'Everywhere'; label: string; def: string; to?: string; make?: 'doc' | 'lesson'; icon?: string; /** It isn't offered while this app is off. */ app?: string };
 export const COMMANDS: Cmd[] = [
   { id: 'go-home', group: 'Go to', label: 'Home', def: 'G H', to: '/' },
-  { id: 'go-classes', group: 'Go to', label: 'Classes', def: 'G C', to: '/classes' },
-  { id: 'go-files', group: 'Go to', label: 'My Files', def: 'G F', to: '/my-files' },
+  { id: 'go-classes', group: 'Go to', label: 'Classes', def: 'G C', to: '/classes', app: 'classes' },
+  { id: 'go-files', group: 'Go to', label: 'My Files', def: 'G F', to: '/my-files', app: 'files' },
   { id: 'go-messages', group: 'Go to', label: 'People', def: 'G P', to: '/people' },
-  { id: 'go-timetable', group: 'Go to', label: 'Calendar', def: 'G T', to: '/timetable' },
-  { id: 'go-hub', group: 'Go to', label: 'Resource Hub', def: 'G R', to: '/resource-hub' },
-  { id: 'go-collab', group: 'Go to', label: 'Collab documents', def: 'G D', to: '/collab' },
-  { id: 'go-recordings', group: 'Go to', label: 'Media Editor', def: 'G M', to: '/media' },
+  { id: 'go-timetable', group: 'Go to', label: 'Calendar', def: 'G T', to: '/timetable', app: 'timetable' },
+  { id: 'go-hub', group: 'Go to', label: 'Resource Hub', def: 'G R', to: '/resource-hub', app: 'resourcehub' },
+  { id: 'go-collab', group: 'Go to', label: 'Collab documents', def: 'G D', to: '/collab', app: 'collab' },
+  { id: 'go-recordings', group: 'Go to', label: 'Media Editor', def: 'G M', to: '/media', app: 'media' },
   { id: 'go-settings', group: 'Go to', label: 'Settings', def: 'G S', to: '/settings' },
-  { id: 'new-doc', group: 'New', label: 'Collab document', def: 'N D', make: 'doc' },
-  { id: 'new-lesson', group: 'New', label: 'Lesson', def: 'N L', make: 'lesson' },
-  { id: 'new-recording', group: 'New', label: 'Recording', def: 'N R', to: '/media/recording/new' },
-  { id: 'new-video', group: 'New', label: 'Video', def: 'N V', to: '/media/video/new' },
+  { id: 'new-doc', group: 'New', label: 'Collab document', def: 'N D', make: 'doc', app: 'collab' },
+  { id: 'new-lesson', group: 'New', label: 'Lesson', def: 'N L', make: 'lesson', app: 'lessons' },
+  { id: 'new-recording', group: 'New', label: 'Recording', def: 'N R', to: '/media/recording/new', app: 'media' },
+  { id: 'new-video', group: 'New', label: 'Video', def: 'N V', to: '/media/video/new', app: 'media' },
   { id: 'search', group: 'Everywhere', label: 'Search', def: 'Mod+K' },
   // The name is the one a teacher’s own keys are saved under, so it stays. It has no key until they choose one.
   { id: 'copy-suite-script', group: 'Everywhere', label: 'Copy as text', def: '' },

@@ -8,6 +8,7 @@ import { samplesLeft, sureOfSamples, withSamples } from '../minigames/samples';
 import { FileToClass, type ToClass } from './FileToClass';
 import { NEEDS_LESSON } from './model';
 import { useSavedFiles } from './SavedFiles';
+import { useSchoolFiles } from '../lib/schoolFiles';
 import { addToLesson } from './toLesson';
 
 // Add → Minigame in a class: one of the teacher's own games, or a new one, which opens with words to play with.
@@ -15,9 +16,9 @@ import { addToLesson } from './toLesson';
 const GROUPS = miniGroups().map((g) => ({ ...g, games: g.games.filter((x) => playsAlone(x.k)) })).filter((g) => g.games.length);
 
 export function MinigameToClass(p: ToClass) {
-  const files = useSavedFiles(['minigame']), [game, setGame] = useState<MiniKind>('bridge'), { c } = p;
+  const files = useSavedFiles(['minigame']), school = useSchoolFiles(['minigame']), [game, setGame] = useState<MiniKind>('bridge'), { c } = p;
   return <FileToClass {...p} what={{
-    title: 'Minigame', thing: 'minigame', kind: 'minigame', files,
+    title: 'Minigame', thing: 'minigame', kind: 'minigame', files, school,
     off: (d) => (d.mini && !playsAlone(d.mini.game) ? NEEDS_LESSON(miniName(d.mini.game)) : miniNeeds(gameInFile(d))),
     line: (d) => miniName(gameInFile(d).game),
     fresh: async () => { const { sampleSet } = await import('../startPages/wordSets'), t = sampleSet(game); return { title: t.name, more: { mini: withSamples(game, t.name, t.items, t.settings) } }; },

@@ -1208,7 +1208,7 @@ function validateFish(c2) {
   if (sets.length > FISH_SETS.max) out.push({ field: "items", message: "You can have up to eight families in Go fish." });
   for (const set of sets) {
     if (!set.key) {
-      bad(set.cards[0].id, "Give every family a name. Only you see it.");
+      bad(set.cards[0].id, "Give every family a name. Learners don\u2019t see the name.");
       continue;
     }
     if (set.cards.length !== FISH_SETS.cards) bad(set.cards[0].id, `\u201C${set.name}\u201D has ${set.cards.length} ${set.cards.length === 1 ? "card" : "cards"}. Every family needs four.`);

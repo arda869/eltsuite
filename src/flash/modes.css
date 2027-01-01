@@ -268,6 +268,7 @@ button.st-count:focus-visible { outline: 2px solid var(--accent); outline-offset
 .deck-pick { display: flex; flex-direction: column; gap: 8px; }
 .deck-pick-h { font: 600 14px var(--sans); color: var(--ink); }
 .deck-pick-l { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.deck-from { grid-column: 1 / -1; padding: 8px 0 0; font: 600 13px/20px var(--sans); color: var(--muted); }
 .deck-pick-b { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); font: 500 14px var(--sans); text-align: left; cursor: pointer; }
 .deck-pick-b > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-pick-b:hover:not(:disabled) { background: var(--selected); }

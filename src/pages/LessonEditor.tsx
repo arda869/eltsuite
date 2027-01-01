@@ -157,6 +157,7 @@ import { AnnotationLayer } from '../components/AnnotationLayer';
 import { AiOffLine, LessonStart, hasItemIn, isBlankTask, useLessonStartHidden } from '../editor/LessonStart';
 import { appendTasksFromImport, visibleTaskCount } from '../lib/transfer';
 import type { ImportedTask } from '../lib/textformat';
+import { coverOver } from '../lib/cover';
 import { keepsClass, roleIn } from '../lib/coteach';
 import { lessonWork, sameWork } from '../lib/lessonWork';
 import { Chevron } from '../components/Chevron';
@@ -503,6 +504,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     });
     return () => (stop(), clearTimeout(timer));
   }, [cls, isFile]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A saved link, after the days as cover teacher: the class's page says that they have ended.
+  const coverGone = !isFile && coverOver(c, user?.uid);
+  useEffect(() => { if (coverGone) navigate(`/class/${cls}`, { replace: true }); }, [coverGone, cls]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(
     () => isFile ? undefined :
       onSnapshot(
@@ -3607,7 +3611,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             )}
           </main>}
           {task && draft && !phone && !planShown && !viewer && !preview && !present && !boardView && (!nb.open || teachingHere) && (
-            <PresenterNotes pane={notesPane} hasNotes={!!notes.trim()} done={teachingHere && !editWhileTeaching && notesEditing ? () => setNotesEditing(false) : undefined}>
+            <PresenterNotes inClass={!isFile} pane={notesPane} hasNotes={!!notes.trim()} done={teachingHere && !editWhileTeaching && notesEditing ? () => setNotesEditing(false) : undefined}>
               {teachingHere && !editWhileTeaching && !notesEditing ? (
                 <div className="pn-read" onClick={() => setNotesEditing(true)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setNotesEditing(true)} data-tip="Edit your notes">
                   {notes.trim() ? task && notesFor === task.id && <NotesView doc={notesDoc} text={notes} /> : <span className="pn-empty">Add notes</span>}
@@ -3657,7 +3661,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       }} />}
       {mayWrite && openTaskInsert !== null && finding && <div hidden><TaskInsert label={addPlace} first="search" ai={false} hub classes={!isFile} here={{ classId, itemId }} open onOpenChange={() => { setFinding(false); setOpenTaskInsert(null); }} onChoose={() => {}} onFound={(found, placement) => addFound(found, placement === 'end' || openTaskInsert === 'end' ? null : openTaskInsert)} /></div>}
       {phone && phoneOpen === 'settings' && task && draft && <PhoneSheet title="Task settings" sub={task.title || 'Untitled task'} style={look} className="lop-task-settings" onClose={() => setPhoneOpen('')}>{taskPane()}</PhoneSheet>}
-      {phone && phoneOpen === 'notes' && task && <NotesSheet look={look} taskName={task.title || 'Untitled task'} notes={{ first: noteLine, view: <NotesView doc={notesDoc} text={notes} />, edit: notesEditor('pn-editor', 'Add notes') }} onClose={() => { flushNotes(); setPhoneOpen(''); }} />}
+      {phone && phoneOpen === 'notes' && task && <NotesSheet inClass={!isFile} look={look} taskName={task.title || 'Untitled task'} notes={{ first: noteLine, view: <NotesView doc={notesDoc} text={notes} />, edit: notesEditor('pn-editor', 'Add notes') }} onClose={() => { flushNotes(); setPhoneOpen(''); }} />}
       {taskDialog === 'who' && task && !isFile && <WhoSeesDialog title={task.title} onClose={() => setTaskDialog(null)} classId={classId} itemId={itemId} task={task} tasks={tasks} sets={groupSets} roster={classmates} onOpenGroups={(start) => { setGroupsStart(start); setGroupsOpen(true); }} />}
       {taskDialog === 'versions' && task && <TaskVersionsDialog title={task.title} onClose={() => setTaskDialog(null)} classId={classId} itemId={itemId} task={task} tasks={tasks} sets={groupSets} roster={classmates} choices={choices} onMakeVersion={(label) => void newVersion(label)} onOpen={(id) => void select(id)} onOpenGroups={(start) => { setGroupsStart(start); setGroupsOpen(true); }} file={isFile} />}
       {versionsOpen && task && draft && (

@@ -71,6 +71,7 @@ import { ownClassIds } from '../lib/clip';
 import { ownDocuments } from '../lib/ownDocuments';
 import { carryMedia, remap } from '../lib/fullcopy';
 import { allTeacherClasses, canEdit } from '../lib/coteach';
+import { useAppOn } from '../lib/admin';
 import { ShareFiles } from './people/ShareFiles';
 import { TaskEditor } from '../editor/TaskEditor';
 import { TaskRenderer } from '../components/TaskRenderer';
@@ -590,6 +591,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     if (editor && files.length) void addPictureFiles(editor, 'chat:' + c.id, files);
   };
   const photos = usePhotos(addPhotos, { title: 'Add a picture', many: true });
+  const games = useAppOn()('minigames');
   const addGame = (g: MiniGame) => {
     setGaming(false);
     const editor = boxRef.current?.querySelector<HTMLElement & { editor?: Editor }>('.ProseMirror')?.editor;
@@ -607,7 +609,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     ...(!teacher && talk.can('files') ? [{ label: 'File from this device…', icon: 'folder', onClick: () => filePick.current?.click() } as MenuItem] : []),
     ...(teacher && !isSelf(c) ? [{ label: 'File from My Files…', icon: 'folder', onClick: () => (plus(), setSharing(true)) } as MenuItem] : []),
     ...(elementsOk ? [{ label: 'Question to answer…', icon: 'task', onClick: () => (plus(), setAsking(true)) } as MenuItem] : []),
-    ...(teacher ? [{ label: 'Minigame…', icon: 'minigames', onClick: () => (plus(), setGaming(true)) } as MenuItem] : []),
+    ...(teacher && games ? [{ label: 'Minigame…', icon: 'minigames', onClick: () => (plus(), setGaming(true)) } as MenuItem] : []),
     ...(teacher && colleaguesHere.length ? [{ label: 'Record together…', icon: 'mic', onClick: () => void startSessionWith(me, colleaguesHere.map((k) => ({ key: k, name: c.names[k] ?? 'Colleague', role: 'teacher' as const })), '', c) } as MenuItem] : []),
     ...(editing ? [] : [{ label: 'Send later…', icon: 'timer', onClick: () => (plus(), openLater()) } as MenuItem]),
     'sep',

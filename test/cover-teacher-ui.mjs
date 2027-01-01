@@ -9,11 +9,11 @@ const until = async (p, what, f, ms = 20000) => { for (const end = Date.now() + 
 const store = (p) => p.evaluate(() => JSON.parse(localStorage.mockfs));
 const DAY = 864e5, day = (n) => { const d = new Date(Date.now() + n * DAY); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const words = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
-const WIDE = { width: 1300, height: 900 }, PHONE = { width: 390, height: 844 };
+const WIDE = { width: 1440, height: 900 }, PHONE = { width: 390, height: 844 };
 const pic = async (p, name) => {
   if (!process.env.SMOKE_SHOT) return;
   const v = p.viewportSize(), cdp = await p.context().newCDPSession(p);
-  if (v.width >= 500) await cdp.send('Emulation.setDeviceMetricsOverride', { width: v.width, height: v.height, deviceScaleFactor: 2, mobile: false });
+  if (v.width >= 500 && await p.evaluate(() => devicePixelRatio) < 2) await cdp.send('Emulation.setDeviceMetricsOverride', { width: v.width, height: v.height, deviceScaleFactor: 2, mobile: false });
   await p.waitForTimeout(700);
   const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(`${process.env.SMOKE_SHOT}${name}.png`, Buffer.from(data, 'base64'));
   await cdp.detach();
@@ -25,7 +25,7 @@ async function school(p, BASE) {
   await p.goto(`${BASE}/dev.html?seed&colleagues&as=teacher`); await p.waitForFunction(() => window.__mockDone && !!localStorage.getItem('mockcolleagues'), null, { timeout: 60000 });
   const d = await p.evaluate(() => {
     const fs = JSON.parse(localStorage.mockfs), d = JSON.parse(localStorage.mockdemo), C = `classes/${d.classId}`, users = JSON.parse(localStorage.mockauth);
-    fs['orgs/o1'].adminEmails.push('teacher@example.com'); fs[C].cover = 'preset:waves';
+    fs['orgs/o1'].adminEmails.push('teacher@example.com'); fs[C].cover = 'preset:waves'; fs[C].name = 'B1 Afternoon'; for (const [k, v] of Object.entries(fs)) if (k.startsWith(C) && v.title === 'Pack test') v.title = 'Stories from a trip';
     const like = Object.entries(fs).find(([k]) => k.startsWith(C + '/items/') && k.split('/').length === 4)[1];
     [['A walk by the sea', 9], ['Food we like', 6], ['My street', 2]].forEach(([title, ago], n) => { fs[`${C}/items/old${n}`] = { ...like, title, type: 'lesson', hidden: false, order: 100 + n, schedule: { at: Date.now() - ago * 864e5 } }; });
     users['t-sophie'] = { uid: 't-sophie', email: 'sophie@harbour.example', displayName: 'Sophie Laurent', password: 'x' };
@@ -50,9 +50,10 @@ async function adding(s, BASE, axe) {
   const add = set.getByRole('button', { name: 'Add a cover teacher' }); await add.scrollIntoViewIfNeeded(); await pic(p, 'settings-1-before'); await add.click();
   const win = p.getByRole('dialog', { name: 'Add a cover teacher' }); await win.waitFor();
   const save = win.getByRole('button', { name: 'Add', exact: true }); assert.ok(await save.isDisabled(), 'nothing is chosen yet');
-  // Those who teach the class already aren't offered: its teacher and Tomás, a co-teacher.
+  // Those who teach the class already are listed, and the list says why they can't be chosen: its teacher and Tomás, a co-teacher.
   await win.getByRole('button', { name: 'Teacher' }).or(win.getByRole('combobox', { name: 'Teacher' })).first().click();
-  const names = await p.getByRole('option').allInnerTexts(); assert.ok(names.some((n) => n.includes('Sophie')) && !names.some((n) => /Arda|Tomás/.test(n)), names.join(', '));
+  const names = await p.getByRole('option').allInnerTexts(); assert.ok(names.some((n) => n.includes('Sophie') && !/Already/.test(n)) && ['Arda', 'Tomás'].every((w) => names.some((n) => n.includes(w) && n.includes('Already teaches this class'))), names.join(', '));
+  const no = p.getByRole('option', { name: /Tomás/ }); assert.equal(await no.getAttribute('aria-disabled'), 'true'); await no.scrollIntoViewIfNeeded(); await pic(p, 'settings-1b-who'); await no.click({ force: true }); assert.ok(await no.isVisible(), 'a teacher of the class can be chosen');
   await p.getByRole('option', { name: /Sophie/ }).first().click();
   await date(win, 'Last day', last); await win.getByRole('textbox', { name: /What should they know/ }).fill('We’re on Unit 4. Mia needs large print.');
   await axe(p, 'Add a cover teacher'); await pic(p, 'settings-2-window');
@@ -69,7 +70,7 @@ async function adding(s, BASE, axe) {
   const S = await asSophie(p.context()); await S.setViewportSize(WIDE);
   await S.goto(`${BASE}/people`); await S.getByText(`You’re the cover teacher of ${d.name}`).waitFor(); await pic(S, 'cover-1-told');
   const says = `Cover until ${words(last)}`;
-  await S.goto(`${BASE}/`); await S.locator('.hm-cards li').filter({ hasText: d.name }).getByText(says).waitFor(); await axe(S, 'Home of a cover teacher'); await pic(S, 'cover-2-home');
+  await S.goto(`${BASE}/`); await S.locator('.hm-cards li').filter({ hasText: d.name }).getByText(says).waitFor(); const home = S.getByRole('region', { name: 'Classes you cover' }); await home.getByText('Mia needs large print.').waitFor(); assert.match(await home.innerText(), new RegExp(`You’re covering ${d.name} for .+ until ${words(last)}`)); await axe(S, 'Home of a cover teacher'); await pic(S, 'cover-2-home');
   await S.goto(`${BASE}/classes`); await S.locator('.ch-card').filter({ hasText: d.name }).getByText(says).waitFor(); await pic(S, 'cover-3-classes');
   await S.goto(`${BASE}/class/${d.classId}`); const card = S.getByRole('region', { name: 'Your cover' }); await card.getByText('Mia needs large print.').waitFor();
   assert.match(await card.innerText(), new RegExp(says));
@@ -102,6 +103,15 @@ async function theClock(s, BASE) {
   const card = S.locator('.ch-card').filter({ hasText: d.name }); assert.equal(await card.count(), 0, 'the class is there before the first day');
   await card.waitFor({ timeout: 40000 }); await card.getByRole('link', { name: d.name }).click(); await S.getByRole('region', { name: 'Your cover' }).waitFor();
   await S.getByText('have ended.').first().waitFor({ timeout: 45000 }); assert.equal(new URL(S.url()).pathname, '/classes'); assert.equal(await card.count(), 0);
+  // A saved link to a lesson, afterwards: the class's page says that the days have ended, and nothing of the lesson is there. First
+  // just after the last moment, with the class still on the device; then as the rules have it, which refuse the class.
+  const item = await p.evaluate((C) => Object.keys(JSON.parse(localStorage.mockfs)).find((k) => k.startsWith(C + '/items/') && k.split('/').length === 4).split('/').pop(), d.C), link = `${BASE}/class/${d.classId}/lesson/${item}`;
+  const told = async () => { await S.getByRole('heading', { name: 'Your days as cover teacher have ended' }).waitFor({ timeout: 45000 }); await S.getByText(`What you marked and wrote stays with ${d.name}.`, { exact: true }).waitFor(); assert.equal(await S.getByRole('button', { name: /Teach live/ }).count(), 0); };
+  await p.evaluate(({ C, id }) => { const fs = JSON.parse(localStorage.mockfs); fs[C].coverTeachers = { 't-sophie': { name: 'Sophie Laurent', first: '2026-12-20', last: '2026-12-27', from: Date.now() - 9e8, until: Date.now() - 1e6 } }; delete fs[`classCovers/${id}_t-sophie`]; localStorage.mockfs = JSON.stringify(fs); }, { C: d.C, id: d.classId });
+  await S.goto(link); await told(); await pic(S, 'cover-7-saved-link');
+  await p.evaluate(({ C, id, name }) => { const fs = JSON.parse(localStorage.mockfs); fs[C].coverTeachers = {}; fs[`reportNews/cover_${id}_t-sophie_t-sophie`] = { to: 't-sophie', kind: 'cover', you: true, what: 'ended', className: name, classId: id, first: '2026-12-20', last: '2026-12-27', at: Date.now() }; localStorage.mockfs = JSON.stringify(fs); }, { C: d.C, id: d.classId, name: d.name });
+  await S.evaluate((C) => sessionStorage.setItem('mockfs-faults', JSON.stringify(['listen', 'get'].map((op) => ({ op, path: C, count: 500, code: 'permission-denied' })))), d.C); await S.goto(link); await told();
+  s.errors.length = 0; // the refusals asked for just now
 }
 
 async function admins(s, BASE, axe) {

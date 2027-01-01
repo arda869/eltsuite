@@ -1,7 +1,7 @@
 import type { AiMonth, ModelClosing } from './AiWeek';
 import { localDay } from '../../lib/days';
 import { spaceOf } from '../../lib/plans';
-import { type Account, type Org, type OrgClass, type OrgInvite, type Teacher } from '../../lib/admin';
+import { libName, LIMITS, orgLimit, orgUsed, type Account, type Org, type OrgClass, type OrgInvite, type Teacher } from '../../lib/admin';
 import { hasTeacher } from '../../../functions/orgs/no-teacher.js';
 import { GB, daysSince, millis, plural } from './ui';
 
@@ -32,8 +32,9 @@ export function orgAttention(org: Org, classes: OrgClass[], accounts: Record<str
   if (old.length) out.push({ k: 'invites', n: old.length, title: old.length === 1 ? 'invitation waiting more than a week' : 'invitations waiting more than a week', text: names(old.map((i) => i.name || i.email)), go: { tab: 'invites', f: 'old' }, act: 'See invitations' });
   const full = Object.keys(org.teachers).filter((uid) => accounts[uid]?.over || (accounts[uid]?.usedBytes ?? 0) >= orgGbOf(org, uid) * GB * 0.9);
   if (full.length) out.push({ k: 'space', n: full.length, title: full.length === 1 ? 'teacher nearly out of space' : 'teachers nearly out of space', text: `${names(full.map(nameOf))}. Give them more space, or ask them to delete some files.`, go: { tab: 'teachers', f: 'space' }, act: 'See teachers' });
+  out.push(...limitsNear(org, invites.filter((i) => i.status === 'pending').length));
   const given = givenGb(org);
-  if (given > org.limitGb) out.push({ k: 'given', n: given - org.limitGb, title: 'GB more shared out than the organisation has', text: `Teachers and the library have ${given} GB between them, but ${org.name} has ${org.limitGb} GB.`, go: { tab: 'space' }, act: 'Plan and space' });
+  if (given > org.limitGb) out.push({ k: 'given', n: given - org.limitGb, title: 'GB more shared out than the organisation has', text: `Teachers and ${libName(org)} have ${given} GB between them, but ${org.name} has ${org.limitGb} GB.`, go: { tab: 'space' }, act: 'Plan and space' });
   const idle = Object.keys(org.teachers).filter((uid) => !active.some((c) => teachesIn(c, uid)));
   if (idle.length) out.push({ k: 'idle', n: idle.length, title: idle.length === 1 ? 'teacher without a class' : 'teachers without a class', text: names(idle.map(nameOf)), go: { tab: 'teachers', f: 'noclass' }, act: 'See teachers' });
   const empty = active.filter((c) => !c.learnerCount);
@@ -46,13 +47,26 @@ export function orgAttention(org: Org, classes: OrgClass[], accounts: Record<str
   return out;
 }
 
+/** “, and 1 invitation is waiting”. An invitation that waits has a place kept for it, here and where teachers are invited. */
+export const andWaiting = (n: number) => (n ? `, and ${n === 1 ? '1 invitation is' : `${n} invitations are`} waiting` : '');
+/** A limit that is full, or nearly: nine tenths used, or one place left. Its admins hear of it before their teachers do. */
+export function limitsNear(org: Org, invited = 0): Attention[] {
+  return LIMITS.flatMap(({ k, unit }) => {
+    const limit = orgLimit(org, k), used = orgUsed(org, k), waits = k === 'teachers' ? invited : 0, taken = used + waits;
+    if (!limit || (taken < limit * 0.9 && !(limit > 3 && limit - taken <= 1))) return [];
+    const left = Math.max(0, limit - taken), one = left === 1 ? unit.replace(/(class)es$|s$/, '$1') : unit;
+    const text = `${org.name} has ${k === 'callMinutes' ? 'used' : ''} ${used} of ${limit} ${unit}${k === 'callMinutes' ? ' this month' : ''}${andWaiting(waits)}. ${k === 'callMinutes' ? 'Without more, calls stop until the 1st.' : 'You can ask ELT Suite to raise the limit.'}`.replace('has  ', 'has ');
+    return [{ k: `limit-${k}`, n: left, title: left ? `more ${one} before the limit` : `No room for more ${unit}`, text, go: { tab: 'space' }, act: 'See the limits' }];
+  });
+}
+
 // Setting up a new organisation, step by step. Gone when every step is done.
 export function orgSetup(org: Org, folders: number, invites: OrgInvite[]) {
   return [
     { k: 'teachers', done: Object.keys(org.teachers).length > 1 || invites.length > 0, label: 'Invite your teachers', tab: 'invites' },
     { k: 'brand', done: !!(org.brand?.logo || org.brand?.wide), label: 'Add your logo', tab: 'brand' },
     { k: 'rules', done: !!org.policy && Object.keys(org.policy).length > 0, label: 'Choose the rules for classes and learners', tab: 'rules' },
-    { k: 'library', done: folders > 0, label: 'Make a folder in the library', tab: 'library' },
+    { k: 'library', done: folders > 0, label: 'Make a folder in the organisation’s files', tab: 'library' },
   ];
 }
 

@@ -31,28 +31,27 @@ export type Adding = { what: LessonMode | 'self' | 'flash' | 'minigame' | 'feedb
 // + Add, in groups: the three lesson types and self-practice; activities, which learners do (Flashcards, Minigame, AI Language
 // Feedback, Quick question, Survey); materials, which they read, watch or open; then a topic, a note between the rest, or a lesson from
 // the Resource Hub. With a topic (from its own menu), what is added goes there. A new kind of material is one more row here.
+// `on`: what an app that is off makes isn't offered.
 // `none`: the class has no lesson yet, so the lesson types come first and the rest are under More.
-export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null, start: (a: Adding) => void, navigate: NavigateFunction, inTopic = false, none = false) {
+export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null, start: (a: Adding) => void, navigate: NavigateFunction, on: (app: string) => boolean, inTopic = false, none = false) {
   const kinds = kindChoices(null, (what) => start({ what, topicId }), true);
   const material = (what: keyof typeof BESIDE, label: string): Exclude<MenuItem, 'sep'> => ({ label, tone: what, drawn: <KindTile kind={what} size="sm" />, onClick: () => start({ what, topicId }) });
   const lessons = kinds.map((x, i): MenuItem => (i || x === 'sep' ? x : { ...x, group: 'Lessons' }));
   const rest: MenuItem[] = [
-    { group: 'Activities', label: 'Flashcards', tone: 'flash', drawn: <KindTile kind="flash" size="sm" />, onClick: () => start({ what: 'flash', topicId }) },
-    { label: 'Minigame', tone: 'minigame', drawn: <KindTile kind="minigame" size="sm" />, onClick: () => start({ what: 'minigame', topicId }) },
-    { label: 'AI Language Feedback', tone: 'write', drawn: <span className="kind-tile small" style={{ ['--app' as string]: TOOL_COLOURS.feedback }} aria-hidden="true"><Shape icon="languagefeedback" size={18} /></span>, onClick: () => start({ what: 'feedback', topicId }) },
+    ...(on('files') ? [{ group: 'Activities', label: 'Flashcards', tone: 'flash', drawn: <KindTile kind="flash" size="sm" />, onClick: () => start({ what: 'flash', topicId }) } as MenuItem] : []),
+    ...(on('minigames') ? [{ label: 'Minigame', tone: 'minigame', drawn: <KindTile kind="minigame" size="sm" />, onClick: () => start({ what: 'minigame', topicId }) } as MenuItem] : []),
+    ...(on('files') ? [{ label: 'AI Language Feedback', tone: 'write', drawn: <span className="kind-tile small" style={{ ['--app' as string]: TOOL_COLOURS.feedback }} aria-hidden="true"><Shape icon="languagefeedback" size={18} /></span>, onClick: () => start({ what: 'feedback', topicId }) } as MenuItem] : []),
     material('ask', 'Quick question'),
-    material('survey', 'Survey'),
+    ...(on('surveys') ? [material('survey', 'Survey')] : []),
     'sep',
-    { ...material('doc', 'Collab document'), group: 'Materials', column: true },
-    material('pdf', 'PDF'),
-    material('link', 'Web link'),
+    ...[...(on('collab') ? [material('doc', 'Collab document')] : []), ...(on('pdf') ? [material('pdf', 'PDF')] : []), material('link', 'Web link')].map((x, i): MenuItem => (i ? x : { ...x, group: 'Materials', column: true })),
     material('media', 'Recording or video'),
     material('file', 'File'),
     material('folder', 'Folder'),
     'sep',
     ...(inTopic ? [] : [{ label: 'Topic', icon: 'folder', onClick: () => start({ what: 'topic', topicId: null }) }]),
     { label: 'Note', icon: 'edit', onClick: () => start({ what: 'note', topicId }) },
-    { label: 'From the Resource Hub', icon: 'archive', onClick: () => navigate(`/resource-hub?classId=${encodeURIComponent(c.id)}${topicId ? `&topicId=${encodeURIComponent(topicId)}` : ''}`) },
+    ...(on('resourcehub') ? [{ label: 'From the Resource Hub', icon: 'archive', onClick: () => navigate(`/resource-hub?classId=${encodeURIComponent(c.id)}${topicId ? `&topicId=${encodeURIComponent(topicId)}` : ''}`) } as MenuItem] : []),
   ];
   (inTopic ? openSecond : openMenuAt)(el, [...lessons, 'sep', ...(none ? [{ label: 'More…', icon: 'plus', onClick: () => openSecond(el, rest) }] : rest)]);
 }

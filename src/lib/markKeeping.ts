@@ -21,7 +21,9 @@ export function mergeMark(was: Mark | null | undefined, mine: Mark, theirs: Mark
   const put = (pointsMine: boolean, wordsMine: boolean, clashMine: boolean): Mark => {
     const from = pointsMine || !theirs ? mine : theirs;
     const said = wordsMine || !theirs ? mine : theirs;
-    return { score: from.score, ...(max ? { max } : {}), comment: said.comment ?? '', ...(from.crit ? { crit: from.crit } : {}), ...(said.given || (boxes.length && (mine.given || theirs?.given)) ? { given: true } : {}), ...(boxes.length ? { fields: Object.fromEntries(filled(clashMine)) } : {}) };
+    // Who it is from: this teacher, if anything of theirs is in it.
+    const by = (pointsMine || wordsMine || !theirs || boxes.some(([, w]) => w === 'mine' || (w === 'clash' && clashMine)) ? mine : theirs).by;
+    return { ...(by ? { by } : {}), score: from.score, ...(max ? { max } : {}), comment: said.comment ?? '', ...(from.crit ? { crit: from.crit } : {}), ...(said.given || (boxes.length && (mine.given || theirs?.given)) ? { given: true } : {}), ...(boxes.length ? { fields: Object.fromEntries(filled(clashMine)) } : {}) };
   };
   return { mark: put(p !== 'theirs', c !== 'theirs', true), other: put(p === 'mine', c === 'mine', false), clash: p === 'clash' || c === 'clash' || boxes.some(([, w]) => w === 'clash') };
 }

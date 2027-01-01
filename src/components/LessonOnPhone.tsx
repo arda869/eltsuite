@@ -8,6 +8,7 @@ import { openMenuAt, type MenuItem } from './ContextMenu';
 import { UiIcon } from './UiIcon';
 import { PhoneSheet, SheetRow } from './phone/PhoneSheet';
 import { RowSwipe } from './phone/RowSwipe';
+import { notesSeenBy } from './PresenterNotes';
 import './phone-teach.css';
 import './lesson-on-phone.css';
 
@@ -125,10 +126,10 @@ export type PhoneNotes = { /** Their first line. */ first: string; view: ReactNo
 export function NotesStrip({ first, onOpen, strip }: { first: string; onOpen: () => void; strip?: React.RefObject<HTMLButtonElement> }) {
   return <button ref={strip} type="button" className="pt-strip" aria-label={`Your notes. ${first || 'No notes yet'}`} aria-haspopup="dialog" data-swiped onClick={onOpen}><b>Notes</b><span>{first || 'Add notes'}</span></button>;
 }
-export function NotesSheet({ notes, taskName, look, onClose }: { notes: PhoneNotes; taskName: string; look: CSSProperties; onClose: () => void }) {
+export function NotesSheet({ notes, taskName, inClass = true, look, onClose }: { notes: PhoneNotes; taskName: string; inClass?: boolean; look: CSSProperties; onClose: () => void }) {
   const [empty] = useState(!notes.first), [writing, setWriting] = useState(empty); // nothing written yet: straight to writing, and Done closes
   return (
-    <PhoneSheet title="Your notes" sub={`${taskName}${/[.!?…]$/.test(taskName) ? '' : '.'} Only you see your notes.`} onClose={onClose} style={look} className="pt-sheet">
+    <PhoneSheet title="Your notes" sub={`${taskName}${/[.!?…]$/.test(taskName) ? '' : '.'} ${notesSeenBy(inClass)}.`} onClose={onClose} style={look} className="pt-sheet">
       <div className="pt-notes">
         {writing ? notes.edit : notes.view}
         {writing ? <button type="button" className="btn primary" onClick={() => (empty ? onClose() : setWriting(false))}>Done</button> : <button type="button" className="btn" onClick={() => setWriting(true)}>Edit the notes</button>}

@@ -262,7 +262,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const [recapOf, setRecapOf] = useState<Item | null>(null);
   const [adding, setAdding] = useState<Adding | null>(null);
   // The class's times: none, for a teacher without Calendar.
-  const times = useClassSessionsState(c.id), withCalendar = useAppOn()('timetable');
+  const times = useClassSessionsState(c.id), appOn = useAppOn(), withCalendar = appOn('timetable');
   const sessions = useMemo(() => (withCalendar ? times : []), [times, withCalendar]);
   const byTopic = (id: string) => items.filter((i) => i.topicId === id).sort((a, b) => a.order - b.order);
   const loose = items.filter((i) => !i.topicId || !topics.some((t) => t.id === i.topicId)).sort((a, b) => a.order - b.order);
@@ -311,7 +311,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const data = useMemo<RowData>(() => ({ ...work, edits: teaches, keeps, sessions: sessions ?? [], online, talks, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces, teaches, keeps, sessions, talks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const noLesson = !items.some((i) => i.type === 'lesson'), topicNow = () => topicForNew(sortedTopics, folded, nextLesson(items)?.topicId, (t) => !byTopic(t.id).length);
-  const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicNow(), setAdding, navigate, topicId !== undefined, noLesson);
+  const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicNow(), setAdding, navigate, appOn, topicId !== undefined, noLesson);
   // A new lesson, or self-practice made of tasks, opens straight away, ready to write in. A topic and a
   // flashcard set stay in the list.
   const added = (id: string, topicId: string | null, opens: boolean) => {

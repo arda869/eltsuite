@@ -3362,7 +3362,7 @@ export const GOTO_DATA: AddGoToData[] = [
   "id": "teacher-s-notes",
   "host": "lesson",
   "name": "Teacher’s notes",
-  "line": "Only you see teacher’s notes. They open in the Notes pane under the task.",
+  "line": "Only teachers see teacher’s notes. They open in the Notes pane under the task.",
   "words": [
    "note",
    "notes",

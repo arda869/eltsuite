@@ -866,7 +866,7 @@ export function LearnerLesson() {
   // The foot says the teacher has a learner's work only when there is some.
   const theyHave = qs.filter((q) => (isMarkedByHand(q) || q.type === 'reflect') && isAnswered(responses[q.id])), result = { ...scored, hasWriting: theyHave.length > 0 };
   // “Your teacher has your writing”, until they have looked at all of it.
-  const looked = theyHave.length > 0 && theyHave.every((q) => isMarked(marks[q.id])), theirWork = theyHave.some((q) => q.type === 'pronunciation') ? 'recording' : 'writing', hasIt = `${looked ? 'has looked at' : 'has'} your ${theirWork}`;
+  const looked = theyHave.length > 0 && theyHave.every((q) => isMarked(marks[q.id])), theirWork = theyHave.some((q) => q.type === 'pronunciation') ? 'recording' : 'writing', markers = [...new Set(theyHave.map((q) => marks[q.id]?.by ?? ''))], marker = looked && markers.length === 1 ? markers[0] : '', hasIt = `${looked ? 'has looked at' : 'has'} your ${theirWork}`;
   const neutralResult = checked && key && result.total === 0 && qs.some(q => key[q.id]?.ungraded || q.type === 'miniGame' || openQuestionIds.has(q.id));
   const score = result.score;
   const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload', 'pronunciation', 'miniGame'].includes(q.type) && !key[q.id]?.ungraded && !allUnheard(responses[q.id]) && isAnswered(standing(task?.content, responses)[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
@@ -1108,7 +1108,7 @@ export function LearnerLesson() {
   // it out. Someone who is already somewhere else on the page stays there, and hears it. Never in an exam (scope).
   const outcome = !scope && item?.type !== 'exam' && checked && !!key ? (neutralResult || (qs.length > 0 && !counted) ? tr(trainerDone ? 'Your teacher has filled in their part.' : 'Your teacher has your answers.') : showScore ? outcomeSays({
     score, total: result.total, looks: looks.map((l) => l.n),
-    rest: [result.hasWriting ? tr(`your teacher ${hasIt}`) : '', unmarked > 0 ? tr(`your teacher will check ${unmarked === 1 ? '1 answer' : `${unmarked} answers`}`) : ''].filter(Boolean).join(' and '),
+    rest: [result.hasWriting ? tr(`${marker || 'your teacher'} ${hasIt}`) : '', unmarked > 0 ? tr(`your teacher will check ${unmarked === 1 ? '1 answer' : `${unmarked} answers`}`) : ''].filter(Boolean).join(' and '),
   }) : 'Your answers are checked.') : '';
   const [heard, setHeard] = useState('');
   const openHere = useRef('');
@@ -1542,7 +1542,7 @@ export function LearnerLesson() {
                     {result.total > 0 ? (
                       <>{score >= result.total && <span className="foot-tick" aria-hidden="true">{TICK}</span>}{rightBig && <span className="big">{rightBig}</span>}{rightRest}{looks.length > 0 && <>. Look at {looks.length === 1 ? 'number' : 'numbers'} {looks.map((l, i) => <Fragment key={l.n}>{i > 0 && ' and '}<button type="button" className="foot-num" onClick={() => toQuestion(l)}>{l.n}</button></Fragment>)}.</>}</>
                     ) : null}
-                    {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}<span className="foot-long">{tr(`${result.total > 0 ? 'your' : 'Your'} teacher ${hasIt}`)}</span><span className="foot-short">{result.total > 0 ? 'handed in' : 'Handed in'}</span></span>}
+                    {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}<span className="foot-long">{tr(`${marker || `${result.total > 0 ? 'your' : 'Your'} teacher`} ${hasIt}`)}</span><span className="foot-short">{result.total > 0 ? 'handed in' : 'Handed in'}</span></span>}
                     {unmarked > 0 && <span className="hint">{result.total > 0 || result.hasWriting ? ' · ' : ''}{result.total > 0 || result.hasWriting ? 'your' : 'Your'} {tr('teacher')} will check {unmarked === 1 ? '1 answer' : `${unmarked} answers`}</span>}
                   </YoungScore>
                 ) : notBegun ? null : (

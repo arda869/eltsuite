@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { DocumentMenuItem } from '../components/DocumentMenuBar';
 import { MoveDialog } from '../components/MoveDialog';
 import { dismissUndo, showUndo } from '../components/UndoToast';
+import { useAppOn } from '../lib/admin';
 import { leafOf, useArchive, useFolders } from '../lib/archive';
 import { tell } from '../lib/ask';
 import { copyBeside } from '../lib/copyFile';
@@ -27,7 +28,7 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
   /** Where the page goes once its file is in the recycle bin. */
   leaveTo: string;
 }): { rows: FileRows | undefined; windows: ReactNode } {
-  const go = useNavigate();
+  const go = useNavigate(), withDocs = useAppOn()('collab');
   const [moving, setMoving] = useState(false), [busy, setBusy] = useState(false);
   if (!d) return { rows: undefined, windows: null };
   const work = (job: () => Promise<void>, sorry: string) => {
@@ -57,7 +58,7 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
   // The name is changed where it shows: in the bar.
   const rename = () => window.setTimeout(() => document.querySelector<HTMLInputElement>('.dp-bar .file-name')?.focus(), 0);
   const first: DocumentMenuItem[] = [
-    ...(teacher && d.kind === 'doc' ? [{ label: 'New document', icon: 'pages', keys: ['blank', 'make a document'], disabled: busy, run: make }] : []),
+    ...(teacher && withDocs && d.kind === 'doc' ? [{ label: 'New document', icon: 'pages', keys: ['blank', 'make a document'], disabled: busy, run: make }] : []),
     ...(owner || take ? [{ label: 'Make a copy', icon: 'copy', keys: ['duplicate', 'save as'], disabled: busy, run: copy }] : []),
     ...(owner ? [{ label: 'Share…', icon: 'person', keys: ['colleagues', 'link', 'send'], run: share }] : []),
     ...fileLinkRows(d).map((r) => ({ label: r.label, icon: r.icon, run: r.onClick })),

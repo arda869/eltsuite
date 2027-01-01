@@ -131,7 +131,7 @@ import { addLine, addName, cardOfKey, everyday, isStartAs, suggestFor, type AddG
 import { searchAdds } from './addSearch';
 import { PDF_NODES, setPdfQuestions } from '../pdf/PdfNodes';
 import { openMenu } from '../components/ContextMenu';
-import { currentOrg } from '../lib/admin';
+import { currentOrg, useAppOn } from '../lib/admin';
 import { PdfPick } from '../pdf/PdfPick';
 import { leaveSelectedNode } from './insertAfter';
 import { canUseWords, clearSlash, holdWordsForSlash, leaveSelection, NO_WORD, questionFromWords, runAdd, selectedWords, takeWord, wordsHeld } from './fromWords';
@@ -385,6 +385,8 @@ const ALL_COMMANDS: Cmd[] = [
 // No longer offered in the menus: the older Cue cards element (Cue cards is now the communicative activity).
 // Lessons that hold one still open, play and print, and pasted text still reads it.
 const NOT_OFFERED = new Set(['cuecards']);
+/** The app that makes what a command adds: while it is off, the command isn't offered. What is in a task already stays. */
+const appOfCommand = (key: string) => (key.startsWith('mini-') ? 'minigames' : ({ collab: 'collab', pdf: 'pdf', 'survey-file': 'surveys' } as Record<string, string>)[key]);
 export const COMMANDS: Cmd[] = ALL_COMMANDS.map((c) => ({ ...c, run: (e: Editor) => runAdd(e, c.key, c.run) }));
 // The names come from the same registry as the teacher's insertion menu.
 commandsFor('lesson', () => COMMANDS);
@@ -1107,7 +1109,8 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     return () => window.removeEventListener('ll:add-open', open);
   }, []);
   useEffect(() => { if (gallery) slash.leave(); }, [gallery]); // eslint-disable-line react-hooks/exhaustive-deps
-  const slash = useSlash(editor, COMMANDS, textOnly, training, c=>!classId.startsWith('chat:')||!/^(activity-|survey-file$)/.test(c.key), (query) => setGallery({ query }), addHost);
+  const appOn = useAppOn(), offered = (c: Cmd) => (!classId.startsWith('chat:') || !/^(activity-|survey-file$)/.test(c.key)) && (!appOfCommand(c.key) || appOn(appOfCommand(c.key)));
+  const slash = useSlash(editor, COMMANDS, textOnly, training, offered, (query) => setGallery({ query }), addHost);
   const toolPlace = useToolGate();
   const [moreOpen, setMoreOpen] = useMoreOpen(), [askMore, setAskMore] = useState(false);
   // A lesson task: its bar is the lesson's row of tools (src/editor/toolRow.ts).
@@ -1246,7 +1249,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       {mediaOpen && editor && <MediaDialog classId={mediaPlace} tab={mediaOpen} into={mediaInto} onClose={() => setMediaOpen(null)} onPick={(p) => { setMediaOpen(null); putMedia(p); }} onMake={make} />}
       {gallery && (
         <InsertGallery
-          commands={COMMANDS.filter(c=>!classId.startsWith('chat:')||!/^(activity-|survey-file$)/.test(c.key)).filter((c) => training || !c.key.startsWith('tt-'))}
+          commands={COMMANDS.filter(offered).filter((c) => training || !c.key.startsWith('tt-'))}
           host={addHost}
           start={gallery.start}
           query={gallery.query}

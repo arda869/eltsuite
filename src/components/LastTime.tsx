@@ -31,7 +31,7 @@ export function LastTime({ classId, uid, last, onRecap, children }: { classId: s
     <section className="cw-last" aria-label="Last time">
       <h2><span className="cw-last-when">Last time · {dayName(at)}{last.by && ` · taught by ${last.by}`}</span><Link to={to}>{last.item.title}</Link></h2>
       {(more.task || more.notes.length > 0 || onRecap) && <ul>
-        {more.task && <li><Link to={`${to}?task=${encodeURIComponent(taskId)}`}><UiIcon name="flag" size={16} /><span>You stopped at “{more.task}”</span></Link></li>}
+        {more.task && <li><Link to={`${to}?task=${encodeURIComponent(taskId)}`}><UiIcon name="flag" size={16} /><span>{last.by || 'You'} stopped at “{more.task}”</span></Link></li>}
         {more.notes.slice(0, SHOWN).map((n) => <li key={n.id}><Link to={to}><UiIcon name="pen" size={16} /><span className="cw-last-note">{n.text}</span></Link></li>)}
         {more.notes.length > SHOWN && <li><Link to={to}><span>{more.notes.length - SHOWN === 1 ? 'One more note' : `${more.notes.length - SHOWN} more notes`} in the lesson</span></Link></li>}
         {onRecap && <li><button type="button" aria-haspopup="dialog" onClick={onRecap}><UiIcon name="notebook" size={16} /><span>Lesson recap…</span></button></li>}

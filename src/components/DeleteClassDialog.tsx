@@ -1,7 +1,8 @@
 import { WinActions, Window } from './Window';
 import { useState } from 'react';
 import type { ClassDoc } from '../lib/classes';
-import { softDeleteClass } from '../lib/deletion';
+import { restoreClass, softDeleteClass } from '../lib/deletion';
+import { showUndo } from './UndoToast';
 import { classText, download } from '../lib/transfer';
 
 // Deleting a class is deliberate: say what goes, ask for the class name, offer an export first.
@@ -44,6 +45,7 @@ export function DeleteClassDialog({ c, onClose, onDeleted }: { c: ClassDoc; onCl
                 return setError('We couldn’t delete the class. Check your connection and try again. The class is still here.');
               }
               onDeleted();
+              showUndo(`${c.name} is in Recently deleted.`, () => restoreClass(c));
             }}
           >
             {busy ? 'Deleting…' : 'Delete class'}
