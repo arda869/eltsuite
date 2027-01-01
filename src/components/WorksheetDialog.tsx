@@ -71,31 +71,16 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
   const dense = density === 'dense';
   const columns = dense ? (2 as const) : (1 as const);
   const [marks, setMarks] = useState(true);
-  // Text size and a clearer (dyslexia-friendly) font for the print and Word file, remembered here.
-  const keep = (k: string, v: string) => {
-    try {
-      localStorage.setItem(k, v);
-    } catch {
-      /* ignore */
-    }
-  };
-  const [size, setSizeState] = useState<'standard' | 'large' | 'xl'>(() => {
-    try {
-      const v = localStorage.getItem('ll.wsSize');
-      return v === 'large' || v === 'xl' ? v : 'standard';
-    } catch {
-      return 'standard';
-    }
-  });
+  // Text size and a clearer (dyslexia-friendly) font, for this print only: larger pages for one learner are never the next class
+  // set by chance. A learner's own copies stay as they chose them, on their device.
+  const kept = (k: string) => { try { return learner ? localStorage.getItem(k) : null; } catch { return null; } };
+  const keep = (k: string, v: string) => { try { if (learner) localStorage.setItem(k, v); } catch { /* the choice is a convenience */ } };
+  const [size, setSizeState] = useState<'standard' | 'large' | 'xl'>(() => { const v = kept('ll.wsSize'); return v === 'large' || v === 'xl' ? v : 'standard'; });
   const setSize = (v: 'standard' | 'large' | 'xl') => (setSizeState(v), keep('ll.wsSize', v));
-  const [clear, setClearState] = useState(() => {
-    try {
-      return localStorage.getItem('ll.wsClear') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [clear, setClearState] = useState(() => kept('ll.wsClear') === '1');
   const setClear = (v: boolean) => (setClearState(v), keep('ll.wsClear', v ? '1' : '0'));
+  // A class set needs its learners' pages once each, and the teacher's pages once: each can be printed without the other.
+  const [pages, setPages] = useState<'all' | 'learners' | 'teacher'>('all');
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -125,7 +110,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
   }, [classId, itemId]);
   const isExam = item?.type === 'exam' && !learner;
   const withKey = key && (!learner || learner.key);
-  const look = () => ({ lessonStyle: lessonStyleOf(cls), mono, header, key: withKey, notes: notes && !learner, qr, paper, columns, density, size, clear, exam: isExam, marks: isExam && marks, accent: theme(cls?.themeColor).accent, className: cls?.name ?? '', level: cls?.level ?? '', learner: !!learner });
+  const look = () => ({ ...(which === 'teacher' ? { lesson: false, sheets: [] as string[] } : {}), lessonStyle: lessonStyleOf(cls), mono, header, key: withKey && which !== 'learners', notes: notes && !learner && which !== 'learners', qr, paper, columns, density, size, clear, exam: isExam, marks: isExam && marks, accent: theme(cls?.themeColor).accent, className: cls?.name ?? '', level: cls?.level ?? '', learner: !!learner });
   // Every task learners can see prints: there is no list of tasks to choose from.
   const visible = (lesson?.tasks ?? []).map((t, i) => ({ t, i })).filter(({ t }) => t.kind !== 'section' && !t.hidden && t.print?.show !== 'screen');
   // Learner versions: a whole lesson for each version ticked, all of them to begin with. The A lesson holds
@@ -145,6 +130,9 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
     (versioned ? sets.filter((s) => picked.includes(s.letter!)) : sets)
       .map((v) => ({ letter: v.letter, items: flattenWithSections(source(), v.ids, lessonStyleOf(cls)) }))
       .filter((v) => v.items.some((x) => x.kind === 'task'));
+  // Whether any page is the teacher's own: answers or scripts with the key, notes or how to play with the notes.
+  const own = useMemo(() => !learner && !!lesson && (key || notes) && versionsNow().some((v) => v.items.some((x) => x.kind === 'task' && ((key && (x.task.answers.some((a) => a.text.trim()) || !!x.task.media?.length)) || (notes && (!!x.task.notes?.trim() || !!x.task.activities?.length))))), [lesson, key, notes, left, cls]); // eslint-disable-line react-hooks/exhaustive-deps
+  const which = own ? pages : 'all';
   const nothing = !visible.length || (versioned && !picked.length);
 
   const [cover, setCover] = useState('');
@@ -215,7 +203,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
     try {
       const bytes = await worksheetPdf(await sheetHtml(), paper);
       lessonPrinted({ dense, plain: !learner && !clear && size === 'standard' && lessonStyleOf(cls) !== 'young' }, { path: location.pathname });
-      setPreview({ bytes, name: pdfName(wsTitle, cls?.name, isExam ? 'Exam' : 'Worksheet', learner && mine && 'with my answers', withKey && (learner ? 'with the answer key' : 'with answers')) });
+      setPreview({ bytes, name: pdfName(wsTitle, cls?.name, isExam ? 'Exam' : 'Worksheet', learner && mine && 'with my answers', which === 'teacher' ? 'for the teacher' : withKey && which !== 'learners' && (learner ? 'with the answer key' : 'with answers')) });
       setBusy('');
     } catch (e) {
       console.error(e);
@@ -286,6 +274,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
                 {tick('Name box in the header', header, () => setHeader((v) => !v))}
                 {(!learner || learner.key) && tick('Answer key on a separate page', key, () => setKey((v) => !v))}
                 {!learner && tick('Teacher’s notes', notes, () => setNotes((v) => !v), key ? 'With the answers, and how to play each activity.' : 'Your notes, and how to play each activity.')}
+                {own && <PrintChoice name="Pages" said="Which pages to print" value={pages} set={setPages} all={[['all', 'All'], ['learners', 'Learners’'], ['teacher', 'Yours']]} />}
                 {isExam && tick('Mark boxes and a total', marks, () => setMarks((v) => !v))}
                 {(hasLessonCode(media) ? hasMedia : hasGames) && tick(`QR code for ${!hasGames ? 'sound and video' : hasSound && hasLessonCode(media) ? 'sound, video and games' : 'games'}`, qr, () => setQr(!qr), learner ? 'Play them on a phone.' : 'Learners play them on a phone.')}
                 {hasSound && !hasLessonCode(media) && <span className="hint">This lesson is in My Files, so its sounds and videos have no QR code. Add it to a class to print one.</span>}
@@ -295,7 +284,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
             <PrintPreview draw={() => sheetHtml(true)} on={nothing ? '' : JSON.stringify([picked, mine, attempt, media, cover.length, look()])} />
             <WinActions note={busy}>
               {!learner && (
-                <button type="button" className="btn" disabled={nothing || !!busy} onClick={docx} data-tip={picked.length > 1 ? 'A Word file for each version. Activities like board games are only in the PDF.' : 'Activities such as board games are only in the PDF.'}>
+                <button type="button" className="btn" disabled={nothing || !!busy || which === 'teacher'} onClick={docx} data-tip={which === 'teacher' ? 'Choose All or Learners’ under Pages for a Word file.' : picked.length > 1 ? 'A Word file for each version. Activities like board games are only in the PDF.' : 'Activities such as board games are only in the PDF.'}>
                   Word file (.docx)
                 </button>
               )}

@@ -9,6 +9,7 @@ import { useEditorClass } from './context';
 import './element-bar.css';
 import './element-tab.css';
 import '../communicative/card-editor.css';
+import { pagesKey } from '../lib/shortcuts';
 
 // The one Settings panel every element in a task uses (opened from its bar, src/editor/ElementBar.tsx).
 // Its sections always come in this order, and only when the element has something for them.
@@ -158,7 +159,7 @@ export function PField({ label, value, set, placeholder, area = false, rows = 3,
     spellCheck: !mono,
     onFocus: () => setTyping(true),
     onBlur: () => setTyping(false),
-    onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation(),
+    onKeyDown: (e: React.KeyboardEvent) => { if (!pagesKey(e)) e.stopPropagation(); },
   };
   return (
     <label className="el-field">

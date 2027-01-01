@@ -19,6 +19,8 @@ import { askedFor, howMany, type HowMany } from '../lib/nounPhrase';
 import { GoFishComputer, GoFishSettings } from './GoFishSettings';
 import { PictureDialog } from '../editor/Picture';
 import { ActivityPictureSettings } from './ActivityPictureSettings';
+import { useLessonMode } from '../lib/lessonModeContext';
+import { playsOnScreen } from '../lib/lessonMode';
 import { ActivitySettingsMain, ActivitySettingsMore, moreLine } from './ActivitySettings';
 import { addPartLabel, askActivity, choosePart, FIXED_KINDS, mazeOwnsItems, ONE_CARD_KINDS, partNoun, textColumns, useChosenPart, useIdeaCount } from './activityParts';
 import { BoardPanel } from './BoardPanel';
@@ -82,6 +84,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
   const chosen = useChosenPart(c.id);
   // “Add a card” and “Try it” are the element's choices (elementsMore.tsx): the small bar shows the same two.
   const choice = useElementChoice();
+  const onScreen = playsOnScreen(useLessonMode() ?? 'online');
   const [more, setMore] = useState(false), [list, setList] = useState(false);
   const cols = gridColumns(c.kind), words = textColumns(c.kind), main = words[0];
   const noun = partNoun(c.kind), nouns = partNoun(c.kind, true), fixed = FIXED_KINDS.includes(c.kind), noMaze = isBlankMaze(c), made = mazeOwnsItems(c);
@@ -172,7 +175,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
         </div>
       </section>}
       <section className="el-sec el-sec-more ca-fold" aria-label="More settings">
-        <button type="button" className="el-more-toggle el-fold-top" aria-expanded={more} onClick={() => setMore(v => !v)}><Chevron side open={more} /><b>More settings</b><small>{moreLine(c.kind)}</small></button>
+        <button type="button" className="el-more-toggle el-fold-top" aria-expanded={more} onClick={() => setMore(v => !v)}><Chevron side open={more} /><b>More settings</b><small>{moreLine(c.kind, onScreen)}</small></button>
         {more && <div className="el-sec-body ca-panel-settings"><ActivitySettingsMore {...settings} /></div>}
       </section>
       {/* A timer once had a prompt of its own. Nothing shows it now, but its words are kept. */}

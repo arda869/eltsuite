@@ -46,7 +46,7 @@ export type SlideKind = 'title' | 'section' | 'task' | 'answers' | 'credits';
 export type Slide = { kind: SlideKind; /** What it is, for the preview and people who can't see it. */ name: string; back: string; els: El[]; notes: string[]; task?: string; number?: boolean };
 /** left: what isn't on the slides, and why. also: what to print or bring as well. */
 export type Deck = { title: string; slides: Slide[]; left: LeftOut[]; theme: Theme };
-export type LeftOut = { task: string; what: string; why: 'live' | 'link' | 'print' };
+export type LeftOut = { task: string; what: string; why: 'live' | 'link' | 'print' | 'cards' };
 
 export type Theme = {
   style: LessonStyle;
