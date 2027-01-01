@@ -92,7 +92,9 @@ async function exam(s, BASE, axe) {
   await M.reload(); await M.getByText('You have 10.5 of 15 points.', { exact: true }).waitFor({ timeout: 60000 }); assert.equal((await rows(M, 'Each part'))[2], 'A story · 7.5 of 10'); await pic(M, 'exam-marked');
   // A part, and back to all of it.
   await M.getByRole('link', { name: /The way back/ }).click(); await M.locator('.task-frame .gap-result').first().waitFor(); assert.equal(await M.locator('.le').count(), 0);
-  await next.click();
+  // Next is pressed at the very moment a new list of tasks is drawn (the teacher has changed a title): the press wins.
+  await M.evaluate(() => { const o = new MutationObserver(() => { if (!document.querySelector('.task-frame h1')?.textContent.includes('The long way back')) return; o.disconnect(); document.querySelector('.foot-next').click(); }); o.observe(document.body, { childList: true, subtree: true, characterData: true }); });
+  await T.evaluate((t) => { const fs = JSON.parse(localStorage.mockfs), k = Object.keys(fs).find((x) => x.endsWith(`/tasks/${t}`)); fs[k] = { ...fs[k], title: 'The long way back' }; localStorage.mockfs = JSON.stringify(fs); }, `${id}-b`);
   await M.getByRole('button', { name: 'See all my results' }).click().catch(async (e) => { throw new Error(`${e.message.split('\n')[0]} At ${M.url().replace(BASE, '')}. On the screen: ${(await M.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900)}`); });
   await head(M, 'Your results, Mia').waitFor();
   await M.setViewportSize({ width: 1300, height: 900 }); await pic(M, 'exam-marked-computer');
