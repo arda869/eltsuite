@@ -55,7 +55,8 @@ const practices = (p, d, list) => p.evaluate(({ d, list }) => {
   localStorage.mockfs = JSON.stringify(fs);
 }, { d, list });
 const uidOf = (p, name) => p.evaluate((n) => Object.entries(JSON.parse(localStorage.mockfs)).find(([k, v]) => /^users\/[^/]+$/.test(k) && v.role === 'learner' && v.displayName === n)[0].slice(6), name);
-const inFoot = (f) => f.evaluate(() => { const b = document.querySelector('.foot-send'), r = b?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+// A page that slides in over the one before is there once it stands still (html[data-slide], src/lib/pageSlide.ts): on its way, nothing is on top but the slide.
+const inFoot = (f) => f.locator('html:not([data-slide])').waitFor().then(() => f.evaluate(() => { const b = document.querySelector('.foot-send'), r = b?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }));
 
 // The teacher asks for corrections: To do has them until they are sent, one button sends them, and nothing says finished before.
 async function corrections(s, BASE, axe) {
