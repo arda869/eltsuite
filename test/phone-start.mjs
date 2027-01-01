@@ -21,7 +21,9 @@ async function starts(s, BASE, axe) {
     await swipe('Term plan'); const act = (n) => d.locator('.row-swipe').getByRole('button', { name: n }); await act('Delete').waitFor(); await fingers(d, '.row-swipe', `Share and Delete ${at}`); await pic(d, `swipe-${w}`);
     // The finger goes where the row is: moving the page to it first would put the open row back by itself.
     // Measured until the list is still: it may be in the middle of a movement.
-    let spot, there; for (let n = 0; n < 20; n++) { const next = await row('Book list').locator('.af-open').boundingBox(); spot = [next.x + 24, next.y + next.height / 2]; there = await d.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.closest('.af-row') ? '' : `${e?.className || e?.tagName || 'nothing'} at ${Math.round(y)} of ${innerHeight}`; }, spot); if (!there) break; await d.waitForTimeout(150); }
+    // Files made in the same moment stand in any order, so the row beside it is asked for, not named.
+    const names = await d.locator('.af-row').allInnerTexts(), i = names.findIndex((t) => t.includes('Term plan')), beside = d.locator('.af-row').nth(i > 0 ? i - 1 : i + 1);
+    let spot, there; for (let n = 0; n < 20; n++) { const next = await beside.locator('.af-open').boundingBox(); spot = [next.x + 24, next.y + next.height / 2]; there = await d.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.closest('.af-row') ? '' : `${e?.className || e?.tagName || 'nothing'} at ${Math.round(y)} of ${innerHeight}`; }, spot); if (!there) break; await d.waitForTimeout(150); }
     assert.equal(there, '', `the row beside the open one is out of reach ${at}`);
     await d.touchscreen.tap(...spot); await act('Delete').waitFor({ state: 'detached' }); await d.waitForTimeout(300); assert.match(d.url(), /\/collab$/, `closing the row opened a file ${at}`);
     await swipe('Term plan'); await act('Share').tap(); await d.locator('.wn').first().waitFor(); await d.goBack(); await d.locator('.wn').first().waitFor({ state: 'detached' });
