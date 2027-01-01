@@ -569,6 +569,20 @@ try {
     };
     assert.deepEqual(await tryIt('practice'), { responses: {}, checked: false, key: null });
     await assert.rejects(() => tryIt('lesson'), { code: 'permission-denied' });
+    // After mistakes only the wrong answers go. The first try and how often it was checked are kept.
+    const at = { classId: 'c1', itemId: 'again', taskId: 'xr' }, xr = admin.doc('classes/c1/answers/xr_learner');
+    await admin.doc('classes/c1/items/again').set({ type: 'practice', hidden: false, locked: false });
+    await admin.doc('classes/c1/items/again/tasks/xr').set({ kind: 'task', hidden: false, locked: false, content: { type: 'doc', content: [...gapDoc('r1').content, ...gapDoc('r2').content] } });
+    await admin.doc('classes/c1/items/again/tasks/xr/private/key').set({ ...text('r1', ['go']), ...text('r2', ['went']) });
+    await xr.set({ ...me, itemId: 'again', taskId: 'xr', responses: { r1: 'go', r2: 'goed' }, checked: false });
+    await assessTaskForLearner(admin, { uid: 'learner' }, at);
+    assert.deepEqual(await assessTaskForLearner(admin, { uid: 'learner' }, { ...at, action: 'reset' }), { responses: { r1: 'go' }, checked: false, key: null });
+    await xr.update({ 'responses.r2': 'went' }); await assessTaskForLearner(admin, { uid: 'learner' }, at);
+    const tried = (await xr.get()).data(); assert.deepEqual([tried.score, tried.total, tried.attempts, tried.first.score, tried.first.total], [2, 2, 2, 1, 2]);
+    await admin.doc('classes/c1/items/again').update({ type: 'lesson' }); await assert.rejects(() => assessTaskForLearner(admin, { uid: 'learner' }, { ...at, action: 'reset' }), { code: 'permission-denied' });
+    // What a learner has read of a teacher's feedback is kept with their own profile, and the notes on their work are one list.
+    await updateDoc(doc(learner, 'users/learner'), { 'workSeen.xr': { m: ['a1'], n: 5 } }); await denied('nobody else says what a learner has read', () => updateDoc(doc(outsider, 'users/learner'), { 'workSeen.xr': { m: [], n: 0 } }));
+    await getDocs(query(collection(learner, 'classes/c1/annotations'), where('learnerUid', '==', 'learner')));
     await admin.doc('classes/c1/answers/xr_learner').delete();
     console.log('Exam time, marking and trying again checks passed.');
   }

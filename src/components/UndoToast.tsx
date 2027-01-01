@@ -7,7 +7,8 @@ import './undo-toast.css';
 // One Undo notice for the whole app: after something is deleted, say what went and offer it back.
 // It stays for 10 seconds (longer while the pointer or focus is on it). Ctrl/⌘ Z also undoes it, and the
 // notice goes when the same thing was undone another way: `text` is for a change Ctrl/⌘ Z in the text undoes.
-type Undo = { id: number; message: string; undo: () => Promise<unknown> | unknown; text?: boolean; /** Not an Undo: the button's own words (“Open it”). */ act?: string };
+type Undo = { id: number; message: string; undo: () => Promise<unknown> | unknown; text?: boolean; /** Not an Undo: the button's own words (“Open it”). */ act?: string; /** A second thing to do, before it. */ also?: Also };
+type Also = { act: string; run: () => void };
 let push: ((u: Undo | null) => void) | null = null;
 let clear: ((undo: Undo['undo']) => void) | null = null;
 let leave: (() => void) | null = null;
@@ -17,8 +18,8 @@ export function showUndo(message: string, undo: Undo['undo'], text = false) {
   push?.({ id: next++, message, undo, text });
 }
 /** Something was done, with one thing to do next: “Added to B1 Evening.” and “Open it”. */
-export function showDone(message: string, act: string, run: () => void) {
-  push?.({ id: next++, message, undo: run, act });
+export function showDone(message: string, act: string, run: () => void, also?: Also) {
+  push?.({ id: next++, message, undo: run, act, also });
 }
 /** It was undone from a menu or the keyboard: this notice, if it is still up, has nothing left to offer. */
 export const undone = (undo: Undo['undo']) => clear?.(undo);
@@ -100,6 +101,7 @@ export function UndoHost() {
       {u && (
         <div ref={box} className="undo-toast" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
           <span>{failed || u.message}</span>
+          {u.also && <button type="button" className="undo-toast-btn" onClick={() => { const { run } = u.also!; setU(null); run(); }} disabled={busy}>{u.also.act}</button>}
           {(
             <button type="button" className="undo-toast-btn" onClick={() => void run()} disabled={busy} aria-keyshortcuts={u.act ? undefined : 'Control+Z Meta+Z'}>
               {u.act ?? (busy ? 'Undoing…' : 'Undo')}

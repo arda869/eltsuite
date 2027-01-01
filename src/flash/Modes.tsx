@@ -316,7 +316,7 @@ function Whole({ full, title, lose, foot, end, children }: { full?: OnPhone; tit
 
 // ------------------------------------------------------------------ flashcards
 
-function Flashcards({ cfg, cards, study, opts, full }: ModeProps & { /** On a phone: the whole screen, with one top row. */ full?: OnPhone }) {
+function Flashcards({ cfg, cards, all, study, opts, full }: ModeProps & { /** On a phone: the whole screen, with one top row. */ full?: OnPhone }) {
   const finger = byTouch(), place = useRef<HTMLDivElement>(null);
   // The last card sorted, as it was, so one answer can be taken back.
   const [last, setLast] = useState<{ id: string; i: number; was: CardProgress | undefined; round: { know: string[]; learn: string[] } } | null>(null);
@@ -385,12 +385,14 @@ function Flashcards({ cfg, cards, study, opts, full }: ModeProps & { /** On a ph
   if (!c) {
     const learnIds = round.learn;
     return framed(
-      <Done art={track ? <Ring known={round.know.length} learning={round.learn.length} total={Math.max(1, round.know.length + round.learn.length)} size={96} /> : undefined} title={track ? (round.learn.length ? 'You’ve seen every card' : 'You know every card in this round') : 'You’ve reached the end of the set'} actions={<>
+      <Done title={track ? (round.learn.length ? 'You’ve seen every card' : 'You said you know every card') : 'You’ve reached the end of the set'} actions={<>
         {track && learnIds.length > 0 && <button type="button" className="btn primary" onClick={() => (setOrder(learnIds), setI(0), setRound({ know: [], learn: [] }), setLast(null))}>Practise the {learnIds.length} you’re still learning</button>}
         <button type="button" className="btn" onClick={() => (setOrder(cards.map((x) => x.id)), setI(0), setRound({ know: [], learn: [] }), setLast(null))}>Start again</button>
         {track && last && <button type="button" className="btn" onClick={undo}>Undo the last answer</button>}
       </>}>
-        {track && <p className="st-done-p"><b>{round.know.length}</b> you know · <b>{round.learn.length}</b> still learning</p>}
+        {/* What they said, then what counts: the same number as Your progress shows, and how it goes up. */}
+        {track && <p className="st-done-p"><b>{round.know.length}</b> you said you know · <b>{round.learn.length}</b> still learning</p>}
+        {track && <p className="st-done-p">Known so far: {(all ?? cards).filter((x) => known(study.progress[x.id])).length} of {(all ?? cards).length}. A card is known when you answer it right on two different days.</p>}
       </Done>
     );
   }

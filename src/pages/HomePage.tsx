@@ -8,7 +8,7 @@ import { openDocPicture } from '../lib/pictures';
 import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { NewClassDialog } from '../components/NewClassDialog';
-import { comingUp, FROM_LIST, isNow, saveMyZone, suggested, titleOf, useClassTopics, useTeacherSessionsState, whenNext, type Coming as Next, type Occurrence } from '../lib/sessions';
+import { comingUp, FROM_LIST, isNow, NO_DATE, saveMyZone, titleOf, useNextToTeach, useTeacherSessionsState, whenNext, type Coming as Next, type Occurrence } from '../lib/sessions';
 import { ON_COMPUTER, startSession, VIDEO_EARLY, videoWay } from '../lib/startSession';
 import { kindLabel } from '../lib/itemKind';
 import { doc, getDoc } from 'firebase/firestore';
@@ -131,12 +131,9 @@ export function HomePage() {
     });
   }, [active, items, sessions]);
   const next = coming[0] as Coming | undefined;
-  // A time without a lesson offers the next one in the class's list. It is only offered: nothing is saved.
-  const bare = next?.c && !next.item ? next.c : undefined, topics = useClassTopics(bare?.id);
-  const offered = bare && topics ? suggested(items[bare.id], topics) : undefined;
+  // A time without a lesson, or no time at all, offers the next one in the class's list. It is only offered: nothing is saved.
+  const { c: teachIn, item: offered, loaded: offeredIn } = useNextToTeach(active, items, next);
   const later = coming.slice(1).filter((x) => dayOf(x.at) === 0).slice(0, 4);
-  // No lesson has a time: the newest one that hasn't been taught is on the desk.
-  const newest = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson' && !isTaught(i)).map((i) => ({ c, item: i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at)[0], [active, items]);
   // Nothing here is a teacher's own yet: not one class, and nothing in the calendar. Never before their classes are in,
   // and gone with the first one (a demo class being made keeps it until its own page opens).
   const first = withClasses && classes !== null && ((!classes.length && !coming.length && (!withCalendar || plannedIn)) || !!demo.step);
@@ -145,7 +142,7 @@ export function HomePage() {
   // What is on now, and the way into its video, come by themselves.
   const [, tick] = useState(0);
   useEffect(() => { const t = window.setInterval(() => tick((n) => n + 1), 30000); return () => window.clearInterval(t); }, []);
-  const ready = classes !== null && every.every((c) => items[c.id]) && (!withCalendar || plannedIn) && (!bare || !!topics);
+  const ready = classes !== null && every.every((c) => items[c.id]) && (!withCalendar || plannedIn) && offeredIn;
   // The classes they learn in are read once Home is on the screen and the browser has nothing else to do.
   useEffect(() => {
     if (!ready || drawn) return;
@@ -260,7 +257,7 @@ export function HomePage() {
       if (next.c) return { c: next.c, text: said(kick, next.title, [next.title !== next.c.name && next.c.name, next.o?.s.online && 'Online', last && `Last time: ${last.title}`].filter(Boolean).join(' · '), <>{now && next.o?.s.online && start}<Link className={'btn' + (now && next.o?.s.online ? '' : ' primary')} to={`/class/${next.c.id}`}>Open the class</Link></>), pic: beside(next.c) };
       return { text: said(kick, next.title, 'Meeting', <>{next.o?.s.online && start}<Link className="btn" to="/timetable">Calendar</Link></>) };
     }
-    if (newest) return { c: newest.c, text: said('Your newest lesson', newest.item.title, `${newest.c.name} · No time set yet`, lessonActs(newest.c, newest.item)), pic: beside(newest.c, newest.item) };
+    if (teachIn && offered) return { c: teachIn, text: said(NO_DATE, offered.title, `${teachIn.name} · ${FROM_LIST}`, lessonActs(teachIn, offered)), pic: beside(teachIn, offered) };
     if (active.length) return { c: active[0], text: said('No lessons yet', 'Plan your next lesson', 'Make the lesson in a class and set a time, and it’ll be ready for you here.', <Link className="btn primary" to={`/class/${active[0].id}`}>Open {active[0].name}</Link>), pic: beside(active[0]) };
     if (!withClasses) return null; // nothing to put on the desk: their files take the row
     return start();

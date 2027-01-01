@@ -39,7 +39,8 @@ import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
 import { Practise, dueWordCount, useFlash } from '../components/Practise';
-import { useMistakes } from '../lib/mistakes';
+import { teacherOf, useNewFeedback } from '../lib/newFeedback';
+import { mistakesDue, useMistakes } from '../lib/mistakes';
 import { usePresenceBeat } from '../lib/presenceBeat';
 import { NoticeToasts } from '../components/NoticeToasts';
 import { AnnouncementCards } from '../components/AnnouncementCards';
@@ -146,6 +147,9 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const talks = discussionIsOn(c, useOrgShown(c?.org));
   const threads = useThreads(talks ? classId : '', user && profile?.role === 'learner' ? { uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false } : null);
   const unreadThreads = useUnreadThreads(classId, threads, user?.uid);
+  // What the teacher wrote on their work and they haven't read, in lessons they can open.
+  const fresh = useNewFeedback(profile?.role === 'learner' ? classId : '', user?.uid, answers).list.filter((f) => visible.some((i) => i.id === f.itemId && !lockedItem(i) && !onPaper(i)));
+  const toReadMark = (i: Item) => fresh.some((f) => f.itemId === i.id) && <Mark m={{ state: 'new', text: 'Feedback to read' }} />;
   const inSection = visible.filter((i) => groupOf(i) === section);
   const groups = [
     ...[...topics].filter((tp) => !tp.hidden).sort((a, b) => a.order - b.order).map((tp) => ({ tp, list: inSection.filter((i) => i.topicId === tp.id).sort((a, b) => a.order - b.order) })),
@@ -279,7 +283,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                             {i.type === 'practice' && r.pct !== null ? `Last: ${nowPct(r)}%` : inWords(i) && r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
                             {i.due ? ` · ${dueText(i.due, serverNow())}` : ''}
                           </span>
-                          {!onPaper(i) && !lockedItem(i) && !inWords(i) && isWork(i) && <Mark m={markOf(i, r)} />}
+                          {toReadMark(i) || (!onPaper(i) && !lockedItem(i) && !inWords(i) && isWork(i) && <Mark m={markOf(i, r)} />)}
                           {!lockedItem(i) && askMark(i) && <Mark m={askMark(i)!} />}
                         </li>
                       );
@@ -292,14 +296,13 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     </>
   );
   const words = user && profile?.role === 'learner' && <MyWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} tagged={tagged} open={!!practising} onOpen={() => setPractising('cards')} onMistakes={() => setPractising('review')} />;
-  const talk = talks && <section className="lh-card">
+  const talk = talks && latestThreads.length > 0 && <section className="lh-card">
               <span className="row-between">
                 <h2>Discussion</h2>
                 <Link className="btn link small" to="/discuss">
                   Open{unreadThreads ? ` · ${unreadThreads} new` : ''}
                 </Link>
               </span>
-              {latestThreads.length ? (
                 <ul className="lh-threads">
                   {latestThreads.map((x) => (
                     <li key={x.id}>
@@ -312,9 +315,6 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                     </li>
                   ))}
                 </ul>
-              ) : (
-                <span className="hint">Nothing here yet.</span>
-              )}
             </section>;
   // On a phone the lessons have a place of their own, so Home has only the three newest.
   const latest = visible.filter((i) => i.type === 'lesson' && !lockedItem(i) && !onPaper(i)).sort((a, b) => madeAt(b) - madeAt(a) || b.order - a.order).slice(0, 3);
@@ -322,7 +322,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     <section className="lh-card lh-newest">
       <span className="row-between"><h2>Lessons</h2><Link className="btn link small" to="/?show=lessons">All lessons</Link></span>
       {latest.length ? <ul className="items">
-        {latest.map((i) => <li key={i.id} className="item"><ItemTile item={i} size="sm" label={!isAlone(i)} /><Link to={`/learn/${i.id}`} className="title">{i.title}</Link><Mark m={markOf(i, itemResult(i, answers, learnerId))} /></li>)}
+        {latest.map((i) => <li key={i.id} className="item"><ItemTile item={i} size="sm" label={!isAlone(i)} /><Link to={`/learn/${i.id}`} className="title">{i.title}</Link>{toReadMark(i) || <Mark m={markOf(i, itemResult(i, answers, learnerId))} />}</li>)}
       </ul> : <span className="hint">{tr('No lessons yet. They’ll be here when your teacher shares them.')}</span>}
     </section>
   );
@@ -340,6 +340,15 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               <span className="lh-carry-go">{nextUp.i.type === 'exam' ? `Open the ${examWord(nextUp.i)}` : nextUp.status === 'in-progress' ? 'Carry on' : 'Start'}</span>
             </Link>
           ) : allDone && <p className="lh-alldone"><UiIcon name="check" size={20} />You’ve done everything for now. Well done.</p>;
+  const freshCard = fresh.length > 0 && (
+    <Link className="lh-carry is-read" to={`/learn/${fresh[0].itemId}?task=${encodeURIComponent(fresh[0].taskId)}&see=${encodeURIComponent(fresh[0].qid)}`}>
+      <span className="lh-carry-title">{tr(`${teacherOf(c)} has looked at your ${fresh[0].is}`)}</span>
+      <span className="hint">{items.find((i) => i.id === fresh[0].itemId)?.title}{fresh.length > 1 ? ` · ${fresh.length - 1} more to read after this` : ''}</span>
+      <span className="lh-carry-go">Read the feedback</span>
+    </Link>
+  );
+  // The one shown as What's next isn't in To do as well.
+  const otherTodo = nextCard && nextUp ? todo.filter((x) => x.i.id !== nextUp.i.id) : todo;
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text, ['--accent-strong' as string]: strongAccent(t.accent) }}>
       {toRead.map((i) => <ReadUnits key={i.id} classId={classId} item={i} learnerId={learnerId ?? ''} onRead={(id, units) => setRead((was) => ({ ...was, [id]: units }))} />)}
@@ -389,6 +398,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
+          {freshCard}
           {!classSoon && nextCard}
 
           {nextSession && !liveNow ? (
@@ -473,11 +483,11 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
-          {todo.length > 0 && (
+          {otherTodo.length > 0 && (
             <section className="todo">
               <h2 style={{ fontSize: 16 }}>To do</h2>
               <ul className="todo-list">
-                {todo.map(({ i, r }) => (
+                {otherTodo.map(({ i, r }) => (
                   <li key={i.id} className={'todo-item s-' + r.status + (lockedItem(i) ? ' is-locked' : '')}>
                     <ItemTile item={i} size="sm" label={!isAlone(i)} />
                     {lockedItem(i) ? (
@@ -599,7 +609,9 @@ function MyWords({ classId, uid, name, learnerId, sets, tagged, open, onOpen, on
   const { map } = useFlash(classId, uid);
   const phone = usePhone();
   const { total, due } = dueWordCount([...entries, ...tagged], mine, map);
-  const mistakes = useMistakes(classId, uid).filter((m) => !m.done).length;
+  const mistakes = mistakesDue(useMistakes(classId, uid)).length;
+  // Nothing to practise and no sets: there is no box until there is something in it.
+  if (!total && !mistakes && !sets.length) return null;
   return (
     <section className="lh-card lh-words" aria-label="My words">
       <h2>My words</h2>

@@ -137,7 +137,7 @@ async function whatsNext(s, BASE, axe) {
 async function lastWords(s, BASE, axe) {
   const { p, demo: d } = s;
   await only(p, d, { home: { title: 'At home' } });
-  const M = await asLearner(s, BASE, 'Mia', WIDE), box = M.locator('.writing-q textarea'), handIn = M.getByRole('button', { name: 'Hand in', exact: true }), again = M.getByRole('button', { name: 'Try again', exact: true });
+  const M = await asLearner(s, BASE, 'Mia', WIDE), box = M.locator('.writing-q textarea'), handIn = M.getByRole('button', { name: 'Hand in', exact: true }), again = M.getByRole('button', { name: 'Do it again', exact: true });
   M.on('pageerror', (e) => s.errors.push('Crash: ' + e.message));
   const first = 'Dear Anna,\nLast summer I goed to Izmir with my family. We swam every day and we ate fish near the sea.';
   await M.goto(`${BASE}/learn/home?task=home-0`); await box.fill(first); await handIn.click(); await again.waitFor();

@@ -9,6 +9,18 @@ export function lessonsInOrder(topics: Topic[], items: Item[]): Lesson[] {
     .map((i) => ({ id: i.id, title: i.title || 'Untitled lesson', order: Math.max(0, Math.round(i.order) || 0), hidden: !!i.hidden || !!topics.find((t) => t.id === i.topicId)?.hidden }));
 }
 
+/** On a computer the class page's tab is in its address, with the learner or discussion open in it, so a refresh and the browser's Back find them. */
+export function keepTab(tab: string, open: { learner?: string; thread?: string | null }) {
+  try {
+    const u = new URL(location.href), set = (k: string, v?: string | null) => (v ? u.searchParams.set(k, v) : u.searchParams.delete(k));
+    set('tab', tab === 'lessons' ? '' : tab); set('learner', tab === 'learners' ? open.learner : ''); set('thread', tab === 'discussion' ? open.thread : '');
+    if (tab !== 'notebook') { set('section'); set('page'); }
+    if (tab !== 'reports') { set('item'); set('view'); }
+    if (tab !== 'learners') set('add');
+    if (u.href !== location.href) window.history.replaceState(window.history.state, '', u);
+  } catch { /* the address is a convenience */ }
+}
+
 /** The open page stays in the address, so a link or a reload opens it. `tab`: the class page's tab; null when it closes. */
 export function keepPlace(p: { sid: string; pid: string | null } | null, tab?: boolean) {
   try {

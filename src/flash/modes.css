@@ -253,7 +253,6 @@ button.st-count:focus-visible { outline: 2px solid var(--accent); outline-offset
 .st-ring .st-ring-k { stroke: var(--right); }
 .st-ring .st-ring-l { stroke: var(--accent); }
 .st-ring b { font: 700 14px var(--sans); color: var(--ink); font-variant-numeric: tabular-nums; }
-.st-done .st-ring b { font-size: 20px; }
 
 /* A flashcard set brought into a lesson or a class: setup, player and each learner's progress */
 .deck-setup { display: flex; flex-direction: column; gap: 16px; }

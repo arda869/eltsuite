@@ -44,7 +44,7 @@ const dayOf = (at: number) => {
 };
 const clock = (at: number) => said(at, { hour: 'numeric', minute: '2-digit' });
 
-export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = false, onPortfolio, onBack, from = '', onInside, work, onMessage }: { /** On a phone (LearnersTab): the tab they were opened from, what the bar says, a lesson's answers, and a message. */ from?: string; onInside?: (x: Inside | null) => void; work?: (item: Item) => (() => void) | undefined; onMessage?: () => void; c: ClassDoc; learner: Learner; items: Item[]; pin?: string; /** The class they were moved to: this page is their work from before. */ movedTo?: string; portfolio?: boolean; onPortfolio?: (on: boolean) => void; onBack: () => void }) {
+export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = false, onPortfolio, onBack, from = '', onInside, work, onMessage }: { /** On a phone (LearnersTab): the tab they were opened from, what the bar says and a lesson's answers. */ from?: string; onInside?: (x: Inside | null) => void; work?: (item: Item) => (() => void) | undefined; /** Writes to the learner. */ onMessage?: () => void; c: ClassDoc; learner: Learner; items: Item[]; pin?: string; /** The class they were moved to: this page is their work from before. */ movedTo?: string; portfolio?: boolean; onPortfolio?: (on: boolean) => void; onBack: () => void }) {
   const uid = learner.authUid;
   const { user } = useAuth();
   const presence = usePresence(c.id).find((p) => p.id === uid);
@@ -157,6 +157,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
           )}
         </span>
         <span className="ld-acts">
+          {onMessage && <button type="button" className="btn small-btn" onClick={onMessage}><UiIcon name="message" size={16} /> Message</button>}
           <ReportDownload make={report} disabled={!timeline} label="Report" small />
           {movedTo === undefined && canEdit(c, user?.uid) && <button type="button" className="btn small-btn" title={`What helps ${first} read, listen and play`} onClick={() => setSheet('support')}>Support</button>}
           {movedTo === undefined && keepsClass(c, user?.uid) && <button type="button" className="btn small-btn" disabled={!pin} onClick={asThem}>

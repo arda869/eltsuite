@@ -1,5 +1,5 @@
 import type { AnswerKey } from './questions';
-import { deleteField, doc, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore';
+import { deleteField, doc, serverTimestamp, setDoc, writeBatch, type Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
 import { serverNow } from './serverTime';
 import { clearSignals } from './session';
@@ -36,9 +36,17 @@ export type LiveState = {
   chat?: 'all' | 'teachers' | 'off' | null; // an online lesson: who can write in the class chat beside it (messages/classChat)
   show?: 'teacher' | 'task' | null; // what learners look at: the teacher's video large, or the task
   compare?: Compare | null; // two groups' answers, side by side for the class
+  opened?: Opened | null; // the lesson was hidden or locked before it was taught, so it can be closed again when it ends
   startedAt?: Timestamp;
   updatedAt?: Timestamp;
 };
+
+/** What kept learners out of a lesson before it was taught. */
+export type Opened = { hidden?: true; locked?: true };
+/** What has to open before this lesson is taught: only the lesson itself. Its tasks, and who each one is for, stay as the
+ *  teacher left them, and a hidden or locked topic lets in the lesson being taught (topicLetsIn in firestore.rules). */
+export const toOpen = (item: { hidden?: boolean; locked?: boolean } | null | undefined): Opened | null =>
+  item?.hidden || item?.locked ? { ...(item.hidden ? { hidden: true } : {}), ...(item.locked ? { locked: true } : {}) } : null;
 
 // Two answers the class compares. A name is written here only once the teacher shows it.
 export type Compare = { taskId: string; title: string; answers: { group: string; text: string; who: { sheet: number | null; name: string | null }[] }[]; at: number };
@@ -56,7 +64,14 @@ export async function setLive(classId: string, patch: Partial<LiveState>) {
   const starts = patch.teaching === true && !!patch.itemId;
   // A hand up, or “I’m stuck”, was for that lesson: it goes when the lesson ends, and before the next one starts.
   if (starts || patch.teaching === false) void clearSignals(classId);
-  await setDoc(liveRef(classId), { ...(starts ? Object.fromEntries(LEFT_OVER.map((k) => [k, deleteField()])) : {}), ...patch, ...(starts ? { startedAt: serverTimestamp() } : {}), updatedAt: serverTimestamp() }, { merge: true });
+  const now = { ...(starts ? Object.fromEntries(LEFT_OVER.map((k) => [k, deleteField()])) : {}), ...patch, ...(starts ? { startedAt: serverTimestamp() } : {}), updatedAt: serverTimestamp() };
+  // A lesson learners can't open yet is opened in the same write, so nobody joins one that is still closed.
+  if (starts && patch.opened) {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'classes', classId, 'items', patch.itemId!), Object.fromEntries(Object.keys(patch.opened).map((k) => [k, false])));
+    batch.set(liveRef(classId), now, { merge: true });
+    await batch.commit();
+  } else await setDoc(liveRef(classId), now, { merge: true });
 }
 
 // A lesson counts as live only while the teacher's teaching screen is open: it checks in every
