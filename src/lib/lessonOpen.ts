@@ -20,6 +20,9 @@ export function whatNext<T extends { due?: number | null; status: string; at: nu
     ?? open.sort((a, b) => b.made - a.made)[0];
 }
 
+/** What is said wherever a lesson is added to a class. */
+export const STAYS_HIDDEN = 'The lesson stays hidden from learners until you show it or teach it live.';
+
 export type Shut = '' | 'hidden' | 'locked';
 /** What a lesson's topic, as the database gave it (null when it wouldn't), does to the lesson. */
 export const shutBy = (topic: Pick<Topic, 'hidden' | 'locked'> | null | undefined): Shut => (!topic || topic.hidden ? 'hidden' : topic.locked ? 'locked' : '');

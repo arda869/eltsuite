@@ -135,6 +135,19 @@ async function lessonDates(was: New[], now: New[], { set = false, moves, own, in
   }
   return out;
 }
+// Learners can read their class's sessions, so one is never named after a lesson that is hidden from them: it has the
+// class's name, and the lesson's stays beside it for the teacher (lessonOf).
+async function openName(s: New): Promise<string> {
+  if (s.kind !== 'class' || !s.classId || !s.itemId) return s.title;
+  const read = (...path: string[]) => getDoc(doc(db, 'classes', s.classId!, ...path)).then((d) => d.data(), () => undefined), item = await read('items', s.itemId);
+  if (!item || item.title !== s.title || !(item.hidden || (item.topicId && (await read('topics', item.topicId))?.hidden))) return s.title;
+  return (await read())?.name || 'Class';
+}
+/** A lesson has just been hidden: the times named after it have the class's name from now on. */
+export async function hideNames(c: { id: string; name: string }, item: Pick<Item, 'id' | 'title'>) {
+  const named = await getDocs(query(col, where('classId', '==', c.id), where('itemId', '==', item.id)));
+  await Promise.all(named.docs.filter((d) => d.data().title === item.title).map((d) => updateDoc(d.ref, { title: c.name })));
+}
 type Step = { id: string; from: Session | null; to: Session | null };
 const fields = (s: Session): Doc => {
   // gcal is each teacher's own, written only by lib/gcal.ts; live belongs to whoever is in the room.
@@ -151,7 +164,8 @@ function put(batch: WriteBatch, { id, from, to }: Step) {
 }
 // The sessions and their lessons' dates change in one write. A teacher who may change the session but not
 // the lesson still changes the session.
-async function change(steps: Step[], how: Dates = {}, more?: () => Promise<{ ref: DocumentReference; from: unknown; to: unknown }[]>): Promise<Undo> {
+async function change(asked: Step[], how: Dates = {}, more?: () => Promise<{ ref: DocumentReference; from: unknown; to: unknown }[]>): Promise<Undo> {
+  const steps = await Promise.all(asked.map(async (s) => ({ ...s, to: s.to && { ...s.to, title: await openName(s.to) } })));
   const some = (k: 'from' | 'to') => steps.flatMap((s) => (s[k] ? [s[k] as Session] : []));
   const dates = [...(await lessonDates(some('from'), some('to'), how)), ...((await more?.()) ?? [])];
   const go = async (list: Step[], back: boolean) => {

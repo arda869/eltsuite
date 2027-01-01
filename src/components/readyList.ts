@@ -40,10 +40,10 @@ export async function readyFor(c: ClassDoc, withHub: boolean, wait: number): Pro
   return pickReady([...templates.filter((x) => x.id === 'first'), ...hub, ...templates.filter((x) => x.id !== 'first')], c, SHOWN);
 }
 
-/** Puts a copy in the class, where learners can open it, like any new lesson. Answers with its id. */
+/** Puts a copy in the class, hidden until the teacher shows it, like any new lesson. Answers with its id. */
 export async function copyReady(x: ReadyLesson, classId: string, topicId: string | null, uid?: string): Promise<string> {
   const tasks = x.hub ? tasksFor(x.hub, new Set(learnerParts(x.hub).map((p) => p.id))) : importLesson(x.template!.text).tasks;
-  const id = await createLessonFromImport(classId, topicId, x.title, tasks, { hidden: false });
+  const id = await createLessonFromImport(classId, topicId, x.title, tasks);
   if (x.hub) { recordResourceMetric(x.hub.id, 'copy'); recordAddedToClass(uid, x.hub.id); }
   return id;
 }

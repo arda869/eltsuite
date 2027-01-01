@@ -41,7 +41,7 @@ export function ReadyLessons({ c, topicNow, own }: { c: ClassDoc; topicNow: () =
       <UiIcon name="classes" size={24} />
       <span>
         <h2>{some ? 'Choose your first lesson' : 'Make your first lesson'}</h2>
-        <p>{some ? tr('These are ready to teach. Add one and you get your own copy to change. Your learners can open it as soon as it’s in the class.')
+        <p>{some ? tr('These are ready to teach. Add one and you get your own copy to change. It stays hidden from learners until you show it or teach it live.')
           : 'Start with an empty lesson. Teach it online or face-to-face, with devices or printouts. You can group lessons into topics now or later.'}</p>
       </span>
       {some && <ul className="cw-ready-list" aria-busy={list === null || undefined} aria-label="Ready lessons">
