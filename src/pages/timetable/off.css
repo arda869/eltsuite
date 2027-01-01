@@ -1,0 +1,27 @@
+/* Cancelled lessons and days without lessons: quiet, and never like one that is on. */
+.ttb-ev.off, html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.off.off { background: var(--paper); box-shadow: none; outline: 1px dashed var(--hair-strong); outline-offset: -1px; color: var(--muted); }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.off.off.picked { outline: 2px solid var(--evs); }
+.ttb-ev.off.picked { outline: 2px solid var(--ev); }
+.ttb-ev.off.off > span:not(.ttb-ev-grip):not(.ttb-ev-len), .ttb-ev.off.off .ttb-ev-line { color: var(--muted) !important; }
+:is(.ttb-ev, .ttb-chip, .ttb-srow).off b:not(.ttb-srow-t b) { color: var(--muted); font-weight: 500; text-decoration: line-through; }
+.ttb-ev:focus-visible.off { outline: 2px solid var(--accent-text); }
+.ttb-chip.off i, .ttb-srow.off > i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+html:root[data-phone][data-phone][data-phone][data-phone] .ttb-srow.off { background: none; outline: 1px dashed var(--hair-strong); outline-offset: -1px; }
+html:root[data-phone][data-phone][data-phone][data-phone] .ttb-srow.off b { color: var(--muted); font-weight: 600; }
+.ttb-strip-b.off.off { opacity: .35; }
+/* The name of a day without lessons */
+.ttb-off-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 600 12px/16px var(--sans); letter-spacing: 0; text-transform: none; }
+.ttb-head-day .ttb-off-name { padding: 0 4px; box-sizing: border-box; }
+.ttb-mday > .ttb-off-name { flex: none; padding: 0 4px; text-align: center; }
+.ttb-sday-l > .ttb-off-name { padding: 4px 12px; }
+html[data-phone] .ttb-pm-list h3 .ttb-off-name { display: block; font-size: 14px; line-height: 20px; }
+html[data-phone] .ttb-pm-days button.is-off .ttb-num, html[data-phone] .ttb-week-d.is-off .ttb-num { text-decoration: underline dotted; text-underline-offset: 3px; }
+html[data-phone] .ttb-grid[data-cols='7'] .ttb-off-name { visibility: hidden; }
+html[data-phone] .ttb-grid[data-cols='7'] .ttb-off-name.is-first { visibility: visible; align-self: flex-start; width: calc(100% * var(--days)); max-width: none; text-align: center; }
+.ttb-card-go { flex-wrap: wrap; }
+/* The windows */
+.ttb-off-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; }
+.ttb-off-list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hair); }
+.ttb-off-list li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ttb-count-m { display: flex; align-items: center; justify-content: space-between; }
+.ttb-callbox + .ttb-callbox { margin-top: 8px; }

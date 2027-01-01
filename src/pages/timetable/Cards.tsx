@@ -24,7 +24,7 @@ export function otherClocks(t: number, people: { name: string; tz?: string }[], 
 }
 
 // Quick add: the title, the time you dragged, a class or a meeting. More options opens the full form.
-export function QuickCreate({ start: from, end: till, classes, colleagues, lastClass, me, prefs, onlineFor, clash, onDone, onMore, onTitle }: { onlineFor: (classId: string) => boolean; clash: (start: number, mins: number) => string | undefined; start: number; end: number; classes: ClassDoc[]; colleagues: Person[]; lastClass: string | null; me: { uid: string; name: string }; prefs: VideoPrefs; onDone: (title: string, added: Session) => void; onMore: (init: Partial<Session>) => void; onTitle?: (t: string) => void }) {
+export function QuickCreate({ start: from, end: till, classes, colleagues, lastClass, me, prefs, onlineFor, clash, onDone, onMore, onTitle }: { onlineFor: (classId: string) => boolean; clash: (start: number, mins: number, classId?: string) => string | undefined; start: number; end: number; classes: ClassDoc[]; colleagues: Person[]; lastClass: string | null; me: { uid: string; name: string }; prefs: VideoPrefs; onDone: (title: string, added: Session) => void; onMore: (init: Partial<Session>) => void; onTitle?: (t: string) => void }) {
   // On a phone a tap gives the hour, and the exact time is chosen here.
   const phone = usePhone(), [time, setTime] = useState<{ start: number; mins: number } | null>(null), start = time?.start ?? from, end = start + (time?.mins ?? Math.round((till - from) / 60000)) * 60000;
   const [kind, setKind] = useState<SessionKind>(classes.length ? 'class' : 'meeting');
@@ -37,7 +37,7 @@ export function QuickCreate({ start: from, end: till, classes, colleagues, lastC
   const [busy, setBusy] = useState(false);
   const zones = useZones(kind === 'meeting' ? who : []);
   const theirs = kind === 'meeting' ? otherClocks(start, who.map((k) => ({ name: colleagues.find((p) => p.key === k)?.name ?? 'a colleague', tz: zones[k] }))) : [];
-  const mins = Math.round((end - start) / 60000), clashes = clash(start, mins);
+  const mins = Math.round((end - start) / 60000), clashes = clash(start, mins, kind === 'class' ? classId : undefined);
   const c = classes.find((x) => x.id === classId);
   const name = title.trim() || (kind === 'class' ? c?.name ?? '' : 'Meeting');
   const ok = kind === 'meeting' || !!c;
@@ -146,7 +146,7 @@ export function MoreList({ day, list, onPick }: { day: number; list: GridEv[]; o
     <div className="ttb-morelist" data-hold>
       {!usePhone() && <b className="ttb-morelist-d">{longDay(day)}</b>}
       {list.map((ev) => (
-        <button key={ev.key} type="button" data-occ={ev.key} className="ttb-chip" style={{ ['--ev' as string]: ev.color } as CSSProperties} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
+        <button key={ev.key} type="button" data-occ={ev.key} className={'ttb-chip' + (ev.off ? ' off' : '')} style={{ ['--ev' as string]: ev.color } as CSSProperties} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
           <i aria-hidden="true" />
           <span className="ttb-chip-t">{clockRange(ev.o.start, ev.o.end)}</span>
           <b>{ev.title}</b>

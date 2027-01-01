@@ -6,7 +6,7 @@ import type { JSONContent } from '@tiptap/react';
 import { useEffect, useMemo, useState } from 'react';
 import { dayAndTime, time } from './days';
 import { auth, db } from './firebase';
-import { cutSeries, firstTime } from './series';
+import { cutSeries, firstTime, renumbered, type Off } from './series';
 import { localZone, validZone } from './tz';
 import { eachTime, isSeries, repeatOf, type Repeat } from './repeat';
 import type { Item, Topic } from './classes';
@@ -45,14 +45,16 @@ export type Session = {
   notesDoc?: JSONContent | null; // the same with its formatting (src/editor/NotesEditor.tsx); none on older sessions
   showNotes?: boolean; // people from outside see the notes: in their email and before they join
   from?: string; // one time moved out of this series: whoever was invited to the series is invited to it
-  skip?: number[]; // weeks (0-based) taken out of a weekly session
+  skip?: number[]; // times (0-based) taken out of a series, and those that are cancelled: nothing happens then
+  off?: Off[]; // which of them are cancelled: still shown, as “Cancelled”, and can be put back. One time alone that is cancelled skips 0
+  makesUp?: number; // it makes up for the cancelled lesson that was at this time
   live?: { url: string; room: string; at: number; by: string; byName: string } | null;
   gcal?: Record<string, { id: string; h: string; at?: number } | null>; // each teacher's Google Calendar event (see lib/gcal.ts)
   guest?: string; // a meeting's link for people without ELT Suite: callLinks/<code>, pointed at the room when it starts
   at?: number;
 };
 export type Guest = { email: string; name?: string; h?: string; sent?: number };
-export type Occurrence = { s: Session; start: number; end: number; week: number }; // week: the time's number in its series
+export type Occurrence = { s: Session; start: number; end: number; week: number; off?: Off }; // week: the time's number in its series; off: it is cancelled
 export { isSeries };
 
 const col = collection(db, 'sessions');
@@ -135,6 +137,9 @@ async function lessonDates(was: New[], now: New[], { set = false, moves, own, in
   }
   return out;
 }
+type Dated1 = { ref: DocumentReference; from: unknown; to: unknown };
+/** Something else in the same write; `back`: when the change is undone. */
+export type Also = (batch: WriteBatch, back: boolean) => void;
 type Step = { id: string; from: Session | null; to: Session | null };
 const fields = (s: Session): Doc => {
   // gcal is each teacher's own, written only by lib/gcal.ts; live belongs to whoever is in the room.
@@ -151,13 +156,14 @@ function put(batch: WriteBatch, { id, from, to }: Step) {
 }
 // The sessions and their lessons' dates change in one write. A teacher who may change the session but not
 // the lesson still changes the session.
-async function change(steps: Step[], how: Dates = {}, more?: () => Promise<{ ref: DocumentReference; from: unknown; to: unknown }[]>): Promise<Undo> {
+async function change(steps: Step[], how: Dates | null = {}, more?: () => Promise<Dated1[]>, also?: Also): Promise<Undo> {
   const some = (k: 'from' | 'to') => steps.flatMap((s) => (s[k] ? [s[k] as Session] : []));
-  const dates = [...(await lessonDates(some('from'), some('to'), how)), ...((await more?.()) ?? [])];
+  const dates = [...(how ? await lessonDates(some('from'), some('to'), how) : []), ...((await more?.()) ?? [])];
   const go = async (list: Step[], back: boolean) => {
     const write = (withLessons: boolean) => {
       const batch = writeBatch(db);
       list.forEach((s) => put(batch, s));
+      also?.(batch, back);
       if (withLessons) dates.forEach((d) => batch.update(d.ref, { schedule: back ? d.from : d.to }));
       return batch.commit();
     };
@@ -192,6 +198,60 @@ export function skipWeek(s: Session, week: number): Promise<Undo> {
   const { start } = timeNo(s, week), to = without(s, week), next = [...timesOf(to).values()].find((t) => t > start) ?? null;
   return change([{ id: s.id, from: s, to }], { moves: moves(s, new Map([[minute(start), null]])), own: s.itemId ? { id: s.itemId, next } : undefined });
 }
+// ------------------------------------------------------------------ cancelled lessons
+// A cancelled time is out of the series like one that was removed, so nothing anywhere takes it for a lesson: no video, no
+// reminder, no clash, nothing next. `off` says that it is cancelled, for the places that show it, and has what it had.
+export type Times = { s: Session; weeks: number[] };
+const itemsIn = (classId: string) => getDocs(collection(db, 'classes', classId, 'items')).then((s) => s.docs.map((d) => ({ ...(d.data() as Item), id: d.id })), () => [] as Item[]);
+const itemRef = (s: Session, id: string) => doc(db, 'classes', s.classId!, 'items', id);
+async function changeTimes(list: Times[], also: Also | undefined, one: (t: Times, at: Map<number, number>, items: Item[], dates: Dated1[]) => Session): Promise<Undo> {
+  const items = new Map<string, Item[]>(), dates: Dated1[] = [];
+  for (const id of new Set(list.map(({ s }) => s.classId).filter(Boolean) as string[])) items.set(id, await itemsIn(id));
+  const steps = list.map((t) => ({ id: t.s.id, from: t.s, to: one(t, timesOf({ ...t.s, skip: [] }), items.get(t.s.classId ?? '') ?? [], dates) }));
+  return change(steps, null, async () => dates, also);
+}
+type Why = Pick<Off, 'name' | 'holiday'>;
+const withOff = (s: Session, why: Why, weeks: number[], items: NonNullable<Off['items']>) => {
+  const same = s.off?.find((o) => o.holiday === why.holiday && o.name === why.name), all = { ...same?.items, ...items };
+  return [...(s.off ?? []).filter((o) => o !== same), { ...why, weeks: [...(same?.weeks ?? []), ...weeks].sort((a, b) => a - b), ...(Object.keys(all).length ? { items: all } : {}) }];
+};
+/** These times are cancelled. Their lessons lose the date, and have no time until they get another or this is put back. */
+export const cancelTimes = (list: Times[], why: Why = {}, also?: Also): Promise<Undo> => changeTimes(list, also, ({ s, weeks }, at, items, dates) => {
+  const had: NonNullable<Off['items']> = {};
+  for (const w of weeks) {
+    const item = at.has(w) ? lessonOf({ s, start: at.get(w)! }, items) : undefined;
+    if (!item) continue;
+    had[w] = { id: item.id, ...(item.schedule?.url ? { url: item.schedule.url } : {}) };
+    if (item.schedule?.at) dates.push({ ref: itemRef(s, item.id), from: item.schedule, to: null });
+  }
+  return { ...s, ...(isSeries(s) ? {} : { itemId: null }), skip: [...new Set([...(s.skip ?? []), ...weeks])].sort((a, b) => a - b), off: withOff(s, why, weeks, had) };
+});
+/** The lesson a cancelled time had. */
+export const lessonHad = (s: Session, week: number) => s.off?.find((o) => o.weeks.includes(week))?.items?.[week];
+const withoutOff = (s: Session, weeks: number[]) => { const off = renumbered(s.off ?? [], (w) => (weeks.includes(w) ? undefined : w)); return { ...s, off: off.length ? off : undefined }; };
+/** They are on again, with the lessons they had, unless those have another date by now. still: why one stays cancelled. */
+export const putBack = (list: Times[], still?: (s: Session, start: number) => Why | undefined, also?: Also): Promise<Undo> => changeTimes(list, also, ({ s, weeks }, at, items, dates) => {
+  let to: Session = withoutOff(s, weeks);
+  const back = weeks.filter((w) => { const why = still?.(s, at.get(w) ?? 0), had = lessonHad(s, w); if (why) to = { ...to, off: withOff(to, why, [w], had ? { [w]: had } : {}) }; return !why; });
+  to.skip = (s.skip ?? []).filter((w) => !back.includes(w));
+  for (const w of back) {
+    const had = lessonHad(s, w), item = items.find((i) => i.id === had?.id);
+    if (!had || !item || item.schedule?.at || dates.some((d) => d.ref.id === item.id)) continue;
+    dates.push({ ref: itemRef(s, item.id), from: item.schedule ?? null, to: { ...item.schedule, ...(had.url ? { url: had.url } : {}), at: at.get(w)! } });
+    if (!isSeries(s)) to.itemId = item.id;
+  }
+  return to;
+});
+/** A cancelled time isn't shown any more, and stays out of the series. */
+export const forgetOff = (s: Session, week: number): Promise<Undo> => (isSeries(s) ? change([{ id: s.id, from: s, to: withoutOff(s, [week]) }], null) : removeSession(s));
+/** The cancelled times between two moments, only for showing them. */
+export const cancelledIn = (list: Session[], from: number, to: number): Occurrence[] => list.flatMap((s) => {
+  const of = new Map((s.cancelled ? [] : s.off ?? []).flatMap((off) => off.weeks.map((w) => [w, off] as const)));
+  return of.size ? occurrences([{ ...s, skip: [] }], from, to).flatMap((o) => { const off = of.get(o.week); return off ? [{ ...o, s, off }] : []; }) : [];
+}).sort((a, b) => a.start - b.start);
+/** Its times from this one on that aren't taken out. */
+export const weeksFrom = (s: Session, week: number) => [...timesOf(s).keys()].filter((w) => w >= week);
+
 // A session made from another is its maker's own, also when a colleague made the first: the rules allow nothing else.
 const byMe = (s: New): New => (auth.currentUser && auth.currentUser.uid !== s.owner ? { ...s, owner: auth.currentUser.uid, ownerName: auth.currentUser.displayName || s.ownerName } : s);
 /** A series in two at one of its times: `before` keeps its id, its invitations and its place in other calendars, and ends

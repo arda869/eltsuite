@@ -103,3 +103,14 @@ test('changes are one message with the latest times; after sending, only what is
   clock = at('2027-03-25T09:00'); assert.equal(left(), null);
   Date.now = real;
 });
+
+test('cancelled, and on again', () => {
+  const was = every(wed, 7, 12), off = (l, name = '') => l.map((x) => ({ ...x, off: name }));
+  assert.equal(text([t(wed)], off([t(wed)])), 'Our class on Wednesday 17 March is cancelled.');
+  assert.equal(text(was, [...off(was.slice(0, 1)), ...was.slice(1)]), 'Our class on Wednesday 17 March is cancelled.');
+  assert.equal(text(was, [...was.slice(0, 2), ...off(was.slice(2, 4), 'Spring holiday'), ...was.slice(4)]), 'Our classes on Wed 31 March and Wed 7 April are cancelled (Spring holiday).');
+  assert.equal(text(was, [...was.slice(0, 2), ...off(was.slice(2))]), 'From Wednesday 31 March, our Wednesday classes are cancelled.');
+  assert.equal(text(off([t(wed)]), [t(wed)]), 'Our class on Wednesday 17 March is on again, at 18:00.');
+  assert.equal(text([t(wed)], [...off([t(wed)]), t('2027-03-19T18:00')]), 'Our class on Wednesday 17 March has moved. It is now on Friday 19 March at 18:00.', 'made up');
+  assert.equal(text([t(wed), t('2027-03-17T10:00')], [t('2027-03-17T10:00'), ...off([t(wed)])]), 'Our class on Wednesday 17 March at 18:00 is cancelled.');
+});

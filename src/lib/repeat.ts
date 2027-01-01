@@ -126,6 +126,15 @@ export function lastStart(s: Sess, tz: string) {
   eachTime(s, tz, (_i, t) => void (last = t));
   return last;
 }
+/** As somebody outside sees it: a series whose last times are cancelled ends before them. Null when every time is.
+ *  Only for what was cancelled, so nobody gets an email about an older series that had its last weeks taken out. */
+export function asItHappens<S extends Sess & { skip?: number[]; off?: unknown[] }>(s: S, tz: string): S | null {
+  if (!s.off?.length) return s;
+  const { until: _u, ...r } = repeatOf(s) ?? { freq: 'week' as const, every: 1, end: 'count' as const };
+  let last = -1, all = -1;
+  eachTime(s, tz, (i) => { all = i; if (!s.skip?.includes(i)) last = i; });
+  return last < 0 ? null : last === all ? s : { ...s, repeat: { ...r, end: 'count', count: last + 1 }, skip: (s.skip ?? []).filter((i) => i <= last) };
+}
 export function timesIn(s: Sess, tz: string) {
   let n = 0;
   eachTime(s, tz, () => void n++);

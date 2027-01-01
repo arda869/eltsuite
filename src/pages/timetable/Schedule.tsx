@@ -2,6 +2,7 @@ import { said } from '../../lib/said';
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { onPhone, usePhone } from '../../lib/useMedia';
 import { Hills, NoLesson, paperOf } from './marks';
+import { OffName } from './OffDays';
 import { UiIcon } from '../../components/UiIcon';
 import type { Anchor } from './Pop';
 import type { GridEv } from './TimeGrid';
@@ -12,24 +13,24 @@ export function SessionRow({ ev, picked, onPick, onDown }: { ev: GridEv; picked:
   if (onPhone()) {
     const past = ev.o.end < Date.now();
     return (
-      <button type="button" data-occ={ev.key} data-called={`${ev.title}, ${clock(ev.o.start)}`} className={'ttb-srow' + (picked ? ' picked' : '') + (past ? ' past' : '') + (ev.deep ? ' next' : '')} style={paperOf(ev)} onPointerDown={onDown} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
+      <button type="button" data-occ={ev.key} data-called={`${ev.title}, ${clock(ev.o.start)}`} className={'ttb-srow' + (picked ? ' picked' : '') + (past ? ' past' : '') + (ev.off ? ' off' : '') + (ev.deep ? ' next' : '')} style={paperOf(ev)} onPointerDown={onDown} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
         {ev.deep && <Hills />}
         <span className="ttb-srow-t"><b>{clock(ev.o.start)}</b><span>{clock(ev.o.end)}</span></span>
         <span className="ttb-srow-n">
           <b>{ev.title}</b>
-          <span className="hint">{[ev.soon, ev.sub === 'No lesson yet' || ev.sub === 'Meeting' ? '' : ev.sub, ev.where].filter(Boolean).join(' · ')}</span>
+          <span className="hint">{(ev.off ? [ev.where, ev.sub] : [ev.soon, ev.sub === 'No lesson yet' || ev.sub === 'Meeting' ? '' : ev.sub, ev.where]).filter(Boolean).join(' · ')}</span>
         </span>
         <span className="ttb-srow-i">{ev.bare && <><NoLesson /><span className="ttb-sr">No lesson yet</span></>}{ev.online && <UiIcon name="video" size={18} />}</span>
       </button>
     );
   }
   return (
-  <button type="button" data-occ={ev.key} data-called={`${ev.title}, ${clock(ev.o.start)}`} className={'ttb-srow' + (picked ? ' picked' : '') + (ev.o.end < Date.now() ? ' past' : '')} style={{ ['--ev' as string]: ev.color } as CSSProperties} onPointerDown={onDown} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
+  <button type="button" data-occ={ev.key} data-called={`${ev.title}, ${clock(ev.o.start)}`} className={'ttb-srow' + (picked ? ' picked' : '') + (ev.o.end < Date.now() ? ' past' : '') + (ev.off ? ' off' : '')} style={{ ['--ev' as string]: ev.color } as CSSProperties} onPointerDown={onDown} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
     <i aria-hidden="true" />
     <span className="ttb-srow-t">{clockRange(ev.o.start, ev.o.end)}</span>
     <span className="ttb-srow-n">
       <b>{ev.title}</b>
-      <span className="hint">{[ev.sub, ev.where].filter(Boolean).join(' · ')}</span>
+      <span className="hint">{(ev.off ? [ev.where, ev.sub] : [ev.sub, ev.where]).filter(Boolean).join(' · ')}</span>
     </span>
     {ev.online && <UiIcon name="video" size={14} />}
   </button>
@@ -72,6 +73,7 @@ function ScheduleDay({ d, list, month, today, picked, onPick, onDay }: { d: numb
           </span>
         </button>
         <div className="ttb-sday-l">
+          <OffName day={d} />
           {!list.length && <span className="ttb-sday-none">{today ? 'Nothing today' : 'Nothing on this day'}</span>}
           {list.map((ev) => (
             <SessionRow key={ev.key} ev={ev} picked={picked === ev.key} onPick={onPick} />

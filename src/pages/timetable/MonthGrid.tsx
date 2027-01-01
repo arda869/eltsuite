@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Anchor } from './Pop';
 import type { GridEv } from './TimeGrid';
 import { carry, mayCarry } from '../../lib/touch';
+import { OffName } from './OffDays';
 import { heldMenu, LIFT, liftCard } from './liftCard';
 import { addDays, atMinutes, clock, isToday, minutesOf, startOfDay } from './dates';
 
@@ -91,17 +92,18 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
               <button type="button" className="ttb-mnum" onClick={() => onDay(d)} aria-label={said(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
                 {new Date(d).getDate() === 1 ? said(d, { day: 'numeric', month: 'short' }) : new Date(d).getDate()}
               </button>
+              <OffName day={d} />
               {shown.map((ev) => (
                 <button
                   key={ev.key}
                   type="button"
                   data-occ={ev.key}
                   data-called={`${ev.title}, ${clock(ev.o.start)}`}
-                  className={'ttb-chip' + (picked === ev.key ? ' picked' : '') + (drag?.ev.key === ev.key ? ' lifted' : '') + (ev.o.end < Date.now() ? ' past' : '') + (ev.edit ? ' can' : '')}
+                  className={'ttb-chip' + (picked === ev.key ? ' picked' : '') + (drag?.ev.key === ev.key ? ' lifted' : '') + (ev.o.end < Date.now() ? ' past' : '') + (ev.edit ? ' can' : '') + (ev.off ? ' off' : '')}
                   style={{ ['--ev' as string]: ev.color } as CSSProperties}
                   onPointerDown={(e) => begin(e, ev)}
                   onClick={(e) => !eat.current && onPick(ev, e.currentTarget.getBoundingClientRect())}
-                  aria-label={`${ev.title}, ${clock(ev.o.start)}${ev.sub ? ', ' + ev.sub : ''}`}
+                  aria-label={`${ev.title}, ${clock(ev.o.start)}${ev.off ? ', ' + ev.where : ''}${ev.sub ? ', ' + ev.sub : ''}`}
                 >
                   <i aria-hidden="true" />
                   <span className="ttb-chip-t">{clock(ev.o.start)}</span>

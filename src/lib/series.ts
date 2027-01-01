@@ -3,9 +3,11 @@ import { fromWall, localZone, validZone, wallOf } from './tz';
 
 // Changing every time of a repeating session: where it starts afterwards, on which days it repeats, and
 // which of its times stay taken out. Session.skip holds numbers in the series, and a change renumbers it,
-// so what was taken out is followed by its date.
-type Series = { start: number; tz?: string; weeks?: number; repeat?: Repeat | null; skip?: number[] };
-type Moved = { start: number; repeat: Repeat | null; skip: number[] };
+// so what was taken out is followed by its date, and so is what was cancelled (Session.off).
+type Series = { start: number; tz?: string; weeks?: number; repeat?: Repeat | null; skip?: number[]; off?: Off[] };
+type Moved = { start: number; repeat: Repeat | null; skip: number[]; off?: Off[] };
+/** Times that were cancelled: their numbers, all of them in `skip` too, and what puts them back as they were. */
+export type Off = { weeks: number[]; /** What the days off are called, and their id: cancelled one by one without. */ name?: string; holiday?: string; /** The lessons they had, whose dates were taken off. */ items?: Record<string, { id: string; url?: string }> };
 
 const DAY = 864e5;
 const zone = (s: Series) => (s.tz && validZone(s.tz) ? s.tz : localZone());
@@ -23,32 +25,41 @@ export function firstTime(s: Series): number | null {
   return out;
 }
 
+/** The same with other numbers: none for a time that is gone. */
+export const renumbered = (off: Off[], to: (week: number) => number | undefined): Off[] => off.flatMap((o) => {
+  const weeks = o.weeks.map(to).filter((w): w is number => w !== undefined).sort((a, b) => a - b);
+  const items = Object.fromEntries(Object.entries(o.items ?? {}).flatMap(([w, i]) => { const n = to(Number(w)); return n === undefined ? [] : [[n, i]]; }));
+  const { items: _i, ...rest } = o;
+  return weeks.length ? [{ ...rest, weeks, ...(Object.keys(items).length ? { items } : {}) }] : [];
+});
+const withOff = (s: Series, to: (week: number) => number | undefined) => (s.off ? { off: renumbered(s.off, to) } : {});
+
 /** A series in two at its time number `week`: what was before it, and the same times from it on, numbered from 0 again. */
-export function cutSeries(s: Series, week: number): { before: Pick<Moved, 'repeat' | 'skip'>; after: Moved } {
+export function cutSeries(s: Series, week: number): { before: Pick<Moved, 'repeat' | 'skip' | 'off'>; after: Moved } {
   const { until: _u, count, ...rule } = repeatOf(s)!, skip = s.skip ?? [];
   const left = rule.end === 'count' ? { count: Math.max(1, Math.min(MAX_TIMES, count ?? 1) - week) } : rule.end === 'until' ? { until: _u } : {};
   return {
-    before: { repeat: { ...rule, end: 'count', count: week }, skip: skip.filter((i) => i < week) },
-    after: { start: timeAt(s, zone(s), week) ?? s.start, repeat: { ...rule, ...left }, skip: skip.filter((i) => i >= week).map((i) => i - week) },
+    before: { repeat: { ...rule, end: 'count', count: week }, skip: skip.filter((i) => i < week), ...withOff(s, (w) => (w < week ? w : undefined)) },
+    after: { start: timeAt(s, zone(s), week) ?? s.start, repeat: { ...rule, ...left }, skip: skip.filter((i) => i >= week).map((i) => i - week), ...withOff(s, (w) => (w >= week ? w - week : undefined)) },
   };
 }
 
 // by: how many days a weekly time moved; only: just the times on this weekday did.
-function keepSkips(was: Series, now: Series, by: number, only?: number): number[] {
+function keepSkips(was: Series, now: Series, by: number, only?: number): Pick<Moved, 'skip' | 'off'> {
   const a = repeatOf(was), b = repeatOf(now);
-  if (!was.skip?.length || !a || !b) return [];
+  if (!was.skip?.length || !a || !b) return { skip: [], ...withOff(was, () => undefined) };
   const ztA = zone(was), ztB = zone(now);
   const last = Math.max(...was.skip);
-  const days: number[] = [];
-  eachTime(was, ztA, (i, t) => { if (was.skip!.includes(i)) days.push(dayNo(t, ztA)); return i < last; });
+  const days: [number, number][] = [];
+  eachTime(was, ztA, (i, t) => { if (was.skip!.includes(i)) days.push([i, dayNo(t, ztA)]); return i < last; });
   // A monthly one has one time a month, a yearly one a year: that one stays out, whatever its day is now.
   const monthly = a.freq === b.freq && (b.freq === 'month' || b.freq === 'year');
   const mark = (n: number) => { const x = ymd(n); return monthly ? (b.freq === 'year' ? x.y : x.y * 12 + x.mo) : n; };
-  const out = new Set(days.map((n) => mark(b.freq === 'week' && a.freq === 'week' && (only === undefined || weekday(n) === only) ? n + by : n)));
-  const end = Math.max(...days) + 7;
-  const skip: number[] = [];
-  eachTime(now, ztB, (i, t) => { const n = dayNo(t, ztB); if (out.has(mark(n))) skip.push(i); return monthly || n <= end; });
-  return skip;
+  const out = days.map(([i, n]) => [i, mark(b.freq === 'week' && a.freq === 'week' && (only === undefined || weekday(n) === only) ? n + by : n)]);
+  const end = Math.max(...days.map(([, n]) => n)) + 7, at = new Map<number, number>();
+  eachTime(now, ztB, (i, t) => { const n = dayNo(t, ztB); if (!at.has(mark(n))) at.set(mark(n), i); return monthly || n <= end; });
+  const to = new Map(out.map(([i, m]) => [i, at.get(m)]));
+  return { skip: [...new Set([...to.values()].filter((i): i is number => i !== undefined))].sort((x, y) => x - y), ...withOff(was, (w) => to.get(w)) };
 }
 
 const plusDays = (key: string, n: number) => { const [y, m, d] = key.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
@@ -58,19 +69,19 @@ export function dragSeries(s: Series, a: number, b: number): Moved {
   const tz = zone(s), r = repeatOf(s);
   const by = dayNo(b, tz) - dayNo(a, tz);
   const from = startOf(s, a, b, tz, r, true);
-  if (!r) return { start: from, repeat: null, skip: [] };
+  if (!r) return { start: from, repeat: null, ...keepSkips(s, { start: from }, 0) };
   const repeat: Repeat = { ...r, ...(r.freq === 'week' && r.days?.length ? { days: r.days.map((d) => wrap(d + by)).sort((x, y) => x - y) } : {}), ...(r.end === 'until' && r.until ? { until: plusDays(r.until, by) } : {}) };
   const start = timeAt({ start: from, repeat }, tz, 0) ?? from;
-  return { start, repeat, skip: keepSkips(s, { start, repeat, tz }, small(by)) };
+  return { start, repeat, ...keepSkips(s, { start, repeat, tz }, small(by)) };
 }
 
 /** Every time was changed in the form, opened on the time at `a`: it now happens at `b`, by this rule. */
 export function editSeries(s: Series, a: number, b: number, repeat: Repeat | null, tz: string): Moved {
-  if (!repeat) return { start: b, repeat: null, skip: [] };
+  if (!repeat) return { start: b, repeat: null, ...keepSkips(s, { start: b }, 0) };
   const from = startOf(s, a, b, tz, repeat, false);
   const start = timeAt({ start: from, repeat }, tz, 0) ?? from;
   const was = dayNo(a, zone(s));
-  return { start, repeat, skip: keepSkips(s, { start, repeat, tz }, small(dayNo(b, tz) - was), weekday(was)) };
+  return { start, repeat, ...keepSkips(s, { start, repeat, tz }, small(dayNo(b, tz) - was), weekday(was)) };
 }
 
 // Where the series starts when its time at a goes to b. Its earlier times stay in it.

@@ -1,0 +1,74 @@
+// Calendar: cancelled lessons, days without lessons, making one up and the count. Journeys of test/smoke.mjs.
+import assert from 'node:assert/strict';
+import { world } from './next-lesson-journeys.mjs';
+
+const read = (p, key) => p.evaluate((key) => JSON.parse(localStorage.mockfs)[key], key);
+const all = (p, re) => p.evaluate((re) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => new RegExp(re).test(k)).map(([path, v]) => ({ path, ...v })), re);
+const parts = (p) => ({ box: p.locator('.ttb-ev'), card: p.locator('.ttb-card'), ask: p.locator('.ttb-scope'), form: p.locator('.ttb-dialog'), toast: p.locator('.ttb-toast'), days: p.locator('.ttb-offdays'), win: p.locator('.tell-class') });
+const settle = (p) => p.waitForTimeout(600); // a click right after saving counts as the second of a double click
+
+export const offDaysJourneys = {
+  'Calendar: a cancelled lesson stays, marked “Cancelled”, is next nowhere, and comes back with its lesson': async (s, BASE) => {
+    const { p } = s, d = await world(s), { box, card, ask, toast, win } = parts(p), item = `${d.C}/items/old`, before = [await read(p, 'sessions/w'), await read(p, item)];
+    await p.goto(`${BASE}/timetable?day=2027-03-10`); await box.first().click(); await card.getByRole('button', { name: 'Cancel this lesson' }).click();
+    assert.deepEqual(await ask.getByRole('radio').evaluateAll((l) => l.map((x) => x.querySelector('b').textContent)), ['Only this one', 'This one and the ones after']);
+    await ask.getByRole('button', { name: 'Cancel the lesson' }).click(); await toast.getByText('Cancelled Wed 10 Mar').waitFor();
+    await toast.getByRole('button', { name: 'Tell the class' }).click(); assert.match(await win.getByLabel('Message', { exact: true }).inputValue(), /\nOur class on Wednesday 10 March is cancelled\./); await win.getByRole('button', { name: 'Cancel' }).click();
+    assert.deepEqual([(await read(p, 'sessions/w')).skip, (await read(p, item)).schedule], [[0], null]);
+    await settle(p);
+    for (const view of ['Day', 'Week', 'Month', 'Schedule']) {
+      await p.getByRole('radio', { name: view, exact: true }).click(); const ev = p.locator('[data-occ="w:0"]'); await ev.waitFor(); assert.ok(await ev.evaluate((e) => e.classList.contains('off')), view);
+      assert.match(`${await ev.getAttribute('aria-label')} ${await ev.innerText()}`, /Cancelled/, view); assert.equal(await p.locator('[data-occ="w:0"]').count(), 1);
+    }
+    await p.getByRole('radio', { name: 'Day', exact: true }).click(); await box.first().click();
+    await card.getByText('Cancelled', { exact: true }).waitFor(); assert.deepEqual(await card.locator('.ttb-card-go button').allInnerTexts(), ['Make it up', 'Put it back']);
+    // Next on Home and in Classes is the week after, without the lesson that lost its time.
+    await p.goto(`${BASE}/`); await p.locator('.hm-desk').getByText('Next · Wed 17 March, 18:00').waitFor(); await p.goto(`${BASE}/classes`); await p.locator('.ch-next').getByText(/17 Mar/).first().waitFor();
+
+    // A learner sees “Cancelled” in its place, and then the next one.
+    const l = await s.ctx.newPage(); await l.goto(`${BASE}/dev.html?as=Mia`); await l.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1');
+    await l.goto(`${BASE}/`); const off = l.locator('.next-card.is-off'); await off.waitFor(); assert.match(await off.innerText(), /Cancelled[\s\S]*B1 Evening[\s\S]*Today, 18:00/i); assert.match(await l.locator('.next-card:not(.is-off)').innerText(), /17 March/);
+    if (process.env.TELL_SHOTS) await l.screenshot({ path: `${process.env.TELL_SHOTS}/19-learner-computer-light.png` });
+    await l.close();
+
+    // Put back: everything as it was. Cancelled again with the ones after, and one of those put back.
+    await p.goto(`${BASE}/timetable?day=2027-03-10`); await p.evaluate(() => sessionStorage.getItem('mockuid')); await box.first().click(); await card.getByRole('button', { name: 'Put it back' }).click(); await toast.getByText('Wed 10 Mar is on again').waitFor();
+    const { off: _o, ...now } = await read(p, 'sessions/w'); assert.deepEqual([now, await read(p, item)], before);
+    await p.goto(`${BASE}/timetable?day=2027-03-17`); await box.first().click(); await card.getByRole('button', { name: 'Cancel this lesson' }).click(); await ask.getByRole('radio', { name: /^This one and the ones after/ }).click(); await ask.getByRole('button', { name: 'Cancel the lesson' }).click(); await toast.getByText(/and the ones after$/).waitFor();
+    await p.goto(`${BASE}/timetable?day=2027-04-21`); await box.first().click(); await card.getByText('Cancelled', { exact: true }).waitFor(); await card.getByRole('button', { name: 'Put it back' }).click(); await toast.getByText('Wed 21 Apr is on again').waitFor(); await settle(p);
+    await box.first().click(); await card.getByRole('button', { name: 'Cancel this lesson' }).waitFor();
+    // Removed for good from a cancelled one: gone from the calendar, still not taught.
+    await p.goto(`${BASE}/timetable?day=2027-04-14`); await box.first().click(); await card.getByRole('button', { name: 'Remove (Delete)' }).click(); await toast.getByText('Removed Wed 14 Apr').waitFor(); assert.equal(await box.count(), 0); assert.ok((await read(p, 'sessions/w')).skip.includes(5));
+    await toast.getByRole('button', { name: 'Undo' }).click(); await box.first().waitFor();
+  },
+  'Calendar: days without lessons cancel the classes in them, say how many, can be told to each class, and give everything back': async (s, BASE) => {
+    const { p } = s, d = await world(s, "fs['sessions/w'].start = +new Date('2027-03-03T18:00'); fs[C].learnerCount = 6; fs['classes/a2'] = { ...fs[C], name: 'A2 Morning', code: 'ZZZZZZ' }; fs['sessions/a'] = { ...fs['sessions/w'], classId: 'a2', title: 'A2 Morning', start: +new Date('2027-03-02T09:00'), repeat: { freq: 'week', every: 1, days: [2], end: 'count', count: 10 } }; fs['sessions/m'] = { ...fs['sessions/w'], kind: 'meeting', classId: null, title: 'Planning', start: +new Date('2027-03-24T12:00'), repeat: null };");
+    const { box, card, form, toast, days, win } = parts(p), kept = async () => (await all(p, '^sessions/')).map(({ off: _o, ...x }) => x), before = await kept(), item = `${d.C}/items/old`;
+    const date = async (label, v) => { const i = days.getByLabel(label, { exact: true }).first(); await i.fill(v); await i.press('Tab'); };
+    await p.goto(`${BASE}/timetable?day=2027-03-24`); await p.getByRole('button', { name: 'Days without lessons' }).click(); await days.getByLabel('Name').fill('Spring holiday'); await date('First day', '22 March 2027'); await date('Last day', '31 March 2027');
+    await days.getByText(/^This cancels 4 lessons \((B1 Evening 2, A2 Morning 2|A2 Morning 2, B1 Evening 2)\)\./).waitFor(); assert.equal((await all(p, '^users/teacher1/holidays/')).length, 0);
+    await days.getByRole('button', { name: 'Save', exact: true }).click(); await toast.getByText('Spring holiday: 4 lessons cancelled').waitFor();
+    const [h] = await all(p, '^users/teacher1/holidays/'); assert.deepEqual([h.name, h.from, h.to, h.classes], ['Spring holiday', '2027-03-22', '2027-03-31', 'all']);
+    // Each class is told, one after the other.
+    const told = []; await toast.getByRole('button', { name: 'Tell the class' }).click();
+    for (let i = 0; i < 2; i++) { const t = win.getByLabel('Message', { exact: true }); await win.getByText(/^(Goes to|A2|B1)/).waitFor(); const words = await t.inputValue(); told.push(words.includes('Tue') ? 'a' : 'w'); assert.match(words, /are cancelled \(Spring holiday\)\./); await win.getByRole('button', { name: 'Send', exact: true }).click(); if (!i) await p.waitForFunction((w) => { const e = document.querySelector('.tell-class textarea'); return e && e.value !== w; }, words); }
+    await win.waitFor({ state: 'detached' }); assert.deepEqual(told.sort(), ['a', 'w']);
+    // The day has its name; the meeting is on; a new session there is said in one line.
+    await p.locator('.ttb-head-day .ttb-off-name', { hasText: 'Spring holiday' }).waitFor(); assert.ok(!(await p.locator('[data-occ="m:0"]').evaluate((e) => e.classList.contains('off'))));
+    for (const [view, at] of [['Week', '.ttb-head-day'], ['Month', '.ttb-mday'], ['Schedule', '.ttb-sday']]) { await p.getByRole('radio', { name: view, exact: true }).click(); await p.locator(`${at} .ttb-off-name`).first().waitFor(); }
+    await p.getByRole('radio', { name: 'Day', exact: true }).click();
+
+    // Made up: the form has the class and its length; both say so, and the count too.
+    await p.locator('[data-occ="w:3"]').click(); await card.getByText('Cancelled: Spring holiday').waitFor(); await card.getByRole('button', { name: 'Make it up' }).click();
+    await form.getByText(/^This makes up for Wednesday 24 March\. “Spring holiday” is from 22 to 31 March\. Your class is still added on those days\.$/).waitFor();
+    await form.getByLabel('Day', { exact: true }).first().fill('8 April 2027'); await form.getByLabel('Day', { exact: true }).first().press('Tab'); assert.equal(await form.getByText(/Spring holiday/).count(), 0);
+    await form.getByRole('button', { name: 'Add', exact: true }).click(); await form.waitFor({ state: 'detached' });
+    const made = (await all(p, '^sessions/')).find((x) => x.makesUp); assert.deepEqual([made.classId, made.mins, new Date(made.start).toISOString().slice(0, 10), made.makesUp], [d.classId, 60, '2027-04-08', +new Date('2027-03-24T18:00')]);
+    await p.goto(`${BASE}/timetable?day=2027-03-24`); await p.locator('[data-occ="w:3"]').click(); await card.getByText('Made up on Thursday 8 April, 18:00').waitFor(); assert.equal(await card.getByRole('button', { name: 'Make it up' }).count(), 0); await p.keyboard.press('Escape');
+    await p.getByRole('button', { name: 'Lessons given' }).click(); const row = p.locator('.ttb-count li', { hasText: 'B1 Evening' }); await row.getByText('1 given (1 h) · 2 cancelled · 2 to come').waitFor(); assert.match(await row.innerText(), /Cancelled: Wed 24 Mar \(made up on Thu 8 Apr\), Wed 31 Mar/);
+    await p.locator('.ttb-count').getByRole('button', { name: 'The month after' }).click(); await row.getByText(/^0 given · 0 cancelled · 5 to come$/).waitFor(); await p.locator('.ttb-count').getByRole('button', { name: 'Close' }).last().click();
+    // Out again: as it was.
+    await p.getByRole('button', { name: 'Days without lessons' }).click(); await days.getByText(/22 to 31 March · All my classes · 4 lessons cancelled/).waitFor(); await days.getByRole('button', { name: 'Remove Spring holiday' }).click(); await toast.getByText('Removed Spring holiday. 4 lessons back in your calendar').waitFor();
+    assert.deepEqual((await kept()).filter((x) => !x.makesUp), before); assert.equal((await all(p, '^users/teacher1/holidays/')).length, 0); assert.ok(await read(p, item));
+  },
+};

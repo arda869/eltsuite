@@ -82,12 +82,13 @@ type Props = {
   onLesson: (el: HTMLElement) => void; // choose the lesson for this date
   onEdit: () => void;
   onDelete: () => void;
+  onCancel?: () => void; // “Cancel this lesson”: it stays in the calendar as cancelled
   onTell?: () => void; // this teacher changed it, and the class hasn't been told
 };
 
 // A session, beside where it was clicked. A class: its lesson, its groups, who is waiting in the
 // video room when it is online, and Start teaching. A meeting: who is coming, and Join or Start.
-export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId, learners, mine, onClose, onStart, onOpenLesson, onGroups, onLesson, onEdit, onDelete, onTell }: Props) {
+export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId, learners, mine, onClose, onStart, onOpenLesson, onGroups, onLesson, onEdit, onDelete, onCancel, onTell }: Props) {
   const noVideo = noVideoUntil(c);
   const s = o.s;
   const isClass = s.kind === 'class';
@@ -180,9 +181,38 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
               Edit
             </button>
           )}
+          {onCancel && <button type="button" className="btn" onClick={onCancel}>Cancel this lesson</button>}
           {phone && mine && !lone && <button type="button" className="btn" onClick={onDelete}>Remove</button>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** A cancelled lesson: nothing to start, only what can be done about it. */
+export function OffPop({ o, name, madeUp, mine, onClose, onBack, onMake, onRemove, onTell }: { o: Occurrence; name: string; /** When it is made up. */ madeUp?: number; mine: boolean; onClose: () => void; onBack: () => void; onMake: () => void; onRemove: () => void; onTell?: () => void }) {
+  const phone = usePhone();
+  return (
+    <div className="ttb-card">
+      <div className="ttb-card-top" data-swiped="">
+        <div>
+          {!phone && <h2>{name}</h2>}
+          <span className="ttb-card-when">{isToday(o.start) ? 'Today' : longDay(o.start)}, {clock(o.start)} to {clock(o.end)}</span>
+        </div>
+        {!phone && <div className="ttb-card-tools">
+          {mine && <IconBtn icon="trash" label="Remove (Delete)" onClick={onRemove} />}
+          <IconBtn icon="close" label="Close (Esc)" onClick={onClose} />
+        </div>}
+      </div>
+      <ul className="ttb-lines">
+        {onTell && <Line icon="announce" title="Your class doesn’t know about your change yet" act="Tell the class" onAct={onTell} />}
+        <Line icon="calendar" title={o.off?.name ? `Cancelled: ${o.off.name}` : 'Cancelled'} sub={madeUp ? `Made up on ${longDay(madeUp)}, ${clock(madeUp)}` : 'Not made up yet'} />
+      </ul>
+      {mine && <div className="ttb-card-go">
+        {!madeUp && <button type="button" className="btn primary ttb-go" onClick={onMake} data-autofocus>Make it up</button>}
+        <button type="button" className="btn" onClick={onBack}>Put it back</button>
+        {phone && <button type="button" className="btn" onClick={onRemove}>Remove</button>}
+      </div>}
     </div>
   );
 }

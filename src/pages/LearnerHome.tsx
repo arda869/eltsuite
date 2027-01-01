@@ -9,7 +9,7 @@ import { PageFrame } from '../components/PageFrame';
 import { joinLiveLesson, VideoButton } from '../components/VideoCall';
 import { noVideoUntil, NO_VIDEO_LEARNER } from '../lib/videoStop';
 import { SharedRecordings } from '../components/Recordings';
-import { comingUp, isNow, titleOf, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
+import { cancelledIn, comingUp, isNow, titleOf, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
 import { tr, useClassTerms } from '../lib/terms';
 import { AccountNudge } from '../components/AccountNudge';
@@ -207,6 +207,8 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // online, or a lesson with a time of its own. Only lessons shown to learners. In the learner's own time zone.
   const sessions = useClassSessions(classId);
   const next = comingUp(sessions, { [classId ?? '']: visible })[0], nextSession = next?.o, nextLesson = next?.item;
+  // A class that would be before it, or soon, and is cancelled: nobody waits for it.
+  const off = cancelledIn(sessions, Date.now(), Math.min(next?.at ?? Infinity, Date.now() + 14 * 864e5))[0];
   const soon = !!nextLesson && next!.at - Date.now() < 15 * 60000;
   const showCall = !!c?.meeting?.url && (c.meeting.visibility === 'always' || (!!liveNow && hasVideoRoom(modeOfItem(liveNow))) || (c.meeting.visibility === 'before15' && soon && !!nextLesson && hasVideoRoom(modeOfItem(nextLesson))));
   // Only an online lesson has a call; a link the teacher typed for one lesson always shows.
@@ -401,6 +403,16 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           {freshCard}
           {!classSoon && nextCard}
 
+          {off && !liveNow && (
+            <section className="live-card next-card is-off" style={{ boxShadow: 'none' }}>
+              <span className="lc-text">
+                <span className="eyebrow">Cancelled</span>
+                <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{c?.name}</span>
+                <span className="hint">{sessionWhen(off.start)}{off.off?.name ? ` · ${off.off.name}` : ''}</span>
+                <span className="hint">There is no class at this time.</span>
+              </span>
+            </section>
+          )}
           {nextSession && !liveNow ? (
             <section className={'live-card next-card' + (isNow(nextSession, 15) ? ' soon' : '')}>
               {isNow(nextSession, 0) && <span className="live-dot" aria-hidden="true" />}

@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { memo, useContext, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { said } from '../../lib/said';
 import { T } from '../../lib/motion';
 import { Chevron } from '../../components/Chevron';
@@ -6,6 +6,7 @@ import { PhoneSheet } from '../../components/phone/PhoneSheet';
 import type { GridEv } from './TimeGrid';
 import { addDays, addMonths, dayDiff, isToday, mondayOf, monthStart, sameDay, span, startOfDay, VIEWS, type View } from './dates';
 import { many, Strips } from './marks';
+import { OffDay, OffName } from './OffDays';
 import { usePassing, type Passing } from './passing';
 import { useStrip } from './strip';
 
@@ -29,6 +30,7 @@ export function PhoneTop({ view, day, passing, nowSeen, evsIn, onMonth, onViews,
     <header className="ttb-top" data-view={view}>
       <button type="button" className="ttb-top-month" aria-haspopup="dialog" aria-expanded={open === 'month'} aria-label={`${name}. Go to a date`} onClick={onMonth}>{name} <Chevron size={16} open={open === 'month'} /></button>
       {(view === 'day' || view === 'schedule') && <Week at={at} evsIn={evsIn} onDay={onDay} monday={view === 'schedule'} />}
+      {view === 'day' && <OffName day={at} />}
       {!here && <button type="button" className="ttb-top-today" onClick={onToday}>Today</button>}
       <button type="button" className="ttb-top-view" aria-haspopup="dialog" aria-expanded={open === 'views'} aria-label={`${label}. View and calendars`} onClick={onViews}>{label} <Chevron size={16} open={open === 'views'} /></button>
     </header>
@@ -62,13 +64,13 @@ function Week({ at, evsIn, onDay, monday }: { at: number; evsIn: EvsIn; onDay: (
   );
 }
 const Days = memo(function Days({ from, place, out, on, evsIn, choose, today }: { from: number; place: string; out: boolean; on: number | null; evsIn: EvsIn; choose: MutableRefObject<(d: number) => void>; today: number }) {
-  const all = evsIn(from, addDays(from, 7));
+  const all = evsIn(from, addDays(from, 7)), off = useContext(OffDay);
   return (
     <div className="ttb-week-days" data-swiped="" style={{ left: place }} {...(out ? ({ inert: '' } as object) : {})}>
       {Array.from({ length: 7 }, (_, i) => addDays(from, i)).map((d) => {
         const its = all.filter((e) => startOfDay(e.o.start) === d).sort((a, b) => a.o.start - b.o.start);
         return (
-          <button key={d} type="button" className={'ttb-week-d' + (d < today ? ' past' : '') + (d === today ? ' today' : '')} aria-pressed={on === d} aria-current={d === today ? 'date' : undefined} aria-label={`${longName(d)}, ${many(its.length)}`} onClick={() => choose.current(d)}>
+          <button key={d} type="button" className={'ttb-week-d' + (d < today ? ' past' : '') + (d === today ? ' today' : '') + (off(d) ? ' is-off' : '')} aria-pressed={on === d} aria-current={d === today ? 'date' : undefined} aria-label={`${longName(d)}, ${off(d) ? `${off(d)}, ` : ''}${many(its.length)}`} onClick={() => choose.current(d)}>
             <small className="ttb-week-w">{said(d, { weekday: 'narrow' })}</small><span className="ttb-num">{new Date(d).getDate()}</span><Strips of={its} />
           </button>
         );

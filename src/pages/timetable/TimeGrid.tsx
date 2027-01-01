@@ -6,6 +6,7 @@ import { UiIcon } from '../../components/UiIcon';
 import type { Anchor } from './Pop';
 import { addDays, atMinutes, clock, clockRange, dayDiff, hourLabel, isToday, lengthText, minutesOf, mondayOf, snap, snapDown, SNAP, startOfDay } from './dates';
 import { buzz, within } from '../../lib/buzz';
+import { OffName } from './OffDays';
 import { heldMenu, LIFT, liftCard } from './liftCard';
 import { useStrip, type StripHandle } from './strip';
 import { lessMotion, T } from '../../lib/motion';
@@ -26,7 +27,7 @@ const READY: Record<number, number> = { 1: 2, 3: 3, 7: 4 };
 const EDGE_OF = 30, EDGE_WAIT = 600; // px from the side where what is carried waits, and for how many ms, before the days move on
 const LEAN = 4; // px a pointer moves before a press becomes a drag
 
-export type GridEv = { o: Occurrence; title: string; lesson?: string; color: string; sub: string; where: string; online: boolean; deep?: string; /** What is on now, or comes next, and when: “In 40 minutes” (a phone). */ soon?: string; /** No lesson chosen for it yet (a phone). */ bare?: boolean; edit: boolean; key: string };
+export type GridEv = { o: Occurrence; title: string; lesson?: string; color: string; sub: string; where: string; online: boolean; deep?: string; /** What is on now, or comes next, and when: “In 40 minutes” (a phone). */ soon?: string; /** No lesson chosen for it yet (a phone). */ bare?: boolean; edit: boolean; key: string; /** It is cancelled. */ off?: boolean };
 type Drag =
   | { kind: 'create'; day: number; a: number; b: number; moved: boolean }
   | { kind: 'move'; ev: GridEv; dd: number; dm: number; moved: boolean; finger?: boolean }
@@ -387,6 +388,7 @@ const DayHead = memo(function DayHead({ past, ...o }: OfDay & { past: boolean })
     <button type="button" data-dir={dir} {...inert(out)} style={placeOf(o)} className={'ttb-head-day' + (dir === undefined ? '' : ' ttb-slide') + (today ? ' today' : '') + (past ? ' past' : '')} onClick={() => acts.current.onDay(d)} aria-label={said(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
       <b>{said(d, { weekday: 'short' })}</b>
       <i>{new Date(d).getDate()}</i>
+      <OffName day={d} />
     </button>
   );
 });
@@ -498,7 +500,7 @@ function Block({ ev, tall = 0, narrow = false, half = false, style, mins, start,
   return (
     <button
       type="button"
-      className={'ttb-ev' + cls + tight + (ev.deep ? ' deep' : '') + (o.s.id.startsWith('i:') ? ' lone' : '') + (ev.edit ? ' can' : '') + (ev.online && !short ? ' ic' : '')}
+      className={'ttb-ev' + cls + tight + (ev.deep ? ' deep' : '') + (ev.off ? ' off' : '') + (o.s.id.startsWith('i:') ? ' lone' : '') + (ev.edit ? ' can' : '') + (ev.online && !short ? ' ic' : '')}
       style={ev.deep ? ({ ...style, ['--evd' as string]: ev.deep } as CSSProperties) : style}
       data-occ={ev.key}
       data-called={`${ev.title}, ${clock(o.start)}`}

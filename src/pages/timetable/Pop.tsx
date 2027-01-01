@@ -117,7 +117,7 @@ function Beside({ at, onClose, label, className = '', children, width = 360 }: P
 export type Scope = 'one' | 'later' | 'all';
 // ends: it is the first of its times or the last, where the one in the middle would say the same as another.
 // over: how many that are over already each choice takes with it.
-export type ScopeReq = { verb: 'Remove' | 'Move' | 'Change'; title: string; day: string; ends: boolean; over: { later: number; all: number }; meeting: boolean; resolve: (v: Scope | null) => void };
+export type ScopeReq = { verb: 'Remove' | 'Move' | 'Change' | 'Cancel'; title: string; day: string; ends: boolean; over: { later: number; all: number }; meeting: boolean; resolve: (v: Scope | null) => void };
 export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void }) {
   const [v, setV] = useState<Scope>('one');
   const done = (r: Scope | null) => (req.resolve(r), onDone());
@@ -126,10 +126,10 @@ export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void })
     <Window title={<>{req.verb} “{req.title}”</>} label={`${req.verb} a repeating session`} size="xs" className="ttb-scope" onClose={() => done(null)} onSubmit={() => done(v)}
       actions={<>
         <button type="button" className="btn" onClick={() => done(null)}>
-            Cancel
+            {req.verb === 'Cancel' ? 'Back' : 'Cancel'}
           </button>
           <button type="submit" className="btn primary">
-            {req.verb}
+            {req.verb === 'Cancel' ? 'Cancel the lesson' : req.verb}
           </button>
       </>}
     >
@@ -138,7 +138,7 @@ export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void })
             [
               ['one', 'Only this one', req.day],
               ...(req.ends ? [] : [['later', 'This one and the ones after', `From ${req.day} on. The ones before stay.${also(req.over.later)}`]]),
-              ['all', 'Every time', `All the times it happens.${also(req.over.all)}`],
+              ...(req.verb === 'Cancel' ? [] : [['all', 'Every time', `All the times it happens.${also(req.over.all)}`]]),
             ] as [Scope, string, string][]
           ).map(([k, l, h], i) => (
             <button key={k} type="button" role="radio" aria-checked={v === k} className={v === k ? 'on' : ''} onClick={() => setV(k)} data-autofocus={i === 0 || undefined} autoFocus={i === 0}>
@@ -155,7 +155,7 @@ export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void })
 }
 
 // A short note at the bottom, with Undo. tell: the class whose learners may want to know; again: they have a message that is wrong now.
-export type Toast = { id: number; text: string; undo?: () => Promise<unknown> | void; tell?: string; again?: boolean };
+export type Toast = { id: number; text: string; undo?: () => Promise<unknown> | void; tell?: string; /** More classes to tell after that one. */ more?: string[]; again?: boolean };
 export function ToastBar({ toast, onTell, onDone }: { toast: Toast; onTell?: () => void; onDone: () => void }) {
   useEffect(() => {
     const t = window.setTimeout(onDone, onTell ? 12000 : 7000);

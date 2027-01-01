@@ -137,6 +137,8 @@ export async function learningList(db, identities, auth) {
       sessions: sessions.docs.map(d => ({ ...d.data(), id: d.id })).filter(s => s.kind === 'class' && !s.cancelled).map(s => ({
         id: s.id, owner: '', ownerName: '', kind: 'class', classId, title: String(s.title ?? ''), itemId: seen.has(s.itemId) ? s.itemId : null, start: s.start, mins: s.mins,
         ...Object.fromEntries(['tz', 'weeks', 'repeat', 'skip', 'place'].filter(k => s[k] != null).map(k => [k, s[k]])), online: !!s.online,
+        // Cancelled times say so, without the lesson they had.
+        ...(Array.isArray(s.off) && s.off.length ? { off: s.off.map(o => ({ weeks: o.weeks ?? [], ...(o.name ? { name: String(o.name) } : {}) })) } : {}),
       })),
       items: shown.map(i => ({ id: i.id, title: String(i.title ?? ''), type: i.type ?? 'lesson', order: i.order ?? 0, topicId: i.topicId ?? null, schedule: i.schedule?.at ? { at: i.schedule.at } : null, due: i.due ?? null,
         ...(i.due ? { todo: !i.locked && !topic.get(i.topicId)?.locked && toDo(i, theirs.filter(a => a.itemId === i.id), link.learnerId) } : {}) })),

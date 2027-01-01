@@ -120,6 +120,16 @@ function lastStart(s, tz) {
   eachTime(s, tz, (_i, t) => void (last = t));
   return last;
 }
+function asItHappens(s, tz) {
+  if (!s.off?.length) return s;
+  const { until: _u, ...r } = repeatOf(s) ?? { freq: "week", every: 1, end: "count" };
+  let last = -1, all = -1;
+  eachTime(s, tz, (i) => {
+    all = i;
+    if (!s.skip?.includes(i)) last = i;
+  });
+  return last < 0 ? null : last === all ? s : { ...s, repeat: { ...r, end: "count", count: last + 1 }, skip: (s.skip ?? []).filter((i) => i <= last) };
+}
 function repeatText(s, tz, withEnd = true) {
   const r = repeatOf(s);
   if (!r) return "Once";
@@ -178,6 +188,7 @@ function rrule(s, tz) {
   return "RRULE:" + parts.join(";");
 }
 export {
+  asItHappens,
   eachTime,
   isSeries,
   lastStart,

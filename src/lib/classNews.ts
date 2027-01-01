@@ -5,7 +5,7 @@ import { cityOf, fromWall, localZone, sameClock, wallOf } from './tz';
 // before the first change are set against the times now, so several quick changes make one message, always with the latest
 // times, and a change that was undone isn't in it.
 
-export type ClassTime = { start: number; end: number; online: boolean; place: string; tz: string };
+export type ClassTime = { start: number; end: number; online: boolean; place: string; tz: string; /** It is cancelled: what the days off are called, or nothing. */ off?: string };
 export type ClassNews = { gone: ClassTime[]; came: ClassTime[]; other: ClassTime[]; /** What was at those times before. */ was: ClassTime[]; now: ClassTime[]; until: number };
 const DAY = 864e5, minute = (t: ClassTime) => Math.floor(t.start / 60000);
 const where = (t: ClassTime) => (t.online ? 'online' : t.place);
@@ -14,9 +14,11 @@ export const AHEAD = 364 * DAY;
 
 /** What the learners don't know yet, or nothing. Only what is still to come counts. */
 export function classNews(before: ClassTime[], now: ClassTime[], until: number, at = Date.now()): ClassNews | null {
-  const ahead = (l: ClassTime[]) => l.filter((t) => t.start > at && t.start < until).sort((a, b) => a.start - b.start);
+  const offs = (l: ClassTime[]) => new Map(l.filter((t) => t.off !== undefined).map((t) => [minute(t), t.off])), offNow = offs(now), offThen = offs(before);
+  const ahead = (l: ClassTime[]) => l.filter((t) => t.off === undefined && t.start > at && t.start < until).sort((a, b) => a.start - b.start);
   const was = ahead(before), is = ahead(now), old = new Map(was.map((t) => [minute(t), t])), fresh = new Map(is.map((t) => [minute(t), t]));
-  const gone = was.filter((t) => !fresh.has(minute(t))), came = is.filter((t) => !old.has(minute(t)));
+  // What is gone is cancelled, or not there at all; what came may have been cancelled before.
+  const gone = was.filter((t) => !fresh.has(minute(t))).map((t) => ({ ...t, off: offNow.get(minute(t)) })), came = is.filter((t) => !old.has(minute(t))).map((t) => ({ ...t, off: offThen.get(minute(t)) }));
   const other = is.filter((t) => { const o = old.get(minute(t)); return o && (o.online !== t.online || where(o) !== where(t) || o.end !== t.end); });
   return gone.length || came.length || other.length ? { gone, came, other, was: other.map((t) => old.get(minute(t))!), now: is, until } : null;
 }
@@ -73,7 +75,8 @@ export function newsText({ gone, came, other, was, now, until }: ClassNews, agai
   };
   const ends = (l: ClassTime[], old: ClassTime[]) => (l.every((t, i) => length(t) === length(old[i])) || !one(l, (t) => clock(t.end)) ? '' : ` ${many(l) ? 'They finish' : 'It finishes'} at ${clock(l[0].end)}.`);
 
-  if (gone.length && gone.length === came.length) {
+  const alike = (l: ClassTime[]) => [...new Set(l.map((t) => t.off))].map((off) => ({ off, l: l.filter((t) => t.off === off) }));
+  if (gone.length && gone.length === came.length && came.every((t) => t.off === undefined)) {
     const a = weekly(gone, tz), b = weekly(came, tz), same = gone.every((t, i) => sameDay(t, came[i])), oneClock = one(gone, (t) => clock(t.start)) && one(came, (t) => clock(t.start));
     const s = a && stays(a, gone), rest = place(came, gone) + ends(came, gone);
     if (same && oneClock && a && s && !s.between) out.push(`${from(came, s.after)}, our ${list(a.days.map((d) => WEEK[d]))} classes start at ${clock(came[0].start)}, not ${clock(gone[0].start)}.${rest}`);
@@ -83,14 +86,17 @@ export function newsText({ gone, came, other, was, now, until }: ClassNews, agai
       out.push(`${from(start, s.after)}, our classes are on ${onDays(b)}, not ${onDays(a)}.${start === came ? '' : ` The first one is on ${day(came[0].start)}.`}${rest}`);
     } else out.push(many(came) ? `Our classes on ${dates(gone, tz)} have moved. They are now on ${dates(came, tz)}.${rest}` : `Our class on ${dates(gone, tz, now.some((t) => sameDay(t, gone[0])))} has moved. It is now on ${dates(came, tz)}.${rest}`);
   } else {
-    if (gone.length) {
-      const a = weekly(gone, tz), s = a && stays(a, gone);
+    for (const { off, l: gone1 } of alike(gone)) {
+      const gone = gone1, a = weekly(gone, tz), s = a && stays(a, gone), twice = now.some((t) => sameDay(t, gone[0]));
       // The hour only when the class meets at another hour of that day too.
       const hour = a && now.some((t) => t.start > gone[0].start && a.days.some((d) => day(t.start).startsWith(WEEK[d])));
-      if (a && s && !s.between) out.push(`${from(gone, s.after)}, there are no ${hour ? `classes on ${onDays(a)}` : `${list([...new Set(a.days)].map((d) => WEEK[d]))} classes`}.`);
+      if (off !== undefined) out.push(`${a && s && !s.between ? `${from(gone, s.after)}, our ${hour ? `classes on ${onDays(a)}` : `${list([...new Set(a.days)].map((d) => WEEK[d]))} classes`}` : `${many(gone) ? 'Our classes' : 'Our class'} on ${dates(gone, tz, twice)}`} ${many(gone) ? 'are' : 'is'} cancelled${off && ` (${off})`}.`);
+      else if (a && s && !s.between) out.push(`${from(gone, s.after)}, there are no ${hour ? `classes on ${onDays(a)}` : `${list([...new Set(a.days)].map((d) => WEEK[d]))} classes`}.`);
       else out.push(many(gone) ? `There are no classes on ${dates(gone, tz)}.` : `There is no class on ${dates(gone, tz)}.`);
     }
-    if (came.length) {
+    for (const { off, l: came1 } of alike(came)) {
+      const came = came1;
+      if (off !== undefined) { out.push(`${many(came) ? 'Our classes' : 'Our class'} on ${dates(came, tz, false)} ${many(came) ? 'are' : 'is'} on again${one(came, (t) => clock(t.start)) ? `, at ${clock(came[0].start)}` : ''}.`); continue; }
       const b = weekly(came, tz), not = (b?.gaps ?? []).filter((t) => !on.has(Math.floor(t / 60000))), last = came[came.length - 1].start;
       if (b && not.length < 5) out.push(`${from(came, false)}, there are classes on ${onDays(b)}${b.every === 14 ? ', every two weeks' : ''}${not.length ? `, but not on ${list(not.map(date))}` : ''}.${until - last > 32 * DAY ? ` The last one is on ${day(last)}.` : ''}${place(came)}`);
       else out.push((many(came) ? `There are classes on ${dates(came, tz)}.` : `There is a class on ${dates(came, tz)}.`) + place(came));
