@@ -14,9 +14,9 @@
 .pt-at { flex: none; min-width: 30px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .hps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.hp { position: relative; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 30px; padding: 0 12px 0 10px; border: 1px solid var(--hair-strong); border-radius: 99px; background: var(--paper); color: var(--accent-text); font: 600 13px/1 var(--sans); white-space: nowrap; cursor: pointer; }
-.hp:hover { border-color: var(--accent); } .hp:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
-.hp::before { content: ''; position: absolute; inset: -7px 0; } /* 44 px for a finger */
-.hp .q-num { margin: 0; } .hp > span { min-width: 88px; text-align: left; }
+.hear-part { position: relative; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 30px; padding: 0 12px 0 10px; border: 1px solid var(--hair-strong); border-radius: 99px; background: var(--paper); color: var(--accent-text); font: 600 13px/1 var(--sans); white-space: nowrap; cursor: pointer; }
+.hear-part:hover { border-color: var(--accent); } .hear-part:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.hear-part::before { content: ''; position: absolute; inset: -7px 0; } /* 44 px for a finger */
+.hear-part .q-num { margin: 0; } .hear-part > span { min-width: 88px; text-align: left; }
 .match-q > .hps { grid-column: 1 / -1; }
 @media print { .hps { display: none; } }

@@ -1189,7 +1189,7 @@ export function LearnerLesson() {
     const todo = open.filter((t) => units.some((u) => u.t.includes(t.id)));
     return { todo: new Set(todo.map((t) => t.id)), done: new Set(todo.filter(isDone).map((t) => t.id)) };
   }, [tasks, itemId, myWork, handed, wholeExam, examIn, wholeExam && responses, current, answerReady]); // eslint-disable-line react-hooks/exhaustive-deps
-  const doneSay = !doneNow.todo.size ? '' : wholeExam ? `${doneNow.done.size} of ${doneNow.todo.size} ${doneNow.todo.size === 1 ? 'part' : 'parts'} answered` : tasksSay({ done: doneNow.done.size, of: doneNow.todo.size });
+  const doneSay = !doneNow.todo.size ? '' : wholeExam ? `${doneNow.done.size} of ${doneNow.todo.size} ${doneNow.todo.size === 1 ? 'part' : 'parts'} answered` : tasksSay({ done: doneNow.done.size, of: doneNow.todo.size, all: tasks.filter((t) => t.kind !== 'section').length });
   const pieceOf = (id: string) => (doneNow.done.has(id) ? 'is-done' : doneNow.todo.has(id) ? '' : tasks.some((t) => t.id === id && !t.locked && t.content) ? 'is-read' : '') + (id === current && !ended && !examEnd && !nb.open ? ' is-now' : '');
   /** What another task is called: its title, or its number when it has none. */
   const nameOf = (id: string) => { const title = tasks.find((t) => t.id === id)?.title?.trim(), n = numberOf(id); return title ? `“${title}”` : n ? `Task ${n}` : 'another task'; };
@@ -1260,7 +1260,7 @@ export function LearnerLesson() {
     <div className="shell wide lesson-shell" onClickCapture={tellBeforeLeaving} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       {task && <a className="skip-task" href="#task" onClick={(e) => { e.preventDefault(); toTitle(); }}>Skip to the task</a>}
       <LearnerBar classId={classId} c={c} title={item?.title ?? '…'} note={liveHere ? <LiveLine classId={classId} itemId={itemId} teacherName={live?.teacherName} selfId={learnerId} /> : undefined}
-        inside back={wayBack} noNotebook={!canNotebook} notebook={{ open: nb.open, there: nb.teacherThere, disabled: synced ? tr('Your teacher is moving the class') : undefined, toggle: nb.toggle }} chat={lessonChat.bar} print={printing.print ? () => setPrintOpen(true) : undefined}>
+        inside back={wayBack} noNotebook={!canNotebook} notebook={{ open: nb.open, there: nb.teacherThere, disabled: synced ? tr('Your teacher is moving the class') : undefined, toggle: nb.toggle }} chat={lessonChat.bar} quiet={examState === 'running'} print={printing.print ? () => setPrintOpen(true) : undefined}>
           {!session && hasVideoRoom(modeOfItem(item)) && c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
           {/* The row at the foot goes while the keyboard is open; the time doesn't. */}
           {phone && scope && examState === 'running' && left !== null && <span className={'exam-left' + (left < 60000 ? ' soon' : '')} role="timer" aria-label={`${fmt(left)} left`}>{fmt(left)}</span>}

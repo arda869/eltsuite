@@ -4587,6 +4587,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
   .item-move, .lessons-tools, .topic-acts .icon-btn[aria-label^="Move topic"] { display: none !important; }
 }
 .theme-choice { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; }
+.theme-choice > .hint { display: inline-flex; align-items: center; gap: 9px; } .menu .theme-choice > .hint { color: var(--ink); font-size: inherit; }
 
 /* DARK-AUTO START */
 /* Dark versions of the light tints and dark inks above, made from the same hues. */

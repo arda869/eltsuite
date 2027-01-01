@@ -44,8 +44,8 @@ export function tasksDone(units: WorkUnit[], answers: AnswerDoc[], learnerId?: s
   return { done: mine.filter((u) => unitDone(u, answers)).length, of: mine.length };
 }
 /** The count in words. */
-export const tasksSay = ({ done, of }: { done: number; of: number }) =>
-  of === 1 ? (done ? 'Your task is done' : 'Your task isn’t done yet') : done === of ? of === 2 ? 'Both tasks are done' : `All ${of} tasks are done` : `${done} of ${of} tasks ${done === 1 ? 'is' : 'are'} done`;
+export const tasksSay = ({ done, of, all = 0 }: { done: number; of: number; /** How many tasks the list beside these words has, when it is there: a text to read is in it too, and isn't counted. */ all?: number }) =>
+  all > of ? of === 1 ? (done ? 'The task with answers is done' : 'The task with answers isn’t done yet') : `${done === of ? `All ${of}` : `${done} of ${of}`} tasks with answers ${done === 1 ? 'is' : 'are'} done` : of === 1 ? (done ? 'Your task is done' : 'Your task isn’t done yet') : done === of ? of === 2 ? 'Both tasks are done' : `All ${of} tasks are done` : `${done} of ${of} tasks ${done === 1 ? 'is' : 'are'} done`;
 
 /** The lesson says what there is to do in it as it is now. */
 export const says = (item: { id: string; taskCount?: number; work?: LessonWork | null }) => !!item.work && item.work.of === item.id && item.work.n === item.taskCount;
