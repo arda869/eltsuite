@@ -31,7 +31,23 @@ function soundIn({ bytes, pcm, rate }) {
 }
 
 const going = new Map(); // the same sound asked for twice at once is made once
+export const AHEAD = 12;
+/** Fetched ahead for the rows of a list, a few at a time. One that fails is left for when it is asked for; being too busy stops the rest. */
+async function speakMany(db, uid, data, deps) {
+  const ids = [...new Set(data.phrases)], sounds = {}, failed = [];
+  let made = 0, busy = false, why = null;
+  if (!ids.length || ids.length > AHEAD || !ids.every(okId)) throw say('invalid-argument', `Choose up to ${AHEAD} phrases.`);
+  const line = async () => {
+    for (let id; !busy && (id = ids.shift());) try { const r = await speakPhrase(db, uid, { phrase: id, voice: data.voice }, deps); sounds[id] = r.sound; if (r.made) made++; }
+      catch (e) { failed.push(id); if (e?.code === 'resource-exhausted' || e?.details?.why) { busy = true; why = e; } }
+  };
+  await Promise.all([line(), line(), line()]);
+  if (!Object.keys(sounds).length && busy) throw why;
+  return { sounds, made, failed: [...failed, ...ids] };
+}
+
 export async function speakPhrase(db, uid, data, deps = {}) {
+  if (Array.isArray(data?.phrases)) return speakMany(db, uid, data, deps);
   if (!okId(data?.phrase)) throw say('invalid-argument', 'Choose a phrase to listen to.');
   const home = db.doc(`cantonese/${uid}`), d = await home.collection('phrases').doc(data.phrase).get(), p = d.data();
   if (!p) throw say('not-found', 'This phrase isn’t here any more.');
@@ -46,12 +62,17 @@ export async function speakPhrase(db, uid, data, deps = {}) {
     if (kept && kept.text === p.text && kept.jyutping === p.jyutping) return { sound: id, made: false };
   }
   const key = `${uid}|${id}|${p.text}|${p.jyutping}`;
-  if (!going.has(key)) going.set(key, make(db, uid, ref, voice, data.phrase, p, deps).finally(() => going.delete(key)));
-  await going.get(key);
-  return { sound: id, made: true };
+  if (!going.has(key)) going.set(key, make(db, uid, ref, voice, data.phrase, p, deps, data.again === true).finally(() => going.delete(key)));
+  return { sound: id, made: await going.get(key) };
 }
-async function make(db, uid, ref, voice, phrase, p, deps) {
-  const now = deps.now ?? Date.now;
+/** The same words in the same voice, kept with another phrase: that sound is used, not made again. */
+async function twin(ref, voice, p) {
+  const same = (await ref.parent.where('text', '==', p.text).limit(20).get()).docs.map(d => d.data()).find(s => s.voice === voice && s.jyutping === p.jyutping);
+  return same ?? null;
+}
+async function make(db, uid, ref, voice, phrase, p, deps, again) {
+  const now = deps.now ?? Date.now, same = again ? null : await twin(ref, voice, p);
+  if (same) { await ref.set({ ...same, phrase }); return false; }
   await useOne(db, uid, 'speak', { now: now() });
   const got = await speakWith(voice, { text: p.text, jyutping: p.jyutping }, deps);
   let sound;
@@ -65,4 +86,5 @@ async function make(db, uid, ref, voice, phrase, p, deps) {
     phrase, voice, text: p.text, jyutping: p.jyutping, audio: `data:audio/wav;base64,${Buffer.from(wavOf(small.samples, small.rate)).toString('base64')}`,
     seconds: Math.round(seconds * 1000) / 1000, spans, read: got.read, made: now(),
   });
+  return true;
 }

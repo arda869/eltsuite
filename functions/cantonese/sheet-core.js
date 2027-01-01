@@ -4,6 +4,7 @@
 //   Writing   only empty cells, and cells that still hold exactly what we wrote there. Rows are never deleted or moved.
 import { bareText, hasHan, isJyutping, pairUp, syllablesOf, tidyJyutping } from './jyutping.js';
 import { didWords, LEVELS, levelOf } from './levels.js';
+import { soundWords } from './sounds.js';
 
 const words = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 const small = v => words(v).toLowerCase();
@@ -121,10 +122,10 @@ export function momentIn(at, zone) {
 }
 
 /** One try, in a word for each syllable that didn't come through. */
-const troubles = t => [...(t.tones ?? []).map(x => ({ i: x.i, syllable: x.syllable, words: x.as ? `comes out like tone ${x.as}` : `tone ${x.tone ?? ''} isn’t clear`.replace('  ', ' ') })), ...(t.missed ?? []).map(i => ({ i, words: 'isn’t clear' })), ...(t.stops ?? []).map(i => ({ i, stop: true, words: 'a pause after it' }))];
+const troubles = t => [...(t.tones ?? []).map(x => ({ i: x.i, syllable: x.syllable, words: x.as ? `comes out like tone ${x.as}` : `tone ${x.tone ?? ''} isn’t clear`.replace('  ', ' ') })), ...(t.sounds ?? []).map(x => ({ i: x.i, all: soundWords(x) })), ...(t.missed ?? []).filter(i => !(t.sounds ?? []).some(x => x.i === i)).map(i => ({ i, words: 'isn’t clear' })), ...(t.stops ?? []).map(i => ({ i, stop: true, words: 'a pause after it' }))];
 export function troubleWith(p) {
   const tries = (p.tries ?? []).slice(0, 5), all = syllablesOf(p.jyutping), count = new Map();
-  for (const t of tries) for (const x of troubles(t)) { const key = `${x.syllable ?? all[x.i] ?? ''} ${x.words}`; count.set(key, (count.get(key) ?? 0) + 1); }
+  for (const t of tries) for (const x of troubles(t)) { const key = x.all ?? `${x.syllable ?? all[x.i] ?? ''} ${x.words}`; count.set(key, (count.get(key) ?? 0) + 1); }
   return [...count].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k} (${n} of ${tries.length})`).join('; ');
 }
 /** What stands in our columns for a phrase. Empty for one that was never practised. */
@@ -200,7 +201,7 @@ export function planList({ tab, grid, values, at, links, fresh, zone, study }) {
 export const LOG = 'Practice log', PARTNER = 'For my AI partner', LOG_MOST = 50000; // rows, then a second log is started
 export const LOG_HEAD = ['Date', 'Time', 'Session', 'Cantonese', 'Jyutping', 'English', 'What I did', 'Result', 'What was difficult', 'Seconds spent', 'How well I know it afterwards'];
 const RESULT = { again: 'Not yet', nearly: 'Nearly', 'got it': 'Knew it', right: 'Right', wrong: 'Wrong', clear: 'Clear', 'some parts unclear': 'Some parts unclear', recorded: 'Recorded, not checked' };
-const hardWords = h => `${h.syllable ?? ''} ${{ tone: h.as ? `came out like tone ${h.as}` : 'tone wasn’t clear', other: 'wasn’t clear', missing: 'wasn’t heard', stop: 'had a pause after it' }[h.what] ?? 'wasn’t clear'}`.trim();
+const hardWords = h => (['sound', 'other'].includes(h.what) && h.as ? soundWords(h) : `${h.syllable ?? ''} ${{ tone: h.as ? `came out like tone ${h.as}` : 'tone wasn’t clear', sound: 'wasn’t clear', other: 'wasn’t clear', missing: 'wasn’t heard', stop: 'had a pause after it' }[h.what] ?? 'wasn’t clear'}`.trim());
 export const resultWords = e => {
   const all = syllablesOf(e.jyutping).length, off = new Set((e.hard ?? []).filter(h => h.what !== 'stop').map(h => h.i)).size;
   return ['clear', 'some parts unclear'].includes(e.result) && all ? `${Math.max(0, all - off)} of ${all} syllables clear` : RESULT[e.result] ?? '';
@@ -233,10 +234,11 @@ export function partnerLines({ phrases, study, events, zone, now, log, most = 25
   const list = phrases.filter(p => !p.hidden && !p.row?.gone && p.text && p.jyutping), level = p => Math.max(p.tries?.length ? 1 : 0, levelOf(study.speak?.[p.id])), at = n => list.filter(p => level(p) === n);
   const recent = list.filter(p => level(p) === 1).sort((a, b) => (study.speak?.[b.id]?.last ?? 0) - (study.speak?.[a.id]?.last ?? 0));
   const marked = list.filter(p => p.learn), { day, time } = momentIn(now, zone), clock = `${String(Math.floor(time * 24 + 1e-9)).padStart(2, '0')}:${String(Math.floor((time * 1440 + 1e-6) % 60)).padStart(2, '0')}`;
-  const tones = new Map(), unclear = new Map();
+  const tones = new Map(), sounds = new Map(), unclear = new Map();
   for (const p of list) for (const t of (p.tries ?? []).slice(0, 5)) {
     for (const x of t.tones ?? []) { const tone = x.tone ?? Number(String(x.syllable ?? '').at(-1)), key = `Tone ${tone}${x.as ? ` often comes out like tone ${x.as}` : ' isn’t clear yet'}`, o = tones.get(key) ?? { n: 0, like: new Set() }; o.n++; o.like.add(`${x.syllable} in ${p.text}`); tones.set(key, o); }
-    for (const i of t.missed ?? []) { const s = syllablesOf(p.jyutping)[i]; if (s) { const o = unclear.get(s) ?? { n: 0, like: new Set() }; o.n++; o.like.add(p.text); unclear.set(s, o); } }
+    for (const x of t.sounds ?? []) { const key = soundWords(x), o = sounds.get(key) ?? { n: 0, like: new Set() }; o.n++; o.like.add(p.text); sounds.set(key, o); }
+    for (const i of (t.missed ?? []).filter(i => !(t.sounds ?? []).some(x => x.i === i))) { const s = syllablesOf(p.jyutping)[i]; if (s) { const o = unclear.get(s) ?? { n: 0, like: new Set() }; o.n++; o.like.add(p.text); unclear.set(s, o); } }
   }
   const top = (m, n) => [...m].sort((a, b) => b[1].n - a[1].n).slice(0, n), hard = list.filter(p => troubleWith(p)).sort((a, b) => (a.tries.filter(t => t.clear).length / a.tries.length) - (b.tries.filter(t => t.clear).length / b.tries.length));
   const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${day}T00:00:00Z`));
@@ -252,7 +254,7 @@ export function partnerLines({ phrases, study, events, zone, now, log, most = 25
     '', 'Where I am', `${many(list.length, 'phrase')} in my list: ${at(3).length} well known, ${at(2).length} known, ${at(1).length} learning, ${at(0).length} not practised yet.`,
     ...(recent.length ? ['', 'What I’m learning now', ...recent.slice(0, most).map(show)] : []),
     ...(at(3).length + at(2).length ? ['', 'What I know well', ...[...at(3), ...at(2)].slice(0, most).map(show)] : []),
-    ...(tones.size + unclear.size + hard.length ? ['', 'What gives me trouble', ...top(tones, 5).map(([k, o]) => `${k}: ${some([...o.like], 3)}.`), ...top(unclear, 5).map(([s, o]) => `${s} isn’t clear yet, for example in ${some([...o.like], 3)}.`), ...hard.slice(0, 10).map(p => `${p.text} (${p.jyutping}): ${troubleWith(p)}`)] : []),
+    ...(tones.size + sounds.size + unclear.size + hard.length ? ['', 'What gives me trouble', ...top(tones, 5).map(([k, o]) => `${k}: ${some([...o.like], 3)}.`), ...top(sounds, 5).map(([k, o]) => `${k[0].toUpperCase()}${k.slice(1)}, in ${some([...o.like], 3)}.`), ...top(unclear, 5).map(([s, o]) => `${s} isn’t clear yet, for example in ${some([...o.like], 3)}.`), ...hard.slice(0, 10).map(p => `${p.text} (${p.jyutping}): ${troubleWith(p)}`)] : []),
     ...spell('The last 7 days', 7), ...spell('The last 30 days', 30),
     '', 'The practice log', `The tab “${log}” has one line for everything I do, the newest at the end.`, `Its columns are: ${LOG_HEAD.join(', ')}.`, 'A session is one sitting. Seconds count only while I’m really practising. Lines with no phrase are visits to the app and finished sessions.', 'In my list, an empty “How well I know it” means I haven’t practised that phrase yet.',
   ];

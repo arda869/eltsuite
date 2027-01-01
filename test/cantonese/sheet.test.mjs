@@ -164,5 +164,10 @@ test('the page for an AI partner says only what the figures say', () => {
 test('figures of one phrase', () => {
   const none = progressOf({ tries: [] }, { zone: ZONE }); assert.ok(Object.values(none).every(v => v === ''));
   assert.equal(troubleWith({ jyutping: 'm4 goi1', tries: [{ tones: [], missed: [1], stops: [0] }, { tones: [], missed: [1], stops: [] }] }), 'goi1 isn’t clear (2 of 2); m4 a pause after it (1 of 2)');
+  const k = { i: 0, syllable: 'sik6', as: 'si6', part: 'end', missing: true }, eat = { id: 'e', text: '食飯', jyutping: 'sik6 faan6', english: 'eat', tries: [{ tones: [], missed: [0, 1], stops: [], sounds: [k] }] };
+  assert.equal(troubleWith(eat), 'final -k in sik6 wasn’t heard (1 of 1); faan6 isn’t clear (1 of 1)');
+  assert.match(partnerLines({ phrases: [eat], study: {}, events: [], zone: ZONE, now: T, log: 'Practice log' }).join('\n'), /Final -k in sik6 wasn’t heard, in 食飯\./);
+  const line = hard => logRow({ at: T, zone: ZONE, jyutping: 'sik6 faan6', hard, did: 'said' }, 's').values[8].userEnteredValue.stringValue;
+  assert.equal(line([{ ...k, what: 'sound' }, { i: 1, syllable: 'faan6', what: 'tone', as: 3 }]), 'final -k in sik6 wasn’t heard; faan6 came out like tone 3'); assert.equal(line([{ i: 0, syllable: 'sik6', what: 'other' }]), 'sik6 wasn’t clear');
   const cells = logRow({ at: T, zone: ZONE, did: 'session', phrase: '', text: '', seconds: 61.4 }, 4).values.map(c => c.userEnteredValue?.stringValue ?? c.userEnteredValue?.numberValue ?? ''); assert.equal(cells[2], 4); assert.equal(cells[9], 61); assert.equal(cells[10], '');
 });

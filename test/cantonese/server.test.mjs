@@ -30,10 +30,10 @@ test('only the owner’s own account, never another super admin or somebody stan
 });
 test('a day and a minute have a limit', async () => {
   const db = memoryDb(); let now = Date.UTC(2027, 0, 2, 8);
-  for (let i = 0; i < 30; i++) await useOne(db, 'o', 'speak', { now });
+  for (let i = 0; i < 60; i++) await useOne(db, 'o', 'speak', { now });
   await assert.rejects(useOne(db, 'o', 'speak', { now }), { code: 'resource-exhausted' });
   await useOne(db, 'o', 'hear', { now });
-  for (let n = 30; n < A_DAY.speak; n += 30) { now += 60e3; await useOne(db, 'o', 'speak', { now, many: Math.min(30, A_DAY.speak - n) }); }
+  for (let n = 60; n < A_DAY.speak; n += 60) { now += 60e3; await useOne(db, 'o', 'speak', { now, many: Math.min(60, A_DAY.speak - n) }); }
   now += 60e3; await assert.rejects(useOne(db, 'o', 'speak', { now }), /tomorrow/);
   await useOne(db, 'o', 'speak', { now: now + 86400e3 });
 });
@@ -122,6 +122,15 @@ test('a sound is made once, and again only when the phrase or the voice changes'
   await assert.rejects(speakPhrase(db, 'o', { phrase: 'a', voice: 'azure:zh-HK-MadeUpNeural', again: true }, { ...deps, readKey: without('azureSpeech') }), missed('not-set-up'));
   await assert.rejects(speakPhrase(db, 'o', { phrase: 'gone' }, deps), { code: 'not-found' });
 });
+test('the sounds of a list are fetched ahead, and the same words in the same voice are never made twice', async () => {
+  const thanks = { text: '唔該', jyutping: 'm4 goi1' }, db = memoryDb({ 'cantonese/o': { voice: 'elevenlabs:madeupvoice1' }, [at('a')]: phrase(thanks), [at('b')]: phrase(thanks), [at('c')]: phrase({ text: '', jyutping: '' }) }), log = [], deps = { fetchImpl: services({ log }), readKey: keys };
+  const r = await speakPhrase(db, 'o', { phrases: ['a', 'a', 'c'] }, deps); assert.deepEqual(r, { sounds: { a: 'a~elevenlabs:madeupvoice1' }, made: 1, failed: ['c'] }); assert.equal(log.length, 1);
+  assert.deepEqual(await speakPhrase(db, 'o', { phrases: ['a', 'b'] }, deps), { sounds: { a: 'a~elevenlabs:madeupvoice1', b: 'b~elevenlabs:madeupvoice1' }, made: 0, failed: [] }); assert.equal(log.length, 1, 'b has the same words as a');
+  assert.equal(db.all.get('cantonese/o/sounds/b~elevenlabs:madeupvoice1').phrase, 'b');
+  await speakPhrase(db, 'o', { phrase: 'b', again: true }, deps); assert.equal(log.length, 2, 'again means again');
+  for (const phrases of [[], Array.from({ length: 13 }, (_, i) => 'p' + i), ['../x']]) await assert.rejects(speakPhrase(db, 'o', { phrases }, deps), { code: 'invalid-argument' });
+  await assert.rejects(speakPhrase(memoryDb({ 'cantonese/o': { voice: 'elevenlabs:madeupvoice1' }, [at('a')]: phrase(thanks) }), 'o', { phrases: ['a', 'b'] }, { ...deps, readKey: without('elevenlabs') }), missed('not-set-up'));
+});
 test('a long sound is kept small, and sounds the same', () => {
   const tone = Float32Array.from({ length: 24000 }, (_, i) => Math.sin(2 * Math.PI * 440 * i / 24000) * 0.5), { samples, rate } = slower(tone, 24000, 16000);
   assert.equal(rate, 16000); assert.equal(samples.length, 16000);
@@ -146,6 +155,15 @@ test('what was heard is set against the phrase by its sound, with Microsoft’s 
   await assert.rejects(hearPhrase(db, 'o', { phrase: 'a', audio }, { fetchImpl: async () => no(500), readKey: keys }), /recording is still here/);
   for (const bad of ['', 'data:audio/wav;base64,AAAA', `data:audio/wav;base64,${wav(1, 24000).toString('base64')}`, `data:audio/wav;base64,${wav(20, 16000).toString('base64')}`]) await assert.rejects(hearPhrase(db, 'o', { phrase: 'a', audio: bad }, { fetchImpl: listener([]), readKey: keys }), { code: 'invalid-argument' });
   assert.ok(![...db.all.values()].some(v => JSON.stringify(v).includes('base64')), 'the recording is kept nowhere');
+});
+test('two listeners are asked, neither is told the phrase, and a try on purpose keeps the answers but not the sound', async () => {
+  const db = memoryDb({ [at('a')]: phrase({ text: '食飯', jyutping: 'sik6 faan6' }) }), audio = spoken('si6 faan6'), asked = [];
+  const ears = (second) => async (url, o) => { if (!/speech-to-text/.test(url)) return ok({ RecognitionStatus: 'Success', NBest: [{ Words: [{ Word: '食', AccuracyScore: 55, Phonemes: [{ Phoneme: '', AccuracyScore: 90 }, { Phoneme: '', AccuracyScore: 12 }] }, { Word: '飯', AccuracyScore: 95 }] }] }); const model = o.body.get('model_id'); asked.push(model); assert.ok(![...o.body.values()].some(v => typeof v === 'string' && /食|飯/.test(v))); return model === 'scribe_v3' && !second ? no(500) : ok({ words: [word(model === 'scribe_v3' ? second : '是', 0, 0.4), word('飯', 0.4, 0.8)], language_code: 'yue' }); };
+  const ask = (second, more) => hearPhrase(db, 'o', { phrase: 'a', audio, ...more }, { fetchImpl: ears(second), readKey: keys });
+  const agree = await ask('是'); assert.deepEqual([...asked].sort(), ['scribe_v2', 'scribe_v3']); assert.deepEqual(agree.heard.map(h => h.sound), [{ result: 'other', as: 'si6', part: 'end', missing: true, sure: true }, { result: 'match', sure: true }]);
+  assert.equal((await ask('食')).heard[0].sound.result, 'unsure'); assert.equal((await ask('')).heard[0].sound.result, 'unsure'); assert.ok(![...db.all.keys()].some(k => k.includes('/trials/')));
+  await ask('是', { trial: { wrong: 0, part: 'end' } });
+  const kept = [...db.all.entries()].find(([k]) => k.includes('/trials/'))[1]; assert.equal(kept.wrong, 0); assert.equal(kept.listeners.length, 2); assert.deepEqual(kept.marks[0].sounds, [90, 12]); assert.ok(!JSON.stringify(kept).includes('base64'));
 });
 test('Microsoft’s marks count only when they are for these words', () => {
   const body = (...Words) => ({ RecognitionStatus: 'Success', NBest: [{ Words }] });

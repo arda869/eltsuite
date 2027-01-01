@@ -11,6 +11,7 @@ import { compareHeard, heardChars } from './heard.js';
 import { isHan, isJyutping, pairUp } from './jyutping.js';
 import { okId, say, useOne } from './owner.js';
 import { readingsOf } from './readings.js';
+import { LIMITS, trialOf, withSounds } from './sounds.js';
 import { microsoft } from './voices.js';
 
 const LONGEST = 18.5;
@@ -25,22 +26,24 @@ function recordingIn(audio) {
 const stops = e => e?.details?.reason === AI_ASK || e?.code === 'resource-exhausted';
 const missing = e => e?.details?.credentialStatus === 'missing';
 
-async function scribe({ bytes, seconds }, { fetchImpl = trackedFetch, readKey = readProviderSecret, now = Date.now }) {
+/** What one or two listeners wrote down. None is told the phrase: then it would hear what it was told. */
+async function scribes({ bytes, seconds }, { fetchImpl = trackedFetch, readKey = readProviderSecret, now = Date.now }) {
   const key = await readKey('elevenlabs');
-  let last;
-  for (const model of ['scribe_v2', 'scribe_v3'].filter(m => !isClosing(m, now()))) {
-    try { return (await transcribeAudio(key, bytes, seconds, { model, fetchImpl, mime: 'audio/wav', language: 'yue', short: true, allowEmpty: true, timeout: 25000, costMetadata: { action: 'recording_transcription' } })).words ?? []; }
-    catch (e) { if (stops(e)) throw e; last = e; }
-  }
-  throw last ?? Error('No listener');
+  const all = await Promise.allSettled(['scribe_v2', 'scribe_v3'].filter(m => !isClosing(m, now())).map(async (model, i) =>
+    (await transcribeAudio(key, bytes, seconds, { model, fetchImpl, mime: 'audio/wav', language: 'yue', short: true, allowEmpty: true, timeout: i ? 15000 : 25000, costMetadata: { action: 'recording_transcription' } })).words ?? []));
+  const got = all.filter(r => r.status === 'fulfilled').map(r => r.value), why = all.filter(r => r.status === 'rejected').map(r => r.reason);
+  if (!got.length) throw why.find(stops) ?? why.find(missing) ?? why[0] ?? Error('No listener');
+  return got;
 }
 /** Microsoft's mark for each word, from 0 to 100, on the syllables of that word. Null unless the words are the phrase's own. */
 export function marksFrom(body, text) {
   const words = body?.RecognitionStatus === 'Success' ? body.NBest?.[0]?.Words : null, want = [...text].filter(isHan), out = [];
   if (!Array.isArray(words)) return null;
   words.forEach((w, n) => {
+    // A mark for each sound under the word. For Cantonese the service gives them no names, so they are only kept with a trial.
+    const sounds = (w.Phonemes ?? []).map(x => Number(x.PronunciationAssessment?.AccuracyScore ?? x.AccuracyScore)).filter(Number.isFinite);
     const type = w.PronunciationAssessment?.ErrorType ?? w.ErrorType, score = type === 'Omission' ? 0 : Number(w.PronunciationAssessment?.AccuracyScore ?? w.AccuracyScore);
-    if (type !== 'Insertion') for (const c of [...String(w.Word ?? '')].filter(isHan)) out.push({ c, i: out.length, score: Math.round(score), word: n });
+    if (type !== 'Insertion') for (const c of [...String(w.Word ?? '')].filter(isHan)) out.push({ c, i: out.length, score: Math.round(score), word: n, ...(sounds.length ? { sounds } : {}) });
   });
   return out.length === want.length && out.every((x, i) => x.c === want[i] && x.score >= 0 && x.score <= 100) ? out.map(({ c: _, ...x }) => x) : null;
 }
@@ -55,16 +58,21 @@ export async function hearPhrase(db, uid, data, deps = {}) {
   const sound = recordingIn(data.audio), p = (await db.doc(`cantonese/${uid}/phrases/${data.phrase}`).get()).data();
   if (!p?.text || !isJyutping(p.jyutping) || !pairUp(p.text, p.jyutping).fits) throw say('failed-precondition', 'This phrase isn’t ready yet. It needs its Cantonese and its Jyutping first.');
   await useOne(db, uid, 'hear', { now: (deps.now ?? Date.now)() });
-  const [words, marks] = await Promise.allSettled([scribe(sound, deps), second(sound, p.text, deps)]);
+  const [words, marks] = await Promise.allSettled([scribes(sound, deps), second(sound, p.text, deps)]);
   if (words.status === 'rejected') {
     if (stops(words.reason)) throw words.reason;
     if (missing(words.reason)) throw say('failed-precondition', 'Listening isn’t set up yet: it needs the ElevenLabs key. Your recording is still here.', 'not-set-up');
     throw say('unavailable', 'We couldn’t listen to this just now. Your recording is still here. Try again in a moment.');
   }
-  const said = words.value.filter(w => (w?.type ?? 'word') === 'word');
-  return {
-    text: said.map(w => String(w.text ?? '').trim()).join('').slice(0, 200),
-    heard: compareHeard({ text: p.text, jyutping: p.jyutping }, heardChars(said, readingsOf)),
-    second: marks.status === 'fulfilled' && marks.value ? { service: 'Microsoft', syllables: marks.value } : null,
+  const said = words.value.map(all => all.filter(w => (w?.type ?? 'word') === 'word')), marked = marks.status === 'fulfilled' ? marks.value : null;
+  const lists = said.map(all => compareHeard({ text: p.text, jyutping: p.jyutping }, heardChars(all, readingsOf)));
+  const answer = {
+    text: writtenBy(said[0]), heard: withSounds(lists, marked),
+    second: marked ? { service: 'Microsoft', syllables: marked.map(({ sounds: _, ...x }) => x) } : null,
   };
+  // A try on purpose, said well or with one sound wrong: what each service answered is kept beside it, never the recording.
+  const trial = trialOf(data.trial, p.jyutping);
+  if (trial) await db.collection(`cantonese/${uid}/trials`).add({ at: (deps.now ?? Date.now)(), phrase: data.phrase, text: p.text, jyutping: p.jyutping, ...trial, heard: answer.heard, limits: LIMITS, listeners: said.map((all, i) => ({ text: writtenBy(all), heard: lists[i] })), marks: marked });
+  return answer;
 }
+const writtenBy = said => said.map(w => String(w.text ?? '').trim()).join('').slice(0, 200);
