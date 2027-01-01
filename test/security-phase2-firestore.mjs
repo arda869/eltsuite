@@ -707,6 +707,14 @@ try {
   await updateDoc(doc(co, 'sessions/s1'), { title: 'Lesson two' });
   await denied('a co-teacher cannot put a session into a class they do not teach', () => updateDoc(doc(co, 'sessions/s1'), { classId: 'c2' }));
   await denied('a session keeps its owner', () => updateDoc(doc(co, 'sessions/s1'), { owner: 'co' }));
+  // “This one and the ones after”: the series ends and the rest starts as a session of whoever did it, in one write.
+  const weekly = { freq: 'week', every: 1, days: [1], end: 'count' };
+  const cut = (by, owner, id, more = {}) => { const b = writeBatch(by); b.update(doc(by, 'sessions/s1'), { repeat: { ...weekly, count: 3 }, skip: [] }); b.set(doc(by, `sessions/${id}`), { owner, ownerName: owner, kind: 'class', title: 'Lesson two', classId: 'c1', from: 's1', start: 2, mins: 60, weeks: 1, repeat: { ...weekly, count: 9 }, skip: [], ...more }); return b.commit(); };
+  await cut(teacher, 'teacher', 's1b'); await cut(co, 'co', 's1c');
+  await denied('the rest of a series cannot be made in somebody else’s name', () => cut(co, 'teacher', 's1d'));
+  await denied('the rest of a series cannot go into a class they do not teach', () => cut(co, 'co', 's1d', { classId: 'c2' }));
+  await denied('a learner cannot cut a series in two', () => cut(learner, 'learner', 's1d'));
+  await deleteDoc(doc(teacher, 'sessions/s1c'));
   await updateDoc(doc(teacher, 'sessions/s1'), { classId: 'c2' });
   await updateDoc(doc(teacher, 'sessions/s1'), { classId: null });
 

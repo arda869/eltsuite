@@ -113,11 +113,15 @@ function Beside({ at, onClose, label, className = '', children, width = 360 }: P
   );
 }
 
-// "This one, or every week?" for a weekly class or meeting.
-export type ScopeReq = { verb: string; title: string; day: string; resolve: (v: 'one' | 'all' | null) => void };
+// "This one, this one and the ones after, or every time?" for a repeating class or meeting.
+export type Scope = 'one' | 'later' | 'all';
+// ends: it is the first of its times or the last, where the one in the middle would say the same as another.
+// over: how many that are over already each choice takes with it.
+export type ScopeReq = { verb: 'Remove' | 'Move' | 'Change'; title: string; day: string; ends: boolean; over: { later: number; all: number }; meeting: boolean; resolve: (v: Scope | null) => void };
 export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void }) {
-  const [v, setV] = useState<'one' | 'all'>('one');
-  const done = (r: 'one' | 'all' | null) => (req.resolve(r), onDone());
+  const [v, setV] = useState<Scope>('one');
+  const done = (r: Scope | null) => (req.resolve(r), onDone());
+  const also = (n: number) => (n ? ` This also ${req.verb.toLowerCase()}s the ${n === 1 ? '' : n + ' '}${req.meeting ? 'meeting' : 'session'}${n === 1 ? '' : 's'} already ${req.meeting ? 'held' : 'taught'}.` : '');
   return (
     <Window title={<>{req.verb} “{req.title}”</>} label={`${req.verb} a repeating session`} size="xs" className="ttb-scope" onClose={() => done(null)} onSubmit={() => done(v)}
       actions={<>
@@ -132,9 +136,10 @@ export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void })
       <div className="ttb-scope-opts" role="radiogroup" aria-label="Which">
           {(
             [
-              ['one', `Only this one`, req.day],
-              ['all', 'Every time', 'All the times it happens'],
-            ] as const
+              ['one', 'Only this one', req.day],
+              ...(req.ends ? [] : [['later', 'This one and the ones after', `From ${req.day} on. The ones before stay.${also(req.over.later)}`]]),
+              ['all', 'Every time', `All the times it happens.${also(req.over.all)}`],
+            ] as [Scope, string, string][]
           ).map(([k, l, h], i) => (
             <button key={k} type="button" role="radio" aria-checked={v === k} className={v === k ? 'on' : ''} onClick={() => setV(k)} data-autofocus={i === 0 || undefined} autoFocus={i === 0}>
               <i aria-hidden="true" />
