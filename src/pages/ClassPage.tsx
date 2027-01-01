@@ -19,7 +19,7 @@ import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { DELETE_AFTER_DAYS, restoreClass } from '../lib/deletion';
 import { ClassInvite } from '../components/ClassInvite';
-import { COVER_ENDED, coverOver, endedCover } from '../lib/cover';
+import { coverOver, endedCover } from '../lib/cover';
 import { canEdit, emailKey, keepsClass, roleIn } from '../lib/coteach';
 import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import type { Learner, MovedLearner } from '../lib/learners';
@@ -248,7 +248,7 @@ export function ClassPage() {
       </TopBar>
 
       {c === null && (covered ? (
-        <ClassMissing title="Your days as cover teacher have ended" back={{ label: 'Back to your classes', to: '/classes' }}>{COVER_ENDED(covered)}</ClassMissing>
+        <ClassMissing title="Your days as cover teacher have ended" back={{ label: 'Back to your classes', to: '/classes' }}>{`What you marked and wrote stays with ${covered}.`}</ClassMissing>
       ) : (
         <ClassMissing title={why.code === 'deleted' ? 'We couldn’t find this class' : why.code === 'unavailable' ? 'We couldn’t reach the class' : 'This class can’t be opened'}
           detail={why.code === 'deleted' ? undefined : `Class ${classId} · ${why.code || 'unknown'}`} onRetry={why.code === 'deleted' ? undefined : () => (setC(undefined), setWhy({ code: '', attempt: 0 }))} back={{ label: 'Back to your classes', to: '/classes' }}>
