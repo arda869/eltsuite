@@ -83,15 +83,15 @@ async function hiddenExam(s, BASE, axe) {
     await p.goto(`${BASE}/doc/${f.full}`); await p.locator('.suite-topbar').getByRole('button', { name: 'Add to a class' }).click({ timeout: 30000 });
     const w = p.getByRole('dialog', { name: 'Add to a class' }); await w.locator('.lf-classes').getByRole('checkbox').first().waitFor();
     for (const b of await w.locator('.lf-classes').getByRole('checkbox').all()) if (((await b.getAttribute('aria-checked')) === 'true') !== (await b.innerText()).startsWith('Demo class')) await b.click();
-    assert.equal(await w.getByText('hidden from learners until you show the lesson').count(), ltype === 'exam' ? 1 : 0);
+    assert.equal(await w.getByText('hidden from learners until you show the lesson').count(), 1);
     await w.getByRole('button', { name: 'Add to Demo class' }).click(); await p.waitForURL(new RegExp(`/class/${d.classId}/lesson/`), { timeout: 30000 });
   };
   await add('Secret mock exam', 'exam'); await p.getByText('It’s hidden from learners until you show it or teach it live.').waitFor();
   const [exam] = await mine('Secret mock exam'); assert.equal(exam.hidden, true, 'an exam’s file is shown at once');
   await p.getByRole('button', { name: /^Hidden from learners/ }).waitFor({ timeout: 30000 });
-  await add('Word practice', 'practice'); assert.equal((await mine('Word practice'))[0].hidden, false, 'self-practice is hidden');
+  await add('Word practice', 'practice'); assert.equal((await mine('Word practice'))[0].hidden, true, 'new self-practice is shown before the teacher has looked through it');
   // A test that is there stays as it is; its copy is a test nobody sees yet.
-  await change(p, `${C}/items/${(await mine('Word practice'))[0].id}`, { title: 'Unit test', type: 'exam', exam: { minutes: 20, test: true }, examReleased: false });
+  await change(p, `${C}/items/${(await mine('Word practice'))[0].id}`, { title: 'Unit test', hidden: false, type: 'exam', exam: { minutes: 20, test: true }, examReleased: false });
   await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: 'More for Unit test', exact: true }).click({ timeout: 30000 }); await p.getByRole('menuitem', { name: 'Make a copy' }).click();
   await until(p, 'the test isn’t copied', async () => (await mine('Unit test')).length === 2); const copy = (await mine('Unit test (copy)'))[0];
   assert.deepEqual([copy.type, copy.exam.test, copy.hidden, (await mine('Unit test')).find((i) => i.id !== copy.id).hidden], ['exam', true, true, false]);
