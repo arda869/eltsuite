@@ -1,0 +1,12 @@
+export function partsOf(syllable: string): { onset: string; rime: string; tone: number } | null;
+export function toneOf(syllable: string): number;
+export function tidyJyutping(value: string): string;
+export function syllablesOf(jyutping: string): string[];
+export function isJyutping(jyutping: string): boolean;
+export function isHan(char: string): boolean;
+export function hasHan(text: string): boolean;
+export function bareText(text: string): string;
+export type Piece = { text: string; han: boolean; /** Its Jyutping, when the characters and the syllables pair up. */ syllable?: string; /** Which syllable of the phrase it is. */ at?: number };
+export function pairUp(text: string, jyutping: string): { pieces: Piece[]; fits: boolean };
+export function soundsLike(a: string, b: string): 'same' | 'tone' | '';
+export function meaningsOf(english: string): { first: string; rest: string[] };
