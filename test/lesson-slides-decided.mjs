@@ -7,6 +7,7 @@
 //  screen    it only works on a screen: its question or instruction is on the slide, and the window names it
 //  link      a minigame: its QR code when it already has a link, or what it prints as, or the window names it
 //  print     each learner needs a sheet: the slide has what they share, and the window says to print the sheets
+//  partner   partners have different parts: they are never on the slide, and the window says to print them
 //  nothing   it has no words of its own (a line, a break)
 const all = (what, keys) => Object.fromEntries(keys.trim().split(/\s+/).map((k) => [k, what]));
 export const DECIDED = {
@@ -19,12 +20,13 @@ export const DECIDED = {
     pq-speaking b-discuss pronunciation survey survey-file survey-scored reflect b-cando peer cite dictcut b-wordbox stress ipa phoncard b-pron subst heading h1 h2 h3 text list numbered checklist quote
     subtask pdf tt-plan studio-plan block-plan tt-analysis studio-language tt-loop tt-rehearsal tt-exam tt-reflection tt-observe tt-org studio-reflection block-reflection
     studio-reading block-reading studio-research studio-corpus studio-discourse block-observation block-meeting activity-compareAccounts activity-findSomeone activity-formFill activity-passWrite activity-speaking`),
-  ...all('shapes', `activity-cue activity-cue-pair activity-survey activity-opinion activity-ranking activity-guessChart activity-bingo activity-taboo activity-backToBoard
+  ...all('shapes', `activity-survey activity-opinion activity-ranking activity-guessChart activity-bingo activity-taboo activity-backToBoard
     drawcard wheel boxes panels panels-bubbles dg-mind dg-tree dg-venn dg-compare dg-quad dg-flow dg-steps dg-cycle dg-cline dg-pyramid table drawboard linkcard`),
-  ...all('drawing', 'activity-spot activity-board activity-counters activity-languageMaze phonchart phonhow image chart map calendar calendar-q calendar-pair timeline clock-show clock'),
+  ...all('drawing', 'activity-board activity-counters activity-languageMaze phonchart phonhow image chart map calendar calendar-q calendar-pair timeline clock-show clock'),
   ...all('sound', 'media inline-video'),
   ...all('screen', 'speaking collab board postits upload reflist'),
   ...all('print', 'activity-ships activity-secretPicture activity-pairedCrossword'),
+  ...all('partner', 'activity-cue activity-cue-pair activity-spot'),
   ...all('link', 'mini-bridge mini-popup mini-maze mini-balloon mini-fruit mini-sort mini-track mini-safari mini-drums mini-potato mini-train mini-bugs mini-echo mini-noughts mini-odd mini-missing mini-ladder mini-double'),
   ...all('nothing', 'column pagebreak divider'),
 };
