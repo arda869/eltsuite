@@ -8,13 +8,13 @@ import { PhoneSheet } from './phone/PhoneSheet';
 import { UiIcon } from './UiIcon';
 
 // Comments on a file that is not a document: flashcards, Reading Journal, a minigame, a lesson. The panel is the list
-// of them; in a lesson they are also on the words of its tasks (LessonNotes). Everyone it is shared with reads them;
-// people who can comment or edit write them; anyone who can edit marks one done.
+// of them; in a lesson they are also on the words of its tasks (LessonNotes). People who can comment
+// or edit read and write them; anyone who can edit marks one done. Somebody who can only view has no comments here.
 
 const NAMES: Partial<Record<SharedDoc['kind'], string>> = { lesson: 'lesson', flash: 'set', minigame: 'minigame', survey: 'survey', map: 'map', chart: 'chart', talk: 'conversation', write: 'writing task', say: 'pronunciation practice' };
 export function FileComments({ d, role, me, known, onNamed }: { d: SharedDoc; role: DocRole; me: { uid: string; name: string }; known?: FileTalk['known']; onNamed?: FileTalk['onNamed'] }) {
-  const [panel, setPanel] = useState(false), [open, setOpen] = useState<string | null>(null), list = useFileComments(d.id), phone = usePhone();
-  const box = useRef<HTMLDivElement>(null), talk: FileTalk = { d, list, me, ...mayIn(d, role, me.uid), known, onNamed }, name = NAMES[d.kind] ?? 'file';
+  const [panel, setPanel] = useState(false), [open, setOpen] = useState<string | null>(null), may = mayIn(d, role, me.uid), list = useFileComments(d.id, may.canWrite), phone = usePhone();
+  const box = useRef<HTMLDivElement>(null), talk: FileTalk = { d, list, me, ...may, known, onNamed }, name = NAMES[d.kind] ?? 'file';
   const { notes, post } = fileTalk(talk, (c) => (c.task ? (c.task.title ? `In “${c.task.title}”` : 'In a task with no title') : `About the whole ${name}`));
   useEffect(() => {
     if (!panel || phone) return;
@@ -23,6 +23,7 @@ export function FileComments({ d, role, me, known, onNamed }: { d: SharedDoc; ro
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, [panel, phone]);
+  if (!may.canWrite) return null;
   const live = list.filter((c) => !c.done && !c.parent).length;
   const show = (id: string | null) => {
     const task = id ? list.find((c) => c.id === id)?.task : undefined;
@@ -31,9 +32,9 @@ export function FileComments({ d, role, me, known, onNamed }: { d: SharedDoc; ro
   };
   const inside = <>
           <div className="fcm-list">
-            <CommentList notes={notes} open={open} onOpen={show} placeKey={'file:' + d.id} empty={!talk.canWrite ? 'No comments yet.' : d.kind === 'lesson' ? 'No comments yet. Select some words in a task, or write a comment below.' : 'No comments yet. Write the first one below.'} />
+            <CommentList notes={notes} open={open} onOpen={show} placeKey={'file:' + d.id} empty={d.kind === 'lesson' ? 'No comments yet. Select some words in a task, or write a comment below.' : 'No comments yet. Write the first one below.'} />
           </div>
-          {talk.canWrite ? <WholeComment talk={talk} onSend={(t) => post(t)} label={`Write a comment about the whole ${name}`} /> : <span className="hint">You can only view this file. To comment, ask the owner.</span>}
+          <WholeComment talk={talk} onSend={(t) => post(t)} label={`Write a comment about the whole ${name}`} />
   </>;
   return (
     <>

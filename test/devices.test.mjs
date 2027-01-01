@@ -80,3 +80,12 @@ test('what runs of the server on the desk is only its rules', async () => {
   for (const f of server) assert.doesNotMatch(read(f), /defineSecret|process\.env\.[A-Z_]*(KEY|SECRET|TOKEN|PASSWORD)|systemInstruction/, `${f} holds something only the server may know`);
   if (process.env.LIST) for (const f of server) console.log(metafile.inputs[f].bytes, f);
 });
+
+test('a learner’s device gets a file’s comments only when they can comment in it, as in firestore.rules', async () => {
+  const { outputFiles } = await build({ entryPoints: [path.join(root, 'src/devices/mayRead.ts')], bundle: true, write: false, format: 'esm' });
+  const { mayRead } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const file = { owner: 't', memberIds: ['ana', 'ben'], members: { ana: { role: 'view' }, ben: { role: 'comment' } } };
+  const may = (uid, at) => mayRead({ who: { uid, learnerId: uid, teacher: uid === 't' }, row: () => null, load: async (p) => (p === 'sharedDocs/f' ? file : null), now: 0 }, 'sharedDocs/f' + at, at ? {} : file);
+  for (const uid of ['ana', 'ben']) { assert.equal(await may(uid, ''), true); assert.equal(await may(uid, '/tasks/one'), true); assert.equal(await may(uid, '/taskNotes/one'), false); assert.equal(await may(uid, '/private/plan'), false); }
+  assert.deepEqual(await Promise.all(['ana', 'ben', 't'].map((uid) => may(uid, '/comments/one'))), [false, true, true]);
+});
