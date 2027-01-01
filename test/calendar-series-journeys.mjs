@@ -77,7 +77,7 @@ export const calendarSeriesJourneys = {
     await acts.getByText('To teach live, open the lesson on a computer.').waitFor(); assert.equal(await acts.getByRole('button', { name: 'Teach live' }).count(), 0);
 
     // Over, or in the classroom: no video.
-    await clock('19:01'); await open(); assert.equal(await video.count(), 0, 'over');
+    await clock('19:01'); await open(); await p.getByRole('button', { name: /^Open (the lesson|Old photographs)$/ }).first().waitFor(); assert.equal(await video.count(), 0, 'over');
     assert.equal(await p.getByRole('button', { name: /^Open (the lesson|Old photographs)$/ }).count(), 1);
     await clock('18:10'); await p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs); Object.assign(fs['sessions/w'], { online: false, place: 'Room 4' }); localStorage.mockfs = JSON.stringify(fs); });
     await open(); await card.getByText('Room 4').waitFor(); assert.equal(await video.count(), 0, 'in the classroom');

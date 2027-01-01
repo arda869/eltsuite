@@ -600,7 +600,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
       await f.goto(`${BASE}/`); await f.locator('.hm-desk, .hm-now, main').first().waitFor(); await opens('Home', () => f.getByRole('link', { name: 'Open the lesson', exact: true }).first().click());
       await f.goto(`${BASE}/classes`); await opens('Classes', () => f.getByRole('link', { name: 'Open the lesson', exact: true }).first().click());
       await f.goto(`${BASE}/class/${d.classId}`); await opens('The class page', () => f.locator('.ch-next').getByRole('link', { name: 'Open the lesson', exact: true }).click());
-      await f.goto(`${BASE}/timetable`); if (!(await f.locator('.ttb-srow').count())) await f.getByRole('radio', { name: 'Schedule', exact: true }).click().catch(() => {}); await f.locator('.ttb-srow').first().click(); await f.locator('.ttb-card').waitFor(); await opens('Calendar', () => f.locator('.ttb-card').getByRole('button', { name: 'Open the lesson', exact: true }).click());
+      await f.goto(`${BASE}/timetable`); if (!(await f.locator('.ttb-srow').count())) await f.getByRole('radio', { name: 'Schedule', exact: true }).click().catch(() => {}); await f.locator('.ttb-srow').first().click(); await f.locator('.ttb-card').waitFor(); await opens('Calendar', () => f.locator('.ttb-card').getByRole('button', { name: /^Open (?!the video)/ }).click());
       // A lesson file, taught with a code, and anything that asks for one.
       await f.goto(`${BASE}/doc/${file}?teach=1`); await said('A lesson file’s link'); await f.locator('.frame-body').first().waitFor();
       need(await f.evaluate(async (id) => (await import('/src/lib/lessonSession.ts')).startLessonSession(id), file) === '', 'A lesson with a code started'); await said('A lesson with a code');
