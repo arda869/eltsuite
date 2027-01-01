@@ -483,7 +483,7 @@ function Controls({ s, call, people, setPeople, compact, page, t, teach }: { t: 
   const [more, setMore] = useState(false), phone = usePhone();
   const moreRef = useDismiss<HTMLSpanElement>(more && !phone, () => setMore(false));
   const me = s.tiles.find((t) => t.local);
-  const hand = !!(me && s.hands[me.id]);
+  const hand = !!(me && s.hands[me.id]); // while something is taught in the call, the lesson has the one way to put a hand up
   const canShare = !!navigator.mediaDevices?.getDisplayMedia && !phone;
   return (
     <div className="ks-ctrl" role="toolbar" aria-label="Call controls">
@@ -498,7 +498,7 @@ function Controls({ s, call, people, setPeople, compact, page, t, teach }: { t: 
           <I n="share" />
         </button>
       )}
-      {!compact && (hand || !!call.classId || s.tiles.length > 2) && (
+      {!compact && !(t.way === 'call' && t.on) && (hand || !!call.classId || s.tiles.length > 2) && (
         <button type="button" className={'ks-b' + (hand ? ' on' : '')} onClick={() => raiseHand(!hand)} aria-pressed={hand} aria-label={hand ? 'Lower your hand' : 'Raise your hand'} data-tip={hand ? 'Lower your hand' : 'Raise your hand'}>
           <I n="hand" />
         </button>

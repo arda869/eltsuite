@@ -4,10 +4,10 @@ import { I } from '../components/CallScreen';
 import { Chevron } from '../components/Chevron';
 import { showToast } from '../components/Window';
 import { ask, tell } from '../lib/ask';
-import { callMe, noteInCall, type EngineState } from '../lib/callEngine';
+import { callMe, engineState, noteInCall, raiseHand, type EngineState } from '../lib/callEngine';
 import { canMake, leaveSeat, sentTo, setCallTeacher, takeSeat, teachPath, type CallTeaching, type OnNow } from '../lib/callLesson';
 import type { OpenCall } from '../lib/calls';
-import { FRAME } from '../lib/callSeat';
+import { FRAME, HAND } from '../lib/callSeat';
 import { lessonSessionApi } from '../lib/lessonSession';
 import { teachNeedsRoom } from '../lib/lessonRoom';
 import { useDismiss } from '../lib/useDismiss';
@@ -76,6 +76,8 @@ export function PartButton({ call, t, x }: { call: OpenCall; t: CallTeaching; x:
 export const partNote = (t: CallTeaching, tiles: Tile[]) => (t.organising && tiles.some((x) => !x.local && x.role !== 'teacher') ? 'Only people signed in with a teacher account can be made a teacher.' : '');
 
 const AWAY_MS = 2 * 60_000;
+// Journeys don't wait two minutes.
+const awayFor = () => (__BUILD__ === 'dev' && Number(localStorage.getItem('ll.callAway'))) || AWAY_MS;
 /** Where this person should be: a teacher of the call at the lesson, everybody else with it beside the call. Says so when that changes. */
 export function useCallPart(call: OpenCall | null, s: EngineState, t: CallTeaching): { show: OnNow | null } {
   const navigate = useNavigate();
@@ -97,12 +99,20 @@ export function useCallPart(call: OpenCall | null, s: EngineState, t: CallTeachi
     sentTo(here.classId);
     navigate(teachPath(here, false));
   }, [here?.classId, t.lead]); // eslint-disable-line react-hooks/exhaustive-deps
+  // One way to put a hand up: a learner's hand goes on into the lesson, and everybody's comes down in the call.
+  useEffect(() => {
+    if (!here) return;
+    const now = engineState(), mine = now.tiles.find((x) => x.local);
+    if (!mine || !now.hands[mine.id]) return;
+    if (!t.lead) try { sessionStorage.setItem(HAND, '1'); } catch { /* they can put it up again */ }
+    raiseHand(false);
+  }, [here?.classId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Nobody here to teach it: it waits a little, then the call is a plain call until a teacher is back.
   const led = s.tiles.some((x) => x.key && (x.key === t.organiser || !!t.teachers[x.key])) || s.status !== 'joined' || s.lost;
   const [away, setAway] = useState(false);
   useEffect(() => {
     if (led || !here) return setAway(false);
-    const id = window.setTimeout(() => setAway(true), AWAY_MS);
+    const id = window.setTimeout(() => setAway(true), awayFor());
     return () => window.clearTimeout(id);
   }, [led, !!here]);
   const show = here && !t.lead && !away ? here : null;
@@ -110,7 +120,7 @@ export function useCallPart(call: OpenCall | null, s: EngineState, t: CallTeachi
   useEffect(() => {
     const before = last.current;
     last.current = show?.classId ?? '';
-    if (before && !show) { leaveSeat(); if (!t.lead) say(away ? 'Nobody is teaching now, so you’re back in the call.' : 'Your teacher has finished. You’re back in the call.'); }
+    if (before && !show) { if (!away) leaveSeat(); /* their place waits with the lesson while nobody teaches it */ if (!t.lead) say(away ? 'Nobody is teaching now, so you’re back in the call.' : 'Your teacher has finished. You’re back in the call.'); }
   }, [show?.classId]); // eslint-disable-line react-hooks/exhaustive-deps
   return { show };
 }

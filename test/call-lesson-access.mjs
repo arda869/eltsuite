@@ -124,6 +124,12 @@ try {
   // A learner rings their teacher: the teacher organises it.
   await admin.doc('chats/d1').set({ ...chat, kind: 'dm', members: ['anna', 'mia'], createdBy: 'mia', call: { url: 'https://x/d', by: 'mia', at, ended: null } });
   await api('anna', 'start', { call: { chatId: 'd1' }, fileId: 'f1' }); await assertSucceeds(get(mia, 'callLessons/chat-d1')); await assertFails(get(ben, 'callLessons/chat-d1'));
+  // The organiser has gone. It stays for ten minutes, and longer while another teacher of the call has it open; then it ends, and the call is a plain call.
+  const d1 = await rec('chat-d1'), minute = 60e3, started = Date.now(), ended = async () => !!(await admin.doc(`classes/${d1.on.classId}`).get()).get('session.endedAt');
+  await tidySessions(admin, started + 8 * minute, { realtime, identities }); assert.equal(await ended(), false);
+  await admin.doc(`classes/${d1.on.classId}/live/state`).set({ teaching: true, updatedAt: new Date(started + 10 * minute) });
+  await tidySessions(admin, started + 15 * minute, { realtime, identities }); assert.equal(await ended(), false);
+  await tidySessions(admin, started + 25 * minute, { realtime, identities }); assert.equal(await ended(), true); assert.equal((await rec('chat-d1')).on, null);
   await tidySessions(admin, Date.now() + 3 * 864e5, { realtime, identities }); assert.equal((await admin.collection('callLessons').get()).size, 0);
   console.log('PASS Teaching in a call: who can start, who sees it, who makes a teacher, and what each of them can open');
 } finally {

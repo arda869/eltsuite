@@ -26,6 +26,7 @@
   .ks.has-lesson > .ks-ctrl { grid-area: 4 / 1; }
   .ks.has-lesson > .ks-rec { display: none; }
   .ks-side { flex-direction: row; }
+  .ks-side .ks-role { display: none; } /* the name needs the room; the list of people says who is who */
   .ks-side .ks-tile { width: 112px; height: 100%; aspect-ratio: auto; }
   .ks-side .ks-face :is(img, svg, .avatar-fallback) { transform: scale(.55); }
 }

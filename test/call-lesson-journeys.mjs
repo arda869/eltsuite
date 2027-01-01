@@ -45,7 +45,6 @@ async function tab(s, BASE, uid, { phone } = {}) {
   await q.evaluate((uid) => { sessionStorage.clear(); if (uid) sessionStorage.setItem('mockuid', uid); }, uid);
   await q.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
   if (phone) { const c = await s.ctx.newCDPSession(q); await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await c.send('Emulation.setTouchEmulationEnabled', { enabled: true }); }
-  q.small = phone;
   await q.goto(BASE + '/');
   return q;
 }
@@ -70,7 +69,7 @@ async function choose(q, place, name, folder) {
 }
 const menu = async (q, row) => { await ks(q).getByRole('button', { name: 'Teaching live' }).click(); await ks(q).getByRole('menuitem', { name: row }).click(); };
 const gaps = (q) => frame(q).locator('.task-frame .gap-input');
-const shot = async (q, name) => { const at = process.env.CALL_SHOTS; if (!at) return; await q.waitForTimeout(900); if (!q.small) return void (await q.screenshot({ path: `${at}/${name}.png` })); const c = await q.context().newCDPSession(q), { data } = await c.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 390, height: 844, scale: 2 } }); (await import('node:fs')).writeFileSync(`${at}/${name}.png`, Buffer.from(data, 'base64')); };
+const shot = async (q, name) => { const at = process.env.CALL_SHOTS; if (!at) return; await q.waitForTimeout(900); await q.screenshot({ path: `${at}/${name}.png` }); };
 
 export const callLessonJourneys = ({ session, axe, BASE, out }) => ({
   'Teach in a call: a lesson from My Files, a game from the library, then the plain call again': async (b) => {
@@ -85,6 +84,7 @@ export const callLessonJourneys = ({ session, axe, BASE, out }) => ({
     for (const [name, why] of [[/Reading worksheet/, 'Made for printing'], [/How was the lesson/, 'Share a survey with its own link']]) { const r = w.getByRole('radio', { name }); need(await r.isDisabled() && (await r.innerText()).includes(why), `${name} doesn’t say why it can’t be taught`); }
     await w.getByRole('button', { name: 'B1 course' }).click(); await w.getByRole('radio', { name: /Plans for the summer/ }).waitFor(); await w.getByRole('button', { name: 'My Files', exact: true }).first().click();
     await w.getByRole('searchbox').fill('summer'); await w.getByRole('radio', { name: /Plans for the summer/ }).waitFor(); await w.getByRole('searchbox').fill('');
+    await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await shot(p, '2-choosing-dark'); await axe(p, 'Teach in a call: choosing (dark)', out); await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
     await w.getByRole('radio', { name: /Weekend stories/ }).click(); await shot(p, '2-choosing'); await axe(p, 'Teach in a call: choosing', out);
     await choose(p, null, /Weekend stories/);
     // The learner has the lesson beside the call, and can answer. The teacher sees it.
@@ -112,8 +112,11 @@ export const callLessonJourneys = ({ session, axe, BASE, out }) => ({
     await p.goto(BASE + '/'); await join(p);
     const ben = await tab(s, BASE, 'ben'); await join(ben);
     need(!(await teachLive(ben).count()), 'A colleague can start teaching');
+    await ben.evaluate(async () => (await import('/src/lib/callEngine.ts')).raiseHand(true)); await ks(ben).getByRole('button', { name: 'Lower your hand' }).waitFor();
     await teachLive(p).click(); await choose(p, 'My Files', /Weekend stories/);
     await gaps(ben).first().waitFor({ timeout: 30000 }); await gaps(ben).first().fill('went'); await p.locator('.copy-row', { hasText: 'Ben' }).waitFor({ timeout: 20000 });
+    // His hand was up as it started: it is up in the lesson now, and the call has no second one.
+    const up = frame(ben).getByRole('button', { name: /Hand up/ }); await up.waitFor(); await ben.waitForTimeout(500); need(await up.getAttribute('aria-pressed') === 'true', 'His hand went down when the lesson came on'); need(!(await ks(ben).getByRole('button', { name: /your hand$/ }).count()) && !(await ks(ben).getByLabel('Hand raised').count()), 'There are two hands');
     need(!/\/class\//.test(ben.url()), 'The colleague has the teacher’s screen');
     const refused = await ben.evaluate(async () => { const { setCallTeacher } = await import('/src/lib/callLesson.ts'); return setCallTeacher({ url: '', title: '', kind: 'video', chatId: 'one' }, 'ben', true).then(() => '', (e) => e.message); }); need(/Only the call’s organiser/.test(refused), 'A colleague made themselves a teacher: ' + refused);
     // The organiser makes him a teacher, from the list of people.
@@ -131,6 +134,7 @@ export const callLessonJourneys = ({ session, axe, BASE, out }) => ({
     await ks(p).getByRole('button', { name: 'People', exact: true }).click(); await row.getByRole('button', { name: 'Make a learner: Ben Kaya' }).click(); const q = p.getByRole('dialog', { name: /Make Ben a learner/ }).or(p.getByRole('alertdialog')).or(p.getByRole('dialog').last()); await q.getByText(/stops for everyone/).waitFor(); await p.getByRole('button', { name: 'Make a learner', exact: true }).last().click();
     await ben.getByText('You’re a learner in this call now.').waitFor(); await ben.waitForFunction(() => !/\/class\//.test(location.pathname)); await ece.locator('iframe').waitFor({ state: 'detached', timeout: 20000 });
     await teachLive(p).waitFor(); need(!(await teachLive(ben).count()), 'He can still teach');
+    await ks(ece).getByRole('button', { name: 'Raise your hand' }).waitFor(); // the call's own is back
     for (const [x, n] of [[p, 'Arda'], [ben, 'Ben'], [ece, 'Ece']]) await unbroken(x, n);
     return s;
   },
@@ -142,16 +146,18 @@ export const callLessonJourneys = ({ session, axe, BASE, out }) => ({
     const v = await tab(s, BASE, '', { phone: true }); await v.goto(`${BASE}/call/clubcode42`); await v.getByLabel('Your name').fill('Sam Carter'); await v.getByRole('button', { name: 'Join', exact: true }).click();
     await gaps(v).first().waitFor({ timeout: 30000 }); await gaps(v).first().fill('went'); await p.locator('.copy-row', { hasText: 'Sam' }).waitFor({ timeout: 20000 }); await axe(v, 'Teach in a call: a visitor on a phone', out);
     need(!(await teachLive(v).count()) && !(await v.evaluate(() => sessionStorage.mockuid)), 'The visitor is signed in, or can teach');
-    // Nothing is wider than the phone, in the call or in the lesson inside it, and the call reaches both edges.
-    const cdp = await s.ctx.newCDPSession(v);
+    // On a phone’s own browser nothing is wider than the screen, in the call or in the lesson inside it, and the call reaches both edges.
+    const kept = await p.evaluate(() => ({ ...localStorage })), own = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await own.addInitScript((l) => { if (sessionStorage.copied) return; sessionStorage.copied = '1'; for (const k in l) localStorage.setItem(k, l[k]); localStorage.removeItem('mockuid'); }, kept);
+    const q = await own.newPage(); await q.goto(`${BASE}/call/clubcode42`); await q.getByLabel('Your name').fill('Ana Silva'); await q.getByRole('button', { name: 'Join', exact: true }).click(); await gaps(q).first().waitFor({ timeout: 30000 }); await gaps(q).first().fill('went');
     for (const width of [360, 430, 390]) {
-      await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 2, mobile: true }); await v.waitForTimeout(400);
+      await q.setViewportSize({ width, height: 844 }); await q.waitForTimeout(400);
       const over = (sel) => { const w = document.documentElement.clientWidth, past = [...document.querySelectorAll(sel)].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.right > w + 0.5 || r.left < -0.5); }); return [innerWidth, w, document.documentElement.scrollWidth, past.slice(0, 3).map((x) => x.className).join(' | ')]; };
-      const outer = await v.evaluate(over, '.ks, .ks-head, .ks-lesson, .ks-ctrl, .ks-b'), inner = await v.frame({ name: 'call-lesson' }).evaluate(over, '.task-frame, .task-frame *:not(.sr-only), header, button'), ks_ = await v.locator('.ks').boundingBox();
+      const outer = await q.evaluate(over, '.ks, .ks-head, .ks-lesson, .ks-ctrl, .ks-b'), inner = await q.frame({ name: 'call-lesson' }).evaluate(over, '.task-frame, .task-frame *:not(.sr-only), header, button'), whole = await ks(q).boundingBox();
       for (const [where, [inn, w, sw, past]] of [['call', outer], ['lesson', inner]]) need(inn === width && w === width && sw <= width && !past, `At ${width}, the ${where} is wider than the phone: ${[inn, w, sw, past]}`);
-      need(ks_.x === 0 && ks_.width === width, `At ${width}, the call doesn’t fill the phone: ${JSON.stringify(ks_)}`);
+      need(whole.x === 0 && whole.width === width, `At ${width}, the call doesn’t fill the phone: ${JSON.stringify(whole)}`);
     }
-    await shot(v, '6-learner-phone');
+    await shot(q, '6-learner-phone'); await own.close();
     need(!(await v.locator('.ks').getByText('Guest', { exact: true }).count()), 'The visitor is called a guest, and a learner in the list'); const box = await v.locator('.ks-lesson').boundingBox(); need(box.height > 400 && box.width > 360, 'The lesson is too small on a phone: ' + JSON.stringify(box));
     await ks(p).getByRole('button', { name: 'Whole screen' }).click(); await ks(p).getByRole('button', { name: 'People', exact: true }).click(); await ks(p).getByText('Only people signed in with a teacher account can be made a teacher.').waitFor(); need(!(await ks(p).getByRole('button', { name: /^Make a teacher: Sam/ }).count()), 'A visitor can be made a teacher');
     // Nothing starts on a phone: it says what it takes.
@@ -159,6 +165,11 @@ export const callLessonJourneys = ({ session, axe, BASE, out }) => ({
     await ks(p).locator('.ks-people li', { hasText: 'Ben Kaya' }).getByRole('button', { name: 'Make a teacher: Ben Kaya' }).click(); await ben.waitForURL('**/class/*/lesson/**');
     await ben.getByRole('button', { name: /^Open the call/ }).click(); await ks(ben).getByRole('button', { name: /^More/ }).click(); await shot(ben, '9-phone-more'); await ben.getByText('Teach something else').click(); await ben.getByText('You need a computer or a tablet to teach live.').waitFor(); need(!(await picker(ben).count()), 'The choosing window opened on a phone');
     await unbroken(p, 'Arda');
+    // The organiser leaves. A teacher they made carries on. With nobody left to teach, the call is a plain call, and the lesson is back when a teacher is.
+    await v.evaluate(() => localStorage.setItem('ll.callAway', '3000')); await ks(p).getByRole('button', { name: 'Leave the call' }).click(); await v.waitForTimeout(6000); need(await v.locator('iframe').count(), 'The lesson stopped though a teacher is still in the call');
+    await ben.keyboard.press('Escape'); await ben.goto('about:blank'); await v.evaluate((r) => { const m = JSON.parse(localStorage.mockcalls); for (const k of Object.keys(m[r])) if (m[r][k].name === 'Ben Kaya') delete m[r][k]; localStorage.mockcalls = JSON.stringify(m); window.dispatchEvent(new StorageEvent('storage', { key: 'mockcalls', newValue: localStorage.mockcalls })); }, ROOM);
+    await v.getByText('Nobody is teaching now, so you’re back in the call.').waitFor({ timeout: 20000 }); need(!(await v.locator('iframe').count()), 'The lesson is still there with nobody to teach it');
+    await p.goto(BASE + '/'); await join(p); await gaps(v).first().waitFor({ timeout: 30000 }); await v.waitForTimeout(500); need(await gaps(v).first().inputValue() === 'went', 'The visitor’s answer was lost');
     return s;
   },
 

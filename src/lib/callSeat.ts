@@ -4,6 +4,8 @@
 
 export const FRAME = 'call-lesson';
 export const SEAT = 'll.callSeat';
+/** A hand that was up in the call as the lesson came on: it goes up in the lesson, where the teacher sees the answers. */
+export const HAND = 'll.callHand';
 /** This page is the lesson inside a call. */
 export const inCallLesson = (() => {
   try { return typeof window !== 'undefined' && window.name === FRAME && window.parent !== window && window.parent.location.origin === window.location.origin; } catch { return false; }

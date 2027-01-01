@@ -1652,24 +1652,24 @@ service cloud.firestore {
     function ownChatMap(next, was, k, me) { return next.get(k, {}).diff(was.get(k, {})).affectedKeys().hasOnly([me]); }
     // Who rang is who organises the call and says who teaches in it. It stays as it was for as long as the call is on;
     // whoever starts the next one is its caller.
-    function sameCaller(call, before, me) {
-      return !(call is map) || !(before is map) || (call.get('by', '') == before.get('by', '') && call.get('at', 0) == before.get('at', 0))
-        || (call.get('by', '') == me && (before.get('ended', null) != null || before.get('at', 0) < request.time.toMillis() - 28800000));
+    function sameCaller(by, call, before, me) {
+      return before == null || (by == me
+        ? before.get('by', me) == me || before.get('ended', null) != null || before.get('at', 0) < request.time.toMillis() - 28800000
+        : by == before.get('by', '') && call.get('at', 0) == before.get('at', 0));
     }
     function chatMetadataOnly(me, next, was) {
       let changed = next.diff(was).affectedKeys();
       return changed.hasOnly(['last', 'lastAt', 'seen', 'read', 'got', 'hidden', 'call', 'title', 'searchRev'])
-        && (!changed.hasAny(['searchRev']) || (next.searchRev is int && next.searchRev == was.get('searchRev', 0) + 1))
-        && (!changed.hasAny(['seen']) || ownChatMap(next, was, 'seen', me))
-        && (!changed.hasAny(['read']) || ownChatMap(next, was, 'read', me))
-        && (!changed.hasAny(['got']) || ownChatMap(next, was, 'got', me))
-        && (!changed.hasAny(['hidden']) || ownChatMap(next, was, 'hidden', me))
+        && (!('searchRev' in changed) || (next.searchRev is int && next.searchRev == was.get('searchRev', 0) + 1))
+        && (!('seen' in changed) || ownChatMap(next, was, 'seen', me))
+        && (!('read' in changed) || ownChatMap(next, was, 'read', me))
+        && (!('got' in changed) || ownChatMap(next, was, 'got', me))
+        && (!('hidden' in changed) || ownChatMap(next, was, 'hidden', me))
         // a learner rings somebody only when the class allows it; answering and ending are always fine
-        && (!changed.hasAny(['call']) || !learnerAccount() || next.get('call', {}).get('by', '') != me
-          || next.call.get('at', 0) == was.get('call', {}).get('at', 0) || learnerMayCall(was))
-        && (!changed.hasAny(['call']) || sameCaller(next.get('call', {}), was.get('call', {}), me))
-        && (!changed.hasAny(['title']) || (isTeacher() && was.kind == 'group' && was.createdBy != 'class'))
-        && (!changed.hasAny(['last']) || (next.get('last', {}).get('by', '') == me && chatWords(was, next.last.get('text', ''))))
+        && (!('call' in changed) || (sameCaller(next.call.get('by', ''), next.call, was.get('call', null), me) && (!learnerAccount() || next.call.get('by', '') != me
+          || next.call.get('at', 0) == was.get('call', {}).get('at', 0) || learnerMayCall(was))))
+        && (!('title' in changed) || (isTeacher() && was.kind == 'group' && was.createdBy != 'class'))
+        && (!('last' in changed) || (next.get('last', {}).get('by', '') == me && chatWords(was, next.last.get('text', ''))))
         // blocked, or stopped from writing: they can still take their own message back
         && (!changed.hasAny(['last', 'lastAt', 'call'])
           || (!changed.hasAny(['lastAt', 'call']) && next.last.get('deleted', false) == true)
