@@ -10,7 +10,7 @@ import { MainNav } from './ColleaguesPage';
 import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails } from './TeacherHome';
 import { theme } from '../lib/themes';
-import { addSession, cancelledIn, cancelTimes, changeFrom, cutAt, forgetOff, giveLesson as giveTime, isNow, lessonHad, lessonOf, loneLessons, occurrences, placeIn, putBack, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionZone, skipWeek, timesOver, titleOf, useTeacherSessions, weeksFrom, whenText, zoneOf, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
+import { addSession, cancelledIn, cancelTimes, changeFrom, cutAt, forgetOff, giveLesson as giveTime, isNow, lessonHad, lessonOf, loneLessons, occurrences, placeIn, putBack, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionZone, skipWeek, timesOver, titleOf, useClassTopics, useTeacherSessions, weeksFrom, whenText, zoneOf, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
 import { fromFields, localZone } from '../lib/tz';
 import { isSeries } from '../lib/repeat';
 import { dragSeries } from '../lib/series';
@@ -25,8 +25,9 @@ import { IconBtn, UiIcon } from '../components/UiIcon';
 import { PhoneMain, usePhone } from '../components/phone';
 import { onPhone } from '../lib/useMedia';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
-import { updateItem, type Item } from '../lib/classes';
-import { nextLesson } from '../lib/classList';
+import { updateItem, type ClassDoc, type Item } from '../lib/classes';
+import { isTaught, nextLesson } from '../lib/classList';
+import { AddToClassWindow } from '../components/AddToClass';
 import { PickSheet } from '../components/phone/PickSheet';
 import { PhoneMonth } from './timetable/PhoneMonth';
 import type { StripHandle } from './timetable/strip';
@@ -153,6 +154,7 @@ function Week() {
   const [reveal, setReveal] = useState<number | null>(null);
   const [hold, setHold] = useState<{ key: string; start: number; mins: number } | null>(null);
   const [picked, setPicked] = useState<{ ev: GridEv; at: Anchor } | null>(null);
+  const [making, setMaking] = useState<{ ev: GridEv; at: Anchor; c: ClassDoc } | null>(null);
   const [phoning, setPhoning] = useState<Anchor | null>(null);
   const [grouping, setGrouping] = useState<{ classId: string; back: { ev: GridEv; at: Anchor } | null } | null>(null);
   const [more, setMore] = useState<{ day: number; list: GridEv[]; at: Anchor } | null>(null);
@@ -437,7 +439,7 @@ function Week() {
       const now: Session = isSeries(s) ? s : { ...s, itemId: item.id };
       const undo = isSeries(s) ? await giveTime(ev.o, item) : await saveSession(now, true);
       setPicked((p) => (p?.ev.key === ev.key ? { at, ev: { ...ev, o: { ...ev.o, s: now } } } : p));
-      say(`Lesson for ${shortDay(start)}: “${item.title}”`, async () => (setPicked(null), await undo()));
+      if (item.title) say(`Lesson for ${shortDay(start)}: “${item.title}”`, async () => (setPicked(null), await undo()));
     } catch (e) {
       console.error(e);
       void tell('We couldn’t save your changes. Check your connection and try again.');
@@ -445,7 +447,11 @@ function Week() {
   };
   const chooseLesson = (el: HTMLElement, ev: GridEv, at: Anchor) => {
     const lessons = (items[ev.o.s.classId ?? ''] ?? []).filter((i) => i.type === 'lesson');
-    openMenuAt(el, lessons.length ? lessons.map((i) => ({ label: i.title, icon: 'task', onClick: () => void giveLesson(ev, at, i) })) : [{ label: 'No lessons yet. Open the class to make one', icon: 'classes', onClick: () => navigate(`/class/${ev.o.s.classId}`) }]);
+    // Those still to teach come first. A new one can be made here, for this time.
+    const rows = (group: string, list: Item[]): MenuItem[] => list.map((i, n) => ({ label: i.title, icon: 'task', ...(n ? {} : { group }), onClick: () => void giveLesson(ev, at, i) }));
+    const over = (i: Item) => isTaught(i), c = cls(ev.o.s.classId);
+    openMenuAt(el, [...(c ? [{ label: 'Make a new lesson…', icon: 'plus', onClick: () => (setPicked(null), setMaking({ ev, at, c })) } as MenuItem] : []),
+      ...rows('To teach', lessons.filter((i) => !over(i))), ...rows('Taught', lessons.filter(over))]);
   };
   // Taking a session out: at once, with Undo. A weekly one asks which.
   const takeOut = async (ev: GridEv) => {
@@ -793,6 +799,7 @@ function Week() {
           />
         </Pop>
       )}
+      {making && <NewLesson {...making} items={items[making.c.id] ?? []} onClose={() => setMaking(null)} onMade={(id) => { navigate(`/class/${making.c.id}/lesson/${id}`); void giveLesson(making.ev, making.at, { id, title: '' }); }} />}
       {phoning && (
         <Pop at={phoning} label="Call a person" onClose={() => setPhoning(null)} width={380}>
           <CallPerson calls={calls} onClose={() => (setPhoning(null), setDrawer(false))} />
@@ -884,4 +891,12 @@ function GcalStatus({ sync }: { sync: ReturnType<typeof useGcalSync> }) {
       )}
     </div>
   );
+}
+
+/** Make a new lesson from a session's card: the same window as in the class, for this session's day. */
+function NewLesson({ ev, c, items, onClose, onMade }: { ev: GridEv; c: ClassDoc; items: Item[]; onClose: () => void; onMade: (id: string) => void }) {
+  const topics = useClassTopics(c.id) ?? [];
+  // Face to face, the class’s newest lesson says with devices or on paper.
+  const inRoom = items.filter((i) => i.type === 'lesson').map(modeOfItem).filter((m) => m === 'devices' || m === 'printouts'), what = ev.online ? 'online' : inRoom[inRoom.length - 1] ?? 'devices';
+  return <AddToClassWindow c={c} adding={{ what, topicId: null, day: shortDay(ev.o.start) }} topics={topics} items={items} onClose={onClose} onAdded={onMade} />;
 }
