@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 const stub = { name: 'stub', setup(b) {
-  b.onResolve({ filter: /lib\/firebase$|^firebase\/(database|functions)$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
+  b.onResolve({ filter: /(^\.|lib)\/firebase$|^firebase\/(database|functions)$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
   b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ loader: 'js', contents: `
     const s = globalThis.__db, at = (p) => ({ p }), no = () => Object.assign(Error('PERMISSION_DENIED: Permission denied'), { code: 'PERMISSION_DENIED' });
     export const rtdb = {}, app = {}, ref = (_, p) => at(p), serverTimestamp = () => 1;

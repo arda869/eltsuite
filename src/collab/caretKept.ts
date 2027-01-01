@@ -23,7 +23,7 @@ export function heldBefore(doc: Y.Doc, at: Y.RelativePosition): Y.RelativePositi
   const now = Y.createAbsolutePositionFromRelativePosition(at, doc);
   if (!now) return at;
   if (now.type instanceof Y.XmlText) return Y.createRelativePositionFromTypeIndex(now.type, now.index, -1);
-  return at.type && !at.item && !now.type.length ? new Y.RelativePosition(at.type, null, null, -1) : at; // an empty line
+  return at.type && !at.item && now.type._length === 0 ? new Y.RelativePosition(at.type, null, null, -1) : at; // an empty line
 }
 // Two people who write at the same spot would each be carried to the end of the other’s words, and their sentences cut
 // into each other. So the cursor stays after one’s own last letter, and the end of the words chosen after the last of them.

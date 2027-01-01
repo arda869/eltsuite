@@ -191,7 +191,7 @@ try {
   // An earlier version of the same document.
   await pick(d, 'File', 'Version history…');
   await d.getByRole('button', { name: 'Save version' }).click();
-  const naming = d.getByRole('dialog').filter({ hasText: 'What do you want to call' });
+  const naming = d.getByRole('dialog').filter({ hasText: 'Name the current version' });
   await naming.getByRole('textbox').fill('First draft'); await naming.getByRole('button', { name: 'Save version' }).click();
   await d.locator('.dh-pick', { hasText: 'First draft' }).waitFor();
   await d.getByRole('button', { name: 'Close version history' }).click();
