@@ -22,7 +22,9 @@ async function writing({ p, errors }, BASE) {
   const heights = () => p.locator('.svc-card .svc-sheet').evaluateAll((l) => l.map((x) => Math.round(x.offsetHeight / 4)));
   const before = await heights(); await p.locator('.svo-item .svo-row').nth(4).click(); await p.waitForTimeout(1200);
   const place = (n) => p.evaluate((n) => Math.round(document.querySelectorAll('.svc-card')[n].getBoundingClientRect().top - document.querySelector('.svc').getBoundingClientRect().top), n);
-  const top = await place(4); assert.ok((top >= 0 && top <= 40) || await p.evaluate(() => { const s = document.querySelector('.svc'); return s.scrollTop + s.clientHeight >= s.scrollHeight - 2; }), `the last question is where it was asked for: ${top}`); assert.deepEqual((await heights()).slice(1, 4), before.slice(1, 4), 'a page is as high before it is drawn');
+  // A busy computer may still be drawing: where it stays is what counts.
+  let top = await place(4); for (let same = 0, i = 0; same < 4 && i < 40; i++) { await p.waitForTimeout(150); const now = await place(4); same = now === top ? same + 1 : 0; top = now; }
+  assert.ok((top >= 0 && top <= 40) || await p.evaluate(() => { const s = document.querySelector('.svc'); return s.scrollTop + s.clientHeight >= s.scrollHeight - 2; }), `the last question is where it was asked for: ${top}`); assert.deepEqual((await heights()).slice(1, 4), before.slice(1, 4), 'a page is as high before it is drawn');
   // What is pressed in a question that isn't chosen stays under the mouse, and the first press does its work.
   for (const [from, to] of [[4, 1], [1, 2], [2, 1]]) {
     await card(from).locator('.svc-prompt').click(); const add = card(to).locator('.svc-more .svc-add').first(), rows = await card(to).locator('.svc-row').count();
