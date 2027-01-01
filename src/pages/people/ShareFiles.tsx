@@ -1,10 +1,10 @@
 import { usePhone } from '../../lib/useMedia';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import '../../components/add-window.css';
 import './share-files.css';
 import { FileIcon, FolderIcon, type FileKind } from '../../components/FileIcon';
 import { UiIcon } from '../../components/UiIcon';
-import { Window } from '../../components/Window';
+import { Window, showToast } from '../../components/Window';
 import { useArchive } from '../../lib/archive';
 import { useAuth } from '../../lib/auth';
 import { sendMsg, type Chat, type Person } from '../../lib/chat';
@@ -14,6 +14,8 @@ import { KIND_LABEL, sharedWhat, shareToRead, useMyDocs, type SharedDoc } from '
 import { fileCard, shareCard } from '../../lib/sendMaterial';
 import { createShare } from '../../lib/sharing';
 import { useLibrary } from '../../lib/library';
+import { uploadEach, uploadKind } from '../../lib/uploadPlan';
+import { saveUpload } from '../../lib/uploadToFiles';
 
 // A file for a chat: My Files, as in its own window (folders, then what is in them, newest first), with
 // the lessons in your classes beside them as one more folder. Colleagues get what they can use and
@@ -25,7 +27,7 @@ const leafOf = (f: string) => f.split('/').pop() ?? f;
 const MEDIA: Record<string, string> = { image: 'Picture', audio: 'Recording', video: 'Video' };
 type Row = { id: string; title: string; what: string; folder: string; at: number; icon: FileKind; sub?: string; thumb?: string; send: () => Promise<void> };
 
-export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: () => void }) {
+export function ShareFiles({ c, me, from, onClose }: { c: Chat; me: Person; /** Files just chosen on this device: they go to My Files first, and are ticked here. */ from?: File[]; onClose: () => void }) {
   const phone = usePhone(); // the files first, not the keyboard
   const { user } = useAuth();
   const uid = user?.uid;
@@ -44,9 +46,10 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
   const sendFile = async (d: SharedDoc) => {
     // A game that learners get is played in the chat: they aren't given the file.
     const plays = d.kind === 'minigame' && gameReady(d);
-    if (!plays || !learners) await shareToRead(d, people);
+    const away = !plays || !learners ? await shareToRead(d, people) : 0;
     if (plays) return sendMsg(c, me, await gameMessage(d, me, c.id, '', !learners));
     await sendMsg(c, me, fileCard(d, me, `I shared ${sharedWhat(d)} with you: ${d.title}.`));
+    if (away) showToast(away === 1 ? 'Shared. One learner hasn’t joined the class yet, so they can’t open it.' : `Shared. ${away} learners haven’t joined the class yet, so they can’t open it.`);
   };
   const share = async (s: Parameters<typeof createShare>[0]) => {
     const id = await createShare(s);
@@ -92,13 +95,26 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
     }
     onClose();
   };
+  // From this device: into My Files, as it would be from there, and ticked when it is ready. Only Share shares it.
+  const [coming, setComing] = useState(''), [came, setCame] = useState<string[]>([]), pick = useRef<HTMLInputElement>(null), begun = useRef(false);
+  const upload = async (files: File[]) => {
+    if (!files.length || !uid) return;
+    setError(''); setAt(''); setQ('');
+    const left = await uploadEach(files, async (f) => { const id = await saveUpload(f, uploadKind(f) === 'pdf' ? 'pdf' : 'other', { me: { uid, name: me.name }, folder: '', picture: 'standard', sound: 'standard', at: (p) => setComing(`Uploading “${f.name}”… ${Math.round(p * 100)}%`) }); if (id) setCame((l) => [...l, id]); }, (f) => setComing(`Uploading “${f.name}”…`));
+    setComing(''); if (left.length) setError(left.map((l) => `We couldn’t add “${l.name}”: ${l.why}`).join(' '));
+  };
+  useEffect(() => { if (!from?.length || !uid || begun.current) return; begun.current = true; void upload(from); }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const here = rows.filter((r) => came.includes(r.id)); if (!here.length) return;
+    setCame((l) => l.filter((id) => !here.some((r) => r.id === id))); setPicked((l) => [...l, ...here.filter((r) => !l.some((x) => x.id === r.id))]);
+  }, [rows, came]);
   const note = learners ? `${first} can open ${picked.length > 1 ? 'them' : 'it'}. Only you can change ${picked.length > 1 ? 'them' : 'it'}.` : `${first} can open ${picked.length > 1 ? 'them' : 'it'} and make a copy. Yours stays as it is.`;
   return (
     <Window steady initial={phone ? 'window' : undefined} title="Share a file" size="lg" className="sf-win" onClose={onClose} closeDisabled={busy}
-      note={error ? <span className="error" role="alert">{error}</span> : picked.length ? note : 'Choose one file or more'}
+      note={error ? <span className="error" role="alert">{error}</span> : coming || came.length ? <span role="status">{coming || 'One moment…'}</span> : picked.length ? note : 'Choose one file or more'}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="button" className="btn primary" disabled={busy || !picked.length} onClick={() => void go()}>{busy ? 'Sharing…' : picked.length > 1 ? `Share ${picked.length} files` : 'Share'}</button>
+        <button type="button" className="btn primary" disabled={busy || !!coming || !!came.length || !picked.length} onClick={() => void go()}>{busy ? 'Sharing…' : picked.length > 1 ? `Share ${picked.length} files` : 'Share'}</button>
       </>}
     >
       <div className="fb">
@@ -112,6 +128,8 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
               </span>
             ))}
           </nav>
+          <button type="button" className="btn sf-up" disabled={busy || !!coming} onClick={() => pick.current?.click()}><UiIcon name="upload" size={15} /> Upload</button>
+          <input ref={pick} type="file" multiple hidden onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; void upload(l); }} />
           <span className="fb-search">
             <UiIcon name="search" size={15} />
             <input type="search" data-autofocus={phone ? undefined : ''} aria-label="Search your files and lessons" enterKeyHint="search" value={q} placeholder="Search files and lessons" onChange={(e) => setQ(e.target.value)} />

@@ -1,8 +1,9 @@
-import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth } from '../../lib/auth';
 import { db } from '../../lib/firebase';
-import { unreadIn, useChats, type Chat } from '../../lib/chat';
+import { unreadIn, useChats, type Chat, type Msg } from '../../lib/chat';
 import type { ClassDoc } from '../../lib/classes';
 import { isClassChat, messageRules, type LessonChat as Writes, type Shown } from '../../lib/classRules';
 import { useDirectory } from '../../lib/directory';
@@ -70,9 +71,27 @@ export function useTeacherLessonChat(classId: string, live: LiveState | null | u
   return tab;
 }
 
+type SharedNow = { msg: string; id: string; title: string; by: string };
+/** The teacher shared a file while the lesson is on: it is said in the lesson, with a button that opens it beside the
+ *  lesson, in a new tab. Files from before the learner came are only in the chat. */
+function useSharedNow(chat: Chat | undefined, on: boolean) {
+  const [now, setNow] = useState<SharedNow | null>(null), seen = useRef<{ chat: string; last: string } | null>(null), last = chat?.last, id = last?.id ?? '';
+  useEffect(() => {
+    if (!on || !chat) return;
+    const first = seen.current?.chat !== chat.id, same = seen.current?.last === id; seen.current = { chat: chat.id, last: id };
+    if (first || same || !id || chat.roles?.[last!.by] !== 'teacher') return;
+    getDoc(doc(db, 'chats', chat.id, 'msgs', id)).then((s) => {
+      const m = s.data() as Pick<Msg, 'file' | 'name'> | undefined;
+      if (m?.file && !m.file.copy) setNow({ msg: id, id: m.file.id, title: m.file.title ?? '', by: (m.name ?? '').split(' ')[0] });
+    }).catch(() => {});
+  }, [on, chat?.id, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [on ? now : null, () => setNow(null)] as const;
+}
+
 /** A learner's: `bar` for their Messages button, `side` the pane or the sheet. */
 export function useLearnerLessonChat(classId: string, live: LiveState | null | undefined, here: boolean) {
   const now = useLessonChatNow(classId, live, here), [open, setOpen] = useState(false), narrow = useMedia('(max-width: 900px)');
+  const [file, closeFile] = useSharedNow(now?.chat, !!now);
   useEffect(() => { if (!now) setOpen(false); }, [!now]);
   if (!now) return { bar: undefined, side: null, sheet: () => null };
   const close = () => setOpen(false), title = tr('Class chat');
@@ -80,6 +99,10 @@ export function useLearnerLessonChat(classId: string, live: LiveState | null | u
     bar: { open, count: open ? 0 : now.count, others: now.others, toggle: () => setOpen((o) => !o) },
     side: open && !narrow ? <aside className="lc-side" aria-label={title}><Inside chat={now.chat} top={<header className="lc-top"><b>{title}</b><button type="button" className="lc-x" aria-label="Close the class chat" onClick={close}><WinCloseIcon /></button></header>} /></aside> : null,
     /** `look`: the class's colours, because a sheet is drawn outside the page. */
-    sheet: (look: CSSProperties) => open && narrow ? <PhoneSheet title={title} className="lc-sheet" style={look} onClose={close}><Inside chat={now.chat} top={null} /></PhoneSheet> : null,
+    sheet: (look: CSSProperties) => <>{file && createPortal(<div className="lc-file" role="status" style={look}>
+      <span><b>{file.by || tr('Your teacher')} shared a file</b><span>{file.title}</span></span>
+      <a className="btn primary" href={`/doc/${file.id}`} target="_blank" rel="noopener" onClick={closeFile}>Open</a>
+      <button type="button" className="lc-x" aria-label="Close" onClick={closeFile}><WinCloseIcon /></button>
+    </div>, document.body)}{open && narrow ? <PhoneSheet title={title} className="lc-sheet" style={look} onClose={close}><Inside chat={now.chat} top={null} /></PhoneSheet> : null}</>,
   };
 }

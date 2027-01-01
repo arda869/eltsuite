@@ -221,12 +221,19 @@ export async function shareWith(d: SharedDoc, people: Person[], role: DocRole | 
   });
   patch.memberIds = [...new Set([...(d.memberIds ?? []).filter((id) => !people.some((p, i) => p.role === 'learner' && p.key === id && id !== uids[i])), ...uids])];
   await updateDoc(doc(col, d.id), patch);
+  // Nobody may have opened this PDF yet: whoever can only read it needs its pages there.
+  if (d.kind === 'pdf') await import('../pdf/startPages').then((m) => m.startPages(d)).catch((e) => console.warn('The pages were not put in place', e));
 }
 /** Sent in a chat, or as something to copy: people who already have the file keep what they can do with it; the others can view it. */
-export async function shareToRead(d: SharedDoc, people: Person[]) {
+export async function shareToRead(d: SharedDoc, people: Person[]): Promise<number> {
+  // A class chat has every learner of the class. One who has never joined has nothing to open it with, and keeps nobody
+  // else from getting it. How many they are is given back.
+  const all = await Promise.all(people.map(async (p) => (p.role !== 'learner' ? p : permissionUid(db, p).then((authUid) => ({ ...p, authUid }), (e) => { if ((e as Error)?.cause === 'not-joined' && people.length > 1) return null; throw e; }))));
+  const here = all.filter((p): p is Person => !!p);
   // Read afresh: the list of files may be older than a change to who has it.
   const now = { ...d, ...((await getDoc(doc(col, d.id))).data() as Partial<SharedDoc> | undefined) };
-  await shareWith(now, people.filter((p) => p.key !== now.owner), (p, uid) => (now.members?.[uid] ?? now.members?.[p.key])?.role ?? 'view');
+  await shareWith(now, here.filter((p) => p.key !== now.owner), (p, uid) => (now.members?.[uid] ?? now.members?.[p.key])?.role ?? 'view');
+  return all.length - here.length;
 }
 export const setMemberRole = (d: SharedDoc, uid: string, role: DocRole) => updateDoc(doc(col, d.id), { [`members.${uid}.role`]: role, ...(d.members?.[uid]?.byName ? { [`members.${uid}.byName`]: role } : {}), ...(role !== 'view' ? { [`members.${uid}.linkOnly`]: deleteField() } : {}) });
 export const unshare = (d: SharedDoc, uid: string) => updateDoc(doc(col, d.id), { [`members.${uid}`]: deleteField(), memberIds: (d.memberIds ?? []).filter((x) => x !== uid) });
