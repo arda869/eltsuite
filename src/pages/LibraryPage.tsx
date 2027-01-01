@@ -99,7 +99,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
       <div className="ma-toolwrap">
         <SelectionBar picks={picks}>
           {chosen && <BarButton icon="fullscreen" label="Open" onClick={() => openDoc(chosen)} />}
-          {chosen?.kind === 'lesson' && <BarButton icon="copyall" label="Copy to a class" onClick={() => setToClass(chosen)} />}
+          {chosen?.kind === 'lesson' && <BarButton icon="classes" label="Add to a class" onClick={() => setToClass(chosen)} />}
           <BarButton icon="archive" label="Copy to My Files" onClick={() => void toMine(picked)} />
           {chosen && <BarButton icon="more" label="More" menu onClick={(e) => openMenuAt(e.currentTarget, menuFor(chosen))} />}
         </SelectionBar>

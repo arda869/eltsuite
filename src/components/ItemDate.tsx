@@ -2,7 +2,8 @@ import { useId, useState } from 'react';
 import { updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { dayAndTime } from '../lib/days';
-import { letGo, lessonOf, nextLessonAt, occurrences, type Session } from '../lib/sessions';
+import { useAppOn } from '../lib/admin';
+import { letGo, lessonOf, nextLessonAt, occurrences, useClassSessionsState, type Session } from '../lib/sessions';
 import { DateTimeField } from './DateTimeField';
 import { Window } from './Window';
 
@@ -79,4 +80,10 @@ export function ItemDateWindow({ c, item, items, sessions, onClose }: { c: Class
       )}
     </Window>
   );
+}
+
+/** The same window from the lesson itself, which has no list of its class's times. */
+export function LessonDateWindow(p: Omit<Parameters<typeof ItemDateWindow>[0], 'sessions'>) {
+  const withCalendar = useAppOn()('timetable'), times = useClassSessionsState(withCalendar ? p.c.id : undefined);
+  return withCalendar && !times ? null : <ItemDateWindow {...p} sessions={times ?? []} />;
 }
