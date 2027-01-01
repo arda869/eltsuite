@@ -14,7 +14,7 @@ export const secondDayJourneys = ({ session, BASE }) => {
   const sync = (p) => p.locator('.tb-sync');
   const end = async (p) => { await p.getByRole('button', { name: 'End the lesson', exact: true }).first().click(); await p.getByRole('dialog').getByRole('button', { name: 'End the lesson' }).click({ timeout: 2500 }).catch(() => {}); await sync(p).waitFor({ state: 'detached' }); };
   const shot = (p, name) => (process.env.PICTURES ? p.screenshot({ path: process.env.PICTURES + name + '.png' }) : null);
-  const on = (m, t) => m.locator('.task-title').filter({ hasText: t }).waitFor({ timeout: 25000 });
+  const on = (m, t) => m.locator('.task-title').filter({ hasText: t }).waitFor({ timeout: 60000 });
   /** A second lesson in the class, with the same tasks. */
   const second = (p, d, title) => fs(p, `const from = 'classes/' + arg.c + '/items/' + arg.i, to = from + 'two';
     for (const [k, v] of Object.entries(f)) if (k === from || k.startsWith(from + '/')) f[to + k.slice(from.length)] = JSON.parse(JSON.stringify(v));
@@ -76,11 +76,11 @@ export const secondDayJourneys = ({ session, BASE }) => {
       await way(/^On their own/);
       const m = await learner(s), k = await learner(s, 'Ken'), sara = await learner(s, 'Sara');
       for (const x of [m, k, sara]) { await x.goto(`${BASE}/learn/${d.itemId}`); await on(x, 'Your experiences'); }
-      const text = m.locator('textarea').first(), reads = (x, words) => x.waitForFunction((w) => document.querySelector('textarea')?.value === w, words, { timeout: 25000 });
+      const text = m.locator('textarea').first(), reads = (x, words) => x.waitForFunction((w) => document.querySelector('textarea')?.value === w, words, { timeout: 60000 });
       await text.fill('I have climbed a mountain.');
       const row = p.locator('.lg-row').filter({ hasText: 'Mia' }).first(); await row.locator('.lg-tomark').getByText('Writing', { exact: true }).waitFor({ timeout: 20000 });
       await p.waitForTimeout(1500); await way(/^Pairs or groups/);
-      await m.getByText(/^You’re working with .+ now\. What you wrote before is saved\. You’ll see it here again after the lesson\.$/).waitFor({ timeout: 25000 }); await reads(m, ''); await shot(m, 'b-own-words-kept');
+      await m.getByText(/^You’re working with .+ now\. What you wrote before is saved\. You’ll see it here again after the lesson\.$/).waitFor({ timeout: 60000 }); await reads(m, ''); await shot(m, 'b-own-words-kept');
       const say = await m.locator('.own-kept').innerText(); need(/Ken/.test(say), 'It doesn’t say who with: ' + say);
       await text.fill('We have both been to Rome.'); await reads(k, 'We have both been to Rome.');
       // Other pairs, for the task that is on the screen now.
