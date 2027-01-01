@@ -3,12 +3,15 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onCall, withCosts } from '../costs/callable.js';
+import { generate } from '../ai/provider.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { transcribeWithAny } from '../speech/transcribe.js';
 import { saidYes } from '../ai/permission.js';
 import { blankWords, patternNow } from '../safety/words.js';
+import { withoutAddress } from './preview.js';
 import { checkMessage } from './class-check.js';
 import { moveMedia, movePictures } from './kept.js';
+import { agreed, checkInput, checkInstructions, checkSchema, MOST, placesIn } from './voice-check.js';
 import { fromSegments, fromWords, langOf, mp3Seconds, VOICE_A_DAY, VOICE_LONGEST, WORDS_NOW } from './voice-words.js';
 import { inChatNow } from '../learning/cover-rules.js';
 
@@ -17,6 +20,9 @@ import { inChatNow } from '../learning/cover-rules.js';
 //   writing   being written down now (a claim: nobody else starts)
 //   ready     w and t, u for the words the service wasn't sure of, lang when it isn't English, and `made`: how they were
 //             written down (voice-words.js). While older ones are written again they stay beside `writing`, and come back if it fails.
+//             After that the unsure words are looked at once more (voice-check.js). In a teacher's note a misheard word is put
+//             right in w, and `first` keeps what was heard; in a learner's, w stays and `maybe` holds the likelier word. Both
+//             are by the word's place, so its time is still its own.
 //   none      nobody spoke
 //   off       the sender's organisation keeps voices from the transcription service, or the sender hasn't agreed to use AI
 //   limit     the sender has reached a day's worth
@@ -75,7 +81,7 @@ function sureness(words) {
 }
 
 /** Writes one note's words down, once. again: somebody pressed Try again, or asked for older words to be written again. */
-export async function writeDown(db, chatId, mid, { again = false, write = writeWords, now = Date.now() } = {}) {
+export async function writeDown(db, chatId, mid, { again = false, write = writeWords, now = Date.now(), ask = askAbout } = {}) {
   const chatRef = db.doc(`chats/${chatId}`), msgRef = chatRef.collection('msgs').doc(mid), ref = chatRef.collection('voice').doc(mid);
   const claimed = await db.runTransaction(async (tx) => {
     const [chat, msg, was] = await tx.getAll(chatRef, msgRef, ref);
@@ -91,6 +97,7 @@ export async function writeDown(db, chatId, mid, { again = false, write = writeW
   });
   if (!claimed) return (await ref.get()).get('state') ?? 'gone';
   const { chat, msg, old } = claimed;
+  let written = 0; // when the words were put there, if they were
   const end = (state, more = {}) => db.runTransaction(async (tx) => {
     const [m, w, c] = await tx.getAll(msgRef, ref, chatRef);
     // Deleted meanwhile, or somebody else took over: these words belong nowhere.
@@ -101,7 +108,7 @@ export async function writeDown(db, chatId, mid, { again = false, write = writeW
     // Search asks for the words that are newer than what it has, so in one chat these times only go up.
     const at = Math.max(Date.now(), Number(c.get('voiceAt') ?? 0) + 1);
     tx.set(ref, { tries: w.get('tries'), ...more, state, at });
-    if (state === 'ready') tx.update(chatRef, { voiceAt: at });
+    if (state === 'ready') { tx.update(chatRef, { voiceAt: at }); written = at; }
     return state;
   });
   let use = null;
@@ -131,7 +138,10 @@ export async function writeDown(db, chatId, mid, { again = false, write = writeW
     // In a chat with a learner, a word we don't allow is left out of what is written down. The sound stays as it was sent:
     // somebody can report it.
     const learners = Object.values(chat.roles ?? {}).includes('learner') && chat.members.length > 1;
-    return await end(said.w.length ? 'ready' : 'none', { hash, made: WORDS_NOW, ...said, ...(learners && said.w.length ? { w: blankWords(await patternNow(db), said.w) } : {}) });
+    const state = await end(said.w.length ? 'ready' : 'none', { hash, made: WORDS_NOW, ...said, ...(learners && said.w.length ? { w: blankWords(await patternNow(db), said.w) } : {}) });
+    // The words are on the page by now. Whatever happens from here, they stay.
+    if (state === 'ready' && written && Date.now() - now < 215_000) await checkWords(db, chatId, mid, { chat, msg, written, learners, ask }).catch((e) => console.error('voice_note_check_failed', e?.code ?? e?.reason ?? e?.name ?? 'error'));
+    return state;
   } catch (e) {
     console.error('voice_note_words_failed', e?.code ?? e?.name ?? 'error');
     if (use) await db.runTransaction(async (tx) => { const u = await tx.get(use.ref); if (u.get('day') === use.day) tx.update(use.ref, { secs: Math.max(0, Number(u.get('secs')) - use.secs) }); }).catch(() => {});
@@ -139,7 +149,47 @@ export async function writeDown(db, chatId, mid, { again = false, write = writeW
   }
 }
 
-const wordsOf = (x) => Object.fromEntries(['hash', 'made', 'w', 't', 'u', 'lang'].filter((k) => x[k] !== undefined).map((k) => [k, x[k]]));
+/** The small model, asked about the unsure words of one note. */
+const askAbout = async (input) => (await generate({ apiKey: undefined, schema: checkSchema, name: 'voice_note_check', instructions: checkInstructions, input, maxOutputTokens: 400, timeoutMs: 12_000 })).value;
+/** The unsure words of a note that has just been written down, looked at once. Nothing unsure: nothing is asked. */
+async function checkWords(db, chatId, mid, { chat, msg, written, learners, ask }) {
+  const chatRef = db.doc(`chats/${chatId}`), ref = chatRef.collection('voice').doc(mid), said = (await ref.get()).data(), places = said?.at === written ? placesIn(said.w, said.u, said.lang) : [];
+  if (!places.length) return;
+  // Only what was written by people who let AI read their words, and their first names.
+  const before = (await chatRef.collection('msgs').where('at', '<=', msg.at).orderBy('at', 'desc').limit(MOST.before + 1).get()).docs.filter((d) => d.id !== mid).map((d) => d.data())
+    .filter((m) => !m.deleted && !m.voice && typeof m.text === 'string' && m.text.trim() && m.at > Number(chat.hidden?.[msg.by] ?? 0));
+  const people = [...new Set([msg.by, ...before.map((m) => m.by), ...chat.members.slice(0, MOST.names)])].filter(okId), yes = new Set();
+  await Promise.all(people.map(async (by) => { if (by === msg.by || await wordsAllowed(db, chat, { by, role: chat.roles?.[by] ?? 'teacher' })) yes.add(by); }));
+  const names = people.filter((by) => yes.has(by)).slice(0, MOST.names).map((by) => String(chat.names?.[by] ?? '').trim().split(/\s+/)[0]).filter((n) => /^\p{L}{2,}/u.test(n));
+  const answer = await ask(checkInput(said.w, places, before.filter((m) => yes.has(m.by)).reverse().map((m) => withoutAddress(m.text)), names));
+  let found = agreed(said.w, places, answer, names);
+  if (learners) { const pattern = await patternNow(db); found = Object.fromEntries(Object.entries(found).filter(([, x]) => blankWords(pattern, [x])[0] === x)); }
+  if (!Object.keys(found).length) return;
+  // A forwarded note is somebody else's voice, so it is never put right as if the sender had said it.
+  const teacher = msg.role === 'teacher' && !msg.voice.from;
+  await db.runTransaction(async (tx) => {
+    const [m, x, c] = await tx.getAll(chatRef.collection('msgs').doc(mid), ref, chatRef);
+    if (!m.get('voice') || x.get('at') !== written || x.get('state') !== 'ready') return;
+    if (!teacher) { tx.update(ref, { maybe: found }); return; }
+    const at = Math.max(Date.now(), Number(c.get('voiceAt') ?? 0) + 1), w = x.get('w');
+    tx.update(ref, { w: w.map((word, i) => found[i] ?? word), first: Object.fromEntries(Object.keys(found).map((i) => [i, w[i]])), at });
+    tx.update(chatRef, { voiceAt: at });
+  });
+}
+/** What was first heard, put back by the person who said it. */
+async function putBack(db, chatId, mid, place) {
+  const chatRef = db.doc(`chats/${chatId}`), ref = chatRef.collection('voice').doc(mid);
+  return db.runTransaction(async (tx) => {
+    const [x, c] = await tx.getAll(ref, chatRef), first = { ...x.get('first') }, w = [...(x.get('w') ?? [])], word = first[place];
+    if (x.get('state') !== 'ready' || word === undefined || !(place < w.length)) return x.get('state') ?? 'gone';
+    delete first[place]; w[place] = word;
+    const at = Math.max(Date.now(), Number(c.get('voiceAt') ?? 0) + 1);
+    tx.update(ref, { w, first, at }); tx.update(chatRef, { voiceAt: at });
+    return 'ready';
+  });
+}
+
+const wordsOf = (x) => Object.fromEntries(['hash', 'made', 'w', 't', 'u', 'lang', 'first', 'maybe'].filter((k) => x[k] !== undefined).map((k) => [k, x[k]]));
 
 /** The message is gone, or was taken back and stayed so: its sound and words go. */
 export async function clearVoice(db, chatId, mid, voice, { wait = UNDO_WAIT, gone = false } = {}) {
@@ -197,6 +247,11 @@ export async function tryAgainFor(db, auth, data, run = writeDown) {
   const me = profile.get('role') === 'learner' ? profile.get('learnerId') : auth.uid;
   if (!inChatNow(chat.data(), me) || account.get('suspended') === true) throw new HttpsError('permission-denied', 'You’re not in this chat.');
   if (!msg.get('voice')) throw new HttpsError('not-found', 'This voice note was deleted.');
+  if (data.putBack !== undefined) {
+    if (!Number.isInteger(data.putBack) || data.putBack < 0) throw new HttpsError('invalid-argument', 'Choose a word.');
+    if (msg.get('by') !== me) throw new HttpsError('permission-denied', 'Only the person who sent this voice note can change its words.');
+    return { state: await putBack(db, data.chatId, data.msgId, data.putBack) };
+  }
   return { state: await counted(db, msg.get('by'), msg.get('role'), chat.get('classId'), () => run(db, data.chatId, data.msgId, { again: true })) };
 }
 export const voiceNoteWords = onCall({ region: 'us-central1', maxInstances: 5, timeoutSeconds: 240, memory: '512MiB' }, (req) => tryAgainFor(getFirestore(), req.auth, req.data));
