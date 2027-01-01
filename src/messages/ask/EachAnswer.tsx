@@ -23,7 +23,7 @@ export function EachAnswer({ m, c, me, asked, answers, title, onClose }: { m: Ms
       <ul className="aq-people">
         {people.map((k) => {
           const a = of(k), said = a && one ? chosenIn(shownAnswers(m.content, a.responses as Responses)[one.id]).map((i) => one.options[i]).filter(Boolean).join(', ') : '';
-          const mark = a && <b className={'aq-mark' + (!a.total ? '' : a.score >= a.total ? ' is-right' : a.total === 1 ? ' is-wrong' : '')}>{resultOf(a)}</b>;
+          const mark = a && <b className={'aq-mark' + (!a.total ? '' : a.score >= a.total ? ' is-right' : a.total === 1 && resultOf(a) === 'Not right' ? ' is-wrong' : '')}>{resultOf(a)}</b>;
           const who = <><PersonFace id={k} name={name(k)} size={32} /><span className="aq-who"><b>{name(k)}</b>{a ? said && <span className="aq-said">{said}</span> : <span className="hint">Not answered yet</span>}</span>{mark}</>;
           return (
             <li key={k}>
