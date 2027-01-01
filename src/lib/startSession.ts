@@ -1,11 +1,12 @@
 import { joinClassVideo } from '../components/VideoCall';
 import { tell } from './ask';
-import { callStartError, openCall, pointGuestLink, takeRoom } from './calls';
+import { callStartError, openCallNow, openCall, pointGuestLink, takeRoom } from './calls';
 import type { ClassDoc, Item } from './classes';
 import { canTeachLive, hasVideoRoom, modeOfItem } from './lessonMode';
 import { external, joinUrl } from './meetings';
 import { onPhone } from './useMedia';
-import { setSessionLive, type Occurrence, type Session } from './sessions';
+import { noVideoUntil } from './videoStop';
+import { isNow, setSessionLive, type Occurrence, type Session } from './sessions';
 
 // A class session's lesson, taught live unless it is on paper (lib/lessonMode).
 // The video opens only when the class is taught online: the session is online, and its lesson, if it
@@ -15,6 +16,17 @@ function classPlan(s: Session, item?: Item, noVideo?: boolean) {
   if (!item) return { to: `/class/${s.classId}`, video: s.online && !noVideo };
   const mode = modeOfItem(item);
   return { to: `/class/${s.classId}/lesson/${item.id}${canTeachLive(mode) ? `?teach=1${hasVideoRoom(mode) && (noVideo || !s.online) ? '&video=no' : ''}` : ''}`, video: false };
+}
+
+export const VIDEO_EARLY = 15; // minutes before an online class that its video is offered; learners can join from then too
+export const ON_COMPUTER = 'To teach live, open the lesson on a computer.'; // on a phone, beside a lesson that is on
+/** The way into an online class's video, from a little before it until it ends: the same as in the video rooms. None for a
+ *  lesson in the classroom, a room that can't be opened now, or one they are in. A meeting has its own button. */
+export function videoWay(o: Pick<Occurrence, 'start' | 'end'> & { s: Pick<Session, 'kind' | 'online' | 'video'> }, item: Item | undefined, c: ClassDoc | undefined): (() => void) | null {
+  if (o.s.kind !== 'class' || !o.s.online || !c || (item && !hasVideoRoom(modeOfItem(item))) || !isNow(o as Occurrence, VIDEO_EARLY)) return null;
+  const link = joinUrl(o.s);
+  if (external(o.s)) return link ? () => void window.open(link, '_blank', 'noopener') : null;
+  return c.video?.url && !c.video.paused && !noVideoUntil(c) && openCallNow()?.classId !== c.id ? () => void joinClassVideo(c, true) : null;
 }
 
 // Starting, or joining, a session. item: the lesson of this time (lessonOf in lib/sessions), if it has one.

@@ -51,4 +51,36 @@ export const calendarSeriesJourneys = {
     now = await sessions(p); assert.equal(now.length, 2); assert.equal(now.find((x) => x.id !== 'w').start, at('2027-03-17T19:00'));
     await undo();
   },
+  'Calendar and Home: an online class opens its video from a quarter of an hour before, beside its lesson, and a phone starts no lesson': async (s, BASE) => {
+    const { p } = s, d = await world(s, "fs[C].video = { url: 'mock:class?n=1', room: 'c-demo' };");
+    const card = p.locator('.ttb-card'), video = card.getByRole('button', { name: 'Open the video', exact: true }), go = card.locator('.ttb-card-go');
+    const open = async () => { await p.goto(`${BASE}/timetable?day=2027-03-10`); await p.locator('.ttb-ev, .ttb-srow').first().click(); await card.waitFor(); };
+    const clock = (t) => s.ctx.clock.setSystemTime(new Date(`2027-03-10T${t}:00`));
+    const inCall = () => p.evaluate(async () => (await import('/src/lib/calls.ts')).openCallNow()?.classId ?? null);
+
+    await clock('17:40'); await open(); await card.getByText('Old photographs').waitFor(); assert.equal(await video.count(), 0, 'too early');
+    await clock('17:46'); await open(); await video.waitFor();
+    assert.deepEqual(await go.getByRole('button').allInnerTexts(), ['Open the video', 'Start teaching', 'Edit']);
+    assert.match(await video.getAttribute('class'), /primary/); assert.equal(await go.locator('.primary').count(), 1);
+    await p.goto(BASE + '/'); await p.locator('.hm-acts').getByRole('button', { name: 'Open the video' }).waitFor(); await p.locator('.hm-acts').getByRole('button', { name: 'Teach live' }).waitFor();
+    assert.equal(await p.locator('.hm-acts .primary').count(), 1);
+
+    // A phone: the video, the lesson once, and where teaching live is.
+    await phone(p); await open(); await video.waitFor();
+    assert.deepEqual(await go.getByRole('button').allInnerTexts(), ['Open the video', 'Edit', 'Remove']);
+    assert.equal(await p.getByRole('button', { name: /^Open (the lesson|Old photographs)$/ }).count(), 1, 'the lesson opens from one place');
+    await card.getByText('To teach live, open the lesson on a computer.').waitFor();
+    assert.ok(await go.evaluate((e) => [...e.children].every((x) => x.scrollWidth <= x.clientWidth + 1) && e.scrollWidth <= e.clientWidth + 1), 'the buttons fit');
+    await video.click(); await p.waitForFunction(async () => !!(await import('/src/lib/calls.ts')).openCallNow()); assert.equal(await inCall(), d.classId);
+    assert.ok(!p.url().includes('teach=1')); assert.equal(await p.evaluate((C) => JSON.parse(localStorage.mockfs)[`${C}/live/state`]?.teaching ?? false, d.C), false, 'no lesson was started');
+    await p.goto(BASE + '/'); const acts = p.locator('.hm-acts'); await acts.getByRole('button', { name: 'Open the video' }).waitFor(); await acts.getByRole('link', { name: 'Open the lesson' }).waitFor();
+    await acts.getByText('To teach live, open the lesson on a computer.').waitFor(); assert.equal(await acts.getByRole('button', { name: 'Teach live' }).count(), 0);
+
+    // Over, or in the classroom: no video.
+    await clock('19:01'); await open(); assert.equal(await video.count(), 0, 'over');
+    assert.equal(await p.getByRole('button', { name: /^Open (the lesson|Old photographs)$/ }).count(), 1);
+    await clock('18:10'); await p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs); Object.assign(fs['sessions/w'], { online: false, place: 'Room 4' }); localStorage.mockfs = JSON.stringify(fs); });
+    await open(); await card.getByText('Room 4').waitFor(); assert.equal(await video.count(), 0, 'in the classroom');
+    await p.goto(BASE + '/'); await acts.getByRole('link', { name: 'Open the lesson' }).waitFor(); assert.equal(await acts.getByRole('button', { name: 'Open the video' }).count(), 0);
+  },
 };

@@ -16,7 +16,7 @@ import { isSeries } from '../lib/repeat';
 import { dragSeries } from '../lib/series';
 import { useGcalSetting, useGcalSync } from '../lib/gcal';
 import { external, joinUrl, useVideoPrefs, videoLabel } from '../lib/meetings';
-import { startSession } from '../lib/startSession';
+import { startSession, videoWay } from '../lib/startSession';
 import { tell } from '../lib/ask';
 import { typingIn } from '../lib/keys';
 import { covered, hintOf, pressed, tipOf, useNewHere, useShortcutPlace } from '../lib/shortcuts';
@@ -414,9 +414,10 @@ function Week() {
   // Right-click, or a long press: a session's menu does what its card does, an empty time what a click there does.
   const sessionMenu = (ev: GridEv): MenuItem[] => {
     if (asLearner(ev)) return [{ label: 'Open the class', icon: 'classes', onClick: () => navigate(asLearner(ev)) }];
-    const go = sessionGo(ev.o.s, itemOf(ev.o), teachesOnline(ev.o));
+    const go = sessionGo(ev.o.s, itemOf(ev.o), teachesOnline(ev.o)), video = videoWay(ev.o, itemOf(ev.o), cls(ev.o.s.classId));
     return [
-      ...(go ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
+      ...(video ? [{ label: 'Open the video', icon: 'video', onClick: () => (closeAll(), video()) }] : []),
+      ...(go && !(video && !itemOf(ev.o)) ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
       ...(ev.edit ? [{ label: 'Edit', icon: 'edit', onClick: () => edit(ev) }] : []),
       ...(phone && ev.edit ? [{ label: 'How long…', icon: 'timer', onClick: () => { closeAll(); setLong(ev); } }] : []),
       'sep',
