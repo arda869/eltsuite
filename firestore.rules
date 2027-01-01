@@ -1402,6 +1402,14 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['url', 'at'])));
       allow delete: if working() && resource.data.by == request.auth.uid;
     }
+    // What is being taught in a call, and who may teach in it (functions/resource-hub/call-lesson.js). Only the server
+    // writes it. It is read by the people of the chat or the meeting, and by somebody who has the call's link.
+    match /callLessons/{id} {
+      allow get: if id.matches('link-.*')
+        || (signedIn() && id.matches('chat-.*') && inChat(chatOf(id[5:id.size()])))
+        || (signedIn() && id.matches('session-.*') && sessionReader(get(/databases/$(database)/documents/sessions/$(id[8:id.size()])).data));
+      allow list, write: if false;
+    }
     // A teacher's time zone (IANA name), so the colleagues who have them in their list can see
     // a meeting's time on their clock. Only the teacher writes it; nothing else is kept here.
     match /zones/{uid} {
@@ -1642,6 +1650,12 @@ service cloud.firestore {
     function chatWords(c, text) { return c.members.size() == 1 || !('learner' in c.roles.values()) || goodWords(text); }
     // One rule may work through a thousand expressions, so who is asking and what changes are worked out once here.
     function ownChatMap(next, was, k, me) { return next.get(k, {}).diff(was.get(k, {})).affectedKeys().hasOnly([me]); }
+    // Who rang is who organises the call and says who teaches in it. It stays as it was for as long as the call is on;
+    // whoever starts the next one is its caller.
+    function sameCaller(call, before, me) {
+      return !(call is map) || !(before is map) || (call.get('by', '') == before.get('by', '') && call.get('at', 0) == before.get('at', 0))
+        || (call.get('by', '') == me && (before.get('ended', null) != null || before.get('at', 0) < request.time.toMillis() - 28800000));
+    }
     function chatMetadataOnly(me, next, was) {
       let changed = next.diff(was).affectedKeys();
       return changed.hasOnly(['last', 'lastAt', 'seen', 'read', 'got', 'hidden', 'call', 'title', 'searchRev'])
@@ -1653,6 +1667,7 @@ service cloud.firestore {
         // a learner rings somebody only when the class allows it; answering and ending are always fine
         && (!changed.hasAny(['call']) || !learnerAccount() || next.get('call', {}).get('by', '') != me
           || next.call.get('at', 0) == was.get('call', {}).get('at', 0) || learnerMayCall(was))
+        && (!changed.hasAny(['call']) || sameCaller(next.get('call', {}), was.get('call', {}), me))
         && (!changed.hasAny(['title']) || (isTeacher() && was.kind == 'group' && was.createdBy != 'class'))
         && (!changed.hasAny(['last']) || (next.get('last', {}).get('by', '') == me && chatWords(was, next.last.get('text', ''))))
         // blocked, or stopped from writing: they can still take their own message back

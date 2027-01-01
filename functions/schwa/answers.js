@@ -129,6 +129,7 @@ const A = [
   ['cards-sound', 'How do I add pronunciation to flashcards?', 'ipa symbols voice accent british american hear cards', 'Open the set, then Language. Pronunciation adds the symbols, and the voices are in the same menu.', ['@cards', 'menu:Language', 'item:Pronunciation']],
 
   // Calendar and People
+  ['call-teach', 'How do I teach something from My Files in a call?', 'teach live lesson minigame game flashcards library organisation show share together video meeting colleague', 'In the call, press Teach live, then choose a lesson, a minigame or another file. Everyone sees what you choose beside the call. Press Teaching to stop.', ['@calendar']],
   ['session', 'How do I add a lesson to my calendar?', 'timetable session schedule meeting event plan time book', 'Open Calendar and press New. Choose a class, a day and a time.', ['@calendar', 'button:New']],
   ['repeat', 'How do I make a session repeat every week?', 'weekly recurring timetable regular same time class', 'Open Calendar and press New. In the session, open Repeat and choose Every week.', ['@calendar', 'button:New', 'button:Repeat']],
   ['call', 'How do I call a learner or a colleague?', 'video call phone ring audio talk online', 'Open Calendar and press Call a colleague or learner.', ['@calendar', 'button:Call a colleague or learner']],

@@ -10,6 +10,8 @@ import { Chevron } from './Chevron';
 import { DoorList } from './DoorList';
 import { PhoneSheet, SheetRow } from './phone';
 import { ShareOut } from './ShareOut';
+import { canMake, partOf, type CallTeaching } from '../lib/callLesson';
+import { changePart, partNote } from '../callLesson/CallLesson';
 import './call-phone.css';
 
 // What a call opens on a phone: More, and the people in it. `dark` over the call itself, which is always dark.
@@ -55,12 +57,13 @@ export function MoreSheet({ s, call, close, dark, rows = [] }: { s: EngineState;
 
 const face = (t: Tile, size: number): ReactNode => (t.photo && !t.avatar ? <img src={t.photo} alt="" referrerPolicy="no-referrer" width={size} height={size} /> : <Avatar k={t.avatar} name={t.name} size={size} />);
 /** The people in the call. A teacher presses one to turn off their microphone or camera, to ask for it, or to remove them. */
-export function PeopleSheet({ s, teacher, call, onClose }: { s: EngineState; teacher: boolean; call: OpenCall; onClose: () => void }) {
+export function PeopleSheet({ s, teacher, call, onClose, t: part }: { t: CallTeaching; s: EngineState; teacher: boolean; call: OpenCall; onClose: () => void }) {
   const [one, setOne] = useState('');
   const t = s.tiles.find((x) => x.id === one);
   const list = [...s.tiles].sort((a, b) => (s.hands[b.id] ? 1 : 0) - (s.hands[a.id] ? 1 : 0) || Number(b.local) - Number(a.local));
   if (t) return (
     <PhoneSheet key={t.id} title={t.name} onClose={() => setOne('')} className={look(true)}>
+      {canMake(part, t) && <SheetRow icon={<I n="teach" s={22} />} label={part.teachers[t.key!] ? 'Make a learner' : 'Make a teacher'} onClick={() => { void changePart(call, part, t); setOne(''); }} />}
       {hostRows(t).map((r) => <SheetRow key={r.label} icon={<I n={r.icon} s={22} />} label={r.label} danger={r.danger} onClick={() => { r.go(); setOne(''); }} />)}
     </PhoneSheet>
   );
@@ -70,11 +73,12 @@ export function PeopleSheet({ s, teacher, call, onClose }: { s: EngineState; tea
       {list.map((t) => {
         const who = <>
           <span className="ks-p-face">{face(t, 36)}</span>
-          <span>{t.local ? `${t.name} (you)` : t.name}<small>{t.role === 'teacher' ? 'Teacher' : t.role === 'learner' ? 'Learner' : 'Guest'}{t.network === 'bad' && ' · Weak connection'}{s.hands[t.id] && ' · Hand up'}</small></span>
+          <span>{t.local ? `${t.name} (you)` : t.name}<small>{partOf(part, t)}{t.network === 'bad' && ' · Weak connection'}{s.hands[t.id] && ' · Hand up'}</small></span>
           <PersonSwitch what="mic" on={t.audio} name={t.name} /><PersonSwitch what="cam" on={t.video} name={t.name} />
         </>;
         return teacher && !t.local ? <button key={t.id} type="button" className="pho-row" onClick={() => setOne(t.id)}>{who}{next}</button> : <div key={t.id} className="pho-row">{who}</div>;
       })}
+      {partNote(part, s.tiles) && <p className="ks-partnote">{partNote(part, s.tiles)}</p>}
       {teacher && s.tiles.length > 1 && <>
         <h3>Everyone</h3>
         <SheetRow icon={<I n="micOff" s={22} />} label="Turn off microphones" onClick={() => host('mute')} />

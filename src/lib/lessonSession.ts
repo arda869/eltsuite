@@ -16,10 +16,12 @@ export type LessonSession = {
   endedAt: number | null;
   expiresAt: number;
   deleteAt: number;
+  call?: string[]; // taught in a call (lib/callLesson.ts): where that is written down
+  thing?: string; // in a call: what was chosen, a lesson or a minigame and so on
 };
 export type PastLesson = { classId: string; itemId: string; title: string; startedAt: number; endedAt: number | null; deleteAt: number; learners: number; open: boolean };
 
-export async function lessonSessionApi<T>(action: 'start' | 'join' | 'end' | 'keep' | 'history', params: Record<string, unknown> = {}): Promise<T> {
+export async function lessonSessionApi<T>(action: 'start' | 'join' | 'end' | 'keep' | 'history' | 'teacher', params: Record<string, unknown> = {}): Promise<T> {
   try {
     return (await httpsCallable<Record<string, unknown>, T>(getFunctions(app, 'us-central1'), 'lessonSession', { timeout: 180000 })({ action, ...params })).data;
   } catch (cause) {

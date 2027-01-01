@@ -9,6 +9,7 @@ import { mayLeave } from '../lib/askToLeave';
 import { maySignOut } from '../lib/unsentAnswers';
 import { leaveLessonSession } from '../lib/lessonSession';
 import { isGuestTab, isProxyTab } from '../lib/proxy';
+import { inCallLesson } from '../lib/callSeat';
 import { isLearningTab } from '../lib/learningTab';
 import { backToMyClasses } from '../lib/learning';
 import { ThemeChoice } from '../lib/theme';
@@ -167,7 +168,7 @@ function LearnerMenu({ classId, c, print, talks }: { classId: string; c: ClassDo
           {reading && <TextSizePanel inline />}
           <ThemeChoice inMenu />
           {!guest && !learning && !isProxyTab() && <Link role="menuitem" className="menu-link" to="/settings" onClick={() => setOpen(false)}><UiIcon name="settings" size={16} />Settings</Link>}
-          {guest
+          {inCallLesson ? null : guest
             ? row('signOut', 'Leave the lesson', () => { setOpen(false); void ask('Leave this lesson? Your teacher keeps your answers. To come back, join again with the code.', { ok: 'Leave the lesson' }).then((ok) => { if (ok) void leaveLessonSession(); }); })
             : learning ? row('classes', 'Back to my classes', () => { setOpen(false); void mayLeave().then((ok) => { if (ok) void backToMyClasses(); }); })
             : row('signOut', 'Sign out', () => void maySignOut(user.uid).then((ok) => { if (ok) void signOutNow(); }))}

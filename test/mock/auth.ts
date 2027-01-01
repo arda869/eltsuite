@@ -4,6 +4,9 @@ const users = () => load<Record<string, U>>('mockauth', {});
 export type User = { uid: string; email: string | null; displayName: string | null; providerData: {providerId:string}[]; getIdTokenResult: () => Promise<{ claims: Record<string, unknown> }>; getIdToken: () => Promise<string>; delete: () => Promise<void> };
 const asUser = (u: U): User => ({ uid: u.uid, email: u.email, displayName: u.displayName, providerData:(u.providers|| (u.password?['password']:[])).map(providerId=>({providerId})), getIdTokenResult: async () => ({ claims: {} }), getIdToken: async () => `id:${u.uid}:${Date.now()}`, delete: async () => { const all=users();delete all[u.uid];persist('mockauth',all); } });
 const autos: Record<string, { currentUser: User | null; app: { name: string } }> = {};
+// Signed in for this page only, and nowhere another page can see: the lesson inside a call.
+export const inMemoryPersistence = { memory: true };
+let inMemory = false;
 export function getAuth(app: { name: string } = { name: '[DEFAULT]' }) {
   if (!autos[app.name]) {
     const cur = app.name === '[DEFAULT]' ? sessionStorage.getItem('mockuid') ?? localStorage.getItem('mockuid') : null;
@@ -20,6 +23,7 @@ export function onAuthStateChanged(auth: ReturnType<typeof getAuth>, cb: (u: Use
 }
 function setCur(auth: ReturnType<typeof getAuth>, u: User | null) {
   auth.currentUser = u;
+  if (inMemory) return void cbs.forEach((c) => c(u));
   if (auth.app.name === '[DEFAULT]') {
     if (u) sessionStorage.setItem('mockuid', u.uid);
     else sessionStorage.removeItem('mockuid');
@@ -118,7 +122,7 @@ export async function linkWithCredential(user:User,credential:{email:string;pass
 }
 export async function signInWithRedirect() {}
 export async function getRedirectResult() { return null; }
-export const initializeAuth = (app: { name: string }) => getAuth(app);
+export const initializeAuth = (app: { name: string }, o?: { persistence?: unknown }) => { const a = getAuth(app); if (o?.persistence === inMemoryPersistence) { inMemory = true; a.currentUser = null; } return a; };
 export const browserSessionPersistence = {};
 export const browserPopupRedirectResolver = {};
 // A one-time pass from the server function (a super admin signing in as someone): “pass:” and the account's id here.

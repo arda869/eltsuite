@@ -46,6 +46,7 @@ import { NoticeToasts } from '../components/NoticeToasts';
 import { AnnouncementCards } from '../components/AnnouncementCards';
 import { LiveWho } from '../components/LiveWho';
 import { AvatarPicker } from '../components/AvatarPicker';
+import { useOpenCall } from '../lib/calls';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { hostOf } from '../editor/linkUrl';
 import { AskLearner } from '../beside/AskCard';
@@ -93,6 +94,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const topics = topicsData ?? [];
   const items = itemsData ?? [];
   // First visit: invite the learner to choose a picture.
+  const inCall = !!useOpenCall(); // a picture can wait until the call is over
   const [askPicture, setAskPicture] = useState(() => {
     if (isProxyTab() || onDevice) return false; // a teacher viewing as the learner is not asked to choose their picture
     try { return sessionStorage.getItem(`ll.pictureLater:${user?.uid ?? ''}`) !== '1'; }
@@ -357,7 +359,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
       <AnnouncementCards live={live} classId={classId} learnerId={profile?.role === 'learner' ? profile.learnerId : ''} />
       <NoticeToasts classId={classId} to={profile?.role === 'learner' ? profile.learnerId : ''} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
       <LearnerBar classId={classId} c={c} title={onlyLessons ? 'Lessons' : 'Home'} on={onlyLessons ? 'lessons' : 'home'} />
-      {profile && !profile.avatar && askPicture && !inLesson && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
+      {profile && !profile.avatar && askPicture && !inLesson && !inCall && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
 
       {c === null || c?.status === 'deleted' ? (
         <p className="placeholder">{tr(NOT_IN_CLASS)}</p>

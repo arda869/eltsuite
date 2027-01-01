@@ -1,0 +1,62 @@
+/* What is taught in a call: beside the call for learners, its button in the call's bar, and who teaches. */
+.ks-teach span { white-space: nowrap; }
+.ks-slim .ks-teach > span, .ks-narrow .ks-teach > span { display: none; }
+.ks-narrow .ks-ctrl { gap: 4px; padding-inline: 8px; }
+.ks-lesson { min-width: 0; min-height: 0; display: flex; border-radius: 14px; overflow: hidden; background: var(--paper, #fff); margin-left: 8px; animation: ks-in var(--t-show) var(--e-out); }
+.ks-lesson iframe { flex: 1; width: 100%; height: 100%; border: 0; background: var(--paper, #fff); }
+.ks-lesson .ks-wait { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: var(--ks-tile); color: var(--ks-text); text-align: center; }
+/* The frame keeps its place in the page whatever the call looks like, so making the call small never opens the lesson again. */
+.ks.has-lesson:not(.ks-mini) { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-columns: minmax(0, 1fr) 216px; }
+.ks.has-lesson > .ks-head { grid-area: 1 / 1 / 2 / 3; }
+.ks.has-lesson > .ks-lesson { grid-area: 2 / 1 / 3 / 2; }
+.ks.has-lesson > .ks-body { grid-area: 2 / 2 / 3 / 3; }
+.ks.has-lesson > .ks-ctrl { grid-area: 3 / 1 / 4 / 3; }
+.ks.has-lesson > .ks-rec { grid-area: 4 / 1 / 5 / 3; }
+.ks.ks-mini > .ks-lesson { display: none; }
+.ks.has-lesson.with-people:not(.ks-mini) { grid-template-columns: minmax(0, 1fr) 306px; }
+.ks.has-lesson.with-people .ks-stage { display: none; }
+.ks.has-lesson .ks-people { width: auto; flex: 1; }
+.ks-side { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.ks-side .ks-tile { flex: none; width: 100%; aspect-ratio: 16 / 10; }
+@media (max-width: 760px) {
+  .ks.has-lesson:not(.ks-mini), .ks.has-lesson.with-people:not(.ks-mini) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 76px minmax(0, 1fr) auto auto; }
+  .ks.has-lesson > .ks-head { grid-area: 1 / 1; }
+  .ks.has-lesson > .ks-body { grid-area: 2 / 1; }
+  .ks.has-lesson > .ks-lesson { grid-area: 3 / 1; margin: 8px 0 0; border-radius: 0; }
+  .ks.has-lesson > .ks-ctrl { grid-area: 4 / 1; }
+  .ks.has-lesson > .ks-rec { display: none; }
+  .ks-side { flex-direction: row; }
+  .ks-side .ks-tile { width: 112px; height: 100%; aspect-ratio: auto; }
+  .ks-side .ks-face :is(img, svg, .avatar-fallback) { transform: scale(.55); }
+}
+/* The teacher's own call while they teach: small enough for the space under the list of tasks. */
+.ks-slim .ks-head { padding: 6px 4px 4px 12px; gap: 6px; }
+.ks-slim .ks-title b { font-size: 14px; }
+.ks-slim .ks-h { width: 28px; height: 30px; }
+.ks-slim .ks-head a, .ks-slim .ks-h[aria-label="Copy the call’s link"], .ks-slim .ks-rec, .ks-slim .ks-live { display: none; }
+.ks-slim .ks-ctrl { gap: 4px; padding: 8px; }
+.ks-slim .ks-b { height: 36px; min-width: 44px; padding: 0 8px; border-radius: 11px; }
+.ks-slim .ks-leave > span { display: none; }
+.ks-slim .ks-menu.up { right: 6px; left: 6px; min-width: 0; bottom: 92px; }
+.ks-slim .ks-pip { right: 6px; bottom: 6px; }
+.ks-slim .ks-pip .ks-name { display: none; }
+/* A small window has no room for both: the lesson has it, and the pictures are in the whole screen. */
+.ks-float.has-lesson:not(.ks-mini) { grid-template-columns: minmax(0, 1fr); }
+.ks-float.has-lesson > :is(.ks-head, .ks-lesson, .ks-ctrl, .ks-rec) { grid-column: 1; }
+.ks-float.has-lesson > .ks-lesson { margin-right: 8px; }
+.ks-float.has-lesson > .ks-body { grid-area: 2 / 1; display: none; }
+.ks-float.has-lesson.with-people > .ks-body { display: flex; z-index: 2; }
+
+.ks-part { align-self: flex-start; height: 30px; margin-top: 6px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--ks-btn-h); color: var(--ks-text); font: 600 12.5px var(--sans); cursor: pointer; }
+.ks-part:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; }
+.ks-part:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ks-partnote { margin: 0; padding: 0 14px 12px; color: var(--ks-soft); font-size: 12px; line-height: 1.4; }
+
+.tc-pick .fb-items.list .fb-item { min-height: 52px; }
+.tc-pick .fb-item:disabled { cursor: default; opacity: 1; }
+.tc-pick .fb-item:disabled > :first-child { opacity: .5; }
+.tc-pick .fb-item:disabled .fb-name { color: var(--muted); font-weight: 400; }
+.tc-pick .fb-item:disabled:hover { background: none; }
+.tc-pick .fb-item:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.tc-name { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tc-error { color: var(--wrong); }

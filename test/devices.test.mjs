@@ -33,7 +33,7 @@ test('no page reaches our database or functions by their addresses', () => {
 });
 
 test('each function of Firebase is refused on a device that has no stand-in', async () => {
-  const CLASSES = ['FieldPath', 'Timestamp', 'EmailAuthProvider', 'GoogleAuthProvider', 'OAuthProvider', 'browserPopupRedirectResolver', 'browserSessionPersistence', 'indexedDBLocalPersistence'];
+  const CLASSES = ['FieldPath', 'Timestamp', 'EmailAuthProvider', 'GoogleAuthProvider', 'OAuthProvider', 'browserPopupRedirectResolver', 'browserSessionPersistence', 'indexedDBLocalPersistence', 'inMemoryPersistence'];
   const { outputFiles } = await build({
     stdin: { contents: LAYERED.map((p) => `export * as ${p} from './${p}';`).join('\n'), resolveDir: path.join(root, 'src/devices/base'), loader: 'ts' },
     bundle: true, write: false, format: 'cjs', platform: 'browser',

@@ -1,3 +1,4 @@
+import { inCallLesson } from './lib/callSeat';
 import './communicative/activities.css';
 import './communicative/pieces.css';
 import { SpellingAssistant } from './spelling/SpellingAssistant';
@@ -293,7 +294,7 @@ function SiteGate() {
     if (!live()) return;
     // A "view as a learner" tab stays where it is: its sign-in is only in this tab.
     try {
-      if (sessionStorage.getItem('ll.proxy')) return;
+      if (inCallLesson || sessionStorage.getItem('ll.proxy')) return;
     } catch {
       /* private window */
     }

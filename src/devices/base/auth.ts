@@ -2,7 +2,7 @@
 import * as real from 'firebase/auth';
 import { via } from './where';
 
-export { EmailAuthProvider, GoogleAuthProvider, OAuthProvider, browserPopupRedirectResolver, browserSessionPersistence, indexedDBLocalPersistence } from 'firebase/auth';
+export { EmailAuthProvider, GoogleAuthProvider, OAuthProvider, browserPopupRedirectResolver, browserSessionPersistence, inMemoryPersistence, indexedDBLocalPersistence } from 'firebase/auth';
 export const createUserWithEmailAndPassword = via('auth', 'createUserWithEmailAndPassword', real.createUserWithEmailAndPassword);
 export const getAuth = via('auth', 'getAuth', real.getAuth);
 export const initializeAuth = via('auth', 'initializeAuth', real.initializeAuth);

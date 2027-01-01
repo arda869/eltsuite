@@ -47,7 +47,7 @@ export const DOC_WAY: DocWay = { role: 'view', scope: 'class' };
 export const docWrites = (role: DocRole) => role === 'edit' || role === 'suggest';
 export const modesOf = (role: DocRole) => modesFor(role).filter((m) => m !== 'view' || role === 'view');
 /** The words in a document now, its tabs too: what each group's or learner's own copy begins with. */
-async function wordsOf(docKey: string): Promise<JSONContent | null> {
+export async function wordsOf(docKey: string): Promise<JSONContent | null> {
   const [{ readState }, { allTabsJSON }, Y, { yXmlFragmentToProsemirrorJSON }] = await Promise.all([import('../collab/provider'), import('../collab/tabs'), import('yjs'), import('y-prosemirror')]);
   const state = await readState(docKey, true);
   if (!state) return null;
