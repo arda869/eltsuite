@@ -356,7 +356,8 @@ export function LearnerLesson() {
     if (left && (back || left.to !== current)) away.current = null;
     const next = back || at(current) || (!current && at(keptPlace(user?.uid, itemId))) || (tasks.find((t) => !t.locked && t.kind !== 'section')?.id ?? '');
     if (current && !back && !at(current) && next) away.current = { family: rawTasks.find((t) => t.id === current)?.family ?? current, to: next, at: Date.now() };
-    setCurrent(next);
+    // Next pressed in the moment between the new list being drawn and this: the press wins.
+    setCurrent((now) => (now !== current && at(now)) || next);
   }, [tasks]); // eslint-disable-line react-hooks/exhaustive-deps
   const groupSets = useGroupSets(classId);
 
