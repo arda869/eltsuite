@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 const stub = { name: 'stub', setup(b) {
-  b.onResolve({ filter: /lib\/firebase$|^firebase\/(database|functions)$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
+  b.onResolve({ filter: /(^\.|lib)\/firebase$|^firebase\/(database|functions)$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
   b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ loader: 'js', contents: `
     const s = globalThis.__db, at = (p) => ({ p });
     export const rtdb = {}, db = {}, auth = {}, app = {};
@@ -87,3 +87,16 @@ test('a snapshot made while a document opens can’t hide the changes folded int
 });
 // Whatever happened above, the file ends: what a document keeps going would hold it open.
 test.after(() => { setTimeout(() => process.exit(process.exitCode ?? 0), 300).unref(); });
+
+test('a text about to change is kept first, once, and never an empty one', () => {
+  const words = (t) => JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }] }), now = 10_000_000, old = { content: words('Yesterday'), at: now - 86_400_000 };
+  assert.equal(V.keepFirst(words('Yesterday and a little more'), old, false, now), true, 'what was written after the last version');
+  assert.equal(V.keepFirst(words('Yesterday'), old, false, now), false, 'the list has it already');
+  assert.equal(V.keepFirst(words('First'), undefined, false, now), true, 'no version yet');
+  const long = words('word '.repeat(60_000)); assert.equal(V.sameText(V.packVersion(long), long), true, 'a long one is packed, and still the same');
+  for (const empty of [{ type: 'doc' }, { type: 'doc', content: [] }, { type: 'doc', content: [{ type: 'paragraph' }] }]) assert.equal(V.keepFirst(JSON.stringify(empty), undefined, false, now), false);
+  // Thirty people who open one document at once don't each fill the list.
+  assert.equal(V.keepFirst(words('B'), { content: words('A'), at: now - 60_000 }, true, now), false);
+  assert.equal(V.keepFirst(words('B'), { content: words('A'), at: now - 60_000 }, false, now), true, 'somebody on their own loses nothing');
+  assert.equal(V.keepFirst(words('B'), { content: words('A'), at: now - 400_000 }, true, now), true);
+});

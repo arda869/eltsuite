@@ -29,7 +29,7 @@ async function docs(s, BASE, axe) {
   // Page setup: a list, a part, back to the list.
   await go('Page setup'); await sheet.getByRole('button', { name: /^Margins/ }).tap(); await sheet.getByLabel('Top margin in centimetres').waitFor(); await axe(d, 'Margins on a phone'); await back(); await sheet.getByRole('button', { name: /^Paper/ }).waitFor(); await gone('the page setup');
   // A header, written in a sheet, and the page numbers.
-  await go('More', 'Insert', 'Header and footer', 'Header'); const pages = d.getByRole('button', { name: 'Switch to pages' }); await pages.or(d.locator('.run-text .ProseMirror')).first().waitFor(); if (await pages.isVisible()) await pages.tap();
+  await go('More', 'Insert', 'Header and footer', 'Header'); const pages = d.getByRole('button', { name: 'Switch to pages' }); await d.locator('.run-text .ProseMirror').waitFor(); assert.equal(await pages.count(), 0, 'it opens without a question');
   const head = d.locator('.run-text .ProseMirror'); await head.tap(); await d.keyboard.type('Evening class'); await axe(d, 'A header on a phone'); await wide(d, 'a header'); await pic(d, 'phone-header');
   await sheet.getByRole('button', { name: 'Footer', exact: true }).tap(); await until(d, 'the footer has the header’s words', async () => !(await head.innerText()).includes('Evening')); await sheet.getByRole('button', { name: 'Header', exact: true }).tap(); await until(d, 'the header was lost', async () => (await head.innerText()).includes('Evening class')); await gone('the header');
   // Borders, styles and tab stops, from the Text sheet.

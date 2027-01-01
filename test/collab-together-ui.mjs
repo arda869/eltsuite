@@ -170,7 +170,7 @@ try {
       await fresh('Tabs', P('Words of tab one.'));
       await choose(t, 'tab one'); await t.getByRole('button', { name: 'Add a comment', exact: true }).click(); await t.getByRole('textbox', { name: 'Write a comment' }).fill('Which tab?'); await t.keyboard.press('Enter'); await t.waitForTimeout(400);
       await pick(t, 'File', 'Version history…'); await t.getByRole('button', { name: 'Save version' }).click();
-      await t.getByRole('dialog').filter({ hasText: 'What do you want to call' }).getByRole('textbox').fill('First'); await t.getByRole('dialog').filter({ hasText: 'What do you want to call' }).getByRole('button', { name: 'Save version' }).click();
+      await t.getByRole('dialog').filter({ hasText: 'Name the current version' }).getByRole('textbox').fill('First'); await t.getByRole('dialog').filter({ hasText: 'Name the current version' }).getByRole('button', { name: 'Save version' }).click();
       await t.locator('.dh-pick', { hasText: 'First' }).waitFor(); await t.getByRole('button', { name: 'Close version history' }).click();
       await choose(t, 'Words of'); await t.keyboard.type('Changed');
       await newTab(); await t.keyboard.type('Words of tab two.'); await t.waitForTimeout(300);

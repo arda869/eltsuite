@@ -138,7 +138,7 @@ import { sendFeedback, useReceivedFeedback } from '../lib/feedback';
 import { deliver, keepWaiting, waitingFor } from '../lib/feedbackOutbox';
 import { isMaterial, isSelfPractice, opensAlone, SELF_PRACTICE, toolOf } from '../lib/itemKind';
 import { BesideLearner, besidePage } from '../beside/BesidePage';
-import { OpensWhole } from '../beside/opens';
+import { HandInHere, OpensWhole } from '../beside/opens';
 import '../lessons/lesson-alone.css';
 import { NOT_IN_CLASS } from '../lib/joining';
 import { shutBy, type Shut } from '../lib/lessonOpen';
@@ -1482,7 +1482,7 @@ export function LearnerLesson() {
                   </div>
                 ) : (
                 <>{(task.family || task.variants?.length) && <LearnerVersionComparison classId={classId} itemId={itemId} taskId={task.family ?? task.id} />}
-                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><TeacherPlays.Provider value={liveHere && teacherPlays}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><HearAlike.Provider value={!!scope && examState !== 'released'}><KeepPlays.Provider value={user?.uid ?? ''}><AnswersIn.Provider value={!scope && (checked || !qs.length)}><MiniFlow.Provider value={flow}><OpensWhole.Provider value={wholeDoc}><TaskRenderer
+                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><TeacherPlays.Provider value={liveHere && teacherPlays}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><HearAlike.Provider value={!!scope && examState !== 'released'}><KeepPlays.Provider value={user?.uid ?? ''}><AnswersIn.Provider value={!scope && (checked || !qs.length)}><MiniFlow.Provider value={flow}><OpensWhole.Provider value={wholeDoc}><HandInHere.Provider value={wholeDoc === true && task ? { off: !answerReady || !!task.locked || answered === 0 || !!task.needsLevel, busy, run: checkFirst } : null}><TaskRenderer
                   content={task.content}
                   responses={responses}
                   onChange={change}
@@ -1519,7 +1519,7 @@ export function LearnerLesson() {
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag} fingers={phone}
                   onSides={setSides}
-                /></OpensWhole.Provider></MiniFlow.Provider></AnswersIn.Provider></KeepPlays.Provider></HearAlike.Provider></NoGestures.Provider></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></TeacherPlays.Provider></MiniFace.Provider></MiniStyle.Provider>
+                /></HandInHere.Provider></OpensWhole.Provider></MiniFlow.Provider></AnswersIn.Provider></KeepPlays.Provider></HearAlike.Provider></NoGestures.Provider></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></TeacherPlays.Provider></MiniFace.Provider></MiniStyle.Provider>
                 {!nextOpen && <PictureCredits contents={creditedIn(tasks)} />}</>
                 )}
               </div>

@@ -39,7 +39,10 @@ try {
   });
   await assertFails(get(ref(attacker, 'collab/file1')));
   await assertFails(set(ref(attacker, 'collab/file1/u/a'), { by: 'attacker', u: 'data' }));
-  await assertSucceeds(get(ref(viewer, 'collab/file1')));
+  // A viewer reads the text and who is there, not the comments, so never the whole of it at once.
+  for (const part of ['u', 'snap', 'init', 'aw', 'who', 'versions']) await assertSucceeds(get(ref(viewer, `collab/file1/${part}`)));
+  await assertFails(get(ref(viewer, 'collab/file1'))); await assertFails(get(ref(viewer, 'collab/file1/c')));
+  await assertSucceeds(get(ref(commenter, 'collab/file1')));
   await assertFails(set(ref(viewer, 'collab/file1/u/a'), { by: 'viewer', u: 'data' }));
   await assertFails(set(ref(commenter, 'collab/file1/u/a'), { by: 'commenter', u: 'data' }));
   await assertSucceeds(set(ref(commenter, 'collab/file1/c/a'), { by: 'commenter', text: 'A comment' }));
@@ -53,6 +56,7 @@ try {
   await assertSucceeds(set(ref(peer, 'collab/file1/c/b'), { by: 'peer', text: 'Peer comment' }));
   await assertFails(get(ref(attacker, 'collabAccess/file1')));
   await env.withSecurityRulesDisabled(async ctx => { await set(ref(ctx.database(), 'collabAccess/file1/read/viewer'), null); });
+  await assertFails(get(ref(viewer, 'collab/file1/u')));
   await assertFails(get(ref(viewer, 'collab/file1')));
   // Copies of a task taught live: the teacher says who is in which; a learner reaches only theirs.
   const mia = env.authenticatedContext('mia').database(), leo = env.authenticatedContext('leo').database();

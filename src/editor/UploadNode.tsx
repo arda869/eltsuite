@@ -28,7 +28,8 @@ export type UploadAnswer = { files: SentFile[] };
 const KIND_ICON: Record<ReturnType<typeof kindOf>, string> = { pdf: 'task', doc: 'task', slides: 'present', sheet: 'answers', picture: 'picture', sound: 'music', video: 'video', file: 'archive' };
 const KIND_LABEL: Record<ReturnType<typeof kindOf>, string> = { pdf: 'PDF', doc: 'Document', slides: 'Slides', sheet: 'Spreadsheet', picture: 'Picture', sound: 'Sound', video: 'Video', file: 'File' };
 
-function DocRow({ classId, f }: { classId: string; f: SentFile }) {
+/** A document somebody wrote in, to open and mark. */
+export function DocRow({ classId, f }: { classId: string; f: Pick<SentFile, 'doc' | 'name'> }) {
   return (
     <li className="up-file">
       <span className="up-icon k-doc"><UiIcon name="task" size={18} /></span>

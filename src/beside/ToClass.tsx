@@ -45,11 +45,11 @@ const useCopies = (me: { uid: string; name: string }) => useMemo(() => ownCopies
 const useMe = () => { const { user } = useAuth(); return { uid: user?.uid ?? '', name: user?.displayName || 'Teacher' }; };
 
 export function DocToClass(p: ToClass) {
-  const files = useSavedFiles(['doc']), school = useSchoolFiles(['doc']), own = useCopies(useMe()), [way, setWay] = useState(DOC_WAY), { c } = p;
+  const me = useMe(), files = useSavedFiles(['doc']), school = useSchoolFiles(['doc']), own = useCopies(me), [way, setWay] = useState(DOC_WAY), { c } = p;
   return <FileToClass {...p} what={{
     title: 'Collab document', thing: 'document', own: !docWrites(way.role) || way.scope === 'class', kind: 'doc', files, school, copies: true, line: day, due: docWrites(way.role),
     add: (d, at) => own(d, (mine) => giveDoc(mine, way, { classId: c.id, className: c.name, ...at })),
-    more: (d, busy) => d && <DocHow way={way} set={setWay} disabled={busy} />,
+    more: (d, busy) => d && <DocHow way={way} set={setWay} disabled={busy} docKey={d.owner === me.uid ? d.docKey : undefined} />,
   }} />;
 }
 

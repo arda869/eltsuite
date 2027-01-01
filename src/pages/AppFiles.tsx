@@ -58,7 +58,8 @@ import { FilePreview, ago } from './FilesHome';
 import { pageOfFile, pageOfLesson } from '../components/LessonPage';
 import type { CardLesson } from '../lib/lessonPages';
 import { MakeRow, type MakeCard } from '../startPages/MakeRow';
-import { BlankPage, GameWorld } from '../startPages/Preview';
+import { BlankPage, GameWorld, UploadPage } from '../startPages/Preview';
+import { WordFiles, type WordFile } from '../collab/word/WordFiles';
 import { JoinPdfs, PdfDrop, PdfPicture, usePdfMaking, usePdfPages } from '../pdf/PdfList';
 import { TemplateBrowser } from '../startPages/TemplateBrowser';
 import { APP_COLOUR, TEMPLATES } from '../startPages/catalogue';
@@ -290,7 +291,7 @@ export function AppFiles({ app }: { app: AppKey }) {
 
   const go = useNavigate(), here = useLocation(), record = () => go('/media/recording/new', { state: { from: placeOf(here), record: true } });
 
-  const soundFile = useRef<HTMLInputElement>(null);
+  const soundFile = useRef<HTMLInputElement>(null), wordFile = useRef<HTMLInputElement>(null), [wordFiles, setWordFiles] = useState<WordFile[]>([]);
   const uploadSound = async (f: File) => {
     setMakeOpen(false); showToast(`Putting “${f.name}” in My Files…`);
     try {
@@ -319,6 +320,7 @@ export function AppFiles({ app }: { app: AppKey }) {
     starts === 'lessons' ? { id: 'new', name: 'Blank lesson', about: 'Start from nothing', art: <BlankPage />, menu: true, onPick: starter.blankLesson }
       : starts === 'surveys' ? { id: 'new', name: 'Blank survey', about: 'Write your own questions', art: <BlankPage />, onPick: () => starter.blank('survey') }
       : { id: 'new', name: 'Blank document', about: 'Start from nothing', art: <BlankPage />, onPick: starter.blankDoc },
+    ...(starts === 'collab' ? [{ id: 'word', name: 'Open a Word file', about: 'It becomes a Collab document', art: <UploadPage />, onPick: () => wordFile.current?.click() } satisfies MakeCard] : []),
     ...(TEMPLATES[starts] as StartTemplate[]).map((t) => starter.card(t)),
   ];
 
@@ -576,6 +578,8 @@ export function AppFiles({ app }: { app: AppKey }) {
       {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={() => setCopied((n) => n + 1)} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}
       {making === 'ask' && <NewMedia onPick={makeMedia} onClose={() => setMaking(null)} />}
+      <input ref={wordFile} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setMakeOpen(false); setWordFiles([{ f, to: '' }]); } }} />
+      <WordFiles files={wordFiles} next={() => setWordFiles([])} me={uid ? { uid, name: user?.displayName || 'Teacher' } : null} make busy={(says) => says && showToast(says)} onMade={(id) => open(`/doc/${id}`)} />
       <input ref={soundFile} type="file" accept="audio/*,video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadSound(f); }} />
       {making === 'together' && <Suspense fallback={null}><RecordTogether onClose={() => setMaking(null)} /></Suspense>}
     </div>

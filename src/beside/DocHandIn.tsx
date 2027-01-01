@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useContext, useEffect } from 'react';
 import type { CollabAttrs } from '../collab/CollabTask';
 import { keyFor } from '../collab/keyFor';
-import type { UploadAnswer } from '../editor/UploadNode';
+import { DocRow, type UploadAnswer } from '../editor/UploadNode';
+import { VisitedSpace } from '../lib/followWay';
 import './beside.css';
 import { roomOf, useGroupSets } from '../lib/groups';
 
@@ -17,4 +18,13 @@ export function DocHandIn({ doc, classId, selfId, value, onChange, done }: { doc
   useEffect(() => { if (key && onChange && !done && kept !== key) onChange({ files: [{ id: 'doc', name: title, type: 'doc', size: 0, parts: 0, doc: key }] }); }, [key, kept, !!onChange, done]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!selfId || done || !onChange) return null;
   return <p className="bs-hand hint">Your work is saved as you write. When you finish, press “Hand in”.</p>;
+}
+
+/** A learner’s work, where the teacher reads it: the shared document they wrote in. One that is handed in is a file in
+ *  their answers already, so the task doesn’t show it a second time. */
+export function TheirDoc({ doc, classId }: { doc: CollabAttrs; classId: string }) {
+  const who = useContext(VisitedSpace), sets = useGroupSets(doc.scope === 'group' ? classId : ''), set = sets.find((s) => s.id === doc.groupSet) ?? sets[0];
+  const group = doc.scope === 'group' && who ? (set?.groups.find((g) => g.id === who) ?? roomOf(set, who))?.id : undefined;
+  if (doc.scope !== 'class' && !who) return null;
+  return <ul className="up-list"><DocRow classId={classId} f={{ name: doc.title || 'Shared document', doc: doc.scope === 'class' ? keyFor(doc) : keyFor(doc, group ? { group } : { learner: who! }) }} /></ul>;
 }

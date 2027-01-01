@@ -3,7 +3,8 @@ import './doc-sheet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor, JSONContent } from '@tiptap/react';
 import { onValue, push, set, serverTimestamp, query, limitToLast } from 'firebase/database';
-import { yUndoPluginKey } from 'y-prosemirror';
+import { ySyncPluginKey, yUndoPluginKey } from 'y-prosemirror';
+import type { Transaction } from '@tiptap/pm/state';
 import { collabRef } from './provider';
 import { ask, askText } from '../lib/ask';
 import { showUndo } from '../components/UndoToast';
@@ -17,7 +18,7 @@ import { usePhone } from '../lib/useMedia';
 import type { Layout } from './documentLayout';
 import { compareDocs } from './word/compare';
 import { addTab, readTabs, type DocTab } from './tabs';
-import { packVersion, putTabText, readVersion, tabText } from './versions';
+import { blankText, keepFirst, packVersion, putTabText, readVersion, sameText, tabText } from './versions';
 import type * as Y from 'yjs';
 
 type Version = { id: string; name: string; by: string; author: string; at: number; content: string; layout: string; /** The tab it is of. Older versions don’t say. */ tab?: string; tabTitle?: string };
@@ -38,9 +39,9 @@ export const dayName = (at: number, now = Date.now()) => {
 };
 const parsed = (v: Version): ShownVersion | null => { try { return { id: v.id, content: readVersion(v.content), layout: JSON.parse(v.layout) as Layout }; } catch { return null; } };
 
-export function useDocumentHistory(editor: Editor | null, docKey: string, uid: string, author: string, layout: Layout, setLayout: (l: Layout) => void, enabled: boolean, canEdit: boolean, synced: boolean, doc: Y.Doc, tab: string, tabs: DocTab[], openTab: (id: string) => void) {
+export function useDocumentHistory(editor: Editor | null, docKey: string, uid: string, author: string, layout: Layout, setLayout: (l: Layout) => void, enabled: boolean, canEdit: boolean, synced: boolean, doc: Y.Doc, tab: string, tabs: DocTab[], openTab: (id: string) => void, /** Somebody else is in the document now. */ others: () => boolean) {
   const [open, setOpen] = useState(false);
-  const [versions, setVersions] = useState<Version[]>([]);
+  const [versions, setVersions] = useState<Version[]>([]), known = useRef<Version[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [at, setAt] = useState('');
@@ -48,28 +49,54 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
   const [tooLong, setTooLong] = useState(false);
   // The tabs written in since a version of them was kept.
   const dirty = useRef(new Set<string>());
+  // The tabs this person has changed since they opened the document, and what waits for the versions to be read.
+  const wrote = useRef(new Set<string>()), waiting = useRef<(() => void)[]>([]);
   const list = useRef<HTMLDivElement>(null);
-  const live = useRef({ layout, canEdit, synced, editor, tab });
-  live.current = { layout, canEdit, synced, editor, tab };
+  const live = useRef({ layout, canEdit, synced, editor, tab, others });
+  live.current = { layout, canEdit, synced, editor, tab, others };
   const nameOf = (id?: string) => tabs.find((t) => t.id === id)?.title;
   const close = () => { setOpen(false); setAt(''); };
   useEffect(() => {
     if (!enabled) return;
     return onValue(query(collabRef(docKey, 'versions'), limitToLast(50)), (snap) => {
       const all = (snap.val() ?? {}) as Record<string, Omit<Version, 'id'>>;
-      setVersions(Object.entries(all).map(([id, v]) => ({ ...v, id })).sort((a, b) => b.at - a.at).slice(0, 50));
+      setVersions((known.current = Object.entries(all).map(([id, v]) => ({ ...v, id })).sort((a, b) => b.at - a.at).slice(0, 50)));
+      waiting.current.splice(0).forEach((f) => f());
     }, () => setError('We couldn’t open the version history. Try again.'));
   }, [docKey, enabled]);
-  const textOf = (id: string) => { const l = live.current; return id === l.tab && l.editor && !l.editor.isDestroyed ? l.editor.getJSON() : tabText(doc, id); };
-  const save = async (label: string, id = tab) => {
+  const textOf = (id: string) => { const l = live.current; if (id === l.tab && l.editor && !l.editor.isDestroyed) return l.editor.getJSON(); const json = tabText(doc, id); try { return l.editor ? l.editor.schema.nodeFromJSON(json).toJSON() as JSONContent : json; } catch { return json; } };
+  const save = async (label: string, id = tab, content = JSON.stringify(textOf(id))) => {
     if (!live.current.editor || !live.current.canEdit || !live.current.synced) throw new Told('We’re still opening the document. Wait a moment, then try again.');
-    const content = JSON.stringify(textOf(id)), kept = packVersion(content);
+    const kept = packVersion(content);
     setTooLong(kept === null);
     if (kept === null) throw new Told('This tab is too long, so we can’t save a version. Download a copy, or move part of it to another document.');
     const title = readTabs(doc).find((t) => t.id === id)?.title ?? '';
     await set(push(collabRef(docKey, 'versions')), { name: label.slice(0, 100) || AUTO, by: uid, author, at: serverTimestamp(), content: kept, layout: JSON.stringify(live.current.layout), tab: id, tabTitle: title });
     if (JSON.stringify(textOf(id)) === content) dirty.current.delete(id);
   };
+  const latest = (id: string) => known.current?.find((v) => (v.tab ?? 'default') === id);
+  // The text as it was left last time is always in the list: kept as they leave, and, should that not have happened (the
+  // window was closed, or the connection was gone), before the first change of the next visit.
+  useEffect(() => {
+    if (!editor || !enabled) return;
+    const first = ({ transaction: t }: { transaction: Transaction }) => {
+      if (!t.docChanged || t.getMeta('collab-ok') || wrote.current.has(tab) || !live.current.synced || !live.current.canEdit || (t.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean } | undefined)?.isChangeOrigin) return;
+      wrote.current.add(tab);
+      const was = JSON.stringify(t.before.toJSON()), look = () => { if (keepFirst(was, latest(tab), live.current.others())) void save('Before new changes', tab, was).catch(() => {}); };
+      if (known.current) look(); else waiting.current.push(look);
+    };
+    editor.on('transaction', first);
+    return () => { editor.off('transaction', first); };
+  }, [editor, enabled, docKey, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!enabled) return;
+    const leave = () => {
+      const now = new Set(readTabs(doc).map((t) => t.id));
+      for (const id of wrote.current) if (now.has(id)) { const text = textOf(id), json = JSON.stringify(text); if (!blankText(text) && !sameText(latest(id)?.content, json)) void save(AUTO, id, json).catch(() => {}); }
+    };
+    window.addEventListener('pagehide', leave);
+    return () => { window.removeEventListener('pagehide', leave); leave(); wrote.current.clear(); waiting.current.length = 0; known.current = null; };
+  }, [docKey, doc, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Whether a version of this tab can be kept now. */
   const canKeep = (id: string) => live.current.canEdit && live.current.synced && packVersion(JSON.stringify(textOf(id))) !== null;
   useEffect(() => { dirty.current.add(live.current.tab); }, [layout]);
@@ -183,7 +210,7 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
           </div>)}
         </section>)}
       </div>;
-  const foot = tooLong ? 'This tab is now too long, so we can’t keep new versions. Download a copy, or move part of it to another document.' : versions.length ? 'While you write, we save a version every five minutes and keep the latest 50.' : 'No earlier versions yet. We save one every five minutes while you write.';
+  const foot = tooLong ? 'This tab is now too long, so we can’t keep new versions. Download a copy, or move part of it to another document.' : versions.length ? 'We save a version every five minutes while you write, and one when you leave. The list shows the latest 50.' : 'No earlier versions yet. We save one every five minutes while you write, and one when you leave.';
   return {
     open: () => setOpen(true),
     close,

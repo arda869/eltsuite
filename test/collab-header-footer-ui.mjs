@@ -54,11 +54,10 @@ try {
   // The editor hears of the browser's own cursor moves a moment later; a person never types that fast.
   const toEnd = async () => { await d.keyboard.press('ControlOrMeta+End'); await d.waitForTimeout(150); };
 
-  // 1. A pageless document: Header explains that it needs pages, and switches and opens in one step.
+  // 1. A pageless document: Header turns pages on, says so with Undo beside it, and opens in one step.
   await menuPick(d, 'View', 'Page layout', 'Pageless');
   await menuPick(d, 'Insert', 'Header and footer', 'Header');
-  await d.getByText('Headers and footers need pages').waitFor();
-  await d.getByRole('button', { name: 'Switch to pages', exact: true }).click();
+  await d.locator('.undo-toast').getByText('Pages are on now, because headers and footers need them.').waitFor();
   const header = d.getByRole('textbox', { name: 'Header', exact: true }), footer = d.getByRole('textbox', { name: 'Footer', exact: true });
   await header.waitFor();
   await d.keyboard.press('Escape');

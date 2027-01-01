@@ -70,8 +70,10 @@ try {
       await at('11.2'); await t.keyboard.type(' First tab words'); await ed(t, (e) => e.commands.scrollIntoView()); await t.waitForTimeout(700);
       const place = await down(), y = await caret(); assert.ok(place > 500, 'well down the page');
       await t.getByRole('button', { name: 'Add a tab' }).click(); await t.waitForTimeout(700);
-      await t.keyboard.type('New words here');
-      assert.deepEqual(await text(), ['New words here'], 'typing at once goes into the new tab, spaces too');
+      // Its name is ready to type over, and Enter goes to its text.
+      await t.keyboard.type('Week 2'); await t.keyboard.press('Enter'); await t.keyboard.type('New words here');
+      assert.deepEqual(await text(), ['New words here'], 'after Enter the words go into the new tab, spaces too');
+      assert.match(await t.locator('.dn-tab.on').innerText(), /^Week 2/, 'and it has the name typed');
       assert.equal(await t.locator('.dn-tab').count(), 2, 'and adds no other tab');
       await tab('Tab 1').click(); await t.waitForTimeout(1400);
       assert.ok(Math.abs(await down() - place) < 4, `back where it was: ${place}, now ${await down()}`);
@@ -79,7 +81,7 @@ try {
       await t.keyboard.type('!'); assert.ok((await text()).some((x) => x.endsWith('First tab words!')), 'the cursor is where it was, and typing goes on');
       await t.keyboard.press('Control+z'); await t.keyboard.press('Control+z'); await t.waitForTimeout(300);
       assert.equal((await text()).some((x) => x.includes('First tab words')), false, 'Undo still takes back what was written before the other tab was opened');
-      await tab('Tab 2').click(); await t.waitForTimeout(900);
+      await tab('Week 2').click(); await t.waitForTimeout(900);
       await t.keyboard.press('Control+z'); await t.waitForTimeout(300); assert.deepEqual(await text(), [''], 'and in the other tab, what was written there');
       await t.keyboard.press('Control+y'); await t.waitForTimeout(300); assert.deepEqual(await text(), ['New words here']);
     },
@@ -104,7 +106,7 @@ try {
     },
     'a deleted tab goes at once and Undo brings it back': async () => {
       const id = await fresh('Deleting', P('Tab one words.'));
-      await t.getByRole('button', { name: 'Add a tab' }).click(); await t.waitForTimeout(700); await t.keyboard.type('These words are in the second tab, and there are enough of them to keep.'); await t.waitForTimeout(600);
+      await t.getByRole('button', { name: 'Add a tab' }).click(); await t.waitForTimeout(700); await t.keyboard.press('Enter') /* its name is ready to type over, and Enter goes to its text */; await t.keyboard.type('These words are in the second tab, and there are enough of them to keep.'); await t.waitForTimeout(600);
       await t.getByRole('button', { name: 'More for Tab 2' }).click(); await t.getByRole('menuitem', { name: 'Delete' }).click(); await t.waitForTimeout(700);
       assert.equal(await t.getByRole('dialog').count(), 0, 'nothing to answer first');
       assert.deepEqual(await t.locator('.dn-tab-btn').allInnerTexts(), ['Tab 1']); assert.deepEqual(await text(), ['Tab one words.']);
@@ -175,7 +177,7 @@ try {
     },
     'tabs move by dragging, from the keyboard and from their menu, with Undo, for people who can edit': async () => {
       const id = await fresh('Order', P('Tab one words.')), tabs = (p = t) => p.locator('.dn-tab-btn').allInnerTexts(), saysMoved = t.locator('.undo-toast', { hasText: 'Moved the tab' });
-      for (const n of [2, 3, 4]) { await t.getByRole('button', { name: 'Add a tab' }).click(); await t.waitForTimeout(500); await t.keyboard.type(`Tab ${n} words.`); await t.waitForTimeout(200); }
+      for (const n of [2, 3, 4]) { await t.getByRole('button', { name: 'Add a tab' }).click(); await t.waitForTimeout(500); await t.keyboard.press('Enter'); await t.keyboard.type(`Tab ${n} words.`); await t.waitForTimeout(200); }
       await share(id, 't-lena', 'edit', 'Lena Park'); const other = await as('t-lena'); await open(other, id); assert.deepEqual(await tabs(other), ['Tab 1', 'Tab 2', 'Tab 3', 'Tab 4']);
       // The first text goes last, by its mouse.
       const box = (name) => tab(name).boundingBox(), from = await box('Tab 1'), to = await box('Tab 3');

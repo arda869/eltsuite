@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { get, ref, set, update, runTransaction } from 'firebase/database';
+import { get, onValue, ref, set, update, runTransaction } from 'firebase/database';
 
 if (!process.env.FIREBASE_DATABASE_EMULATOR_HOST) throw Error('A disposable Realtime Database emulator is required.');
 const [host, port] = process.env.FIREBASE_DATABASE_EMULATOR_HOST.split(':');
@@ -98,6 +98,30 @@ try {
   await assertFails(set(ref(owner, `${path}/versions/none/name`), 'No such version'));
   await assertFails(set(ref(viewer, `${version}/name`), 'Viewer'));
   await assertFails(set(ref(outsider, `${version}/name`), 'Outsider'));
+  // Who reads the comments: everybody who can comment, suggest or edit. Somebody who can only view reads the text and not them.
+  const db = (who) => env.authenticatedContext(who).database(), at = (key, part = '') => `collab/${key}${part && '/' + part}`, now = Date.now(), all = ['u', 'snap', 'aw', 'who', 'ids', 'init', 'versions', 'flags/shared'];
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const one = { c: { said: { by: 'owner', text: 'For a colleague', r: { r1: { by: 'editor', text: 'I agree' } } }, done: { by: 'owner', text: 'Settled', resolved: true } }, snap: { s: 'text' }, init: { at: 1 }, u: { u1: { by: 'owner', u: 'x' } }, who: { owner: { name: 'Owner' } }, versions: { v1: { name: 'A' } } };
+    await update(ref(ctx.database()), {
+      'collabAccess/talk': { read: { owner: true, editor: true, suggester: true, commenter: true, viewer: true, cover: now + 60_000, late: now - 1000 }, edit: { owner: true, editor: true, cover: now + 60_000, late: now - 1000 }, suggest: { suggester: true }, comment: { owner: true, editor: true, suggester: true, commenter: true, cover: now + 60_000, late: now - 1000 }, flags: { owner: true } },
+      'collabAccess/talk~llearner': { read: { owner: true, learner: true }, edit: { owner: true }, comment: { owner: true }, peer: { mate: true }, flags: { owner: true, learner: true } },
+      'collabAccess/talk~gone': { read: { owner: true, learner: true }, edit: { owner: true }, comment: { owner: true } },
+      'collab/talk': one, 'collab/talk~llearner': one, 'collab/talk~gone': one,
+    });
+  });
+  for (const who of ['owner', 'editor', 'suggester', 'commenter', 'cover']) for (const part of ['c', 'c/said', 'c/said/text', 'c/done', '', ...all]) await assertSucceeds(get(ref(db(who), at('talk', part))));
+  for (const part of all) await assertSucceeds(get(ref(db('viewer'), at('talk', part))));
+  for (const part of ['c', 'c/said', 'c/said/text', 'c/said/r/r1', 'c/done', '']) for (const who of ['viewer', 'late', 'outsider']) await assertFails(get(ref(db(who), at('talk', part))));
+  for (const part of all) for (const who of ['late', 'outsider']) await assertFails(get(ref(db(who), at('talk', part))));
+  // What a teacher writes on a learner's own copy, or a group's, reaches them, also when they may only read the copy.
+  for (const key of ['talk~llearner', 'talk~gone']) for (const part of ['c', 'snap']) await assertSucceeds(get(ref(db('learner'), at(key, part))));
+  await assertFails(get(ref(db('mate'), at('talk~llearner', 'c'))));
+  await assertFails(get(ref(db('mate'), at('talk~llearner', 'snap'))));
+  await assertSucceeds(set(ref(db('learner'), at('talk~llearner', 'flags/shared')), true));
+  for (const part of ['c', 'snap', 'u', 'who']) await assertSucceeds(get(ref(db('mate'), at('talk~llearner', part))));
+  // The list reaches whoever listens to it, and nobody else.
+  const heard = (who) => new Promise((f) => onValue(ref(db(who), at('talk', 'c')), (s) => f(Object.keys(s.val() ?? {}).length), () => f('refused'), { onlyOnce: true }));
+  if (await heard('commenter') !== 2 || await heard('viewer') !== 'refused') throw Error('Listening to the comments does not follow who can read them.');
   console.log('Collab comment author permissions and provider writes passed.');
 } finally {
   await env.cleanup();

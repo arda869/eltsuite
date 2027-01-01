@@ -19,6 +19,15 @@ export function packVersion(json: string): string | null {
 }
 export const readVersion = (kept: string): JSONContent => JSON.parse(kept.startsWith(PACKED) ? strFromU8(gunzipSync(unb64(kept.slice(PACKED.length)))) : kept) as JSONContent;
 
+/** Whether a version is of this text exactly as it is, so that it isn’t kept twice. */
+export const sameText = (kept: string | undefined, json: string) => { try { return !!kept && (kept === json || JSON.stringify(readVersion(kept)) === json); } catch { return false; } };
+/** A text with nothing in it: one empty line, as every tab starts. */
+export const blankText = (json: JSONContent) => !json.content?.length || (json.content.length === 1 && json.content[0].type === 'paragraph' && !json.content[0].content?.length);
+/** A text about to change is kept first, unless it is empty or the latest version of its tab already has it. While others
+ *  write too and that version is a few minutes old, each of them opening it would only fill the list: the writers’ own versions are enough. */
+export const keepFirst = (json: string, latest: { content: string; at: number } | undefined, others: boolean, now = Date.now()) =>
+  !blankText(JSON.parse(json) as JSONContent) && !sameText(latest?.content, json) && !(others && !!latest && now - latest.at < 5 * 60_000);
+
 export const tabText = (doc: Y.Doc, tab: string) => yXmlFragmentToProsemirrorJSON(doc.getXmlFragment(fieldOf(tab))) as JSONContent;
 /** The words alone, of every tab, each after its name when there is more than one. */
 export function wholeText(doc: Y.Doc, schema: Schema): string {

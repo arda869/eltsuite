@@ -8,6 +8,7 @@ import { ROLES, modesFor, noteClass, useMyDocs, type DocRole, type SharedDoc } f
 import { db } from '../lib/firebase';
 import { useEditorClass } from './context';
 import { newId } from '../lib/tasks';
+import { useHasComments } from '../collab/commentReaders';
 import { NEW_DOC_PT } from '../collab/documentLayout';
 import { useGroupSets } from '../lib/groups';
 import { NoteEditor } from '../components/NoteEditor';
@@ -152,7 +153,7 @@ export const newCollab = () => ({ type: 'collab', attrs: { id: newId(), docKey: 
 function FromFiles({ uid, onPick, onCancel }: { uid: string; onPick: (d: SharedDoc, role: DocRole) => void; onCancel: () => void }) {
   const { mine } = useMyDocs(uid);
   const [d, setD] = useState<SharedDoc | null>(null);
-  const [role, setRole] = useState<DocRole>('comment');
+  const [role, setRole] = useState<DocRole>('comment'), said = useHasComments(d?.docKey);
   return (
     <div className="co-choose co-files">
       {!d ? (
@@ -179,6 +180,7 @@ function FromFiles({ uid, onPick, onCancel }: { uid: string; onPick: (d: SharedD
               </button>
             ))}
           </span>
+          {said && role !== 'view' && <span className="hint" role="status">This document has comments, and learners can read them. With “Can view” they can’t.</span>}
           <span className="co-warn-acts">
             <button type="button" className="btn" onClick={() => setD(null)}>
               Back

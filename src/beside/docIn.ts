@@ -8,5 +8,7 @@ export function docIn(content?: JSONContent | null): CollabAttrs | null {
   for (const n of content?.content ?? []) { const d = docIn(n); if (d) return d; }
   return null;
 }
+/** The document in this task is what is handed in (an upload with `doc`, from give.ts). */
+export const docHandedIn = (content?: JSONContent | null): boolean => !!content && ((content.type === 'upload' && !!content.attrs?.doc) || (content.content ?? []).some(docHandedIn));
 /** What a copy of the item says about its document: a new one when its words were copied too. */
 export const copiedDoc = (item: DocumentData, content?: JSONContent | null) => { const a = item.tool === 'doc' ? docIn(content) : null; return a ? { docKey: a.docKey } : {}; };
