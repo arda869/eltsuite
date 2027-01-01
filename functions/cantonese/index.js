@@ -7,6 +7,7 @@ import { selectCostFeature } from '../costs/context.js';
 import { fillPhrases } from './fill.js';
 import { hearPhrase } from './hear.js';
 import { ownerOf, useOne } from './owner.js';
+import { sheetWork } from './sheet.js';
 import { speakPhrase } from './speak.js';
 import { listVoices } from './voices.js';
 
@@ -23,3 +24,4 @@ export const cantoneseFill = ownersOnly({ timeoutSeconds: 180 }, fillPhrases);
 export const cantoneseSpeak = ownersOnly({ timeoutSeconds: 120 }, speakPhrase);
 export const cantoneseHear = ownersOnly({ timeoutSeconds: 90 }, hearPhrase);
 export const cantoneseVoices = ownersOnly({ timeoutSeconds: 60 }, async (db, uid) => { await useOne(db, uid, 'voices'); return listVoices(); });
+export const cantoneseSheet = ownersOnly({ timeoutSeconds: 300 }, sheetWork);

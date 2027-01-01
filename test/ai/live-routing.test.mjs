@@ -14,7 +14,7 @@ function dbWith(getData) { return { doc(path) { assert.equal(path, LIVE_ROUTING_
 test('every registered action has an explicit default and compatible model choices', () => {
   assert.equal(TEXT_ACTIONS.length, 42); // two fewer: the retired teaching coach and Help; more: Fast and messy scripts, Schwa’s answers, lesson plan suggestions, chosen conversation feedback, writing feedback, pronunciation wording, choosing a task’s Interaction, a survey in another language, survey answers in the teacher’s language
   assert.equal(MEDIA_ACTIONS.length, 14);
-  assert.equal(AI_ACTIONS.length, 55);
+  assert.equal(AI_ACTIONS.length, 56);
   assert.deepEqual(TEXT_ACTIONS.map(action => action.id).sort(), Object.keys(JOB_MODEL).sort());
   for (const action of TEXT_ACTIONS) {
     assert.equal(action.defaultModel, JOB_MODEL[action.id]);
