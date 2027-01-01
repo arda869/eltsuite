@@ -8679,6 +8679,7 @@ const J = {
       await f.waitForFunction((n) => !document.querySelector('.st-sort') || document.querySelector('.st-sort .fs-pos')?.textContent?.startsWith(`${n + 2} /`), n);
     }
     await see(f, 'text=You’ve seen every card', 'the end of the flashcards');
+    await see(f, '.st-done:has-text("2 you said you know"):has-text("Known so far: 0 of 4.")', 'the same number known as the next page shows');
     await f.getByRole('button', { name: /Practise the 2 you’re still learning/ }).waitFor();
     await f.getByRole('button', { name: 'All ways to study' }).click();
     // “I know it” is what the learner says, not a card known: a card is known when it is answered right
