@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type * as Y from 'yjs';
-import { addTab, duplicateTab, moveTab, placeTab, renameTab, type DocTab } from './tabs';
+import { duplicateTab, moveTab, placeTab, renameTab, type DocTab } from './tabs';
 import { hintOf, pressed } from '../lib/shortcuts';
 import { rowsWillMove } from '../lib/rowMotion';
 import { showUndo } from '../components/UndoToast';
@@ -11,13 +11,17 @@ export type NavHeading = { text: string; level: number; num?: string };
 // The left sidebar of a document page, as in Google Docs: the document's tabs, and under the open
 // tab its headings. Click a heading to go to it. Editors add, rename, move, copy and remove tabs. A tab moves by
 // dragging it, with Alt and the arrow keys, or from its menu.
-export function DocNav({ doc, tabs, current, onTab, onDelete, onWrite, heads, onHeading, canEdit, collapsed, onCollapse, bookmarks = [], onBookmark }: {
+export function DocNav({ doc, tabs, current, onTab, onNew, naming, onNamed, onDelete, onWrite, heads, onHeading, canEdit, collapsed, onCollapse, bookmarks = [], onBookmark }: {
   bookmarks?: { id: string; label: string }[];
   onBookmark?: (id: string) => void;
   doc: Y.Doc;
   tabs: DocTab[];
   current: string;
   onTab: (id: string) => void;
+  /** Makes a tab. `naming`: the one whose name opens to be typed over, until onNamed. */
+  onNew: () => void;
+  naming: string;
+  onNamed: () => void;
   onDelete: (t: DocTab) => void;
   /** Named: writing goes on in the text. */
   onWrite: () => void;
@@ -29,7 +33,9 @@ export function DocNav({ doc, tabs, current, onTab, onDelete, onWrite, heads, on
 }) {
   const [renaming, setRenaming] = useState('');
   const input = useRef<HTMLInputElement>(null), dropped = useRef(false); // Escape: the old name stays
-  useEffect(() => { if (renaming) input.current?.select(); }, [renaming]);
+  useEffect(() => { if (renaming) { input.current?.focus(); input.current?.select(); } }, [renaming]);
+  // A new tab has its name open, to type over.
+  useEffect(() => { if (naming && tabs.some((t) => t.id === naming)) { setRenaming(naming); onNamed(); } }, [naming, tabs]); // eslint-disable-line react-hooks/exhaustive-deps
   const [dragged, setDragged] = useState(''), [over, setOver] = useState<{ id: string; after: boolean } | null>(null);
   const button = useRef(new Map<string, HTMLButtonElement>()), keep = useRef(''); // moved from the keyboard: it is still the one chosen
   useEffect(() => { if (keep.current) button.current.get(keep.current)?.focus(); keep.current = ''; }, [tabs]);
@@ -75,7 +81,7 @@ export function DocNav({ doc, tabs, current, onTab, onDelete, onWrite, heads, on
       <div className="dn-head">
         <span>Document tabs</span>
         {canEdit && (
-          <button type="button" className="dn-add" aria-label="Add a tab" data-tip="Add a tab" onClick={() => onTab(addTab(doc, undefined, current))}>
+          <button type="button" className="dn-add" aria-label="Add a tab" data-tip="Add a tab" onClick={onNew}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           </button>
         )}

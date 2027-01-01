@@ -33,7 +33,9 @@ export function useCollabSession(docKey: string, uid: string, writable = true, s
     const doc = new Y.Doc();
     const provider = new RtdbProvider(docKey, doc, uid, writable, !suggests, suggests);
     const pud = new Y.PermanentUserData(doc);
-    pud.setUserMapping(doc, doc.clientID, uid);
+    // Once the document is here: written before that, this person’s entry would take the place of their earlier one, and
+    // what they wrote another day would be nobody’s in Who wrote what.
+    provider.whenSynced(() => pud.setUserMapping(doc, doc.clientID, uid));
     setSession({ doc, provider, pud, onlySaved: !writable });
     return () => {
       provider.destroy();

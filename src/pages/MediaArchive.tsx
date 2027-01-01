@@ -11,7 +11,7 @@ import { hintOf, pressed, useNewHere, useShortcutPlace } from '../lib/shortcuts'
 import { FileFacts } from './FileFacts';
 import { libraryCopyRows, newFileRows } from '../lib/newFileMenu';
 import { worldOf } from '../minigames/worlds';
-import { WordPassword } from '../collab/word/Password';
+import { WordFiles, type WordFile } from '../collab/word/WordFiles';
 import { DestinationPicker } from '../components/WorkWindows';
 import { MoveDialog } from '../components/MoveDialog';
 import { showToast, Window } from '../components/Window';
@@ -70,7 +70,7 @@ import { recordingEditorUrl } from '../lib/recordingScript';
 import { fmtTime } from '../lib/sound';
 import type { MediaTab } from '../media/MediaDialog';
 import { openMaker } from '../media/make/maker';
-import { MAX_FILE, downloadAnyFile, extOf, saveStart, type InLine } from '../lib/fileStore';
+import { MAX_FILE, downloadAnyFile, extOf, type InLine } from '../lib/fileStore';
 import { FileIcon, FolderIcon } from '../components/FileIcon';
 import { ask, askText, tell } from '../lib/ask';
 import { dismissUndo, showUndo } from '../components/UndoToast';
@@ -865,58 +865,15 @@ export function MediaArchive() {
   // Any other file: kept as it is, to download and open elsewhere. A Word file can become a
   // Collab document instead.
   const anyIn = useRef<HTMLInputElement>(null);
-  const [words, setWords] = useState<{ f: File; to: string }[]>([]);
-  const [word, setWord] = useState<{ f: File; lost: string[] | null; html?: string; title?: string; failed?: boolean; locked?: 'ask' | 'busy' | 'wrong' } | null>(null);
-  // `file` is what was uploaded; `data` is what to read: the same file, or what was inside it once its password is given.
-  const readWord = (file: File, data: Blob) => {
-    void Promise.all([import('../lib/docxImport'), import('../collab/word/start')]).then(async ([{ docxToHtml, NeedsPassword }, { packStart }]) => {
-      try {
-        const r = await docxToHtml(data, file.name);
-        setWord((x) => (x?.f === file ? { ...x, lost: r.lost, html: packStart(r.html, r.start), title: r.title, locked: undefined } : x));
-      } catch (e) { setWord((x) => (x?.f === file ? { ...x, lost: [], ...(e instanceof NeedsPassword ? { locked: 'ask' as const } : { failed: true, locked: undefined }) } : x)); }
-    }).catch(() => setWord((x) => (x?.f === file ? { ...x, lost: [], failed: true, locked: undefined } : x)));
-  };
-  // The password is used here, on this device, and forgotten.
-  const unlockWord = async (file: File, password: string) => {
-    setWord((x) => (x?.f === file ? { ...x, locked: 'busy' } : x));
-    const { openWord, WrongPassword } = await import('../collab/word/office');
-    try { readWord(file, await openWord(new Uint8Array(await file.arrayBuffer()), password)); }
-    catch (e) { setWord((x) => (x?.f === file ? { ...x, ...(e instanceof WrongPassword ? { locked: 'wrong' as const } : { failed: true, locked: undefined }) } : x)); }
-  };
-  // The Word files waiting to be asked about, one at a time.
-  const asked = words[0];
-  useEffect(() => {
-    if (!asked) return setWord(null);
-    setWord({ f: asked.f, lost: null });
-    readWord(asked.f, asked.f);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asked]);
+  const [words, setWords] = useState<WordFile[]>([]);
+  // Asked about one at a time (collab/word/WordFiles.tsx).
   const nextWord = () => setWords((l) => l.slice(1));
-  const keepWord = async () => {
-    if (!uid || !asked) return;
-    const { f, to } = asked;
-    nextWord();
+  const keepWord = async ({ f, to }: WordFile) => {
+    if (!uid) return;
     setPdfBusy(`Uploading ${f.name}…`);
     const left = await uploadEach([f], () => saveUpload(f, 'other', { me: { uid, name: user?.displayName || 'Teacher' }, folder: to, picture: quality(), sound: savedQ() }));
     if (left.length) void tell(leftOutTitle(1, 1), { list: left.map(leftOutLine) });
     setPdfBusy('');
-  };
-  const wordToCollab = async () => {
-    if (!uid || !asked || !word?.html) return;
-    const { html, title } = word, { f, to } = asked, last = words.length === 1;
-    nextWord();
-    setPdfBusy('Making the Collab document…');
-    let id = '';
-    try {
-      id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, 'doc', title, to);
-      await saveStart(id, html);
-      if (last && here.current) open(`/doc/${id}`);
-    } catch {
-      if (id) void removeSharedDoc(id).catch(() => {});
-      void tell(`We couldn’t make “${f.name}” into a Collab document. Check your connection, then add it again.`);
-    } finally {
-      setPdfBusy('');
-    }
   };
   const makeFile = useMakeFile(), nearMake = () => { if (uid) { readNamesAhead({ owner: uid, path: inClasses(folder) ? '' : folder }); fetchFilePage(); } };
   const makeDoc = (k: DocKind, mode?: LessonMode) => {
@@ -1500,45 +1457,7 @@ export function MediaArchive() {
         <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (e.target.files?.[0] && addFiles([e.target.files[0]]), (e.target.value = ''))} />
         <input ref={anyIn} type="file" multiple hidden onChange={(e) => (e.target.files?.length && addFiles(Array.from(e.target.files)), (e.target.value = ''))} />
         {pdfBusy && <span className="ma-toast" role="status">{pdfBusy}</span>}
-        {word && (
-          <Window title={<>Turn “{word.f.name}” into a Collab document?</>} label="A Word file" size="md" className="ma-word" onClose={nextWord}
-      actions={<>
-        <button type="button" className="btn" onClick={nextWord}>
-                  {words.length > 1 ? 'Don’t add it' : 'Cancel'}
-                </button>
-                <button type="button" className="btn" onClick={() => void keepWord()}>
-                  Keep it as a Word file
-                </button>
-                {appOn('collab') && <button type="button" className="btn primary" disabled={!word.html} onClick={() => void wordToCollab()}>
-                  Make a Collab document
-                </button>}
-      </>}
-    >
-      {words.length > 1 && <p className="hint">{words.length - 1 === 1 ? 'There’s one more Word file after this one.' : `There are ${words.length - 1} more Word files after this one.`}</p>}
-      <p>You can write in a Collab document with colleagues and learners, right here. If you keep the Word file, you can download it and open it in Word.</p>
-              {word.lost === null ? (
-                <p className="hint">Reading the file…</p>
-              ) : word.locked ? (
-                <WordPassword busy={word.locked === 'busy'} wrong={word.locked === 'wrong'} onOpen={(p) => void unlockWord(word.f, p)} />
-              ) : word.failed ? (
-                <p className="ma-word-warn">We couldn’t read this Word file, so you can only keep it as it is.</p>
-              ) : (
-                <div className="ma-word-warn">
-                  <strong>Some things may be missing.</strong> The new document has the text and formatting, lists, tables, pictures, links, headers and footers, notes, comments and tracked changes. Check the document against the Word file.
-                  {word.lost.length > 0 && (
-                    <>
-                      <span className="ma-word-l">These parts of the file won’t be in the document:</span>
-                      <ul>
-                        {word.lost.map((l) => (
-                          <li key={l}>{l}</li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                </div>
-              )}
-    </Window>
-        )}
+        <WordFiles files={words} next={nextWord} me={uid ? { uid, name: user?.displayName || 'Teacher' } : null} onKeep={(x) => void keepWord(x)} make={appOn('collab')} busy={setPdfBusy} onMade={(id) => { if (here.current) open(`/doc/${id}`); }} />
         {exporting && <WorksheetDialog classId={exporting.classId} itemId={exporting.itemId} onClose={() => setExporting(null)} />}
         {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={addFiles} onClose={() => setDialog(null)} onPick={() => setDialog(null)} onMake={(kind) => openMaker(kind, { into: 'files', classId: space, folder })} />}
         {pdf && <PdfPreview bytes={pdf.bytes} name={pdf.name} onClose={() => setPdf(null)} />}

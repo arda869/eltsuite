@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { NSelect } from '../components/Select';
 import type { DocRole } from '../lib/sharedDocs';
 import { docWrites, type DocWay } from './give';
+import { useHasComments } from '../collab/commentReaders';
 
 // How learners use what a teacher puts in a class: the same choices in the class's own window and in the app's “Add to a class”.
 
@@ -12,8 +13,9 @@ const SAYS: Record<string, string> = {
   group: 'Each group gets a copy of its own, with the words that are in the document now. They hand in when they finish.',
   solo: 'Each learner gets a copy of their own, with the words that are in the document now. They hand in when they finish.',
 };
-export function DocHow({ way, set, disabled }: { way: DocWay; set: (w: DocWay) => void; disabled?: boolean }) {
-  const writes = docWrites(way.role);
+/** `docKey`: the document itself, when it is the one learners open and not a copy, which has no comments. */
+export function DocHow({ way, set, disabled, docKey }: { way: DocWay; set: (w: DocWay) => void; disabled?: boolean; docKey?: string }) {
+  const writes = docWrites(way.role), said = useHasComments(docKey);
   return <>
     <div className="xt-two">
       <label className="field"><span>What learners do</span>
@@ -24,6 +26,7 @@ export function DocHow({ way, set, disabled }: { way: DocWay; set: (w: DocWay) =
       </label>}
     </div>
     <p className="xt-note">{SAYS[writes ? way.scope : 'view']}</p>
+    {said && writes && way.scope === 'class' && <p className="xt-note" role="status">This document has comments, and learners can read them. With “Only read it” they can’t.</p>}
   </>;
 }
 

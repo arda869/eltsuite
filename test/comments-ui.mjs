@@ -99,12 +99,11 @@ try {
   await k.close();
   say('two people see each other write, answer, react, name and change their own words; done and Undo');
 
-  // Somebody who can only look reads them from the list and can write nothing.
+  // Somebody who can only view has none of them: not on the page, not in the bar, and no list to open.
   const a = await as('t-amira'); await a.goto(`${base}/doc/${id}`); await ready(a);
-  assert.equal(await a.locator('.cx-dot').count(), 0, 'the page is clean for them');
-  await a.getByRole('button', { name: 'Comments and suggestions', exact: true }).click(); await a.locator('.cx-row-go').first().click(); await pop(a).waitFor();
-  assert.equal(await write(a).count(), 0); assert.equal(await pop(a).getByRole('button', { name: /React$|^Mark as done/ }).count(), 0); await a.close();
-  say('somebody who can only look reads them, and nothing more');
+  assert.equal(await a.locator('.cx-dot, .cm-mark:visible').count(), 0, 'the page is clean for them');
+  assert.equal(await a.getByRole('button', { name: 'Comments and suggestions', exact: true }).count(), 0); assert.ok(!/I can make it|Number 1/.test(await a.locator('body').innerText()), 'nothing anybody said is on their page'); await a.close();
+  say('somebody who can only view has no comments');
 
   // On a phone: at the foot of the screen, with whole faces at the edge.
   await d.setViewportSize({ width: 390, height: 844 }); await d.waitForTimeout(700); await d.keyboard.press('Escape');

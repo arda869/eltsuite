@@ -161,17 +161,20 @@ export function insertPageBreak(editor: Editor) {
   }).run();
 }
 
-// Split at the caret and move the remaining blocks into the new section without flattening them.
-export function insertDocumentSection(editor: Editor, columns: number) {
-  const { $from } = editor.state.selection;
-  if ($from.depth !== 1 || !$from.parent.isTextblock) return false;
-  editor.commands.splitBlock();
-  const state = editor.state;
-  const start = state.selection.$from.before(1);
-  const rest = state.doc.slice(start).content;
-  const section = state.schema.nodes.docSection.create({ columns, newPage: true }, rest);
-  const tr = state.tr.replaceWith(start, state.doc.content.size, section);
-  tr.setSelection(TextSelection.near(tr.doc.resolve(start + 2)));
+// Everything from the cursor on goes into a new section, whole. Inside a section the new one comes after it, so a section
+// ends where the next begins: a landscape page can stand in the middle of a document. `orientation`: how its pages are
+// turned (none: as the document's); the header and footer stay the ones these pages had.
+export function insertDocumentSection(editor: Editor, columns: number, orientation: 'landscape' | 'portrait' | null = null) {
+  const spot = () => { const { $from } = editor.state.selection, d = $from.depth; return d && $from.parent.isTextblock && (d === 1 || (d === 2 && $from.node(1).type.name === 'docSection')) ? { $from, d } : null; };
+  let at = spot();
+  if (!at) return false;
+  // At the start of a line, with something above it, the line itself begins the section.
+  if (!(editor.state.selection.empty && !at.$from.parentOffset && at.$from.index(at.d - 1))) { editor.commands.splitBlock(); at = spot()!; }
+  const { doc, schema, tr } = editor.state, { $from, d } = at, start = $from.before(d), inside = d === 2 ? $from.node(1) : null;
+  const end = inside ? $from.end(1) : doc.content.size, { headerId = null, footerId = null } = inside?.attrs ?? {};
+  const section = schema.nodes.docSection.create({ columns, newPage: true, orientation, headerId, footerId }, doc.slice(start, end).content);
+  if (inside) tr.delete(start, end).insert(start + 1, section); else tr.replaceWith(start, end, section);
+  tr.setSelection(TextSelection.near(tr.doc.resolve(start + (inside ? 3 : 2))));
   editor.view.dispatch(tr.scrollIntoView());
   editor.commands.focus();
   return true;

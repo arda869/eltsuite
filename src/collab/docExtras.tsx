@@ -129,6 +129,23 @@ export const ParagraphSpacing = Extension.create({
     },
   }],
 });
+/** A Word file’s list keeps its lines close and has room only under the last one. Going on writing after the last, the
+ * room goes down to the new last line, so the lines stay as even as they were. */
+export const ListRoom = Extension.create<{ on: () => boolean }>({
+  name: 'listRoom',
+  priority: 1050,
+  addOptions: () => ({ on: () => true }),
+  addKeyboardShortcuts() {
+    return { Enter: () => {
+      const { $from, empty } = this.editor.state.selection, d = $from.depth - 1, item = d > 0 ? $from.node(d) : null, list = item ? $from.node(d - 1) : null;
+      if (!this.options.on() || !empty || !item || !list || !['listItem', 'taskItem'].includes(item.type.name) || item.childCount > 1 || !$from.parent.content.size) return false;
+      const i = $from.index(d - 1), above = i && i === list.childCount - 1 ? list.child(i - 1).firstChild : null, { spaceAfter } = $from.parent.attrs;
+      if (above?.type !== $from.parent.type || above.attrs.spaceAfter === spaceAfter) return false;
+      const pos = $from.before();
+      return this.editor.chain().splitListItem(item.type.name).command(({ tr }) => { const p = tr.doc.nodeAt(pos)!; tr.setNodeMarkup(pos, undefined, { ...p.attrs, spaceAfter: above.attrs.spaceAfter }); return true; }).run();
+    } };
+  },
+});
 export function setSpacing(editor: Editor, attrs: { lineHeight?: string | null; spaceBefore?: number | null; spaceAfter?: number | null }) {
   const { from, to } = editor.state.selection;
   const tr = editor.state.tr;

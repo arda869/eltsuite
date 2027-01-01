@@ -171,7 +171,7 @@ export function DocPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d?.id, uid]);
   useEffect(() => {
-    if (d && role && role !== 'view' && role !== 'comment') {
+    if (d && d.kind !== 'doc' && role && role !== 'view' && role !== 'comment') { // a Collab document says so itself (collab/changedAt.ts)
       const t = window.setInterval(() => touchDoc(d.id), 5 * 60 * 1000);
       return () => window.clearInterval(t);
     }
@@ -346,7 +346,7 @@ function FileShare({ d, onClose }: { d: SharedDoc; onClose: () => void }) {
       ownerName={live.ownerName}
       members={live.members ?? {}}
       allowedTeacherIds={allowedTeacherIds}
-      extra={[...(was ?? []).map((g) => ({ k: g.id, name: names.get(g.classId) ?? 'Your class', about: `Each learner answers a copy${g.due ? ` · Hand in by ${shortDay(g.due)}` : ''}` })), ...Object.entries(live.classes ?? {}).map(([k, c]) => ({ k, name: c.name, about: `Whole class, in a lesson · ${ROLES.find((r) => r.k === c.role)?.label.toLowerCase()}` }))]}
+      extra={[...(was ?? []).map((g) => ({ k: g.id, name: names.get(g.classId) ?? 'Your class', about: `Each learner answers a copy${g.due ? ` · Hand in by ${shortDay(g.due)}` : ''}` })), ...Object.entries(live.classes ?? {}).map(([k, c]) => ({ k, name: c.name, about: `Whole class · ${ROLES.find((r) => r.k === c.role)?.label.toLowerCase()}` }))]}
       accessPanel={live.kind === 'doc' ? <DocumentLinkAccess d={live} org={org} /> : undefined}
       onShare={async (people, role) => { check(people); await shareWith(live, people, role); }}
       onTell={(people, note, me, copy) => sendDocInChat(live, me, people, note, copy)}
