@@ -16,7 +16,13 @@ import type { Trail, Unit } from '../pagePlan';
 import { textColor } from '../../lib/textColours';
 import { useRoving } from './roving';
 import { WordControls } from './WordControls';
+import { useAuth } from '../../lib/auth';
 import { Ic, Panel, Seg, Switch, type IconName } from './ui';
+
+/** What is on the page is for teachers alone. Learners make no answer key, so they have no switch for one. */
+function KeySwitch(p: { hint: string; on: boolean; set: (on: boolean) => void }) {
+  return useAuth().profile?.role === 'teacher' ? <Switch label="Part of the answer key" {...p} /> : null;
+}
 
 // The panel on the right. At rest it shows the pages and the comments; a tool puts its choices here.
 export type PagesProps = { src: string; rev: number; first: number; pages: PageSize[]; units: Unit[]; cur: number; go: (i: number) => void; menu?: (i: number) => MenuItem[]; busy: string };
@@ -109,7 +115,7 @@ export function BoxPanel({ editor, fmt, sign, onClose }: { editor: Editor; fmt: 
   return (
     a.art?.kind === 'pic' && a.art.sign ? <Panel icon="sign" title="Signature" onClose={onClose}>
       <p className="hint">{byTouch() ? 'Move the signature with its handle. Pull the corner to change the size.' : 'Drag the handle or use the arrow keys to move the signature. Drag the corner to change the size.'}</p>
-      <Switch label="Part of the answer key" hint="Only teachers see this signature. Learners’ copies leave the signature out." on={!!a.key} set={(key) => set({ key })} />
+      <KeySwitch hint="Only teachers see this signature. Learners’ copies leave the signature out." on={!!a.key} set={(key) => set({ key })} />
       <h3>Your saved signature</h3>
       <button type="button" className="btn pds-big" onClick={sign.again}>Write a new signature</button>
       <button type="button" className="btn pds-big" onClick={sign.forget}>Delete the saved signature</button>
@@ -119,7 +125,7 @@ export function BoxPanel({ editor, fmt, sign, onClose }: { editor: Editor; fmt: 
       {a.art.kind === 'qr' ? <label className="pds-f"><span>Title</span><input className="input" defaultValue={a.art.title} key={a.art.url} maxLength={80} onBlur={(e) => { const title = e.target.value.trim(); if (title && title !== (a.art as { title: string }).title) set({ art: { ...a.art, title } as Art }); }} /></label>
         : <label className="pds-f"><span>Description</span><input className="input" defaultValue={a.art.alt} key={a.art.src.length} maxLength={200} placeholder="Description for people who can’t see the picture" onBlur={(e) => set({ art: { ...a.art, alt: e.target.value.trim() } as Art })} /></label>}
       {a.art.kind === 'qr' && <p className="hint">The code opens <a href={a.art.url} target="_blank" rel="noreferrer">{shortLink(a.art.url)}</a></p>}
-      <Switch label="Part of the answer key" hint={`Only teachers see this ${a.art.kind === 'qr' ? 'code' : 'picture'}. Learners’ copies leave the ${a.art.kind === 'qr' ? 'code' : 'picture'} out.`} on={!!a.key} set={(key) => set({ key })} />
+      <KeySwitch hint={`Only teachers see this ${a.art.kind === 'qr' ? 'code' : 'picture'}. Learners’ copies leave the ${a.art.kind === 'qr' ? 'code' : 'picture'} out.`} on={!!a.key} set={(key) => set({ key })} />
       <button type="button" className="btn link small pte-del" onMouseDown={hold} onClick={drop}>{a.art.kind === 'qr' ? 'Delete the code' : 'Delete the picture'}</button>
     </Panel> : <Panel icon="text" title="Text box" onClose={onClose}>
       <h3>The words</h3>
@@ -128,7 +134,7 @@ export function BoxPanel({ editor, fmt, sign, onClose }: { editor: Editor; fmt: 
       {fmt}
       <h3>The box</h3>
       <span className="seg pds-seg" role="radiogroup" aria-label="Look">{([['clear', 'No background'], ['paper', 'White'], ['note', 'Note']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={(a.tone || 'paper') === k} className={(a.tone || 'paper') === k ? 'on' : ''} onMouseDown={hold} onClick={() => set({ tone: k })}>{l}</button>)}</span>
-      <Switch label="Part of the answer key" hint="Only for teachers. Left out of learners’ copies." on={!!a.key} set={(key) => set({ key })} />
+      <KeySwitch hint="Only for teachers. Left out of learners’ copies." on={!!a.key} set={(key) => set({ key })} />
       <button type="button" className="btn link small pte-del" onMouseDown={hold} onClick={drop}>Delete the box</button>
     </Panel>
   );

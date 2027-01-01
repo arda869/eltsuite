@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const built = await build({ stdin: { contents: "export * from './src/lib/toCorrect.ts'; export * from './src/flash/sides.ts'; export * from './src/flash/review.ts';", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', write: false });
 const F = await import('data:text/javascript;base64,' + Buffer.from(built.outputFiles[0].text).toString('base64'));
@@ -26,4 +27,11 @@ test('a set says how many cards are back today, or when the next ones are', () =
   const now = Date.UTC(2027, 0, 1, 10), DAY = 864e5;
   assert.equal(F.reviewSays({ due: 4, next: null }, now), '4 cards to review today.'); assert.equal(F.reviewSays({ due: 1, next: now + DAY }, now), '1 card to review today.');
   assert.equal(F.reviewSays({ due: 0, next: now + 3 * DAY }, now), 'Your next review is in 3 days.'); assert.equal(F.reviewSays({ due: 0, next: null }, now), '');
+});
+
+// A short class name in two stylesheets: whichever loads last dresses both. The class chat and the front page broke that way.
+test('.pp is the chat’s and .hp the front page’s alone', () => {
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.css') ? [`${dir}/${e.name}`] : []));
+  const own = (name) => walk('src').filter((f) => new RegExp(`(^|[},])\\s*\\.${name}\\s*[{,]`, 'm').test(readFileSync(f, 'utf8')));
+  assert.deepEqual(own('pp').filter((f) => !f.startsWith('src/pages/people/') && !/src\/(messages|components)\//.test(f)), []); assert.deepEqual(own('hp'), ['src/public/home-page.css']);
 });

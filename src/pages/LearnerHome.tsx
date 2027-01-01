@@ -168,6 +168,8 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // One count for the lists, Carry on, To do and My progress, the same as the end of the lesson gives (lib/learnerCount).
   const [read, setRead] = useState<Record<string, WorkUnit[]>>({});
   const inWords = (i: Item) => i.type === 'exam' || i.type === 'flashcards' || !!i.givenPdf;
+  /** A self-practice with no tasks yet, or not known yet to have any: nothing to offer. */
+  const empty = (i: Item) => i.taskCount === 0 || countOf(i)?.of === 0 || (i.type !== 'lesson' && !inWords(i) && i.taskCount === undefined && !countOf(i));
   const countOf = (i: Item) => (inWords(i) ? null : learnerCount(i, answers, learnerId ?? '', read[i.id]));
   // One thing on its own isn’t counted (“0 of 1 done”): it is started, and a game is played.
   const markOf = (i: Item, r: ItemResult): LessonMark => {
@@ -184,7 +186,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // than a week late. What is finished is under Work you've done, late or not. Work sent back has a row of its own.
   const dated = (i: Item) => !!i.due && (i.type === 'homework' || i.type === 'exam' || i.due > Date.now() - 7 * 86400000);
   const todo = visible
-    .filter((i) => !i.givenPdf && !isBack(i) && (isSelfPractice(i.type) || i.type === 'exam') && (i.type === 'flashcards' ? !!i.due || !!decks?.[i.id] : i.taskCount !== 0 && countOf(i)?.of !== 0))
+    .filter((i) => !i.givenPdf && !isBack(i) && (isSelfPractice(i.type) || i.type === 'exam') && (i.type === 'flashcards' ? !!i.due || !!decks?.[i.id] : !empty(i)))
     .map((i) => { const r = itemResult(i, answers, learnerId); return { i, r: i.type === 'flashcards' && decks?.[i.id] ? { ...r, status: decks[i.id].status } : r }; })
     .filter(({ i, r }) => !finished(i, r))
     .sort((a, b) => Number(dated(b.i)) - Number(dated(a.i)) || (dated(a.i) ? a.i.due! - b.i.due! : 0));
@@ -205,7 +207,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const [allPast, setAllPast] = useState(false), [allTodo, setAllTodo] = useState(false);
   // The one thing to do next, from everything they can open and do on their own. A lesson planned for later waits for its day.
   const madeAt = (i: Item) => i.schedule?.at ?? (i as { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0;
-  const work = visible.filter((i) => isWork(i) && !isBack(i) && !onPaper(i) && !lockedItem(i) && (i.type === 'flashcards' ? decks?.[i.id] : countOf(i)?.of !== 0 && i.taskCount !== 0)).map((i) => {
+  const work = visible.filter((i) => isWork(i) && !isBack(i) && !onPaper(i) && !lockedItem(i) && (i.type === 'flashcards' ? decks?.[i.id] : !empty(i))).map((i) => {
     const r = itemResult(i, answers, learnerId), status = i.type === 'flashcards' ? decks![i.id].status : finished(i, r) ? 'submitted' as const : r.status;
     return { i, r, status, due: i.givenPdf || dated(i) ? i.due : null, at: lastAt(i.id), made: madeAt(i) };
   });
@@ -217,8 +219,8 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   for (const i of [...openRow, ...bare]) { const a = askOf(i); if (a && (a.open || a.done)) work.push({ i, r: itemResult(i, [], learnerId), status: a.done ? 'submitted' : 'not-started', due: null, at: 0, made: a.at }); }
   const nextUp = whatNext(work.filter((w) => w.status !== 'not-started' || w.i.type !== 'lesson' || !(w.i.schedule?.at && w.i.schedule.at > serverNow())));
   const allDone = !nextUp && !sentBack.length && !!decks && work.some((w) => isIn(w.status));
-  // The newest dozen begun and not saying what is in them: an older one is counted by its number of tasks.
-  const toRead = visible.filter((i) => isWork(i) && !inWords(i) && !says(i) && !onPaper(i) && !lockedItem(i) && itemResult(i, answers, learnerId).status === 'in-progress').sort((a, b) => lastAt(b.id) - lastAt(a.id)).slice(0, 12);
+  // The newest begun and not saying what is in them: an older one is counted by its number of tasks.
+  const toRead = visible.filter((i) => isWork(i) && !inWords(i) && !says(i) && !onPaper(i) && !lockedItem(i) && (itemResult(i, answers, learnerId).status === 'in-progress' || (i.type !== 'lesson' && i.taskCount === undefined))).sort((a, b) => lastAt(b.id) - lastAt(a.id)).slice(0, 24);
   const latestThreads = threads.filter((x) => x.approved && !x.hidden).slice(0, 3);
   const liveNow = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   // What comes next, the same as the teacher sees: a time in the timetable with its lesson, and its video room when it is

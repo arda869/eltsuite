@@ -2,6 +2,7 @@ import { tapWords } from '../lib/tapWords';
 import { hintOf, tipOf, type ShortcutId } from '../lib/shortcuts';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { LearnerBox, hasQuestion } from './learnerBox';
+import { useAuth } from '../lib/auth';
 import { SeesAnswers } from './seesAnswers';
 import { Node, mergeAttributes, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
@@ -531,6 +532,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
   const held = node.attrs as { page: number; x: number; y: number; w: number; h?: number | null; tone: string; key?: boolean; fs?: number; box?: { ex: string } | null; art?: Art | null }, one = answerIn(node.toJSON()), a = one ? held : { ...held, h: null };
   useSpread();
   const at = toStack(pages, a.page, a.x, a.y);
+  const teaches = useAuth().profile?.role === 'teacher'; // a learner makes no answer key
   const editable = editor.isEditable, asked = !useContext(SeesAnswers) && hasQuestion(node);
   // The cursor is in this box: it has the ring.
   const writing = useEditorState({ editor, selector: ({ editor: e }) => { const p = getPos(), { from, to } = e.state.selection; return e.isFocused && p !== undefined && from > p && to < p + node.nodeSize; } });
@@ -584,7 +586,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
             ))}
           </span>
           {!a.h && <span className="pdf-bar-sep" />}
-          <button type="button" hidden={!!a.h} className={'pdf-keybtn' + (a.key ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => updateAttributes({ key: !a.key })} aria-pressed={!!a.key} data-tip={a.key ? 'Only teachers see this box. Press to show the box to everyone' : 'Make the box part of the answer key: only teachers see the box'}>
+          <button type="button" hidden={!!a.h || !teaches} className={'pdf-keybtn' + (a.key ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => updateAttributes({ key: !a.key })} aria-pressed={!!a.key} data-tip={a.key ? 'Only teachers see this box. Press to show the box to everyone' : 'Make the box part of the answer key: only teachers see the box'}>
             Answer key
           </button>
           <button type="button" className="pdf-x" onMouseDown={(e) => e.preventDefault()} onClick={() => deleteWithUndo(deleteNode, editor)} aria-label="Delete the box" data-tip="Delete the box">
