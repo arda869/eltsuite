@@ -19,7 +19,7 @@ export const LINES: Line[] = [
   ['今日好熱呀', 'gam1 jat6 hou2 jit6 aa3', 'It’s really hot today'],
   ['聽日見', 'ting1 jat6 gin3', 'See you tomorrow'],
   ['幾多錢呀？', 'gei2 do1 cin2 aa3', 'How much is it?'],
-  ['你今日食咗飯未呀？', 'nei5 gam1 jat6 sik6 zo2 faan6 mei6 aa3', 'Have you eaten today?'],
+  ['我哋聽日去邊度食飯呀？', 'ngo5 dei6 ting1 jat6 heoi3 bin1 dou6 sik6 faan6 aa3', 'Where shall we eat tomorrow?'],
   ['早晨', 'zou2 san4', 'Good morning'],
   ['唔使客氣', 'm4 sai2 haak3 hei3', 'You’re welcome'],
   ['對唔住', 'deoi3 m4 zyu6', 'Sorry'],
@@ -113,7 +113,7 @@ export async function seedOwner() {
   await setDoc(doc(db as never, 'users', 'teacher1'), { role: 'teacher', displayName: 'Owner', email: OWNER });
   const { applyAttempt } = await import('../../src/flash/evidence'), { levelOf } = await import('../../functions/cantonese/levels.js');
   let n = 7; const chance = () => (n = (n * 16807) % 2147483647) / 2147483647;
-  const DAY = 864e5, now = Date.now(), tagged: Record<string, string[]> = { 我想要杯凍檸茶: ['food'], 你食咗飯未呀: ['food', 'friends'], 埋單: ['food'], 好好食: ['food'], 你今日食咗飯未呀: ['food'], 我哋走啦: ['friends'], 聽日見: ['friends'], '洗手間喺邊度呀': ['out and about'], 幾多錢呀: ['out and about'] }, learn = new Set(['唔該', '早晨', '埋單', '洗手間喺邊度呀']);
+  const DAY = 864e5, now = Date.now(), tagged: Record<string, string[]> = { 我想要杯凍檸茶: ['food'], 你食咗飯未呀: ['food', 'friends'], 埋單: ['food'], 好好食: ['food'], 我哋聽日去邊度食飯呀: ['food', 'friends'], 我哋走啦: ['friends'], 聽日見: ['friends'], '洗手間喺邊度呀': ['out and about'], 幾多錢呀: ['out and about'] }, learn = new Set(['唔該', '早晨', '埋單', '洗手間喺邊度呀']);
   const study: Record<'speak' | 'read', Record<string, any>> = { speak: {}, read: {} }, bare = (t: string) => t.replace(/[？，]/g, '');
   for (const [i, l] of LINES.entries()) await setDoc(at('teacher1', 'phrases', 'p' + i), sure({ text: l[0], jyutping: l[1], english: l[2], note: l[3] ?? '', typed: l[0], better: l[4] ?? null, tags: tagged[bare(l[0])] ?? [], learn: learn.has(bare(l[0])), own: {}, state: 'ready', problem: '', row: null, made: now - 22 * DAY + i * 36e5, changed: now }));
   const SIGNS = { 1: 'low', 2: 'rise', 3: 'high', 4: 'fall', 5: 'rise', 6: 'high' } as Record<number, string>;

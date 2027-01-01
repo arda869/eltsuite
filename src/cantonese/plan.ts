@@ -1,6 +1,5 @@
 import { meaningsOf } from '../../functions/cantonese/jyutping.js';
 import { reviewPlan } from '../flash/review';
-import type { Progress } from '../flash/evidence';
 import type { Phrase } from './data';
 import type { Known, Side } from './spacing';
 
@@ -79,4 +78,11 @@ export function askAgain(items: Item[], at: number): Item[] {
   if (it.way === 'match' || it.way === 'meet' || items.slice(0, at + 1).filter((x) => baseOf(x) === baseOf(it)).length > 2) return items;
   const next: Item = { ...it, key: `${it.key}+`, way: it.way === 'choice' ? 'understand' : it.way, again: true }, last = items.at(-1)?.way === 'match' ? items.length - 1 : items.length, to = Math.max(at + 1, Math.min(last, at + 4));
   return [...items.slice(0, to), next, ...items.slice(to)];
+}
+
+/** The two sides of a board, mixed so that no pair stands side by side before it is found. */
+export function deal(ids: string[], random = Math.random): [string[], string[]] {
+  const mix = () => ids.map((x) => [random(), x] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]), left = mix();
+  for (let n = 0; n < 60; n++) { const right = mix(); if (right.every((x, i) => x !== left[i])) return [left, right]; }
+  return [left, [...left.slice(1), ...left.slice(0, 1)]];
 }

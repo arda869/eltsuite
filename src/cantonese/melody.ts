@@ -60,15 +60,20 @@ const cut = (syllable: string) => /[ptk][1-6]$/.test(syllable);
 const meanOf = (l: Line) => { const v = heardIn(l); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
 
 /** Where a speaker's middle is and how far the voice goes, from the phrase itself: what fits most of its tones.
- *  `without`: that syllable is left out, so a wrong tone doesn't move the line it is measured by. */
-function rangeOf(said: Said[], tones: number[], without = -1, own?: Range) {
-  const rows = said.flatMap((s, i) => { const m = meanOf(s.line); return m === null || i === without || !tones[i] ? [] : [{ m, w: middleOf(tones[i]) }]; });
+ *  wants: where the voice says each of them, which is nearer to the truth than the plain shapes. `without`: that syllable is left out, so a wrong tone doesn't move the line it is measured by. */
+function rangeOf(said: Said[], tones: number[], without = -1, own?: Range, wants?: (number | null)[]) {
+  const want = (i: number) => { const w = wants?.[i], plain = middleOf(tones[i]); return w === null || w === undefined ? plain : Math.max(plain - 2, Math.min(plain + 2, w)); };
+  const rows = said.flatMap((s, i) => { const m = meanOf(s.line); return m === null || i === without || !tones[i] ? [] : [{ m, w: want(i) }]; });
   let wide = own?.wide ?? 1;
   const spread = rows.length ? Math.max(...rows.map((r) => r.w)) - Math.min(...rows.map((r) => r.w)) : 0;
   if (rows.length >= 3 && spread > 3.5) {
-    // The middle one of every pair's slope: one syllable that is far out doesn't change it.
-    const slopes = rows.flatMap((a, i) => rows.slice(i + 1).filter((b) => Math.abs(a.w - b.w) > 1.2).map((b) => (a.m - b.m) / (a.w - b.w)));
-    wide = Math.min(1.7, Math.max(0.5, median(slopes)));
+    // The width and the middle that the most syllables lie near. One that is far out costs no more than one that is a little out,
+    // so two wrong tones in a phrase don't stretch it. A usual width is a little likelier.
+    let least = Infinity;
+    for (let w = 0.5; w < 1.71; w += 0.05) for (const r of rows) {
+      const mid = r.m - r.w * w, cost = rows.reduce((sum, x) => sum + Math.min(2, Math.abs(x.m - mid - x.w * w)), 0) + 1.2 * Math.abs(Math.log(w / (own?.wide ?? 1)));
+      if (cost < least) { least = cost; wide = w; }
+    }
   }
   // The middle that most of the syllables agree on. One wrong tone in a short phrase must not make the right ones look wrong.
   const agree = (list: typeof rows) => { const mids = list.map((r) => r.m - r.w * wide), best = mids.map((a) => mids.filter((b) => Math.abs(a - b) < 2)).sort((a, b) => b.length - a.length)[0]; return best && best.length * 2 > mids.length ? median(best) : null; };
@@ -76,7 +81,7 @@ function rangeOf(said: Said[], tones: number[], without = -1, own?: Range) {
   if (here === null && rows.length) {
     // The others don't agree: with this syllable among them, they may.
     const left = without < 0 ? null : said[without], m = left ? meanOf(left.line) : null;
-    here = (m !== null && tones[without] ? agree([...rows, { m, w: middleOf(tones[without]) }]) : null) ?? median(rows.map((r) => r.m - r.w * wide));
+    here = (m !== null && tones[without] ? agree([...rows, { m, w: want(without) }]) : null) ?? median(rows.map((r) => r.m - r.w * wide));
   }
   // With very little to go by, the middle of the speaker's other recordings helps.
   const mid = here === null ? own?.mid ?? null : rows.length < 3 && own ? (here * rows.length + own.mid * (3 - rows.length)) / 3 : here;
@@ -172,14 +177,14 @@ export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, 
     const heard = mineSpans?.[i];
     return !!heard && Math.min(s.end, heard.end) - Math.max(s.start, heard.start) < 0.25 * Math.min(s.end - s.start, heard.end - heard.start);
   });
-  const sv = spans.map((s, i) => saidIn(tv, s, cut(syllables[i]))), sm = found.map((s, i) => saidIn(tm, s, cut(syllables[i]))), rv = rangeOf(sv, tones), rm = rangeOf(sm, tones, -1, own);
+  const sv = spans.map((s, i) => saidIn(tv, s, cut(syllables[i]))), sm = found.map((s, i) => saidIn(tm, s, cut(syllables[i]))), rv = rangeOf(sv, tones);
   const set = (s: Said, r: { mid: number | null; wide: number }): Line => s.line.map((v) => (v === null || r.mid === null ? null : (v - r.mid) / r.wide));
-  const lv = sv.map((s) => set(s, rv));
+  const lv = sv.map((s) => set(s, rv)), wants = lv.map(meanOf), rm = rangeOf(sm, tones, -1, own, wants);
 
   const measured = new Set<number>(), results = syllables.map((syllable, i): ToneResult => {
     const tone = tones[i], base = { syllable, tone, start: found[i].start, end: found[i].end }, unsure: ToneResult = { ...base, verdict: 'unsure' }, me = sm[i];
     if (!tone || astray[i]) return unsure;
-    const r = rangeOf(sm, tones, i, own);
+    const r = rangeOf(sm, tones, i, own, wants);
     // The lowest tone often creaks, and a creak has no steady pitch. At the bottom that is how tone 4 sounds; anywhere else we can't tell.
     if (me.rough > 0.45 || me.frames < 5) {
       if (r.mid === null) return unsure;
@@ -205,7 +210,7 @@ export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, 
   });
 
   // The recording is drawn against the tones that came through: a wrong one would stretch the whole line.
-  const fairNow = () => { const good = rangeOf(sm, tones.map((t, i) => (results[i].verdict === 'like' ? 0 : t)), -1, own); return good.mid === null ? rm : good; };
+  const fairNow = () => { const good = rangeOf(sm, tones.map((t, i) => (results[i].verdict === 'like' ? 0 : t)), -1, own, wants); return good.mid === null ? rm : good; };
   // The picture and the words never disagree: where the line that is drawn lies on the voice's, the tone came through. Left out
   // of its own measure, a right tone can look wrong beside one that is far out. It can change the line, so it is done twice.
   let fair = fairNow();

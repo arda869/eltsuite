@@ -48,7 +48,7 @@ function Voices({ uid, book }: { uid: string; book: Book }) {
       <p className="cy-note">{p ? <>Hear “{p.jyutping}” in each, and keep the one you like best.</> : 'Add a phrase first, to hear it in each voice.'}</p>
       {!voices && !failed && <p className="cy-quiet">One moment…</p>}
       {failed && <p className="cy-says is-off is-left" role="alert">{failed} {!voices && <button type="button" className="cy-link" onClick={load}>Try again</button>}</p>}
-      <ul className="cy-voices">{voices?.map((v) => { const mine = settings.voice === v.id, it = on?.id === v.id ? on : null; return (
+      <ul className="cy-voices">{voices?.map((v) => { const mine = (settings.voice ?? voices[0].id) === v.id, it = on?.id === v.id ? on : null; return (
         <li key={v.id} className={mine ? 'on' : ''}>
           <button type="button" className={'cy-play' + (it ? (it.waiting ? ' is-waiting' : ' on') : '')} disabled={!p} aria-label={`${it ? 'Stop' : 'Play'} ${v.name}`} onClick={() => void play(v)}><UiIcon name={it && !it.waiting ? 'pause' : 'play'} size={20} /></button>
           <span><b>{v.name}</b><small>{[v.service, v.about].filter(Boolean).join(' · ')}</small></span>

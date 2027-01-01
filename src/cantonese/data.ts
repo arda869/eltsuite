@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
-import { hasHan, syllablesOf, tidyJyutping } from '../../functions/cantonese/jyutping.js';
+import { hasHan, meaningsOf, syllablesOf, tidyJyutping } from '../../functions/cantonese/jyutping.js';
 import type { HeardSyllable } from '../../functions/cantonese/heard.js';
 import type { Part } from '../../functions/cantonese/sounds.js';
-import type { Did } from '../../functions/cantonese/levels.js';
+import { sayingFrom, sayingsIn, sayingsOf, type Did } from '../../functions/cantonese/levels.js';
 import { aiCallable } from '../lib/aiYes';
 import { db } from '../lib/firebase';
 import type { Range, Sign, Span } from './melody';
+import type { Progress } from '../flash/evidence';
+import { localDay } from '../lib/days';
+import type { SayProgress, Side } from './spacing';
 
 // What the Cantonese app keeps, all of it under cantonese/{uid}, which only the owner can read (firestore.rules), and the
 // jobs the server does for it (functions/cantonese).
@@ -24,7 +27,7 @@ export type Settings = { voice?: string; learn?: boolean; range?: Range; sheet?:
 export type SoundDoc = { phrase: string; voice: string; text: string; jyutping: string; audio: string; seconds: number; spans: Span[] | null; made: number };
 export type TakeDoc = { phrase: string; at: number; audio: string; seconds: number; jyutping: string; heard: HeardSyllable[] | null; text: string };
 export type Hard = { i: number; syllable: string; what: 'tone' | 'sound' | 'missing' | 'stop'; tone?: number; /** The tone it was nearer to, or for a sound the syllable that was heard. */ as?: number | string; sign?: Sign; part?: Part; missing?: boolean };
-export type LogEvent = { id: string; at: number; zone: string; session: string; phrase: string; text: string; jyutping: string; english: string; did: Did; result: string; hard: Hard[]; seconds: number; /** How well the phrase is known afterwards. None for a line without a phrase. */ level?: number; read?: boolean; times?: number; from?: 'list'; /** Syllables whose tone we couldn't tell. */ unsure?: number[]; logged?: string };
+export type LogEvent = { id: string; at: number; zone: string; session: string; phrase: string; text: string; jyutping: string; english: string; did: Did; result: string; hard: Hard[]; seconds: number; /** How well the phrase is known afterwards. None for a line without a phrase. */ level?: number; /** What that is about: saying it, following it by ear, or reading it. Older lines have none, or read. */ side?: Side; read?: boolean; times?: number; from?: 'list'; /** Syllables whose tone we couldn't tell. */ unsure?: number[]; logged?: string };
 
 const top = (uid: string) => doc(db, 'cantonese', uid);
 const part = (uid: string, kind: string, id: string) => doc(db, 'cantonese', uid, kind, id);
@@ -70,6 +73,21 @@ export async function soundDocOf(uid: string, p: Phrase, voice?: string): Promis
   return made;
 }
 
+/** Saying and hearing had one record at first (study/speak). Each has its own now: hearing goes on from there, and saying starts
+ *  from what was really said. Done once; the old record stays as it was. */
+export async function splitStudy(uid: string) {
+  const [say, old] = await Promise.all([getDoc(part(uid, 'study', 'say')), getDoc(part(uid, 'study', 'speak'))]), cards = (old.data()?.cards ?? {}) as Progress;
+  if (say.data()?.from || !Object.keys(cards).length) return;
+  const [phrases, events, hear] = await Promise.all([getDocs(collection(db, 'cantonese', uid, 'phrases')), getDocs(collection(db, 'cantonese', uid, 'events')), getDoc(part(uid, 'study', 'hear'))]), by = new Map<string, LogEvent[]>();
+  for (const d of events.docs) { const e = d.data() as LogEvent; if (e.phrase) by.set(e.phrase, [...(by.get(e.phrase) ?? []), e]); }
+  const said: Record<string, SayProgress> = {};
+  for (const d of phrases.docs) { const list = sayingsIn(by.get(d.id) ?? []), x = sayingFrom(cards[d.id], list.length ? list : sayingsOf(d.data() as Phrase), localDay); if (x) said[d.id] = x; }
+  const b = writeBatch(db);
+  b.set(part(uid, 'study', 'hear'), clean({ from: 'speak', cards: { ...cards, ...(hear.data()?.cards ?? {}) } }), { merge: true });
+  b.set(part(uid, 'study', 'say'), clean({ from: 'speak', cards: { ...said, ...(say.data()?.cards ?? {}) } }), { merge: true });
+  await b.commit();
+}
+
 // ------------------------------------------------------------------ what the server does
 
 type Voices = { voices: { id: string; name: string; service: string; about?: string }[]; problems: string[] };
@@ -83,12 +101,15 @@ export const sorry = (e: unknown, otherwise: string) => { const m = (e as { mess
 
 // ------------------------------------------------------------------ changes
 
-/** Each line is a phrase. The ones that are there already are left out. */
+const plainly = (t: string) => t.normalize('NFKC').toLowerCase().replace(/’/g, "'").replace(/[.!?。！？]+$/, '').trim();
+/** Each line is a phrase. The ones that are there already are left out: `have` says which they are, by their Cantonese, by what
+ *  was typed, or by what they mean. */
 export function linesOf(typed: string, phrases: Phrase[]) {
-  const have = new Set(phrases.flatMap((p) => [p.text, p.typed]).map((t) => t.trim().toLowerCase()).filter(Boolean)), seen = new Set<string>();
+  const by = new Map<string, Phrase>(), seen = new Set<string>(), have: Phrase[] = [];
+  for (const p of phrases) { const m = meaningsOf(p.english); for (const t of [p.text, p.typed, p.english, m.first, ...m.rest]) { const k = plainly(t); if (k && !by.has(k)) by.set(k, p); } }
   const all = typed.split(/\n+/).map((l) => l.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '').trim().slice(0, 160)).filter(Boolean);
-  const fresh = all.filter((l) => { const k = l.toLowerCase(); if (have.has(k) || seen.has(k)) return false; seen.add(k); return true; });
-  return { fresh, again: all.length - fresh.length };
+  const fresh = all.filter((l) => { const k = plainly(l), was = by.get(k); if (was) { if (!have.includes(was)) have.push(was); return false; } if (seen.has(k)) return false; seen.add(k); return true; });
+  return { fresh, have };
 }
 export async function addPhrases(uid: string, lines: string[], { tags, learn }: { tags: string[]; learn: boolean }) {
   const at = Date.now(), ids: string[] = [];

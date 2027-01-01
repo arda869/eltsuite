@@ -1,29 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
-import { levelOf } from '../../functions/cantonese/levels.js';
-import { isJyutping, syllablesOf } from '../../functions/cantonese/jyutping.js';
+import { bothLevel } from '../../functions/cantonese/levels.js';
+import { isJyutping, meaningsOf, syllablesOf } from '../../functions/cantonese/jyutping.js';
 import { UiIcon } from '../components/UiIcon';
 import { ask } from '../lib/ask';
 import { change, correct, remove, sorry, type Phrase, type Settings } from './data';
 import { useStudies } from './log';
-import { Choice, LevelMark, Meaning, Tags } from './parts';
+import { Choice, LevelMark, Meaning, Tags, useBar } from './parts';
 import { SayIt } from './SayIt';
 import './cantonese.css';
 
 /** One phrase: what it means, how it sounds, and everything that can be changed about it. */
-export function PhrasePage({ uid, p, settings, tags, onGone, onAgain }: { uid: string; p: Phrase; settings: Settings; tags: string[]; onGone: () => void; onAgain: () => void }) {
+export function PhrasePage({ uid, p, settings, tags, twin, onOpen, onGone, onAgain }: { uid: string; p: Phrase; settings: Settings; tags: string[]; /** The same Cantonese, added before. */ twin: Phrase | null; onOpen: (id: string) => void; onGone: () => void; onAgain: () => void }) {
   const [edit, setEdit] = useState(false), [problem, setProblem] = useState('');
-  const { log, speak, read } = useStudies(), now = useRef({ speak: 0, read: 0 });
-  now.current = { speak: levelOf(speak.progress[p.id]), read: levelOf(read.progress[p.id]) };
+  const { log, say, hear, read } = useStudies(), level = useRef(0), [bar, setBar] = useBar();
+  level.current = bothLevel(say.progress[p.id], hear.progress[p.id]);
   // Opening it is a line in the log, with the time it was looked at.
-  useEffect(() => { const d = log.begin(p, 'opened'); return () => d.end({ level: now.current.speak }); }, [log, p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const d = log.begin(p, 'opened'); return () => d.end({ level: level.current }); }, [log, p.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = (work: Promise<unknown>) => { setProblem(''); work.catch((e) => { console.error(e); setProblem(sorry(e, 'We couldn’t save that just now. Check your connection and try again.')); }); };
   const gone = async () => { if (!(await ask('Delete this phrase? Its sound and your recordings of it go too. You can’t undo this.', { ok: 'Delete phrase' }))) return; run(remove(uid, [p]).then(onGone)); };
   return (
     <article className="cy-page">
+      <div className="cy-scroll">
       <div className="cy-paper">
         <header className="cy-top">{p.english ? <Meaning as="h1" english={p.english} /> : <h1 className="cy-means">{p.text || p.typed}</h1>}</header>
-        {p.jyutping ? <SayIt key={p.text + p.jyutping} uid={uid} p={p} settings={settings} /> : p.state === 'failed' ? <p className="cy-says is-off" role="alert">{p.problem || 'We couldn’t fill this in.'} <button type="button" className="cy-link" onClick={onAgain}>Try again</button></p> : <p className="cy-quiet is-tall" role="status">Filling in the rest…</p>}
+        {p.jyutping ? <SayIt key={p.text + p.jyutping} uid={uid} p={p} settings={settings} bar={bar} /> : p.state === 'failed' ? <p className="cy-says is-off" role="alert">{p.problem || 'We couldn’t fill this in.'} <button type="button" className="cy-link" onClick={onAgain}>Try again</button></p> : <p className="cy-quiet is-tall" role="status">Filling in the rest…</p>}
       </div>
+      {twin && twin.made < p.made && <div className="cy-better"><p>You have this already</p><p className="cy-bettertext"><b lang="yue-Hant-HK">{twin.text}</b><span>{meaningsOf(twin.english).first}</span></p><div><button type="button" className="btn" onClick={() => onOpen(twin.id)}>Open</button><button type="button" className="cy-link" onClick={() => run(remove(uid, [p]).then(() => onOpen(twin.id)))}>Delete this one</button></div></div>}
       {p.better && (
         <div className="cy-better">
           <p>People more often say</p>
@@ -37,13 +39,15 @@ export function PhrasePage({ uid, p, settings, tags, onGone, onAgain }: { uid: s
           {p.note && <p className="cy-note">{p.note}</p>}
           {!!p.unsure?.length && <p className="cy-note">Check {p.unsure.length === 1 ? 'this reading' : 'these readings'}: {p.unsure.map((i) => syllablesOf(p.jyutping)[i]).filter(Boolean).join(', ')}. {p.unsure.length === 1 ? 'It isn’t' : 'They aren’t'} in our list.</p>}
           {p.row?.gone && <p className="cy-note">This phrase is no longer in your sheet.</p>}
-          {p.jyutping && <dl className="cy-known"><div><dt>Say and hear</dt><dd><LevelMark of={speak.progress[p.id]} when /></dd></div>{p.learn && <div><dt>Read</dt><dd><LevelMark of={read.progress[p.id]} when /></dd></div>}</dl>}
+          {p.jyutping && <dl className="cy-known"><div><dt>Say it</dt><dd><LevelMark of={say.progress[p.id]} say when /></dd></div><div><dt>Follow it by ear</dt><dd><LevelMark of={hear.progress[p.id]} when /></dd></div>{p.learn && <div><dt>Read it</dt><dd><LevelMark of={read.progress[p.id]} when /></dd></div>}</dl>}
           <Tags tags={p.tags} all={tags} onChange={(t) => run(change(uid, p.id, { tags: t }))} />
           <Choice label="The characters" value={p.learn ? 'yes' : 'no'} onChange={(v) => run(change(uid, p.id, { learn: v === 'yes' }))} options={[{ v: 'yes', label: 'Recognise the characters' }, { v: 'no', label: 'Don’t learn the characters' }]} />
-          <div className="cy-foot"><button type="button" className="cy-link" onClick={() => setEdit(true)}><UiIcon name="edit" size={18} />Correct</button><button type="button" className="cy-link is-off" onClick={() => void gone()}><UiIcon name="trash" size={18} />Delete</button></div>
+          <div className="cy-foot"><button type="button" className="cy-link" onClick={() => setEdit(true)}><UiIcon name="edit" size={18} />Edit</button><button type="button" className="cy-link is-off" onClick={() => void gone()}><UiIcon name="trash" size={18} />Delete</button></div>
         </div>
       )}
       {problem && <p className="cy-says is-off" role="alert">{problem}</p>}
+      </div>
+      <div className="cy-bar" ref={setBar} />
     </article>
   );
 }
@@ -58,7 +62,7 @@ function Edit({ p, onDone, onSave }: { p: Phrase; onDone: () => void; onSave: (t
   return (
     <form className="cy-edit" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       {field('text', 'Cantonese', 'yue-Hant-HK')}{field('jyutping', 'Jyutping')}{field('english', 'English')}
-      <p className="cy-note">What you correct here stays as you wrote it.</p>
+      <p className="cy-note">What you write here stays as you wrote it.</p>
       {says && <p className="cy-says is-off" role="alert">{says}</p>}
       <div><button type="submit" className="btn primary">Save</button><button type="button" className="btn" onClick={onDone}>Cancel</button></div>
     </form>

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { levelOf, type Did } from '../../functions/cantonese/levels.js';
+import { levelOf, sayLevel, type Did } from '../../functions/cantonese/levels.js';
 import { syllablesOf } from '../../functions/cantonese/jyutping.js';
 import { UiIcon } from '../components/UiIcon';
 import { Choice } from './parts';
-import { change, keepTake, setSettings, sorry, speak, useSoundDoc, useTakes, type Phrase, type Settings } from './data';
+import { change, keepTake, setSettings, sorry, speak, useSoundDoc, useTakes, type Hard, type Phrase, type Settings } from './data';
 import { useStudies, type Doing } from './log';
 import { hardIn, partTurns, saidFrom, unsureIn, useSaying, verdictOf, type Said } from './say';
 import { Jyut, SoundPicture } from './SoundPicture';
+import { saidWell } from './spacing';
 import { TimingPicture } from './TimingPicture';
 import { usePlayer, voiceFrom, type Turn } from './sound';
 import { nextStep, soundWords, toneWords, whichOne } from './words';
@@ -44,7 +45,8 @@ export function Summary({ said, syllables, picked, onPick }: { said: Said; sylla
 /** That it is no mark is said the first few times, and then it is known. */
 const TOLD = 'cantonese-told', told = () => { try { return Number(localStorage.getItem(TOLD)) || 0; } catch { return 0; } };
 
-export type SaidNow = { clear: boolean; result: 'clear' | 'some parts unclear' | 'recorded'; said: Said };
+/** missed: something in it was off. */
+export type SaidNow = { clear: boolean; missed: boolean; hard: Hard[] };
 type Props = {
   uid: string; p: Phrase; settings: Settings; learn?: boolean; /** Play the voice as soon as it is there. */ auto?: boolean;
   /** The front of a card: 'say' shows nothing of the phrase. Nor does 'hear', which has the sound to play and no picture, tones or length to guess from. onShow turns it. */ front?: 'say' | 'hear' | null; onShow?: () => void;
@@ -54,23 +56,25 @@ type Props = {
 /** Listen, say it, and see one over the other. */
 export function SayIt({ uid, p, settings, learn = p.learn, auto, front = null, onShow, foot, practising = false, bar, onSaid }: Props) {
   const { sound, problem, waiting, again } = useVoice(uid, p, settings.voice), player = usePlayer(), [slow, setSlow] = useState(false), [view, setView] = useState<'lined' | 'time'>('lined'), [picked, setPicked] = useState<number | null>(null), [takes, setTakes] = useTakes(uid, p.id), [old, setOld] = useState(false), [fresh] = useState(() => told() < 3), sum = useRef<HTMLDivElement>(null);
-  const { log, speak: study } = useStudies(), lines = useRef<Partial<Record<Did, Doing>>>({}), level = levelOf(study.progress[p.id]), syllables = useMemo(() => syllablesOf(p.jyutping), [p.jyutping]);
+  const studies = useStudies(), { log } = studies, lines = useRef<Partial<Record<Did, Doing>>>({}), syllables = useMemo(() => syllablesOf(p.jyutping), [p.jyutping]);
   /** A line for each kind of thing done here: done again, it is counted in the same one. */
   const mark = (did: Did, wait = false) => { const was = lines.current[did]; if (was && !was.ended && !wait) was.again(); else lines.current[did] = log.begin(p, did, {}, { wait }); return lines.current[did]!; };
-  const levelNow = useRef(level); levelNow.current = level;
-  useEffect(() => () => { for (const d of Object.values(lines.current)) if (!d.ended) d.end({ level: levelNow.current }); lines.current = {}; }, [p.id]);
+  /** How well that is known, for the line: listening is about hearing it, a recording about saying it. */
+  const level = (did: Did) => (did === 'said' || did === 'listened-back' ? { level: sayLevel(studiesNow.current.say.progress[p.id]), side: 'say' as const } : { level: levelOf(studiesNow.current.hear.progress[p.id]), side: 'hear' as const }), studiesNow = useRef(studies); studiesNow.current = studies;
+  useEffect(() => () => { for (const [did, d] of Object.entries(lines.current)) if (!d.ended) d.end(level(did as Did)); lines.current = {}; }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saying = useSaying(p, sound, settings.range, (s, take) => {
     const hard = hardIn(s), checked = s.heard !== null, parts = hard.filter((h) => h.what !== 'stop'), clear = checked && !parts.length, result = !checked && !parts.length ? 'recorded' : parts.length ? 'some parts unclear' : 'clear';
     void keepTake(uid, p, take).catch((e) => console.error(e)); setTakes((t) => ({ first: t?.first ?? take, last: take }));
     const of = (w: string) => hard.filter((h) => h.what === w);
     void change(uid, p.id, { tries: [{ at: s.at, clear, tones: of('tone').map((h) => ({ i: h.i, syllable: h.syllable, tone: h.tone!, as: h.as as number | undefined, sign: h.sign })), sounds: of('sound').map((h) => ({ i: h.i, syllable: h.syllable, as: h.as as string | undefined, part: h.part, ...(h.missing ? { missing: true } : {}) })), missed: of('missing').map((h) => h.i), stops: of('stop').map((h) => h.i) }, ...(p.tries ?? [])].slice(0, 5) }).catch((e) => console.error(e));
-    lines.current.said?.end({ result, hard, unsure: unsureIn(s), level: levelNow.current });
+    if (clear) studiesNow.current.say.putBack(p.id, saidWell(studiesNow.current.say.progress[p.id]));
+    lines.current.said?.end({ result, hard, unsure: unsureIn(s), ...level('said') });
     // The speaker's own range, slowly, from every recording.
     const r = s.melody.range, was = settings.range;
     if (r) void setSettings(uid, { range: was ? { mid: was.mid * 0.8 + r.mid * 0.2, wide: was.wide * 0.8 + r.wide * 0.2 } : r }).catch(() => {});
     try { localStorage.setItem(TOLD, String(told() + 1)); } catch { /* it is said once more */ }
-    onSaid?.({ clear, result, said: s });
+    onSaid?.({ clear, missed: parts.length > 0, hard });
   });
   const { said, setSaid, state } = saying, recording = state === 'on' || state === 'asking', busy = state === 'working';
   useEffect(() => { if (busy) onShow?.(); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -118,7 +122,7 @@ export function SayIt({ uid, p, settings, learn = p.learn, auto, front = null, o
       {/* One place for what is said about a recording, so that the picture stays where it is when the answer comes. */}
       <div ref={sum} className="cy-sumplace">
         {recording || busy ? <div className="cy-says cy-sum" role="status"><p>{busy ? 'One moment…' : state === 'asking' ? 'Waiting for your microphone…' : 'Say it now. Press Stop when you finish.'}</p></div>
-          : front ? null : shown ? <Summary said={said} syllables={syllables} picked={picked} onPick={hearPart} /> : <div className="cy-says cy-sum"><p className="cy-quiet">Listen, then say it. Press a syllable to hear it alone.</p></div>}
+          : front ? null : shown ? <Summary said={said} syllables={syllables} picked={picked} onPick={hearPart} /> : <div className="cy-says cy-sum"><p className="cy-quiet">Listen, then say it.</p></div>}
       </div>
       {front === 'hear' && <div className="cy-hear" role="group" aria-label="Listen"><button type="button" className="cy-big" aria-label={listenOn ? 'Stop' : 'Listen'} disabled={!sound} onClick={listen}><UiIcon name={listenOn ? 'pause' : 'play'} size={36} /></button>{slower}</div>}
       {front ? null : shown && view === 'time' && sound ? <TimingPicture text={p.text} jyutping={p.jyutping} voice={sound} said={said} player={player} slow={slow} />

@@ -10,7 +10,11 @@ type Guess = { lag: number; fit: number };
 
 /** Normalised correlation finds how far apart the waves are; the path through all the guesses keeps the voice from jumping an
  *  octave, as a single moment often seems to. */
-export function pitchOf(x: Float32Array, rate: number): Track {
+export function pitchOf(given: Float32Array, rate: number): Track {
+  // An open “aa” rings so high above a low voice that its waves stop looking alike while the pitch moves. Softer highs keep the
+  // voice itself; how loud it is comes from the sound as it was.
+  const x = new Float32Array(given.length), soft = 1 - Math.exp((-2 * Math.PI * 500) / rate);
+  for (let i = 0, a = 0, b = 0; i < x.length; i++) { a += soft * (given[i] - a); b += soft * (a - b); x[i] = b; }
   const hop = Math.round(rate * HOP), win = Math.round(rate * WINDOW), from = Math.floor(rate / HIGH), to = Math.ceil(rate / LOW);
   const n = Math.max(0, Math.floor((x.length - win - to) / hop)), hz = new Float32Array(n), loud = new Float32Array(n), rough = new Uint8Array(n);
   const guesses: Guess[][] = [], r = new Float32Array(to + 2);
@@ -21,7 +25,11 @@ export function pitchOf(x: Float32Array, rate: number): Track {
     for (let i = 0; i < win; i++) mean += x[at + i];
     mean /= win;
     for (let i = 0; i < win; i++) e0 += (x[at + i] - mean) ** 2;
-    loud[f] = 10 * Math.log10(e0 / win + 1e-12);
+    let whole = 0, power = 0;
+    for (let i = 0; i < win; i++) whole += given[at + i];
+    whole /= win;
+    for (let i = 0; i < win; i++) power += (given[at + i] - whole) ** 2;
+    loud[f] = 10 * Math.log10(power / win + 1e-12);
     top = Math.max(top, loud[f]);
     guesses.push([]);
     if (loud[f] < -62) continue;

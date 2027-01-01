@@ -15,7 +15,7 @@ export const signArrow = ({ sign, begin }: Tone): Sign => (sign === 'rise' && be
 /** The same as a whole sentence: where to start, and where to go from there. */
 export function toneAdvice(tone: number, { sign, begin }: Tone): string {
   const go = { 2: 'rise', 5: 'rise a little', 4: 'let it fall' }[tone];
-  if (tone === 4) return sign === 'low' ? 'Go a little higher, then let it fall.' : begin === 'high' || sign === 'high' ? 'Start lower, then let it fall.' : 'Start low, and let it fall to the bottom of your voice.';
+  if (tone === 4) return sign === 'low' ? 'Go a little higher, then let it fall.' : begin === 'high' || sign === 'high' ? 'Start lower, then let it fall.' : 'Start low, and let it fall.';
   if (go) return begin === 'high' || sign === 'high' ? `Start lower, then ${go}.` : sign === 'low' ? `Go higher: ${go} at the end.` : `Start low, then ${go}.`;
   if (tone === 1) return sign === 'high' ? 'Go a little lower, and stay level.' : sign === 'low' ? 'Start higher, and stay there.' : 'Keep it high and level.';
   return sign === 'high' ? 'Go lower, and keep it level.' : sign === 'low' ? 'Go higher, and keep it level.' : 'Keep it level from start to end.';

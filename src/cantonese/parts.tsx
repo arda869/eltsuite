@@ -1,21 +1,34 @@
-import { useState, type ReactNode } from 'react';
-import { LEVELS, levelOf } from '../../functions/cantonese/levels.js';
+import { useEffect, useState, type ReactNode } from 'react';
+import { bothLevel, LEVELS, levelOf, sayLevel } from '../../functions/cantonese/levels.js';
 import { meaningsOf } from '../../functions/cantonese/jyutping.js';
 import type { CardProgress } from '../flash/evidence';
+import type { SayProgress } from './spacing';
 import { whenLabel } from '../flash/review';
 import { UiIcon } from '../components/UiIcon';
 
 // The small things every Cantonese screen shares.
 
-/** How well a phrase is known: three little bars, and the word. */
-export function LevelMark({ of, words = true, when = false }: { of: CardProgress | undefined; words?: boolean; when?: boolean }) {
-  const n = levelOf(of);
-  return (
-    <span className={'cy-level is-' + n} title={LEVELS[n]}>
-      <i aria-hidden="true">{[1, 2, 3].map((k) => <b key={k} className={k <= n ? 'on' : ''} />)}</i>
-      <span className={words ? '' : 'sr-only'}>{LEVELS[n]}{when && of?.seen ? <small>{of.due <= Date.now() ? 'Ready to practise' : `Comes back ${whenLabel(of.due)}`}</small> : null}</span>
-    </span>
-  );
+const Bars = ({ n }: { n: number }) => <i aria-hidden="true">{[1, 2, 3].map((k) => <b key={k} className={k <= n ? 'on' : ''} />)}</i>;
+/** How well one side of a phrase is known: three little bars, the word, and when it comes back. */
+export function LevelMark({ of, say = false, when = false }: { of: SayProgress | undefined; /** Saying has a rule of its own (levels.js). */ say?: boolean; when?: boolean }) {
+  const n = say ? sayLevel(of) : levelOf(of);
+  return <span className={'cy-level is-' + n}><Bars n={n} /><span>{LEVELS[n]}{when && of?.seen ? <small>{of.due <= Date.now() ? 'Ready to practise' : `Comes back ${whenLabel(of.due)}`}</small> : null}</span></span>;
+}
+/** A whole phrase in the list: the lower of saying and hearing, and both in words for whoever points at it. */
+export function PhraseMark({ say, hear }: { say: SayProgress | undefined; hear: CardProgress | undefined }) {
+  const n = bothLevel(say, hear), words = `Say it: ${LEVELS[sayLevel(say)]}. Follow it: ${LEVELS[levelOf(hear)]}.`;
+  return <span className={'cy-level is-' + n} title={words}><Bars n={n} /><span className="sr-only">{words}</span></span>;
+}
+/** The bar with what is pressed. On a phone it lies over the page, which leaves as much room at its end as the bar is high. */
+export function useBar() {
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const top = bar?.closest<HTMLElement>('.cy');
+    if (!bar || !top) return;
+    const eye = new ResizeObserver(() => top.style.setProperty('--cy-bar', `${bar.offsetHeight}px`)); eye.observe(bar);
+    return () => { eye.disconnect(); top.style.removeProperty('--cy-bar'); };
+  }, [bar]);
+  return [bar, setBar] as const;
 }
 /** What a phrase means: the first meaning large, the others quiet. */
 export function Meaning({ english, as: As = 'p', className = '' }: { english: string; as?: 'p' | 'h1' | 'h2' | 'span'; className?: string }) {

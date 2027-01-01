@@ -5,6 +5,7 @@ import type { Did } from '../../functions/cantonese/levels.js';
 import { db } from '../lib/firebase';
 import type { Study } from '../flash/study';
 import { soundOn } from './sound';
+import type { Known, Side } from './spacing';
 import type { Hard, LogEvent, Phrase } from './data';
 
 // The practice log: a line for each thing done with a phrase. The time in it is only time in use: while the page is open
@@ -15,7 +16,7 @@ import type { Hard, LogEvent, Phrase } from './data';
 
 const QUIET = 60_000, SAVE = 5_000, BREAK = 30 * 60_000, LEFT = 2 * 60_000;
 type Kept = { beat: number; open: LogEvent[]; queue: LogEvent[] };
-export type Ending = { result?: string; hard?: Hard[]; unsure?: number[]; level?: number; read?: boolean };
+export type Ending = { result?: string; hard?: Hard[]; unsure?: number[]; level?: number; side?: Side; read?: boolean };
 /** One thing going on. pause: its time stands still. end: it is finished, and sent. drop: it never was. */
 export type Doing = { readonly id: string; readonly ended: boolean; pause: () => void; /** Its time runs on. */ go: () => void; /** Done once more: counted in the same line. */ again: () => void; /** What is known of it so far. */ note: (e: Ending) => void; end: (e?: Ending) => void; drop: () => void };
 type Going = { event: LogEvent; ms: number; runs: boolean; ended: boolean; wait: boolean };
@@ -112,7 +113,9 @@ export class Log {
   }
   close() { this.away(); this.stopAll.forEach((f) => f()); }
 }
-/** What every screen of the app shares: the log, and how well each phrase is known (said or heard, and its characters read). */
-export type Studies = { log: Log; speak: Study; read: Study };
+/** What every screen of the app shares: the log, and how well each phrase is said, followed by ear, and read. */
+export type Studies = { log: Log } & Record<Side, Study>;
 export const StudiesContext = createContext<Studies | null>(null);
 export const useStudies = () => useContext(StudiesContext)!;
+
+export const knownOf = ({ say, hear, read }: Studies): Known => ({ say: say.progress, hear: hear.progress, read: read.progress });

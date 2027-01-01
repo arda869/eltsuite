@@ -21,7 +21,7 @@ function soundOf(uid: string, p: Phrase, voice?: string) {
 }
 
 export function useRowSounds(uid: string, phrases: Phrase[], voice: string | undefined, /** In an exercise, hearing is a part of it and no line of its own. */ quiet = false) {
-  const player = usePlayer(), { log, speak } = useStudies(), [on, setOn] = useState<{ id: string; waiting: boolean } | null>(null), [problem, setProblem] = useState(''), rows = useRef(new Map<string, HTMLElement>()), seen = useRef(new Set<string>()), asked = useRef(0), line = useRef<{ id: string; doing: Doing } | null>(null);
+  const player = usePlayer(), { log, hear } = useStudies(), [on, setOn] = useState<{ id: string; waiting: boolean } | null>(null), [problem, setProblem] = useState(''), rows = useRef(new Map<string, HTMLElement>()), seen = useRef(new Set<string>()), asked = useRef(0), line = useRef<{ id: string; doing: Doing } | null>(null);
   const all = useRef({ phrases, voice }); all.current = { phrases, voice };
   // Ahead: only what is on the screen now, and nothing while the service asks us to wait.
   const busy = useRef(false), until = useRef(0), eye = useRef<IntersectionObserver | null>(null);
@@ -60,9 +60,9 @@ export function useRowSounds(uid: string, phrases: Phrase[], voice: string | und
       player.play([{ who: 'voice', sound, from: 0, to: sound.secs }]);
       playing.current = sound;
       if (quiet) return;
-      const level = levelOf(speak.progress[p.id]);
+      const level = levelOf(hear.progress[p.id]);
       if (line.current && line.current.id === p.id && !line.current.doing.ended) line.current.doing.again();
-      else { line.current?.doing.end(); line.current = { id: p.id, doing: log.begin(p, 'listened', { from: 'list', level }) }; }
+      else { line.current?.doing.end(); line.current = { id: p.id, doing: log.begin(p, 'listened', { from: 'list', level, side: 'hear' }) }; }
     } catch (e) { if (asked.current === mine) { setOn(null); setProblem(sorry(e, 'We couldn’t play that just now. Check your connection and try again.')); } }
   };
   const playing = useRef<Sound | null>(null), was = useRef(false);

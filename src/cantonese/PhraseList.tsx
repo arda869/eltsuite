@@ -5,23 +5,28 @@ import { onPhone } from '../lib/useMedia';
 import { ask } from '../lib/ask';
 import { whenLabel } from '../flash/review';
 import { changeAll, remove, type Book, type Phrase } from './data';
-import { useStudies } from './log';
-import { Choice, LevelMark, Meaning, Tags } from './parts';
+import { knownOf, useStudies } from './log';
+import { Choice, Meaning, PhraseMark, Tags } from './parts';
 import { readyIn, type Kind } from './plan';
 import { useRowSounds } from './rowSounds';
 import { isShort, ToneMark } from './ToneMark';
 import './cantonese.css';
 
+/** anyway: one that seems to be there already is added all the same. */
+export type OnAdd = (typed: string, tags: string[], anyway?: boolean) => Promise<{ ids: string[]; have: Phrase[] }>;
+type AddProps = { tags: string[]; /** The tag the list shows now. */ tag: string; onAdd: OnAdd; onOpen: (id: string) => void; onTagged: (ids: string[]) => void; onAll: () => void };
 /** One box for everything new: a phrase, or several with each on its own line, in English or Cantonese. */
-export function AddBox({ tags, onAdd }: { tags: string[]; onAdd: (typed: string, tags: string[]) => Promise<{ added: number; again: number }> }) {
-  const [typed, setTyped] = useState(''), [tagged, setTagged] = useState<string[]>([]), [says, setSays] = useState(''), [busy, setBusy] = useState(false), lines = typed.split('\n').filter((l) => l.trim()).length;
-  const add = async () => {
-    if (!typed.trim() || busy) return;
-    setBusy(true); setSays('');
+export function AddBox({ tags, tag, onAdd, onOpen, onTagged, onAll }: AddProps) {
+  const [typed, setTyped] = useState(''), [tagged, setTagged] = useState<string[]>([]), [says, setSays] = useState(''), [busy, setBusy] = useState(false), [had, setHad] = useState<{ have: Phrase[]; typed: string } | null>(null), [apart, setApart] = useState<{ ids: string[]; tag: string } | null>(null), lines = typed.split('\n').filter((l) => l.trim()).length;
+  const add = async (what = typed, anyway = false) => {
+    if (!what.trim() || busy) return;
+    setBusy(true); setSays(''); setHad(null); setApart(null);
     try {
-      const { added, again } = await onAdd(typed, tagged);
+      const { ids, have } = await onAdd(what, tagged, anyway);
       setTyped('');
-      setSays(!added ? (again === 1 ? 'You have that phrase already.' : 'You have all of those already.') : again ? `${again === 1 ? 'One was' : `${again} were`} there already.` : '');
+      if (have.length) setHad({ have, typed: what });
+      // Another tag's list wouldn't show what was just added.
+      if (ids.length && tag && !tagged.includes(tag)) setApart({ ids, tag });
     } catch (e) { console.error(e); setSays('We couldn’t save that just now. Check your connection and try again. Your words are still here.'); }
     setBusy(false);
   };
@@ -29,14 +34,22 @@ export function AddBox({ tags, onAdd }: { tags: string[]; onAdd: (typed: string,
     <form className="cy-add" onSubmit={(e) => { e.preventDefault(); void add(); }}>
       <textarea rows={Math.min(8, Math.max(1, typed.split('\n').length))} value={typed} aria-label="New phrases" placeholder="Add a phrase, in English or Cantonese" onChange={(e) => setTyped(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !onPhone()) { e.preventDefault(); void add(); } }} />
-      {typed.trim() && <div className="cy-addfoot">
-        <span className="cy-tags">{tags.slice(0, 8).map((t) => <button key={t} type="button" className={'cy-tag' + (tagged.includes(t) ? ' on' : '')} aria-pressed={tagged.includes(t)} onClick={() => setTagged(tagged.includes(t) ? tagged.filter((x) => x !== t) : [...tagged, t])}>{t}</button>)}</span>
-        <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Saving…' : lines > 1 ? `Add ${lines} phrases` : 'Add'}</button>
-      </div>}
-      {says && <p className="cy-addsays" role="status">{says}</p>}
+      {typed.trim() && <>
+        <p className="cy-addsays is-hint">{onPhone() ? 'Each line is a phrase of its own.' : 'Press Enter to add. Shift and Enter starts another phrase.'}</p>
+        <div className="cy-addfoot">
+          <span className="cy-tags">{tags.slice(0, 8).map((t) => <button key={t} type="button" className={'cy-tag' + (tagged.includes(t) ? ' on' : '')} aria-pressed={tagged.includes(t)} onClick={() => setTagged(tagged.includes(t) ? tagged.filter((x) => x !== t) : [...tagged, t])}>{t}</button>)}</span>
+          <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Saving…' : lines > 1 ? `Add ${lines} phrases` : 'Add'}</button>
+        </div>
+      </>}
+      <div role="status">
+        {says && <p className="cy-addsays">{says}</p>}
+        {had && <div className="cy-had"><p className="cy-addsays">{had.have.length === 1 ? 'You have this already.' : 'You have these already.'}</p>{had.have.slice(0, 4).map((p) => <button key={p.id} type="button" className="cy-link" aria-label={`Open ${p.jyutping || p.typed}`} onClick={() => { setHad(null); onOpen(p.id); }}><b>{p.jyutping || p.typed}</b><span>Open</span></button>)}{had.have.length === 1 && lineCount(had.typed) === 1 && <button type="button" className="cy-link is-quiet" onClick={() => void add(had.typed, true)}>Add another one</button>}</div>}
+        {apart && tag === apart.tag && <div className="cy-had"><p className="cy-addsays">{apart.ids.length === 1 ? 'Added. It isn’t' : 'Added. They aren’t'} in this list, because the list shows only “{tag}”.</p><button type="button" className="cy-link" onClick={() => { onTagged(apart.ids); setApart(null); }}>Add the tag “{tag}”</button><button type="button" className="cy-link" onClick={() => { setApart(null); onAll(); }}>Show all</button></div>}
+      </div>
     </form>
   );
 }
+const lineCount = (t: string) => t.split('\n').filter((l) => l.trim()).length;
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 /** Found by its characters, its Jyutping (with or without tone numbers), what it means or a tag. */
@@ -44,7 +57,7 @@ export const finds = (p: Phrase, q: string) => { const w = plain(q).trim(); retu
 
 type ListProps = { uid: string; book: Book; tags: string[]; tag: string; onTag: (t: string) => void; open: string | null; onOpen: (id: string) => void; onPractise: (kind: Kind) => void };
 export function PhraseList({ uid, book, tags, tag, onTag, open, onOpen, onPractise }: ListProps) {
-  const { phrases, settings } = book, { speak } = useStudies(), [q, setQ] = useState(''), shown = useMemo(() => phrases.filter((p) => (!tag || p.tags.includes(tag)) && finds(p, q)), [phrases, q, tag]);
+  const { phrases, settings } = book, { say, hear } = useStudies(), [q, setQ] = useState(''), shown = useMemo(() => phrases.filter((p) => (!tag || p.tags.includes(tag)) && finds(p, q)), [phrases, q, tag]);
   const sounds = useRowSounds(uid, shown, settings.voice), [chosen, setChosen] = useState<Set<string> | null>(null), list = useRef<HTMLUListElement>(null);
   const at = useRef({ shown, open, sounds, chosen }); at.current = { shown, open, sounds, chosen };
   // On a computer: P plays the row that is chosen, and the arrows go up and down the list.
@@ -87,7 +100,7 @@ export function PhraseList({ uid, book, tags, tag, onTag, open, onOpen, onPracti
                     <Meaning as="span" english={p.english} />
                   </>}
               </button>
-              {p.jyutping && <LevelMark of={speak.progress[p.id]} words={false} />}
+              {p.jyutping && <PhraseMark say={say.progress[p.id]} hear={hear.progress[p.id]} />}
             </li>
           );
         })}
@@ -100,6 +113,8 @@ export function PhraseList({ uid, book, tags, tag, onTag, open, onOpen, onPracti
 /** What can be done to several phrases at once. */
 function Together({ uid, phrases, all, tags, onAll, onDone }: { uid: string; phrases: Phrase[]; all: Phrase[]; tags: string[]; onAll: (ids: string[]) => void; onDone: () => void }) {
   const [problem, setProblem] = useState(''), [tagging, setTagging] = useState(false), n = phrases.length, ids = phrases.map((p) => p.id), shared = tags.filter((t) => n > 0 && phrases.every((p) => p.tags.includes(t)));
+  // The app's own bar makes room, as it does wherever things are picked (file-tile.css).
+  useEffect(() => { document.documentElement.setAttribute('data-phone-picks', ''); return () => document.documentElement.removeAttribute('data-phone-picks'); }, []);
   const run = (work: Promise<unknown>, then?: () => void) => { setProblem(''); work.then(then, (e) => { console.error(e); setProblem('We couldn’t save that just now. Check your connection and try again.'); }); };
   const retag = (to: string[]) => { const gone = shared.filter((t) => !to.includes(t)), fresh = to.filter((t) => !shared.includes(t)); run(changeAll(uid, ids, (id) => ({ tags: [...new Set([...phrases.find((p) => p.id === id)!.tags.filter((t) => !gone.includes(t)), ...fresh])] }))); };
   const gone = async () => { if (!(await ask(n === 1 ? 'Delete this phrase? Its sound and your recordings of it go too. You can’t undo this.' : `Delete these ${n} phrases? Their sounds and your recordings of them go too. You can’t undo this.`, { ok: n === 1 ? 'Delete phrase' : 'Delete phrases' }))) return; run(remove(uid, phrases), onDone); };
@@ -121,9 +136,9 @@ function Together({ uid, phrases, all, tags, onAll, onDone }: { uid: string; phr
 const KINDS: { v: Kind; label: string }[] = [{ v: 'mix', label: 'Mixed' }, { v: 'hear', label: 'Listen' }, { v: 'say', label: 'Speak' }, { v: 'match', label: 'Match' }, { v: 'read', label: 'Read' }];
 /** What is ready to practise, and the way in. */
 function PractiseBox({ phrases, tag, onPractise }: { phrases: Phrase[]; tag: string; onPractise: (kind: Kind) => void }) {
-  const { speak, read } = useStudies(), [kind, setKind] = useState<Kind>('mix'), from = useMemo(() => phrases.filter((p) => !tag || p.tags.includes(tag)), [phrases, tag]);
+  const studies = useStudies(), [kind, setKind] = useState<Kind>('mix'), from = useMemo(() => phrases.filter((p) => !tag || p.tags.includes(tag)), [phrases, tag]);
   const kinds = KINDS.filter((k) => (k.v === 'read' ? from.some((p) => p.learn && p.jyutping) : k.v === 'match' ? from.filter((p) => p.jyutping && p.english).length >= 3 : true)), now = kinds.some((k) => k.v === kind) ? kind : 'mix';
-  const ready = readyIn(from, speak.progress, read.progress, now);
+  const ready = readyIn(from, knownOf(studies), now);
   if (!from.some((p) => p.jyutping && p.english)) return null;
   const words = [ready.due ? `${ready.due} to practise again` : '', ready.fresh ? `${ready.fresh} new${ready.due ? '' : ready.fresh === 1 ? ' phrase' : ' phrases'}` : ''].filter(Boolean).join(', ');
   return (

@@ -74,6 +74,10 @@ test('the meanings to choose from are all different, and so are the pairs to mat
   for (const round of rounds) assert.ok(!(round.ids.includes('p1') && round.ids.includes('p2')));
 });
 
+test('no pair of a board stands side by side at the start', () => {
+  for (let n = 0; n < 200; n++) { const [a, b] = m.deal(['a', 'b', 'c', 'd', 'e']); assert.deepEqual([...b].sort(), ['a', 'b', 'c', 'd', 'e']); a.forEach((x, i) => assert.notEqual(x, b[i])); }
+});
+
 test('what didn’t come is asked again a few cards later, twice at most, and before the matching; the count stays', () => {
   let items = m.planOf(list, known(both({ p0: at(NOW - 9), p2: at(NOW - 8), p3: at(NOW - 7), p4: at(NOW - 6), p5: at(NOW - 5) }), both()), 'mix', NOW); const first = items[0], size = items.length, count = m.cardsIn(items);
   items = m.askAgain(items, 0);
