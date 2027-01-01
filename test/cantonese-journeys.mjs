@@ -77,7 +77,7 @@ async function practice(s, BASE, axe, phone) {
   await p.getByRole('heading', { name: 'All done for now' }).waitFor(); assert.ok(seen.size >= 3, [...seen].join()); await pic(p, `cantonese-done-${at}`);
   await press(p, 'Back to your phrases'); await p.locator('.cy-list').waitFor();
   await until(p, 'nothing is waiting twice', async () => !/to practise again/.test(await p.locator('.cy-practise').innerText()) || p.locator('.cy-practise').innerText());
-  await until(p, 'each card is a line, and so is the practice', async () => { const all = await kept(p, 'events'); return (all.length > before + waiting && all.some((e) => e.did === 'session' && !e.id.startsWith('e'))) || [before, all.length]; });
+  await until(p, 'each card is a line, and so is the practice', async () => { const all = await kept(p, 'events'); return (all.length > before + waiting && all.some((e) => e.did === 'session' && !e.session.startsWith('demo'))) || [before, all.length]; });
   await press(p, 'Progress'); await p.getByRole('heading', { name: 'How well you know them' }).waitFor(); await pic(p, `cantonese-progress-${at}`); await fits(p, 'Progress', phone); await axe(p, `cantonese progress, ${at}`);
   // The made-up sheet is linked, read and unlinked.
   await press(p, 'Settings'); await p.getByText('cantonese@example.iam.gserviceaccount.com').waitFor(); await p.getByPlaceholder(/docs\.google\.com/).fill('https://docs.google.com/spreadsheets/d/made-up/edit'); await press(p, 'Open the sheet'); await press(p, 'Link this sheet');
