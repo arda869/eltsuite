@@ -45,7 +45,7 @@ import { DiscussionBoard } from '../components/Discussion';
 import { Reports } from '../components/Reports';
 import { ClassRecordings } from '../components/Recordings';
 import { rememberPlace } from '../lib/phoneWay';
-import { keepPlace, lessonsInOrder } from '../notebook/lessons';
+import { keepPlace, keepTab, lessonsInOrder } from '../notebook/lessons';
 import { useAuth } from '../lib/auth';
 import { ProblemButton } from '../components/ProblemWindow';
 import { ClassMissing } from '../components/ClassMissing';
@@ -145,7 +145,7 @@ export function ClassPage() {
   // The class, tried again a few times before giving up: right after signing in, or when the
   // connection drops, the first read can fail even though the class is there.
   const [why, setWhy] = useState<{ code: string; attempt: number }>({ code: '', attempt: 0 });
-  useEffect(() => { if (tab !== 'notebook') keepPlace(null, true); }, [tab]);
+  useEffect(() => { if (!phone) keepTab(tab === 'learners' && portfolio ? 'portfolio' : tab, { learner: learnerOpen, thread }); else if (tab !== 'notebook') keepPlace(null, true); }, [phone, tab, portfolio, learnerOpen, thread]);
   useEffect(() => {
     let timer = 0;
     const stop = onSnapshot(
