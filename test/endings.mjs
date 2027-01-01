@@ -114,7 +114,7 @@ async function liveOver(s, BASE, axe) {
   // The teacher is offered the recap.
   await T.locator('.undo-toast').getByText('The lesson is over.').waitFor(); await pic(T, 'live-over-teacher'); await T.getByRole('button', { name: 'Open the lesson recap' }).click(); await T.getByRole('dialog', { name: 'Lesson recap' }).waitFor();
   // Leo does nothing: a moment later his page says it. Mia is in a gap, so hers waits.
-  await head(L, 'The lesson is over, Leo').waitFor(); await L.getByText('0 of 2 tasks are done.').waitFor(); assert.deepEqual(await rows(L, 'You can still do'), ['At the harbour · Not started', 'The way back · Not started']); await pic(L, 'live-over-computer');
+  await head(L, 'The lesson is over, Leo').waitFor(); await L.getByText('Thank you for coming.').waitFor(); assert.equal(await L.locator('.task-frame').getByText(/tasks are done/).count(), 0, 'he answered nothing, so nothing is counted'); assert.deepEqual(await rows(L, 'You can still do'), ['At the harbour · Not started', 'The way back · Not started']); await pic(L, 'live-over-computer');
   await M.getByText('The lesson is over. You can finish what you are doing.').waitFor(); await M.waitForTimeout(5500); assert.equal(await M.locator('.le').count(), 0, 'a learner who is writing is left to write');
   await M.keyboard.type('nt'); assert.equal(await gap.inputValue(), 'went'); await pic(M, 'live-over-writing');
   await M.locator('.task-frame .gap-input').nth(1).fill('walked'); await M.getByRole('button', { name: /^Check/ }).click(); await M.locator('.task-frame .gap-result').first().waitFor();
