@@ -52,7 +52,7 @@ function Calls() {
   const learner = profile?.role === 'learner';
   // The lesson's video ends when the lesson does, on every screen that is in it: whoever ended it, from any
   // tab, in the main room or a group's, and as soon as a page that was offline hears of it.
-  useLessonEnds(open?.classId ?? (learner ? joining?.call.classId : undefined), user?.uid, () => (askToJoin(null), leaveCall()));
+  useLessonEnds(open?.classId ?? (learner ? joining?.call.classId : undefined), user?.uid, () => (askToJoin(null), leaveCall()), learner ? (live) => navigate(`/learn/${encodeURIComponent(live.itemId)}`) : undefined);
   const docked = useDocked();
   useStaysAwake(usePhone() && !!open);
   // A call in a chat has just ended here (not one that moved to another tab): a way to report it, for ten seconds.
@@ -156,15 +156,21 @@ function Ring({ by, name, about, kind, yes, no, onYes, onNo }: { by: string; nam
 // Runs `end` when the lesson being taught in this class ends: by its teacher or a co-teacher, or because
 // another lesson starts. A teacher who goes on to the next lesson keeps their call. A teacher whose
 // connection went has not ended anything.
-function useLessonEnds(classId: string | undefined, uid: string | undefined, end: () => void) {
-  const fn = useRef(end);
+// One chosen from inside the call (`stay`) is part of it: the call goes on after it, and learners in the call are taken to it.
+function useLessonEnds(classId: string | undefined, uid: string | undefined, end: () => void, open?: (live: LiveState) => void) {
+  const fn = useRef(end), go = useRef(open), taken = useRef('');
   fn.current = end;
+  go.current = open;
   useEffect(() => {
     if (!classId) return;
     let on = '';
     return onSnapshot(liveRef(classId), (s) => {
       const live = s.data() as LiveState | undefined, now = live?.teaching ? live.itemId : '';
-      if (on && now !== on && !(now && live?.teacherUid === uid)) fn.current();
+      if (live?.stay && now && isLive(live)) {
+        const which = `${now} ${live.startedAt?.toMillis?.() ?? ''}`;
+        if (live.startedAt && taken.current !== which && go.current) { taken.current = which; go.current(live); }
+      }
+      if (on && now !== on && !live?.stay && !(now && live?.teacherUid === uid)) fn.current();
       on = now && (on === now || isLive(live)) ? now : '';
     }, () => {});
   }, [classId, uid]);

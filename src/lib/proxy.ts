@@ -3,13 +3,15 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { learnerEmail, learnerPassword } from './learners';
 import { isLearningTab } from './learningTab';
+import { inCallLesson, SEAT } from './callSeat';
 
 // "View as a learner": the teacher opens a new tab that is signed in as one of their learners.
 // The tab keeps its sign-in to itself (session persistence), so the teacher's own tab stays
 // signed in as the teacher. Write the one-time details into the new tab before loading the app;
 // copying this tab's sessionStorage depends on browser timing and can open the wrong account.
 
-const KEY = 'll.proxy';
+// A lesson shown inside a call has its seat under a key of its own: the tab around it shares this storage.
+const KEY = inCallLesson ? SEAT : 'll.proxy';
 // It needs a tab of its own, and the app has one window (lib/native.ts).
 const NOT_IN_APP = 'This opens in a tab of its own, so it doesn’t work in the app. Open eltsuite.com in a browser to see a learner’s view.';
 export type ProxyInfo = { email?: string; password?: string; token?: string; name: string; classId: string; path: string; signedIn?: boolean; guest?: boolean; code?: string };

@@ -6,6 +6,7 @@ import { signInWithCustomToken, signInWithEmailAndPassword } from 'firebase/auth
 import { auth, db } from '../lib/firebase';
 import { LessonOver } from '../lessons/LessonOver';
 import { readProxy, writeProxy } from '../lib/proxy';
+import { inCallLesson } from '../lib/callSeat';
 import { useAuth } from '../lib/auth';
 import { forTheTeacher, learningNow, type LearningTab } from '../lib/learningTab';
 import { backToMyClasses, openAgain } from '../lib/learning';
@@ -13,7 +14,7 @@ import './learning.css';
 
 // In a "view as a learner" tab: sign in as the learner, then show a bar saying so.
 export function ProxyGate({ children }: { children: ReactNode }) {
-  const [info, setInfo] = useState(readProxy);
+  const [info, setInfo] = useState(() => { const p = readProxy(); return p && inCallLesson ? { ...p, signedIn: false } : p; });
   const [error, setError] = useState('');
   const { user, ready, profile, signOutNow } = useAuth();
   const navigate = useNavigate();
@@ -38,7 +39,7 @@ export function ProxyGate({ children }: { children: ReactNode }) {
     (info.token ? signInWithCustomToken(auth, info.token) : signInWithEmailAndPassword(auth, info.email!, info.password!))
       .then(() => {
         const learning = learningNow();
-        const next = { name: info.name, classId: info.classId, path: info.path, signedIn: true, ...(info.guest ? { guest: true, code: info.code } : {}), ...(learning ? { learning: true, className: learning.className, teacherName: learning.teacherName } : {}) };
+        const next = { name: info.name, classId: info.classId, path: info.path, signedIn: true, /* Opened again, the lesson inside a call signs in again: its sign-in is in memory only. */ ...(inCallLesson ? { email: info.email, password: info.password } : {}), ...(info.guest ? { guest: true, code: info.code } : {}), ...(learning ? { learning: true, className: learning.className, teacherName: learning.teacherName } : {}) };
         writeProxy(next); // the password or pass is not kept
         setInfo(next);
         navigate(info.path || '/', { replace: true });

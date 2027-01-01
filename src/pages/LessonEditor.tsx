@@ -56,6 +56,8 @@ import { setActivity } from '../lib/status';
 import { tr, useClassTerms } from '../lib/terms';
 import { LIVE_BEAT } from '../lib/live';
 import { keptBefore } from '../lib/lastTime';
+import { useCallTeaching } from '../lib/callLesson';
+import { TeachButton, useTeach } from '../callLesson/CallLesson';
 import { ask, askChoice, askText, tell } from '../lib/ask';
 import './teacher-lesson-phone.css';
 import { askDelete } from '../lib/askDelete';
@@ -685,12 +687,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     void setLive(classId, { quiz: null }).catch(() => {});
   }, [mineLive, live?.quiz, classId]);
   useEffect(() => {
-    if (!mineLive) return;
+    if (!mineLive && !(teachingHere && session?.call)) return; // in a call, a teacher the organiser made carries on when they have gone
     const beat = () => void setLive(classId, {}).catch(() => {});
     const id = window.setInterval(beat, LIVE_BEAT);
     document.addEventListener('visibilitychange', beat);
     return () => (window.clearInterval(id), document.removeEventListener('visibilitychange', beat));
-  }, [mineLive, classId]);
+  }, [mineLive, teachingHere && !!session?.call, classId]);
   const lessonChat = useTeacherLessonChat(classId, live, teachingHere && !isFile);
   const presence = usePresence(cls, teachingHere);
   const online = presence.filter(isOnline).sort((a, b) => a.name.localeCompare(b.name));
@@ -743,6 +745,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (params.get('teach') === '1' && teachTaken.current !== params && selected && live !== undefined && item !== undefined && (!videoHere || teachingHere || (classDoc && sessions))) {
       teachTaken.current = params;
       if (params.get('race') === '1' && (teachingHere || !onPhone())) setRaceWanted(true); // Race in class, from a flashcard set
+      staying.current = params.get('stay') === '1';
       setParams({}, { replace: true });
       if (!teachingHere && !session?.endedAt && item?.type === 'lesson' && canTeachLive(lessonMode)) void startTeaching(params.get('video') === 'no');
       return;
@@ -1061,6 +1064,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const callScreenOn = useLessonScreen() !== false;
   const [callFailed, setCallFailed] = useState(false);
   const callOpen = useOpenCall();
+  // The class's call docked here: another lesson, game or file can be chosen from its bar.
+  const callTeaching = useCallTeaching(callOpen?.classId === classId ? callOpen : null), callTeach = useTeach(callOpen, callTeaching);
   useNoCalm(teachingHere);
   const [callPane, setCallPane] = useState<HTMLElement | null>(null);
   const [callWindow, setCallWindow] = useState<HTMLElement | null>(null);
@@ -1332,14 +1337,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (session) return endSession();
     const others = live?.teacherUid && live.teacherUid !== user?.uid ? live.teacherName : '';
     const n = inLesson.length;
-    if ((n || others) && !(await ask(`End ${others ? `${others}’s live lesson` : 'the lesson'}? ${n ? `${n} ${n === 1 ? 'learner is' : 'learners are'} here. ` : ''}${live?.video || callOpen?.classId === classId ? 'The video ends for everyone too. ' : ''}Learners’ screens stop following yours and the live tools close. You get everything they’ve answered.`, { ok: 'End the lesson' }))) return;
+    if ((n || others) && !(await ask(`End ${others ? `${others}’s live lesson` : 'the lesson'}? ${n ? `${n} ${n === 1 ? 'learner is' : 'learners are'} here. ` : ''}${!live?.stay && (live?.video || callOpen?.classId === classId) ? 'The video ends for everyone too. ' : live?.stay ? 'The call goes on. ' : ''}Learners’ screens stop following yours and the live tools close. You get everything they’ve answered.`, { ok: 'End the lesson' }))) return;
     await endTeaching();
   }
   const [ending, setEnding] = useState(false);
   async function endSession() {
     if (!session || ending) return;
     const n = inLesson.length;
-    if (!(await ask(`End the lesson? ${n ? `${n} ${n === 1 ? 'learner is' : 'learners are'} here. ` : ''}The code stops working and learners can’t answer any more. You can see their names and answers in Teaching history for 30 days.`, { ok: 'End the lesson' }))) return;
+    if (!(await ask(session.call ? `Stop teaching “${session.title}”? Everyone goes back to the call, and the call goes on. ${n ? 'Learners can’t answer any more. ' : ''}${c?.teacherId === user?.uid && session.fileId ? 'You can see their names and answers in Teaching history for 30 days.' : ''}` : `End the lesson? ${n ? `${n} ${n === 1 ? 'learner is' : 'learners are'} here. ` : ''}The code stops working and learners can’t answer any more. You can see their names and answers in Teaching history for 30 days.`, { ok: session.call ? 'Stop teaching' : 'End the lesson' }))) return;
     setPresent(false);
     setEnding(true);
     try {
@@ -1348,6 +1353,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       const done = await lessonSessionApi<{ fileId: string; learners: number; changed: number }>('end', { classId });
       if (done.changed && await ask(`You changed ${done.changed === 1 ? 'a task' : `${done.changed} tasks`} while teaching. Keep these changes in your lesson? You can go back to the earlier version in Version history.`, { ok: 'Keep these changes', cancel: 'Leave my lesson as it was' }))
         await lessonSessionApi('keep', { classId }).catch((e) => tell(`${(e as Error).message} Your lesson hasn’t changed.`));
+      if (session.call && !(done.learners && done.fileId && c?.teacherId === user?.uid)) return navigate('/', { replace: true });
       navigate(done.learners ? `/lesson-file/${encodeURIComponent(done.fileId)}/history?lesson=${encodeURIComponent(classId)}` : `/doc/${encodeURIComponent(done.fileId)}`, { replace: true });
     } catch (e) {
       setEnding(false);
@@ -1356,7 +1362,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }
   // Opened again after it ended: its answers are in Teaching history.
   useEffect(() => {
-    if (session?.endedAt && !ending) navigate(`/lesson-file/${encodeURIComponent(session.fileId)}/history?lesson=${encodeURIComponent(classId)}`, { replace: true });
+    if (!session?.endedAt || ending) return;
+    // In a call something else may be on instead, and the call takes its teachers there. Nothing else on: Home.
+    if (session.call) { const t = window.setTimeout(() => navigate('/', { replace: true }), 1500); return () => window.clearTimeout(t); }
+    navigate(`/lesson-file/${encodeURIComponent(session.fileId)}/history?lesson=${encodeURIComponent(classId)}`, { replace: true });
   }, [!!session?.endedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const recapHere = !isFile && !session && item?.type === 'lesson' && !!c && hasReports(lessonMode);
   async function endTeaching() {
@@ -1405,6 +1414,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       setPresent(m === 'present');
     }
   }
+  // Chosen from inside the class's call: the call was there before the lesson, and goes on after it.
+  const staying = useRef(false);
+  useEffect(() => {
+    const stop = (e: Event) => { if (!teachingHere) return; e.preventDefault(); void askEnd(); };
+    window.addEventListener('call-lesson-stop', stop);
+    return () => window.removeEventListener('call-lesson-stop', stop);
+  });
   async function toggleTeaching(video = false) {
     if (!teachingHere && (!canTeachLive(lessonMode) || onPhone())) return; // never from a phone; a lesson with printouts is never live
     // Always come back to the read-only teaching view, not an editing or preview state left over.
@@ -1421,6 +1437,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       const opened = isFile || session ? null : toOpen(item);
       await setLive(classId, {
         opened,
+        stay: staying.current || null,
         sync: startsFollowing(live),
         before: keptBefore(live),
         groupsOn: null, compare: null, show: null, mics: null, notebook: null, taskTimer: null,
@@ -3216,12 +3233,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             classOpen={panels.right} onClass={panels.toggleRight} see={seeWork}
             onNext={(id) => { void select(id, true); void setLive(classId, { sync: true, show: 'task', compare: null }); }}
             chat={lessonChat} tools={toolsInPane && !popout ? classTools : undefined} toolsNote={toolsNote}
-            record={callOpen && <RecordButton call={callOpen} className="" />}
+            record={callOpen && <>{!phone && <TeachButton t={callTeaching} teach={callTeach} light />}<RecordButton call={callOpen} className="" /></>}
             onAnnounce={() => setAnnouncing(true)} onAddTime={() => addTime(120)} onPopOut={() => void popOut()}
           /></Suspense>
         </Safe>
       )}
 
+      {callTeach.window}
       {NOTEBOOK && user && (
         <NotebookDrawer open={nbOpen} onClose={() => (setNbOpen(false), setNbPrefill(null), setNbFocus(null))} classId={classId} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} items={nbItems} topics={nbTopics} roster={classmates} prefill={nbPrefill} onPrefillDone={() => setNbPrefill(null)} focus={nbFocus} context={{ itemId, taskId: selected }} />
       )}
