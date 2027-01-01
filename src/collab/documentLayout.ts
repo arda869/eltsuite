@@ -26,6 +26,11 @@ export function firstLayout(made: number | null | undefined, empty: boolean, sav
   if (!made) return saved;
   return { ...rest, pt: chosen ?? made, sized: true };
 }
+export const DEFAULT_KEY = 'cd.pageDefault';
+/** Your default page setup on this device, used for documents that have none yet. */
+export function savedPageDefault(): Partial<Layout> | null {
+  try { const v = JSON.parse(localStorage.getItem(DEFAULT_KEY) || 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; }
+}
 export const LAYOUT_DEFAULT: Layout = { paged: false, size: 'a4', margins: 'normal', font: 'Georgia', pt: 12, orientation: 'portrait', lineSpacing: 1.5, columns: 1, header: '', footer: '', pageNumbers: false, pageNumberStart: 1 };
 // The font of a document that never had one saved is the one its page has always been drawn in: Fraunces when it opens
 // without pages, Georgia (LAYOUT_DEFAULT) when it opens with them. The font box, print and downloads say and use the same.

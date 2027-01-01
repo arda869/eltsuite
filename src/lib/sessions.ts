@@ -1,10 +1,11 @@
 import { said } from './said';
 import { allKnown, keepKnown, lastKnown } from './lastKnown';
-import { collection, deleteField, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type Unsubscribe, type WriteBatch } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, getDocs, limit, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type Unsubscribe, type WriteBatch } from 'firebase/firestore';
 import { isSupportTab } from './proxy';
 import type { JSONContent } from '@tiptap/react';
 import { useEffect, useMemo, useState } from 'react';
 import { dayAndTime, time } from './days';
+import { untouchedStart } from './blankTask';
 import { auth, db } from './firebase';
 import { cutSeries, firstTime } from './series';
 import { localZone, validZone } from './tz';
@@ -339,6 +340,20 @@ export function suggested<T extends Dated & Pick<Item, 'topicId'>>(items: T[] | 
   const last = list.map((i) => !!i.schedule?.at && i.schedule.at < now).lastIndexOf(true);
   return list.slice(last + 1).find((i) => !i.schedule?.at) ?? list.find((i) => !i.schedule?.at);
 }
+const untouched = new Map<string, boolean>();
+/** Whether a class's lesson has nothing in it yet: then it is offered to write (WRITE_IT), not to teach. Its count of tasks leaves
+ *  out hidden ones and counts the empty one a new lesson opens with, so its tasks are looked at. */
+export function useNotWritten(classId?: string, item?: Pick<Item, 'id' | 'type' | 'taskCount'>): boolean {
+  const count = item?.type === 'lesson' ? item.taskCount ?? 0 : 2, key = classId && item && count < 2 ? `classes/${classId}/items/${item.id}/tasks` : '', [, told] = useState(0);
+  useEffect(() => {
+    if (!key) return;
+    let on = true;
+    getDocs(query(collection(db, key), limit(2))).then((s) => { untouched.set(key, !s.metadata.fromCache && s.docs.every((d) => untouchedStart(d.data()))); if (on) told((n) => n + 1); }, () => {});
+    return () => { on = false; };
+  }, [key, count]);
+  return !!key && (untouched.get(key) ?? item?.taskCount === 0);
+}
+export const WRITE_IT = 'Write the lesson';
 export const NO_DATE = 'Next lesson · No date yet';
 type Made = { createdAt?: { toMillis?: () => number } };
 /** With no time set in any class: the class with the newest lesson that has no date yet. Which of its lessons is next is

@@ -35,7 +35,7 @@ import { NewClassDialog } from '../components/NewClassDialog';
 import { LearnerActivity } from '../components/LearnerActivity';
 import { countWords } from '../lib/classList';
 import { dayAndTime, dayDiff, time } from '../lib/days';
-import { comingUp, FROM_LIST, NO_DATE, useNextToTeach, useTeacherSessionsState, whenNext, type Coming } from '../lib/sessions';
+import { comingUp, FROM_LIST, NO_DATE, useNextToTeach, useNotWritten, WRITE_IT, useTeacherSessionsState, whenNext, type Coming } from '../lib/sessions';
 import { NextBanner, NextComing } from '../components/NextBanner';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
@@ -182,7 +182,7 @@ export function TeacherHome() {
     return teach.c && (next || teach.item) ? { c: teach.c, item: teach.item, next, isLive: false } : null;
   }, [active, items, live, liveClass, coming, teach.c, teach.item]);
 
-  const phone = usePhone(), starts = !!featured?.item && canTeachLive(modeOfItem(featured.item)) && !phone; // a phone opens lessons, and starts none
+  const phone = usePhone(), blank = useNotWritten(featured?.c.id, featured?.item) && !featured?.isLive, starts = !!featured?.item && !blank && canTeachLive(modeOfItem(featured.item)) && !phone; // a phone opens lessons, and starts none
   // Its room is kept until it is known, so the classes under it don't drop when it comes.
   const nextComing = !featured && (classes === null ? !mine.error : active.length > 0 && coming === null) || !liveClass && coming !== null && !teach.loaded;
 
@@ -243,7 +243,7 @@ export function TeacherHome() {
 
           {nextComing ? <NextComing /> : featured && (
             <NextBanner c={featured.c} live={featured.isLive} when={featured.isLive ? 'Teaching now' : featured.next ? whenNext(featured.next) : NO_DATE} title={featured.item?.title ?? featured.c.name}
-              what={[featured.item ? featured.c.name : 'No lesson yet', !featured.isLive && !featured.next?.item && featured.item && FROM_LIST, featured.item?.taskCount && `${featured.item.taskCount} ${featured.item.taskCount === 1 ? 'task' : 'tasks'}`, featured.item?.hidden && 'hidden from learners'].filter(Boolean).join(' · ')}
+              what={[featured.item ? featured.c.name : 'No lesson yet', !featured.isLive && !featured.next?.item && featured.item && FROM_LIST, !blank && featured.item?.taskCount && `${featured.item.taskCount} ${featured.item.taskCount === 1 ? 'task' : 'tasks'}`, featured.item?.hidden && 'hidden from learners'].filter(Boolean).join(' · ')}
               acts={<>
                 {featured.item && canEdit(featured.c, user?.uid) && (featured.isLive || starts) && (
                   <Link className="btn primary" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
@@ -251,7 +251,7 @@ export function TeacherHome() {
                   </Link>
                 )}
                 {!featured.item ? <Link className="btn primary" to={`/class/${featured.c.id}`}>Open the class</Link>
-                  : (!featured.isLive || !canEdit(featured.c, user?.uid)) && <Link className={'btn' + (starts || !canEdit(featured.c, user?.uid) ? '' : ' primary')} to={`/class/${featured.c.id}/lesson/${featured.item.id}`}>Open the lesson</Link>}
+                  : (!featured.isLive || !canEdit(featured.c, user?.uid)) && <Link className={'btn' + (starts || !canEdit(featured.c, user?.uid) ? '' : ' primary')} to={`/class/${featured.c.id}/lesson/${featured.item.id}`}>{blank && canEdit(featured.c, user?.uid) ? WRITE_IT : 'Open the lesson'}</Link>}
                 {featured.c.meeting?.url && <a className="btn" href={featured.c.meeting.url} target="_blank" rel="noopener noreferrer">Open the call</a>}
               </>}>
               {laterToday.length > 0 && (

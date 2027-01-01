@@ -13,7 +13,7 @@ import type { LessonMode } from '../lib/lessonMode';
 import { allTaught, dateOnRow, nextLesson, topicForNew } from '../lib/classList';
 import { dayAndTime } from '../lib/days';
 import { useAppOn } from '../lib/admin';
-import { comingUp, FROM_LIST, NO_DATE, suggested, useClassSessionsState, whenNext, type Session } from '../lib/sessions';
+import { comingUp, FROM_LIST, NO_DATE, suggested, useNotWritten, WRITE_IT, useClassSessionsState, whenNext, type Session } from '../lib/sessions';
 import { NextBanner } from './NextBanner';
 import { ask, askText, tell } from '../lib/ask';
 import { askDelete } from '../lib/askDelete';
@@ -420,22 +420,22 @@ function FirstSteps({ c, learners, ready, topicNow, onLearners, onAdd }: { c: Cl
 // dates, offers the next one in the list. While a lesson is being taught, the way back to that one.
 function NextLesson({ c, live, items, topics, sessions, edits }: { live: LiveState | null; c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
   const [printing, setPrinting] = useState(false), phone = usePhone();
+  const coming = sessions ? comingUp(sessions, { [c.id]: items })[0] : undefined, next = coming?.item ?? suggested(items, topics), blank = useNotWritten(c.id, next);
   const now = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   if (now) return <NextBanner c={c} live when="Teaching now" title={now.title} what={<><ItemTile item={now} size="sm" /><span>{kindLabel(now)}</span></>}
     acts={<Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}${edits ? '?teach=1' : ''}`}>{edits ? 'Back to the lesson' : 'Open the lesson'}</Link>} />;
   if (!items.some((i) => i.type === 'lesson')) return null;
   // Its place is kept while the class's times come in.
   if (!sessions) return <div className="ch-next is-coming" aria-hidden="true" />;
-  const coming = comingUp(sessions, { [c.id]: items })[0], next = coming?.item ?? suggested(items, topics);
   if (!next) return null;
-  const mode = modeOfItem(next), acts = edits && !(phone && canTeachLive(mode)), to = `/class/${c.id}/lesson/${next.id}`, tasks = next.taskCount ?? 0;
+  const mode = modeOfItem(next), acts = edits && !blank && !(phone && canTeachLive(mode)), to = `/class/${c.id}/lesson/${next.id}`, tasks = blank ? 0 : next.taskCount ?? 0;
   const link = next.schedule?.url || (c.video?.url ? '' : c.meeting?.url);
   return <>
     <NextBanner c={c} when={coming ? whenNext(coming, 'Next lesson') : NO_DATE} title={next.title}
       what={<><ItemTile item={next} size="sm" /><span>{kindLabel(next)} · {tasks ? countOf(tasks, 'task') : 'no tasks yet'}{coming?.item ? '' : ` · ${FROM_LIST}`}{next.hidden ? ' · hidden from learners' : ''}</span></>}
       acts={<>
         {!acts ? null : canTeachLive(mode) ? <Link className="btn primary" to={`${to}?teach=1`}>Teach live</Link> : <button type="button" className="btn primary" onClick={() => setPrinting(true)}>Print</button>}
-        <Link className={'btn' + (acts ? '' : ' primary')} to={to}>Open the lesson</Link>
+        <Link className={'btn' + (acts ? '' : ' primary')} to={to}>{blank && edits ? WRITE_IT : 'Open the lesson'}</Link>
         {hasVideoRoom(mode) && (link ? <a className="btn" href={link} target="_blank" rel="noopener noreferrer"><UiIcon name="video" size={16} /> Open the meeting link</a> : c.video?.url ? <VideoButton c={c} teacher /> : null)}
       </>} />
     {printing && <WorksheetDialog classId={c.id} itemId={next.id} onClose={() => setPrinting(false)} />}

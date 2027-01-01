@@ -11,6 +11,7 @@ import { get } from 'firebase/database';
 import { collabRef } from '../collab/provider';
 import { newId, savable } from './tasks';
 import { TOOL, isTool, type ToolContent, type ToolKind, type UsedIn } from '../tools/model';
+import { keepFile, madeBlank } from './blankFiles';
 import { NEW_DOC_PT } from '../collab/documentLayout';
 import { newMini, type MiniGame } from '../minigames/model';
 import type { Person } from './chat';
@@ -37,6 +38,7 @@ export type SharedDoc = {
   mode?: import('./lessonMode').LessonMode; // lessons: online or face-to-face (lib/lessonMode)
   id: string;
   deletedAt?: number;
+  tidied?: boolean; // it went by itself: made, and left with nothing in it (lib/tidyFile.ts). In no list; opening it brings it back
   purgeRequestedAt?: number;
   purgingAt?: number;
   owner: string;
@@ -80,7 +82,7 @@ export const docLink = (id: string) => `${siteOrigin()}/doc/${id}`;
 export type DocKind = 'game' | 'minigame' | 'survey' | ToolKind | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file';
 export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', minigame: 'Minigame', survey: 'Survey', map: 'Map', chart: 'Chart', talk: 'AI conversation', write: 'Writing task', say: 'Pronunciation practice', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File' };
 // What a file is called until its teacher names it.
-const untitled = (kind: DocKind) => (kind === 'pd' ? 'Reading Journal' : kind === 'doc' ? 'Untitled document' : kind === 'talk' ? 'Untitled conversation' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`);
+export const untitled = (kind: DocKind) => (kind === 'pd' ? 'Reading Journal' : kind === 'doc' ? 'Untitled document' : kind === 'talk' ? 'Untitled conversation' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`);
 export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode; mini?: MiniGame; survey?: SharedDoc['survey']; tool?: ToolContent; /** It opens as it is: its page needn't ask for what was written a moment ago. Not for one that gets more first. */ toOpen?: boolean }) {
   const r = doc(col), data = {
     path,
@@ -106,6 +108,8 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
   };
   const named = await writeNamedFile(r, { owner: owner.uid, path }, title || untitled(kind), data, true, true);
   if (origin?.toOpen) justMade(r.id, { ...data, title: named });
+  // Nothing of the teacher's is in it yet: sample words are ours.
+  if (origin?.toOpen && ((!title && !origin.mini && !origin.survey && !origin.tool) || origin.mini?.sample)) madeBlank(r.id, { ...data, title: named });
   return r.id;
 }
 function justMade(id: string, data: Record<string, unknown>) {
@@ -127,7 +131,7 @@ export function useMyDocs(uid?: string, includeDeleted = false) {
     setWithMe(lastKnown(`files shared ${uid}`) ?? null);
     setFailed(false);
     if (!uid) return;
-    const map = (s: { docs: { id: string; data: () => unknown }[] }) => s.docs.map((d) => seen({ id: d.id, ...(d.data() as Omit<SharedDoc, 'id'>) })).sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
+    const map = (s: { docs: { id: string; data: () => unknown }[] }) => s.docs.map((d) => seen({ id: d.id, ...(d.data() as Omit<SharedDoc, 'id'>) })).filter((d) => !d.tidied).sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
     const a = onSnapshot(query(col, where('owner', '==', uid)), { includeMetadataChanges: true }, (s) => {
       if (!s.empty || !s.metadata.fromCache) setMine(keepKnown(`files own ${uid}`, map(s)));
     }, () => (keepKnown(`files own ${uid}`, undefined), setMine([]), setFailed(true)));
@@ -180,6 +184,7 @@ export function useSharedDoc(id?: string, retry = 0) {
 
 const links = getFunctions(app, 'us-central1');
 export const setDocumentLink = async (docId: string, mode: 'off' | 'org' | 'anyone', role: DocRole = 'view') => {
+  keepFile(docId);
   const result = await httpsCallable<{ docId: string; mode: string; role: DocRole }, { link: SharedDoc['link'] }>(links, 'setSharedDocumentLink')({ docId, mode, role });
   return result.data.link;
 };
@@ -191,6 +196,7 @@ export const documentAccessLink = (d: SharedDoc) => d.link?.token ? `${docLink(d
 export const roleOf = (d: SharedDoc, uid: string): DocRole | null => (d.owner === uid ? 'edit' : d.members?.[uid]?.role ?? null);
 
 export async function renameDoc(id: string, title: string) {
+  keepFile(id);
   const ref = doc(col, id); const d = (await getDoc(ref)).data() as SharedDoc;
   if (!d) throw new Error('We couldn’t find this file. It may have been deleted.');
   await writeNamedFile(ref, d, title, {}); // a new name doesn't make a file newer, so it keeps its place in the list
@@ -198,7 +204,7 @@ export async function renameDoc(id: string, title: string) {
 export const touchDoc = (id: string) => updateDoc(doc(col, id), { updatedAt: serverTimestamp() }).catch(() => {});
 export const removeSharedDoc = (id: string) => (forgetNames(), updateDoc(doc(col, id), { deletedAt: Date.now(), updatedAt: serverTimestamp() }));
 export async function restoreSharedDoc(d: SharedDoc) {
-  await writeNamedFile(doc(col, d.id), d, d.title, { deletedAt: deleteField(), updatedAt: serverTimestamp() }, false, true);
+  return writeNamedFile(doc(col, d.id), d, d.title, { deletedAt: deleteField(), tidied: deleteField(), updatedAt: serverTimestamp() }, false, true);
 }
 export const requestDocPurge = (id: string) => updateDoc(doc(col, id), { purgeRequestedAt: Date.now() });
 

@@ -12,7 +12,7 @@ export async function world(s, more = '') {
     for (const k of Object.keys(fs)) if (k.startsWith('sessions/') || (k.startsWith('classes/') && k !== C && !k.startsWith(C + '/'))) delete fs[k];
     for (const k of Object.keys(fs)) if (k.startsWith(C + '/items/') && k.split('/').length === 4) Object.assign(fs[k], { schedule: null, hidden: true });
     Object.assign(fs[C], { name: 'B1 Evening', video: null, meeting: null });
-    const lesson = (id, title, order, schedule) => (fs[`${C}/items/${id}`] = { type: 'lesson', mode: 'online', title, order, topicId: null, hidden: false, locked: false, schedule });
+    const lesson = (id, title, order, schedule) => { fs[`${C}/items/${id}`] = { type: 'lesson', mode: 'online', title, order, topicId: null, hidden: false, locked: false, schedule }; fs[`${C}/items/${id}/tasks/talk`] = { kind: 'task', title: 'Talk about it', instructions: '', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'What can you see?' }] }] }, order: 0, hidden: false, locked: false }; };
     lesson('old', 'Old photographs', 9001, { at: start }); lesson('job', 'A job interview', 9002, null); lesson('sleep', 'Sleep', 9003, null);
     fs['sessions/w'] = { owner: 'teacher1', ownerName: 'Teacher', kind: 'class', title: 'B1 Evening', classId: d.classId, itemId: null, start, mins: 60, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, repeat: { freq: 'week', every: 1, days: [3], end: 'never' }, weeks: 1, skip: [], online: true, attendees: [], names: {}, live: null };
     new Function('fs', 'C', more)(fs, C);

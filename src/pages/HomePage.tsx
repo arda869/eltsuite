@@ -8,7 +8,7 @@ import { openDocPicture } from '../lib/pictures';
 import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { NewClassDialog } from '../components/NewClassDialog';
-import { comingUp, FROM_LIST, isNow, NO_DATE, saveMyZone, titleOf, useNextToTeach, useTeacherSessionsState, whenNext, type Coming as Next, type Occurrence } from '../lib/sessions';
+import { comingUp, FROM_LIST, isNow, NO_DATE, saveMyZone, titleOf, useNextToTeach, useNotWritten, useTeacherSessionsState, whenNext, WRITE_IT, type Coming as Next, type Occurrence } from '../lib/sessions';
 import { ON_COMPUTER, startSession, VIDEO_EARLY, videoWay } from '../lib/startSession';
 import { kindLabel } from '../lib/itemKind';
 import { doc, getDoc } from 'firebase/firestore';
@@ -41,6 +41,7 @@ import { isLive } from '../lib/live';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { readNamesAhead } from '../lib/fileNames';
 import { fetchClassPage, fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
+import { useWithSomething } from '../lib/tidyFile';
 import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind } from '../lib/sharedDocs';
 import { chatTitle, useChats, unreadIn } from '../lib/chat';
 import { useHandIns } from '../lib/classFiles';
@@ -133,6 +134,7 @@ export function HomePage() {
   const next = coming[0] as Coming | undefined;
   // A time without a lesson, or no time at all, offers the next one in the class's list. It is only offered: nothing is saved.
   const { c: teachIn, item: offered, loaded: offeredIn } = useNextToTeach(active, items, next);
+  const onDeskNow = next ? next.item ?? offered : offered, blank = useNotWritten(next?.c?.id ?? teachIn?.id, onDeskNow);
   const later = coming.slice(1).filter((x) => dayOf(x.at) === 0).slice(0, 4);
   // Nothing here is a teacher's own yet: not one class, and nothing in the calendar. Never before their classes are in,
   // and gone with the first one (a demo class being made keeps it until its own page opens).
@@ -158,7 +160,9 @@ export function HomePage() {
     && every.every((c) => isDemo(c) || !(isLive(live[c.id]) || lastTaught(live[c.id], false, items[c.id] ?? []) || items[c.id]?.some((i) => isTaught(i))));
   const starters = appOn('resourcehub') && <OverPage><Suspense fallback={null}><ReadyToTeach /></Suspense></OverPage>;
 
-  const recent = useMemo(() => [...(docs.mine ?? []), ...(docs.withMe ?? [])].sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0)).slice(0, 4), [docs.mine, docs.withMe]);
+  const newest = useMemo(() => [...(docs.mine ?? []), ...(docs.withMe ?? [])].sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0)), [docs.mine, docs.withMe]);
+  // An empty file is in My Files, and isn't something to carry on with.
+  const { list: recent, looking } = useWithSomething(newest, uid ?? '', 4);
   // A teacher with no files of their own carries on with the lessons in their classes, newest first.
   const lessons = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson').map((i) => ({ c, i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at).slice(0, 4), [active, items]);
   const rows = useHomeRows(uid, user?.displayName || 'Teacher');
@@ -218,20 +222,20 @@ export function HomePage() {
   );
   // at: when it is next, for a lesson with a time. While an online one is on, its video is beside it, as on its card in the Calendar. Teaching it live comes first, and opens the video too.
   const lessonActs = (c: ClassDoc, i: Item, at?: Coming) => {
-    const mode = modeOfItem(i), teach = canTeachLive(mode) && !phone, o = at?.o;
+    const mode = modeOfItem(i), empty = blank && i.id === onDeskNow?.id, teach = canTeachLive(mode) && !phone && !empty, o = at?.o;
     const on = at && { start: at.at, end: at.end, s: o?.s ?? { kind: 'class' as const, online: true } }, video = on && videoWay(on, i, c);
     return <>
       {teach && <button type="button" className="btn primary" onClick={() => (o ? void startSession(o, i, c, { uid, name: user?.displayName || 'Teacher' }, navigate) : navigate(lessonAt(c, i) + '?teach=1'))}><UiIcon name="present" size={16} /> Teach live</button>}
       {video && <button type="button" className={'btn' + (teach ? '' : ' primary')} onClick={video}><UiIcon name="video" size={16} /> Open the video</button>}
-      <Link className={'btn' + (teach || video ? '' : ' primary')} to={lessonAt(c, i)}>Open the lesson</Link>
-      {canPrint(mode) && !phone && <Link className="btn" to={lessonAt(c, i) + '?print=1'}><UiIcon name="print" size={16} /> Print</Link>}
+      <Link className={'btn' + (teach || video ? '' : ' primary')} to={lessonAt(c, i)}>{empty ? WRITE_IT : 'Open the lesson'}</Link>
+      {canPrint(mode) && !phone && !empty && <Link className="btn" to={lessonAt(c, i) + '?print=1'}><UiIcon name="print" size={16} /> Print</Link>}
       {phone && on && canTeachLive(mode) && isNow(on as Occurrence, VIDEO_EARLY) && <p className="hint">{ON_COMPUTER}</p>}
     </>;
   };
   const beside = (c: ClassDoc | undefined, i?: Item) => c && (i ? <LessonPagesPic key={i.id} uid={uid} c={c} item={i} to={lessonAt(c, i)} /> : <CoverArt cover={c.cover} classId={c.id} className="hm-art" />);
 
   // Beside “Make your first class” is the demo class, unless they have files to carry on with: then it is a button here.
-  const look = first && canMake && !!docs.mine && !!docs.withMe && !recent.length;
+  const look = first && canMake && !!docs.mine && !!docs.withMe && !recent.length && !looking;
   const start = (): { text: ReactNode; pic: ReactNode } => ({
     text: !canMake ? said('Welcome', 'Your classes are on their way', `${myOrg?.name} makes the classes for its teachers. Yours will be here when they’re ready.`, null)
       : said('Start here', 'Make your first class', 'Give it a name and a level, then add your learners’ names. Each one gets a PIN to sign in with.', <>
@@ -296,7 +300,7 @@ export function HomePage() {
           </section>}
           {look ? <LookRound step={demo.step} error={demoError} onTry={() => void demo.make()} /> : <section className="hm-sheet" aria-labelledby="hm-files">
             {head('hm-files', 'Carry on with', '/my-files', 'My Files', appOn('files'))}
-            {docs.mine === null || docs.withMe === null ? <p className="hm-none" role="status">One moment…</p> : recent.length ? (
+            {docs.mine === null || docs.withMe === null || (looking && !recent.length) ? <p className="hm-none" role="status">One moment…</p> : recent.length ? (
               <div className="hm-rows">{phone && <RowSwipe />}<ul>{recent.map((d) => (
                 <li key={d.id} data-menu-row={phone || undefined}>
                   <FileLink to={`/doc/${d.id}`} onClick={(e) => openDocPicture(d, recent, e) && e.preventDefault()}>

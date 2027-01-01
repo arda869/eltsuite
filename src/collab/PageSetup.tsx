@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MARGINS, PAGE_COLOURS, PX_PER_CM, SIZES, marginsOf, type Layout, type PageMargins } from './documentLayout';
+import { DEFAULT_KEY, MARGINS, PAGE_COLOURS, PX_PER_CM, SIZES, marginsOf, type Layout, type PageMargins } from './documentLayout';
 import { NSelect } from '../components/Select';
 import { PAGE_FONTS } from './pageFonts';
 import { linesAbout, LinesPart, marksAbout, MarksPart, useSheetSvg } from './word/PageExtras';
@@ -9,15 +9,9 @@ import { UiIcon } from '../components/UiIcon';
 import { useBackCloses } from '../lib/touch';
 import './document-windows.css';
 
-const DEFAULT_KEY = 'cd.pageDefault';
 type Unit = 'cm' | 'in';
 const SIDES: (keyof PageMargins)[] = ['top', 'bottom', 'left', 'right'];
 const SIDE_LABEL: Record<keyof PageMargins, string> = { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' };
-
-// Your default page setup on this device, used for documents that have none yet.
-export function savedPageDefault(): Partial<Layout> | null {
-  try { const v = JSON.parse(localStorage.getItem(DEFAULT_KEY) || 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; }
-}
 
 // Page setup, as in Google Docs, on the shared steady dialog (board 08, row 51): Paper (Pages or
 // Pageless, orientation, paper size), Margins (exact margins on each side, in centimetres or
