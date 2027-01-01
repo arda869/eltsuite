@@ -152,7 +152,7 @@ function Week() {
   const [of, setOf] = useState<Changing | null>(null); // the repeating session being changed
   const [scope, setScope] = useState<ScopeReq | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
-  const [telling, setTelling] = useState<{ c: string; news: ClassNews; again: boolean; toast: Toast } | null>(null);
+  const [telling, setTelling] = useState<{ c: string; news: ClassNews; again: boolean; toast?: Toast } | null>(null);
   const narrow = useNarrow(), phone = usePhone();
   useBackCloses(drawer && !phone, () => setDrawer(false)); // a phone's sheet has its own
   // Phones show a day, three days or the schedule; weeks and months need a bigger screen.
@@ -314,11 +314,16 @@ function Week() {
   // A class's times, as its learners have them, for “Tell the class” (lib/classNews.ts).
   const timesFor = (id: string): ClassTime[] => { const a = Date.now(), b = a + AHEAD; return [...occurrences(sessions.filter((s) => s.kind === 'class' && s.classId === id), a, b), ...loneIn(a, b).filter((o) => o.s.classId === id)].map((o) => ({ start: o.start, end: o.end, online: !!teachesOnline(o), place: o.s.place?.trim() ?? '', tz: zoneOf(o.s) })); };
   const learnersIn = (id: string) => cls(id)?.learnerCount ?? rosterOf(id).length;
+  // On the card of a session that changed, or the class's next one when some are gone, until the class is told (a day at most).
+  const untoldFor = (o: Occurrence) => {
+    const id = o.s.kind === 'class' ? o.s.classId : null, u = id && cls(id) && learnersIn(id) ? untold(uid, id, () => timesFor(id)) : null;
+    return u && ([...u.news.came, ...u.news.other].some((t) => t.start === o.start) || (u.news.gone.length > u.news.came.length && u.news.now[0]?.start === o.start)) ? { c: id!, ...u } : undefined;
+  };
   // Before a change to a class's times. Gives the class to offer “Tell the class” for; none for a time that is over.
   const noteFor = (o: Occurrence, which: Scope = 'one'): string | undefined => {
     const id = o.s.kind === 'class' ? o.s.classId : null;
     if (!id || !cls(id) || (o.end <= Date.now() && which === 'one') || !learnersIn(id)) return undefined;
-    beforeChange(id, timesFor(id));
+    beforeChange(uid, id, timesFor(id));
     return id;
   };
   // The time offered for a new session on a day, from when its class usually meets.
@@ -378,7 +383,7 @@ function Week() {
         const had = named(s)?.schedule;
         // Dropped on a time its class has: it is that time's lesson now.
         const there = occurrences(sessions.filter((x) => x.kind === 'class' && x.classId === s.classId), start, start).find((x) => x.start === start);
-        const id0 = moved ? noteFor(o) : undefined;
+        const id0 = noteFor(o);
         if (there && moved && !itemOf(there)) return say(done, await giveTime(there, { id: s.itemId! }), id0);
         const id = await addSession({ owner: uid, ownerName: me.name, kind: 'class', title: s.title, classId: s.classId, itemId: s.itemId, start, mins, weeks: 1, online: s.online, live: null });
         return say(done, async () => {
@@ -393,7 +398,7 @@ function Week() {
         if (!r) return setHold(null);
         which = r;
       }
-      const id = moved ? noteFor(o, isSeries(s) ? which : 'one') : undefined;
+      const id = noteFor(o, isSeries(s) ? which : 'one');
       if (which === 'all') {
         const undo = await saveSession({ ...s, mins, ...(moved ? dragSeries(s, o.start, start) : {}) });
         say(isSeries(s) ? done + ', every time' : done, undo, id);
@@ -515,7 +520,8 @@ function Week() {
   const inShow = [...active].sort((a, b) => place(a.id) - place(b.id));
   const today = startOfDay(Date.now());
   const blank = phone && !!classes && !sessions.length && !loneIn(today - 365 * 864e5, today + 365 * 864e5).length && !learning.some((c) => c.sessions.length); // a first look: nothing was ever put in
-  const ps = picked?.ev.o.s, news = toast?.tell ? untold(toast.tell, () => timesFor(toast.tell!)) : null;
+  const tellPicked = picked ? untoldFor(picked.ev.o) : undefined;
+  const ps = picked?.ev.o.s, news = toast?.tell ? untold(uid, toast.tell, () => timesFor(toast.tell!)) : null;
   // What is at the side on a computer, and in a sheet on a phone.
   const sideParts = (
     <>
@@ -691,6 +697,7 @@ function Week() {
             onLesson={(el) => chooseLesson(el, picked.ev, picked.at)}
             onEdit={() => edit(picked.ev)}
             onDelete={() => void takeOut(picked.ev)}
+            onTell={tellPicked && (() => (setPicked(null), setTelling(tellPicked)))}
           />
         </Pop>
       )}
@@ -731,7 +738,7 @@ function Week() {
       {scope && <ScopeAsk req={scope} onDone={() => setScope(null)} />}
       {toast && !telling && (!toast.again || news?.again) && <ToastBar toast={toast} onTell={news ? () => setTelling({ c: toast.tell!, ...news, toast }) : undefined} onDone={() => setToast(null)} />}
       {telling && cls(telling.c) && <TellClass c={cls(telling.c)!} learners={learnersIn(telling.c)} me={me} news={telling.news} again={telling.again} onClose={() => setTelling(null)}
-        onSent={() => (told(telling.c, timesFor(telling.c)), setToast(telling.toast.undo ? { ...telling.toast, id: Date.now() } : null), setTelling(null))} />}
+        onSent={() => (told(uid, telling.c, timesFor(telling.c), telling.news), setToast(telling.toast?.undo ? { ...telling.toast, id: Date.now() } : null), setTelling(null))} />}
     </div>
   );
 }

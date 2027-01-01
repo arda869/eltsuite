@@ -17,12 +17,12 @@ export function classNews(before: ClassTime[], now: ClassTime[], until: number, 
   const ahead = (l: ClassTime[]) => l.filter((t) => t.start > at && t.start < until).sort((a, b) => a.start - b.start);
   const was = ahead(before), is = ahead(now), old = new Map(was.map((t) => [minute(t), t])), fresh = new Map(is.map((t) => [minute(t), t]));
   const gone = was.filter((t) => !fresh.has(minute(t))), came = is.filter((t) => !old.has(minute(t)));
-  const other = is.filter((t) => { const o = old.get(minute(t)); return o && (o.online !== t.online || where(o) !== where(t)); });
+  const other = is.filter((t) => { const o = old.get(minute(t)); return o && (o.online !== t.online || where(o) !== where(t) || o.end !== t.end); });
   return gone.length || came.length || other.length ? { gone, came, other, was: other.map((t) => old.get(minute(t))!), now: is, until } : null;
 }
 
 const list = (w: string[]) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
-const WEEK = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+const WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const words = (tz: string) => {
   const clock = (t: number) => said(t, { timeZone: tz, hour: '2-digit', minute: '2-digit' });
   const date = (t: number) => said(t, { timeZone: tz, day: 'numeric', month: 'long', ...(t - Date.now() > 250 * DAY ? { year: 'numeric' } : {}) });
@@ -31,66 +31,102 @@ const words = (tz: string) => {
 };
 /** Most dates that are said one by one. */
 const MOST = 12;
-/** “on Wednesday 17 March at 18:00”, a few dates, or “on Wednesdays at 18:00, from 17 March to 2 June”.
- *  missed: whether a week that isn't in the list has to be said (`except`), or leaves only the list of dates. */
-function when(l: ClassTime[], tz: string, until: number, missed: (t: number) => boolean, except: boolean): string {
-  const { clock, date, day } = words(tz);
-  if (l.length === 1) return `on ${day(l[0].start)} at ${clock(l[0].start)}`;
-  const weekly = l.length > 4 ? regular(l, tz, until, missed, except) : '';
-  if (weekly) return weekly;
-  const some = l.slice(0, MOST).map((t) => t.start), one = some.every((t) => clock(t) === clock(some[0])), more = l.length > MOST ? ', and the ones after that' : '';
-  return `on ${one ? `${list(some.map((t) => day(t, true)))} at ${clock(some[0])}` : list(some.map((t) => `${day(t, true)} at ${clock(t)}`))}${more}`;
-
-  function regular(all: ClassTime[], tz: string, until: number, missed: (t: number) => boolean, except: boolean) {
-    const rows = new Map<string, { n: number; t: number; w: ReturnType<typeof wallOf> }[]>();
-    for (const { start: t } of all) { const w = wallOf(t, tz), n = Date.UTC(w.y, w.mo - 1, w.d) / DAY, key = `${(n + 4) % 7} ${clock(t)}`; rows.set(key, [...(rows.get(key) ?? []), { n, t, w }]); }
-    const gaps = [...rows.values()].flatMap((r) => r.slice(1).map((x, i) => x.n - r[i].n));
-    const every = Math.min(...gaps), first = all[0].start, last = all[all.length - 1].start;
-    if ((every !== 7 && every !== 14) || gaps.some((g) => g % every)) return '';
-    if ([...rows.values()].some((r) => r[0].t - first >= every * DAY || last - r[r.length - 1].t >= every * DAY)) return '';
-    const out = [...rows.values()].flatMap((r) => r.slice(1).flatMap((x, i) => Array.from({ length: (x.n - r[i].n) / every - 1 }, (_, k) => { const d = new Date((r[i].n + (k + 1) * every) * DAY); return fromWall({ ...x.w, y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate() }, tz); }))).filter(missed).sort((a, b) => a - b);
-    if (out.length && (!except || out.length > 4)) return '';
-    const days = [...rows.entries()].sort(([a], [b]) => ((+a[0] + 6) % 7) - ((+b[0] + 6) % 7) || (a < b ? -1 : 1)).map(([k]) => [WEEK[+k[0]], k.slice(2)]), same = days.every((d) => d[1] === days[0][1]);
-    const on = same ? `${list(days.map((d) => d[0]))} at ${days[0][1]}` : list(days.map((d) => d.join(' at ')));
-    return `on ${on}${every === 14 ? ', every two weeks' : ''}, from ${date(first)}${until - last > 32 * DAY ? ` to ${date(last)}` : ''}${out.length ? `, but not on ${list(out.map(date))}` : ''}`;
-  }
+/** Times with one rule: the same days and clock every week, or every two. `gaps`: the weeks that aren't in the list. */
+type Weekly = { days: number[]; clocks: string[]; every: number; gaps: number[] };
+function weekly(all: ClassTime[], tz: string): Weekly | null {
+  if (all.length < 3) return null;
+  const rows = new Map<string, { n: number; t: number; w: ReturnType<typeof wallOf> }[]>(), { clock } = words(tz);
+  for (const { start: t } of all) { const w = wallOf(t, tz), n = Date.UTC(w.y, w.mo - 1, w.d) / DAY, key = `${(n + 3) % 7} ${clock(t)}`; rows.set(key, [...(rows.get(key) ?? []), { n, t, w }]); }
+  const between = [...rows.values()].flatMap((r) => r.slice(1).map((x, i) => x.n - r[i].n)), every = Math.min(...between), first = all[0].start, last = all[all.length - 1].start;
+  if ((every !== 7 && every !== 14) || between.some((g) => g % every)) return null;
+  if ([...rows.values()].some((r) => r[0].t - first >= every * DAY || last - r[r.length - 1].t >= every * DAY)) return null;
+  const gaps = [...rows.values()].flatMap((r) => r.slice(1).flatMap((x, i) => Array.from({ length: (x.n - r[i].n) / every - 1 }, (_, k) => { const d = new Date((r[i].n + (k + 1) * every) * DAY); return fromWall({ ...x.w, y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate() }, tz); }))).sort((a, b) => a - b);
+  const keys = [...rows.keys()].sort();
+  return { days: keys.map((k) => (+k[0] + 1) % 7), clocks: keys.map((k) => k.slice(2)), every, gaps };
 }
-const closed = (s: string) => (/, (from|every|and the ones)/.test(s) ? s + ',' : s); // before a verb
+const sameClocks = (w: Weekly) => w.clocks.every((c) => c === w.clocks[0]);
+/** “Wednesdays at 18:00”, “Mondays at 10:00 and Wednesdays at 18:00”. */
+const onDays = (w: Weekly) => (sameClocks(w) ? `${list(w.days.map((d) => WEEK[d] + 's'))} at ${w.clocks[0]}` : list(w.days.map((d, i) => `${WEEK[d]}s at ${w.clocks[i]}`)));
+/** “Wed 17 March and Wed 24 March at 18:00”. clocks: false leaves the time out. */
+function dates(l: ClassTime[], tz: string, clocks = true) {
+  const { clock, day } = words(tz), some = l.slice(0, MOST).map((t) => t.start), one = some.every((t) => clock(t) === clock(some[0])), short = l.length > 1, more = l.length > MOST ? ', and the ones after that' : '';
+  return (!clocks || one ? list(some.map((t) => day(t, short))) + (clocks ? ` at ${clock(some[0])}` : '') : list(some.map((t) => `${day(t, short)} at ${clock(t)}`))) + more;
+}
 
-/** The message, in words a B1 learner knows. `again`: they have had one a moment ago, and it isn't right any more. */
+/** The message, in few words that a B1 learner knows. `again`: they have had one that isn't right any more. */
 export function newsText({ gone, came, other, was, now, until }: ClassNews, again = false): string {
-  const tz = (came[0] ?? other[0] ?? gone[0]).tz, on = new Set(now.map(minute)), isOn = (t: number) => on.has(Math.floor(t / 60000));
-  const many = (l: ClassTime[]) => l.length > 1;
-  const places = (l: ClassTime[]) => { const w = new Set(l.map(where)), it = many(l); return w.size > 1 ? '' : l[0].online ? ` ${it ? 'They are' : 'It is'} online.` : l[0].place ? ` The place is ${l[0].place}.` : gone.some((t) => t.online) ? ` ${it ? 'They are' : 'It is'} in person.` : ''; };
-  const out: string[] = [];
-  const old = gone.length ? when(gone, tz, until, isOn, false) : '', next = came.length ? when(came, tz, until, (t) => !isOn(t), true) : '';
-  if (old && next && gone.length === came.length) out.push(many(gone) ? `Our classes ${closed(old)} have moved. They are now ${next}.${places(came)}` : `Our class ${old} has moved. It is now ${next}.${places(came)}`);
-  else {
-    if (old) out.push(many(gone) ? `There are no classes ${old}.` : `There is no class ${old}.`);
-    if (next) out.push((many(came) ? `There are classes ${next}.` : `There is a class ${next}.`) + places(came));
+  const tz = (came[0] ?? other[0] ?? gone[0]).tz, { clock, date, day } = words(tz), out: string[] = [];
+  const on = new Map(now.map((t) => [minute(t), t])), changed = new Set([...came, ...other].map(minute)), many = (l: ClassTime[]) => l.length > 1;
+  const sameDay = (a: ClassTime, b: ClassTime) => day(a.start) === day(b.start);
+  const length = (t: ClassTime) => t.end - t.start, one = (l: ClassTime[], f: (t: ClassTime) => unknown) => l.every((t) => f(t) === f(l[0]));
+  /** A rule is for these times only if no other class of this week day and hour stays as it was between them. Then whether it has to say where it ends. */
+  const stays = (w: Weekly, l: ClassTime[]) => {
+    const rest = now.filter((t) => !changed.has(minute(t)) && w.days.some((d, i) => day(t.start).startsWith(WEEK[d]) && clock(t.start) === w.clocks[i]));
+    return { between: rest.some((t) => t.start > l[0].start && t.start < l[l.length - 1].start), after: rest.some((t) => t.start > l[l.length - 1].start) };
+  };
+  const from = (l: ClassTime[], last: boolean) => `From ${day(l[0].start)}${last ? ` to ${day(l[l.length - 1].start)}` : ''}`;
+  const where2 = (t: ClassTime, turned: boolean) => (t.online ? 'online' : turned || !t.place ? `in person${t.place ? `. The place is ${t.place}` : ''}` : `in a new place: ${t.place}`);
+  /** Where they are now: only when that or the day changed. */
+  const place = (l: ClassTime[], old: ClassTime[] = []) => {
+    if (!one(l, where) || (old.length && l.every((t, i) => sameDay(t, old[i]) && where(t) === where(old[i]) && t.online === old[i].online))) return '';
+    return l[0].online ? ` ${many(l) ? 'They are' : 'It is'} online.` : l[0].place ? ` The place is ${l[0].place}.` : old.some((t) => t.online) ? ` ${many(l) ? 'They are' : 'It is'} in person.` : '';
+  };
+  const ends = (l: ClassTime[], old: ClassTime[]) => (l.every((t, i) => length(t) === length(old[i])) || !one(l, (t) => clock(t.end)) ? '' : ` ${many(l) ? 'They finish' : 'It finishes'} at ${clock(l[0].end)}.`);
+
+  if (gone.length && gone.length === came.length) {
+    const a = weekly(gone, tz), b = weekly(came, tz), same = gone.every((t, i) => sameDay(t, came[i])), oneClock = one(gone, (t) => clock(t.start)) && one(came, (t) => clock(t.start));
+    const s = a && stays(a, gone), rest = place(came, gone) + ends(came, gone);
+    if (same && oneClock && a && s && !s.between) out.push(`${from(came, s.after)}, our ${list(a.days.map((d) => WEEK[d]))} classes start at ${clock(came[0].start)}, not ${clock(gone[0].start)}.${rest}`);
+    else if (same && oneClock) out.push(`${many(came) ? 'Our classes' : 'Our class'} on ${dates(came, tz, false)} ${many(came) ? 'are' : 'is'} now at ${clock(came[0].start)}, not ${clock(gone[0].start)}.${rest}`);
+    else if (a && b && s && !s.between && a.every === b.every && !b.gaps.some((t) => !on.has(Math.floor(t / 60000)))) {
+      const start = gone[0].start < came[0].start ? gone : came;
+      out.push(`${from(start, s.after)}, our classes are on ${onDays(b)}, not ${onDays(a)}.${start === came ? '' : ` The first one is on ${day(came[0].start)}.`}${rest}`);
+    } else out.push(many(came) ? `Our classes on ${dates(gone, tz)} have moved. They are now on ${dates(came, tz)}.${rest}` : `Our class on ${dates(gone, tz, now.some((t) => sameDay(t, gone[0])))} has moved. It is now on ${dates(came, tz)}.${rest}`);
+  } else {
+    if (gone.length) {
+      const a = weekly(gone, tz), s = a && stays(a, gone);
+      // The hour only when the class meets at another hour of that day too.
+      const hour = a && now.some((t) => t.start > gone[0].start && a.days.some((d) => day(t.start).startsWith(WEEK[d])));
+      if (a && s && !s.between) out.push(`${from(gone, s.after)}, there are no ${hour ? `classes on ${onDays(a)}` : `${list([...new Set(a.days)].map((d) => WEEK[d]))} classes`}.`);
+      else out.push(many(gone) ? `There are no classes on ${dates(gone, tz)}.` : `There is no class on ${dates(gone, tz)}.`);
+    }
+    if (came.length) {
+      const b = weekly(came, tz), not = (b?.gaps ?? []).filter((t) => !on.has(Math.floor(t / 60000))), last = came[came.length - 1].start;
+      if (b && not.length < 5) out.push(`${from(came, false)}, there are classes on ${onDays(b)}${b.every === 14 ? ', every two weeks' : ''}${not.length ? `, but not on ${list(not.map(date))}` : ''}.${until - last > 32 * DAY ? ` The last one is on ${day(last)}.` : ''}${place(came)}`);
+      else out.push((many(came) ? `There are classes on ${dates(came, tz)}.` : `There is a class on ${dates(came, tz)}.`) + place(came));
+    }
   }
-  // The same time in another place, once for each new place.
-  for (const w of new Set(other.map((t) => `${t.online}${where(t)}`))) {
-    const these = other.filter((t) => `${t.online}${where(t)}` === w), t = these[0], turned = was[other.indexOf(t)].online !== t.online, which = when(these, tz, until, () => false, false);
-    out.push(`${many(these) ? `Our classes ${closed(which)} are` : `Our class ${which} is`} ${t.online ? 'now online.' : turned || !t.place ? `now in person.${t.place ? ` The place is ${t.place}.` : ''}` : `in a new place: ${t.place}.`}`);
-  }
+  // The same time: another place, or another end. Once for each.
+  const how = (t: ClassTime) => { const o = was[other.indexOf(t)]; return { turned: o.online !== t.online, moved: o.online !== t.online || where(o) !== where(t), end: o.end !== t.end }; };
+  const is = (l: ClassTime[], verb: [string, string], rest: string) => {
+    const w = weekly(l, tz), s = w && stays(w, l), two = now.some((t) => t.start !== l[0].start && sameDay(t, l[0]));
+    if (w && s && !s.between && !w.gaps.some((t) => on.has(Math.floor(t / 60000)))) return `${from(l, s.after)}, our ${list([...new Set(w.days)].map((d) => WEEK[d]))} classes ${verb[1]} ${rest}.`;
+    return many(l) ? `Our classes on ${dates(l, tz, false)} ${verb[1]} ${rest}.` : `Our class on ${dates(l, tz, two)} ${verb[0]} ${rest}.`;
+  };
+  for (const w of new Set(other.filter((t) => how(t).moved).map((t) => `${t.online}${where(t)}`))) { const l = other.filter((t) => how(t).moved && `${t.online}${where(t)}` === w); out.push(is(l, ['is now', 'are now'], where2(l[0], how(l[0]).turned))); }
+  const ending = (t: ClassTime) => `${clock(t.end)}, not ${clock(was[other.indexOf(t)].end)}`;
+  for (const e of new Set(other.filter((t) => how(t).end).map(ending))) out.push(is(other.filter((t) => how(t).end && ending(t) === e), ['now finishes', 'now finish'], `at ${e}`));
   // Learners who join from anywhere, or a teacher who is somewhere else: whose clock it is.
-  if ([...came, ...other, ...gone].some((t) => t.online) || !sameClock(tz, localZone())) out.push(`These are ${cityOf(tz)} times. Home in ELT Suite shows your next class in your own time.`);
-  return [`Hello everyone. ${again ? 'There is another change to our classes. Please don’t use the times in my last message.' : 'There is a change to our classes.'}`, ...out].join('\n');
+  if ([...came, ...other, ...gone].some((t) => t.online) || !sameClock(tz, localZone())) out.push(/^(UTC|GMT|Etc\b|[A-Z]{3,4}$)/.test(tz) ? 'This is your teacher’s time.' : `This is ${cityOf(tz)} time.`);
+  return [`Hello everyone.${again ? ' Please don’t use the times in my last message.' : ''}`, ...out].join('\n');
 }
 
-// What each class's learners know, until the changes are old. A page opened again a moment later carries on.
-type Known = { times: ClassTime[]; until: number; at: number; told: boolean };
-const known = new Map<string, Known>(), QUICK = 10 * 60000;
+// What each class's learners know, until they are told: kept on this device for a day, apart for each person who signs in.
+type Known = { times: ClassTime[]; until: number; at: number; /** The times in the last message. */ said: number[] };
+const KEEP = DAY, key = (uid: string, classId: string) => `ll.tell.${uid}.${classId}`;
+const read = (uid: string, classId: string): Known | undefined => {
+  try { const k = JSON.parse(localStorage.getItem(key(uid, classId)) ?? 'null') as Known | null; if (k && Date.now() - k.at < KEEP) return k; if (k) localStorage.removeItem(key(uid, classId)); } catch { /* private window */ }
+};
+const write = (uid: string, classId: string, k: Known) => { try { localStorage.setItem(key(uid, classId), JSON.stringify(k)); } catch { /* private window, or full: it isn't offered */ } };
 /** Before a change: these are the times the learners know. Changes one after another are told together. */
-export function beforeChange(classId: string, times: ClassTime[], now = Date.now()) {
-  const k = known.get(classId);
-  if (k && now - k.at < QUICK) k.at = now; else known.set(classId, { times, until: now + AHEAD, at: now, told: false });
+export function beforeChange(uid: string, classId: string, times: ClassTime[], now = Date.now()) {
+  const k = read(uid, classId);
+  write(uid, classId, k ? { ...k, at: now } : { times, until: now + AHEAD, at: now, said: [] });
 }
 /** They were told: what is in the calendar now is what they know. */
-export const told = (classId: string, times: ClassTime[], now = Date.now()) => void known.set(classId, { times, until: now + AHEAD, at: now, told: true });
-/** What they haven't been told, and whether they have had a message that is wrong now. */
-export function untold(classId: string | null | undefined, times: () => ClassTime[]): { news: ClassNews; again: boolean } | null {
-  const k = classId ? known.get(classId) : undefined, news = k ? classNews(k.times, times(), k.until) : null;
-  return news && { news, again: k!.told };
+export const told = (uid: string, classId: string, times: ClassTime[], { came, other, gone }: ClassNews, now = Date.now()) => write(uid, classId, { times, until: now + AHEAD, at: now, said: [...came, ...other, ...gone].map(minute) });
+/** What they haven't been told, and whether a time in the last message is wrong now. */
+export function untold(uid: string, classId: string | null | undefined, times: () => ClassTime[]): { news: ClassNews; again: boolean } | null {
+  const k = classId ? read(uid, classId) : undefined, news = k ? classNews(k.times, times(), k.until) : null;
+  return news && { news, again: [...news.gone, ...news.came, ...news.other].some((t) => k!.said.includes(minute(t))) };
 }
