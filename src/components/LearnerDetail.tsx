@@ -84,7 +84,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
       ['average', avg === null ? '–' : `${avg}%`],
       ['handed in', `${handedIn}`],
       ['minutes in lessons', String(minutes)],
-      ['mistakes to practise again', String(mistakes.length)],
+      [mistakes.length === 1 ? 'mistake to practise again' : 'mistakes to practise again', String(mistakes.length)],
     ],
     columns: ['Item', 'Type', 'Status', 'Score', 'Percent'],
     rows: results.map(({ i, r }) => [i.title, GROUP_ONE[groupOf(i)], statusText(r, i) + (r.late ? ', late' : ''), scoreSays(r), r.pct === null ? '' : `${r.pct}%`]),
@@ -188,15 +188,15 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
         </span>
         <span>
           <b>{attendance.length}</b>
-          <span>lessons attended · {minutes} min</span>
+          <span>{attendance.length === 1 ? 'lesson' : 'lessons'} attended · {minutes} min</span>
         </span>
         <span>
           <b>{mistakes.length}</b>
-          <span>mistakes to practise again</span>
+          <span>{mistakes.length === 1 ? 'mistake' : 'mistakes'} to practise again</span>
         </span>
         <span>
           <b>{!timeline ? '…' : missing.includes('discussion posts') ? '–' : posts}</b>
-          <span>discussion posts</span>
+          <span>{posts === 1 ? 'discussion post' : 'discussion posts'}</span>
         </span>
       </div>
 

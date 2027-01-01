@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocs } from 'firebase/firestore';
 import { Avatar } from '../../components/avatars';
 import { showToast, Window } from '../../components/Window';
 import { closeUnlessTyped } from '../../lib/ask';
@@ -9,6 +9,8 @@ import { messageRules, useOrgShown } from '../../lib/classRules';
 import type { ClassDoc } from '../../lib/classes';
 import { newsText, type ClassNews } from '../../lib/classNews';
 import { db } from '../../lib/firebase';
+import { learnersCol } from '../../lib/learners';
+import { shortName } from '../../lib/shortNames';
 import '../../components/announce-window.css';
 
 type Way = { chat?: Chat; learners: number };
@@ -17,7 +19,7 @@ const count = (n: number) => `${n} ${n === 1 ? 'learner' : 'learners'}`;
 /** Tell the class what changed in the calendar. The message is written already; the teacher reads it, and sends it. It goes
  *  to the class chat, or as an announcement where learners can't use one. */
 export function TellClass({ c, learners, me, news, again, onSent, onClose }: { c: ClassDoc; learners: number; me: { uid: string; name: string }; news: ClassNews; again: boolean; onSent: () => void; onClose: () => void }) {
-  const [first] = useState(() => newsText(news, again)), [text, setText] = useState(first);
+  const [first, setFirst] = useState(() => newsText(news, again)), [text, setText] = useState(first);
   const [way, setWay] = useState<Way | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const org = useOrgShown(c.org), ready = !c.org || !!org, chats = messageRules(c, org).chat;
   const mine = { key: me.uid, name: me.name || 'Teacher', role: 'teacher' as const };
@@ -32,6 +34,16 @@ export function TellClass({ c, learners, me, news, again, onSent, onClose }: { c
     find().catch((e): Way => (console.warn('class chat', e), { learners })).then((w) => here && setWay(w));
     return () => { here = false; };
   }, [ready, chats, c.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A class of one is written to by name, unless the message has been changed already.
+  useEffect(() => {
+    if (learners !== 1) return;
+    let here = true;
+    getDocs(learnersCol(c.id)).then((s) => {
+      const names = s.docs.map((d) => d.data().displayName).filter(Boolean); if (!here || names.length !== 1) return;
+      const named = newsText(news, again, shortName(names[0], [])); setFirst(named); setText((was) => (was === first ? named : was));
+    }).catch(() => {});
+    return () => { here = false; };
+  }, [learners, c.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => void closeUnlessTyped(text !== first, onClose);
   const send = async () => {
     const say = text.trim();

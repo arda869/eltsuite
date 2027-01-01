@@ -14,7 +14,7 @@ export function lessonsInOrder(topics: Topic[], items: Item[]): Lesson[] {
 export function keepTab(tab: string, open: { learner?: string; thread?: string | null }, go?: (to: string) => void) {
   try {
     const u = new URL(location.href), set = (k: string, v?: string | null) => (v ? u.searchParams.set(k, v) : u.searchParams.delete(k));
-    set('tab', tab === 'lessons' ? '' : tab); set('learner', tab === 'learners' ? open.learner : ''); set('thread', tab === 'discussion' ? open.thread : '');
+    set('tab', tab === 'lessons' ? '' : tab); set('learner', tab === 'learners' || tab === 'portfolio' ? open.learner : ''); set('thread', tab === 'discussion' ? open.thread : '');
     if (tab !== 'notebook') { set('section'); set('page'); }
     if (tab !== 'reports') { set('item'); set('view'); }
     if (tab !== 'learners') set('add');

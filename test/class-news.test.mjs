@@ -93,7 +93,7 @@ test('changes are one message with the latest times; after sending, only what is
   sent(); assert.equal(left(), null);
   // Undone after sending: the class has the wrong time.
   now = [t(wed)];
-  assert.equal(left().again, true);
+  assert.equal(left().again, true); assert.match(m.newsText(left().news, false, 'Mia'), /^Hello Mia\.\nOur class/);
   assert.match(m.newsText(left().news, true), /^Hello everyone\. Please don’t use the times in my last message\.\nOur class on Friday 19 March has moved\. It is now on Wednesday 17 March/);
   sent();
   // Another class than the one in the last message: nothing in that is wrong.

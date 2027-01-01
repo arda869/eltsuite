@@ -234,9 +234,12 @@ export const unshare = (d: SharedDoc, uid: string) => updateDoc(doc(col, d.id), 
 export const shareAgain = (d: SharedDoc, uid: string, was: NonNullable<SharedDoc['members']>[string]) => updateDoc(doc(col, d.id), { [`members.${uid}`]: was, memberIds: arrayUnion(uid) });
 export const noteClass = (d: SharedDoc, classId: string, name: string, role: DocRole) => updateDoc(doc(col, d.id), { [`classes.${classId}`]: { role, name }, updatedAt: serverTimestamp() });
 
+/** What a file is called where it is shared: “I shared a PDF with you”. */
+export const sharedWhat = (d: Pick<SharedDoc, 'kind'>) => d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : d.kind === 'survey' ? 'a survey' : isTool(d.kind) ? `a ${TOOL[d.kind].thing}` : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : d.kind === 'pdf' ? 'a PDF' : 'a document';
+
 // A card to open it, in each person's own chat with you. With `copy` it asks at once whether to make a copy of their own.
 export function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '', copy = false) {
-  const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : d.kind === 'survey' ? 'a survey' : isTool(d.kind) ? `a ${TOOL[d.kind].thing}` : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
+  const what = sharedWhat(d);
   const text = note.trim() || (copy ? `Here’s a copy for you: ${d.title}. Open it and choose “Make my copy”.` : `I shared ${what} with you: ${d.title}.`);
   // A minigame arrives as a game to play in the chat. Colleagues can open its file from there too.
   // A learner gets nothing but the game: they aren't given the file, so a card for it would open nothing.
