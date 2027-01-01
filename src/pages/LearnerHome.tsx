@@ -571,7 +571,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                   {(allPast ? past : past.slice(0, 4)).map(({ i, r }) => (
                     <li key={i.id}>
                       <Link to={`/learn/${i.id}`}>{i.title}</Link>
-                      <span className="hint">{inWords(i) || r.status === 'marked' ? learnerStatusText(i, r) : 'Done'}</span>
+                      <span className="hint">{inWords(i) || r.status === 'marked' ? learnerStatusText(i, r) : 'Done'}{r.late ? ' · late' : ''}</span>
                     </li>
                   ))}
                 </ul>

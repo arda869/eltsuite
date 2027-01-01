@@ -1673,7 +1673,7 @@ const J = {
     await has(T, 0, 'went', 'The teacher should see the group’s copy.');
     await axe(T, 'Teach live, in a group’s copy', A11Y_FOUND);
     // One of them checks for the group: all of them see the marks, and nobody can change it.
-    await mia.getByRole('button', { name: /^Check/ }).click();
+    await mia.getByRole('button', { name: /^Check/ }).click(); await mia.getByRole('button', { name: 'Check now', exact: true }).click();
     for (const p of [mia, leo, T]) await p.locator('.task-frame .gap-result .right').first().waitFor();
 
     // Whole class: one copy, who wrote what on the right, no checking by a learner.
@@ -10211,7 +10211,7 @@ const J = {
     await s.p.locator('.hq-people li', { hasText: 'Mina Chan' }).getByText('Invited', { exact: true }).waitFor();
     const mina = await asked('mina@sunrise.example');
     if (mina.length !== 1 || !mina[0].admin) throw Error('A teacher invited already should have one invitation, now as an admin: ' + JSON.stringify(mina));
-    for (const t of ['Activity', 'Teachers', 'Invitations', 'Classes', 'Library', 'Rules', 'Branding', 'Plan and limits', 'Overview']) {
+    for (const t of ['Activity', 'Teachers', 'Invitations', 'Classes', 'Files', 'Rules', 'Branding', 'Plan and limits', 'Overview']) {
       await s.p.click(`.hq-nav-i:has-text("${t}")`);
       await see(s.p, `h1:has-text("${t}")`, `the ${t} page`);
     }
@@ -11555,7 +11555,7 @@ const J = {
         && Object.entries(fs).some(([path, value]) => path.startsWith(`classes/${classId}/answers/__exam_${itemId}_`) && value.examSubmittedMs && !value.checked);
     }, s.demo);
     await s.p.goto(BASE + '/');
-    await see(s.p, '.todo-item .rp-status:has-text("Handed in")', 'submitted exam on learner home');
+    await see(s.p, '.lh-past li:has-text("Handed in")', 'submitted exam under Work you’ve done on learner home');
     return s;
   },
   'An exam with a time limit goes by the server’s clock, and a new time limit counts once it is typed': async (b) => {

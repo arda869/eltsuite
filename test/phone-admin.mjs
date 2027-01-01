@@ -86,8 +86,8 @@ async function superAdmin(s, BASE, axe) {
   await s.p.goto(BASE + '/admin'); await put(s.p, adminDocs(Date.now()));
   const p = await device(s, 390, 844), sheet = p.locator('.pho-sheet, .ctx-menu'), named = (t) => p.waitForFunction((t) => [...document.querySelectorAll('header *')].some((e) => !e.children.length && e.textContent === t), t), at = () => p.evaluate(() => location.pathname + location.search);
   await p.goto(BASE + '/admin'); const rows = p.locator('.hq-side.is-start .hq-nav-i'); await rows.first().waitFor(); assert.equal(await p.getByText('needs a bigger screen').count(), 0, 'Super Admin opens on a phone');
-  assert.equal(await p.locator('.hq-main').count(), 0, 'the list is the whole page'); assert.match(await rows.filter({ hasText: 'Teachers' }).innerText(), /\d/, 'with its counts'); await fits(p, 'the list of pages'); await room(p, '.hq-side', 'the list of pages'); await pic(p, 'admin-list'); await axe(p, 'Super Admin on a phone: the list');
-  await p.getByLabel('Jump to a page in Super Admin').fill('teach'); await rows.filter({ hasText: 'Teachers' }).tap(); await named('Teachers'); assert.equal(await at(), '/admin?tab=teachers');
+  assert.equal(await p.locator('.hq-main').count(), 0, 'the list is the whole page'); assert.match(await rows.filter({ hasText: /Teachers/ }).innerText(), /\d/, 'with its counts'); await fits(p, 'the list of pages'); await room(p, '.hq-side', 'the list of pages'); await pic(p, 'admin-list'); await axe(p, 'Super Admin on a phone: the list');
+  await p.getByLabel('Jump to a page in Super Admin').fill('teach'); await rows.filter({ hasText: /Teachers/ }).tap(); await named('Teachers'); assert.equal(await at(), '/admin?tab=teachers');
   const row = (n) => p.locator('.hq-rows > li', { hasText: n }); await row('Sofia Rossi').waitFor(); await fits(p, 'teachers'); await room(p, '.hq-rows', 'the teachers’ rows'); await pic(p, 'admin-teachers'); await axe(p, 'Super Admin on a phone: teachers');
   // Several at once.
   await row('Sofia Rossi').getByRole('button', { name: 'More for Sofia Rossi' }).tap(); await p.getByRole('menuitem', { name: 'Choose several' }).tap(); await row('Tom Becker').locator('.hq-rows-b').tap(); const picks = p.locator('.hq-picks'); await picks.getByText('2 selected').waitFor(); await room(p, '.hq-picks', 'what is selected'); await pic(p, 'admin-several');
@@ -106,7 +106,7 @@ async function orgAdmin(s, BASE, axe) {
   await s.p.goto(BASE + '/org-admin'); await put(s.p, adminDocs(Date.now()));
   const p = await device(s, 390, 844), at = () => p.evaluate(() => location.pathname + location.search);
   await p.goto(BASE + '/org-admin'); const rows = p.locator('.hq-side.is-start .hq-nav-i'); await rows.first().waitFor(); await axe(p, 'Organisation admin on a phone: the list');
-  await rows.filter({ hasText: 'Teachers' }).tap(); const row = p.locator('.hq-rows > li', { hasText: 'Sofia Rossi' }); await row.getByText(/Senior teacher/).waitFor(); await fits(p, 'an organisation’s teachers');
+  await rows.filter({ hasText: /Teachers/ }).tap(); const row = p.locator('.hq-rows > li', { hasText: 'Sofia Rossi' }); await row.getByText(/Senior teacher/).waitFor(); await fits(p, 'an organisation’s teachers');
   await row.getByRole('button', { name: 'More for Sofia Rossi' }).tap(); await p.getByRole('menuitem', { name: 'Choose several' }).tap(); await p.locator('.hq-picks').getByRole('button', { name: 'Actions' }).tap(); await p.getByRole('menuitem', { name: 'Add a tag' }).tap(); await p.getByRole('menuitem', { name: 'Exams team' }).tap();
   await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['orgs/o1'].teachers.teacher2.tags?.includes('t1')); if (await p.locator('.hq-picks').count()) await back(p);
   await p.getByRole('button', { name: 'Invite teachers' }).tap(); await p.getByRole('dialog').first().waitFor(); await fits(p, 'inviting');

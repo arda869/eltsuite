@@ -523,7 +523,7 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
   const sel = useSelection(shown.filter((i) => i.status === 'pending').map((i) => i.id)), phone = usePhone();
   // An invitation as an admin is a super admin's to make, so to change too (firestore.rules).
   const [changing, setChanging] = useState<OrgInvite | null>(null), { owner } = d;
-  const rowMenu = (i: OrgInvite): MenuItem[] => [...(owner || !i.admin ? [{ label: 'Change name or email…', onClick: () => setChanging(i) }] : []), ...(i.mailed ? [{ label: 'Send the email again', onClick: () => void again([i]) }, 'sep' as const] : []), { label: 'Cancel the invitation', danger: true, onClick: () => void takeBack([i]) }];
+  const rowMenu = (i: OrgInvite): MenuItem[] => [...(owner || !i.admin ? [{ label: 'Edit the invitation…', onClick: () => setChanging(i) }] : []), ...(i.mailed ? [{ label: 'Send the email again', onClick: () => void again([i]) }, 'sep' as const] : []), { label: 'Cancel the invitation', danger: true, onClick: () => void takeBack([i]) }];
   const copyLink = (i: OrgInvite) => void copyText(inviteLink(i.id)).then(() => say(`The link for ${i.name || i.email} is copied.`));
   const chosen = invites.filter((i) => sel.has(i.id));
   const again = async (list: OrgInvite[]) => {
