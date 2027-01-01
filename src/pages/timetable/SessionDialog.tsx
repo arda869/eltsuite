@@ -35,8 +35,10 @@ const wallText = (hm: string) => {
 
 // A repeating session being changed, opened on one of its times: that one on its own, that one and the ones after (cut), or all.
 export type Changing = { s: Session; week: number; start: number; which: Scope; cut?: Cut };
+// onlineFor: for a new one, whether a class meets online. It follows the class until the teacher chooses.
+// clash: what else is in the calendar at that time, in words.
 // startFor: for a new one with no time chosen, the time to offer for a class. It follows the class until the teacher sets one.
-export function SessionDialog({ init, of, startFor, classes, items, me, onClose, onSaved }: { init: Partial<Session>; of?: Changing; startFor?: (classId: string) => number; classes: ClassDoc[]; items: Record<string, Pick<Item, 'id' | 'title' | 'type' | 'mode'>[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session, undo?: Undo) => void }) {
+export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, items, me, onClose, onSaved }: { init: Partial<Session>; of?: Changing; startFor?: (classId: string) => number; onlineFor?: (classId: string) => boolean; clash?: (at: Pick<Session, 'start' | 'mins' | 'repeat' | 'tz'>) => string | undefined; classes: ClassDoc[]; items: Record<string, Pick<Item, 'id' | 'title' | 'type' | 'mode'>[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session, undo?: Undo) => void }) {
   const mv = useMove();
   const dir = useDirectory();
   const colleagues = dir?.groups.find((g) => g.id === 'colleagues')?.people ?? [];
@@ -58,8 +60,11 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
   // On a phone: what is asked for most first, the rest a tap away.
   const phone = usePhone(), [rest, setRest] = useState(!!init.notes || (!!init.tz && !sameClock(init.tz, localZone(), init.start ?? Date.now())));
   const [timed, setTimed] = useState(false); // the day or time was set by the teacher
+  const [placed, setPlaced] = useState(!onlineFor || (init.kind === 'class' && !!init.classId && init.online !== onlineFor(init.classId))); // where was chosen by the teacher
+  const pickWhere = (online: boolean) => (setPlaced(true), set({ online }));
+  const whereFor = (id?: string | null) => (!placed && id ? { online: onlineFor!(id) } : {});
   const pickClass = (v: string) => {
-    set({ classId: v, itemId: null });
+    set({ classId: v, itemId: null, ...whereFor(v) });
     if (timed || !startFor) return;
     const now = toFields(startFor(v), tz);
     pickDate(now.date);
@@ -130,6 +135,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
   const changing = !!s.id || !!of;
   const lengths = [...new Set([...MINS, mins])].sort((a, b) => a - b);
   const at = date && time ? fromFields(date, time, tz) : NaN;
+  const clashes = clash && Number.isFinite(at) ? clash({ start: at, mins, repeat: rep, tz }) : undefined;
   const here = localZone();
   const away = !sameClock(tz, here, at || Date.now());
   const theirs = Number.isFinite(at)
@@ -207,7 +213,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
               ['meeting', 'A meeting'],
             ] as const
           ).map(([k, l]) => (
-            <button key={k} type="button" role="radio" aria-checked={s.kind === k} className={s.kind === k ? 'on' : ''} onClick={() => set({ kind: k, online: k === 'meeting' ? true : s.online })}>
+            <button key={k} type="button" role="radio" aria-checked={s.kind === k} className={s.kind === k ? 'on' : ''} onClick={() => set({ kind: k, online: k === 'meeting' ? true : s.online, ...(k === 'class' ? whereFor(s.classId) : {}) })}>
               {l}
             </button>
           ))}
@@ -222,7 +228,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
               <span>Lesson to teach</span>
               <Select label="Lesson" value={s.itemId ?? ''} options={[{ v: '', label: 'Choose later' }, ...lessons.map((l) => ({ v: l.id, label: l.title }))]} onChange={(v) => set({ itemId: v || null })} />
             </div>
-            <span className="hint ttb-span">{rep ? 'This lesson is for the first time only. Choose the others in the calendar as you plan them.' : `If you choose a lesson, learners see the time${phone ? '.' : ' and Start teaching opens the lesson live.'}`}</span>
+            <span className="hint ttb-span">{rep ? 'This lesson is for the first time only. Choose the others in the calendar as you plan them.' : `Learners see when the class is. If you choose a lesson, they see its name too, unless the lesson is hidden.${phone ? '' : ' Start teaching then opens the lesson live.'}`}</span>
           </div>
         ) : (
           <div className="field">
@@ -250,6 +256,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
             <Select label="How long" value={String(mins)} options={lengths.map((m) => ({ v: String(m), label: lengthText(m) }))} onChange={(v) => set({ mins: Number(v) })} />
           </div>
         </div>
+        {clashes && <span className="hint" role="status">{clashes}</span>}
         {of?.cut && <span className="hint">The sessions before {shortDay(of.start)} stay as they are.</span>}
         {of?.which === 'one' ? <span className="hint">Only this session changes.</span> : <RepeatField rep={rep} onChange={setRep} date={date} time={time} tz={tz} />}
         {(!phone || rest) && <div className="field ttb-tzf">
@@ -265,10 +272,10 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
         <div className="field">
           <span>Where</span>
           <span className="seg small-seg" role="radiogroup" aria-label="Where">
-            <button type="button" role="radio" aria-checked={!!s.online} className={s.online ? 'on' : ''} onClick={() => set({ online: true })}>
+            <button type="button" role="radio" aria-checked={!!s.online} className={s.online ? 'on' : ''} onClick={() => pickWhere(true)}>
               Online
             </button>
-            <button type="button" role="radio" aria-checked={!s.online} className={!s.online ? 'on' : ''} onClick={() => set({ online: false })}>
+            <button type="button" role="radio" aria-checked={!s.online} className={!s.online ? 'on' : ''} onClick={() => pickWhere(false)}>
               In person
             </button>
           </span>

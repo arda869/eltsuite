@@ -83,4 +83,29 @@ export const calendarSeriesJourneys = {
     await open(); await card.getByText('Room 4').waitFor(); assert.equal(await video.count(), 0, 'in the classroom');
     await p.goto(BASE + '/'); await acts.getByRole('link', { name: 'Open the lesson' }).waitFor(); assert.equal(await acts.getByRole('button', { name: 'Open the video' }).count(), 0);
   },
+  'Calendar: a new session meets where its class does, says what is there already, and one learner makes no groups': async (s, BASE) => {
+    const { p } = s;
+    // B1 Evening meets online; Ana, one learner, in person, on Thursdays at 11:00.
+    const d = await world(s, "fs['classes/ana'] = { ...fs[C], name: 'Ana', classCode: 'ANA-222', learnerCount: 1 }; fs['sessions/a'] = { ...fs['sessions/w'], title: 'Ana', classId: 'ana', online: false, place: 'Room 4', start: +new Date('2027-03-11T11:00'), repeat: { freq: 'week', every: 1, days: [4], end: 'never' } }; localStorage.setItem('ll.ttb.class', 'ana');");
+    await p.goto(`${BASE}/timetable?day=2027-03-11`); await p.locator('.ttb-ev', { hasText: 'Ana' }).click();
+    const card = p.locator('.ttb-card'); await card.getByText('Room 4').waitFor(); assert.equal(await card.getByRole('button', { name: /groups/ }).count(), 0, 'one learner makes no groups');
+    await p.keyboard.press('Escape'); await card.waitFor({ state: 'detached' });
+    await p.locator('.ttb-new').click(); const form = p.locator('.ttb-dialog'); await form.waitFor();
+    const where = async () => (await form.getByRole('radiogroup', { name: 'Where', exact: true }).locator('[aria-checked=true]').innerText()).trim();
+    const pick = async (name) => { await form.getByRole('button', { name: /^Class/ }).or(form.getByRole('combobox', { name: /^Class/ })).first().click(); await p.getByRole('option', { name: new RegExp('^' + name) }).first().click(); };
+    assert.equal(await where(), 'In person'); await pick('B1 Evening'); assert.equal(await where(), 'Online', 'it follows the class'); await pick('Ana'); assert.equal(await where(), 'In person');
+    await form.getByText('Learners see when the class is. If you choose a lesson, they see its name too, unless the lesson is hidden. Start teaching then opens the lesson live.').waitFor();
+    // Over Ana's own lesson: one line, and nothing asked.
+    await pick('B1 Evening'); await form.locator('.ttb-when input[type=time]').fill('11:30'); const clash = form.getByText('You have Ana at that time.'); await clash.waitFor();
+    await form.locator('.ttb-when input[type=time]').fill('12:00'); await clash.waitFor({ state: 'detached' }); await form.locator('.ttb-when input[type=time]').fill('10:30'); await clash.waitFor();
+    // Chosen by hand, it stays.
+    await form.getByRole('radio', { name: 'In person' }).click(); await pick('Ana'); await pick('B1 Evening'); assert.equal(await where(), 'In person');
+    await form.getByRole('button', { name: 'Add', exact: true }).click(); await form.waitFor({ state: 'detached' });
+    const made = (await sessions(p)).find((x) => !['w', 'a'].includes(x.id)); assert.deepEqual([made.classId, made.online], [d.classId, false]);
+    // A saved one stays as it is when its class changes, and is never a clash with itself.
+    await p.waitForTimeout(600); // just after adding, a click is taken for the second of a double click
+    await p.locator('.ttb-ev', { hasText: 'B1 Evening' }).first().click(); await card.getByRole('button', { name: 'Edit', exact: true }).click(); await clash.waitFor();
+    assert.equal(await form.getByText('You have B1 Evening at that time.').count(), 0); await pick('Ana'); assert.equal(await where(), 'In person'); await pick('B1 Evening'); assert.equal(await where(), 'In person');
+    await p.keyboard.press('Escape');
+  },
 };
