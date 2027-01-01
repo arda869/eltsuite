@@ -91,6 +91,7 @@ import { EarlierVersions, hasComments, lastHelps, WroteLastTime } from './Earlie
 import { Chevron } from './Chevron';
 import { filesKept, type ShownVersion } from '../lib/versions';
 import type { Annotation, Code } from '../lib/annotations';
+import { isMarked } from '../lib/needs';
 import type { Correction, Mark } from '../lib/tasks';
 import { RevealBlock } from '../editor/Reveal';
 import { NextSub, subLetter, subShown, subTasksOf, useOpenSubs } from '../editor/SubTask';
@@ -1074,7 +1075,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         </div>
         <span className={'word-count' + (!handedIn && (under || over) ? ' off' : '')}>
           {count} {count === 1 ? 'word' : 'words'}
-          {handedIn ? (writingReview ? '. Your teacher has it.' : '') : <>{aim ? ` · ${aim}` : ''}{under ? ' · keep going' : over ? ' · too long' : ''}</>}
+          {handedIn ? (writingReview && !isMarked(teacherMarks?.[id]) ? '. Your teacher has it.' : '') : <>{aim ? ` · ${aim}` : ''}{under ? ' · keep going' : over ? ' · too long' : ''}</>}
         </span>
         {fixing && (
           <button type="button" className="btn small-btn primary" style={{ alignSelf: 'flex-start' }} onClick={() => writingReview?.onResubmit(id)}>

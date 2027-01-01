@@ -435,6 +435,7 @@ a.btn.primary { color: #ffffff; }
 .teacher-here .live-dot { width: 6px; height: 6px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 .task-pick { align-items: center; }
 .task-count { flex: none; padding: 4px 10px 6px; font: 12px/1.4 var(--sans); color: var(--muted); }
+.task-read { flex: none; display: inline-flex; margin-left: auto; color: var(--accent-text); } .task-read + .task-done { margin-left: 0; }
 .task-done { flex: none; display: inline-flex; margin-left: auto; color: var(--accent-text); }
 .teacher-banner { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 0; border: 0; background: transparent; font-family: var(--sans); font-size: 13px; color: var(--accent-text); cursor: pointer; text-align: left; }
 .teacher-banner:hover { text-decoration: underline; }
@@ -3153,6 +3154,8 @@ html, body { background: var(--page); }
 .lh-carry { padding-right: 160px; }
 .lh-carry-go { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 10px; background: #fff; color: var(--accent-strong); font: 700 14px/1 var(--sans); }
 .lh-carry-title, .lh-carry .hint { overflow-wrap: anywhere; }
+/* Feedback to read stands above What's next, which keeps the colour. */
+.lh-carry.is-read { background: var(--card); border-color: var(--hair); } .lh-carry.is-read, .lh-carry.is-read .lh-carry-title { color: var(--ink); } .lh-carry.is-read .hint { color: var(--muted); } .lh-carry.is-read .lh-carry-go { background: var(--accent-strong); color: #fff; }
 @media (max-width: 480px) { .lh-carry { padding: 16px; } .lh-carry-go { position: static; transform: none; justify-content: center; height: 44px; margin-top: 12px; } }
 .lh-alldone { display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px; border: 1px solid var(--hair); border-radius: 14px; background: var(--card); font: 15px/1.4 var(--sans); }
 .lh-alldone .ui-icon, .lh-alldone svg { flex: none; color: var(--right); }
