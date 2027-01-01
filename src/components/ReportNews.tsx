@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useOpenReports } from '../pages/admin/openReports';
 import { Loader } from './Loader';
@@ -10,6 +10,13 @@ import { UiIcon } from './UiIcon';
 import './report.css';
 
 const ReportList = lazy(() => import('../pages/admin/ReportList').then((m) => ({ default: m.ReportList })));
+
+export const reportsSay = (n: number) => (n === 1 ? 'There is a report about a learner in your class' : `There are ${n} reports about learners in your classes`);
+/** In the short list under the Messages button: the same line, and the way to the reports. */
+export function ReportLine({ me }: { me: string }) {
+  const n = useOpenReports(undefined, me);
+  return n ? <div className="rn"><div className="rn-one" role="status"><p>{reportsSay(n)}.</p><Link className="btn small-btn" to="/people?reports">{n === 1 ? 'Read the report' : 'Read the reports'}</Link></div></div> : null;
+}
 
 /** At the top of the chats: how this person's reports ended, and reports from a teacher's classes. Closing one removes it. */
 export function ReportNews({ me }: { me: string }) {
@@ -22,7 +29,7 @@ export function ReportNews({ me }: { me: string }) {
       {open && <Window size="lg" title="Reports from your classes" initial="window" onClose={() => show(false)}><Suspense fallback={<Loader />}><ReportList teacher={teacher} /></Suspense></Window>}
       {waiting > 0 && (
         <div className="rn-one" role="status">
-          <p>{waiting === 1 ? 'There is a report about a learner in your class.' : `There are ${waiting} reports about learners in your classes.`}</p>
+          <p>{reportsSay(waiting)}.</p>
           <button type="button" className="btn small-btn" onClick={() => show(true)}>{waiting === 1 ? 'Read the report' : 'Read the reports'}</button>
         </div>
       )}

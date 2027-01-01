@@ -2,6 +2,7 @@ import { useInRouterContext, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useAppOn } from '../lib/admin';
 import { useUnread } from '../lib/chat';
+import { useOpenReports } from '../pages/admin/openReports';
 import { isProxyTab } from '../lib/proxy';
 import { usePhone } from '../lib/useMedia';
 import { onPeople, toggleMessagesList, useListAt } from './messagesList';
@@ -22,7 +23,8 @@ function MessagesButtonAt({ path, routed = true }: { path: string; routed?: bool
   const me = profile?.role === 'learner' ? profile.learnerId : profile?.role === 'teacher' ? user?.uid : undefined;
   // With Messages off for a teacher there is no button and no count.
   const off = !useAppOn()('messages') && profile?.role === 'teacher';
-  const unread = useUnread(!isProxyTab() && !off ? me : undefined);
+  const reports = useOpenReports(undefined, profile?.role === 'teacher' && !isProxyTab() && !off ? me : null);
+  const unread = useUnread(!isProxyTab() && !off ? me : undefined) + reports;
   const open = !!useListAt();
   const here = onPeople(path);
   if (!me || off || isProxyTab()) return null;
