@@ -36,7 +36,7 @@ import { miniLookOf, strongAccent } from '../lib/lessonStyle';
 import { onGamePhone } from '../minigames/phone/phone';
 import { dueText, shownItems, whatNext } from '../lib/lessonOpen';
 import { theme } from '../lib/themes';
-import { isLive, liveRef, type LiveState } from '../lib/live';
+import { isLive, joinTo, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
 import { Practise, dueWordCount, useFlash } from '../components/Practise';
 import { teacherOf, useNewFeedback } from '../lib/newFeedback';
@@ -394,7 +394,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                   Join call
                 </a>
               )}
-              <Link className="btn primary" to={`/learn/${liveNow.id}`} onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); joinLiveLesson(c, live!, hasVideoRoom(modeOfItem(liveNow)), navigate); }}>
+              <Link className="btn primary" to={joinTo(live!)} onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); joinLiveLesson(c, live!, hasVideoRoom(modeOfItem(liveNow)), navigate); }}>
                 Join lesson
               </Link>
             </section>

@@ -182,7 +182,7 @@ export const lessonLiveJourneys = ({ session, axe, BASE, out }) => ({
     need(!(await chip.count()) && !(await m.getByText('Old poll?').count()), 'A learner still sees the last lesson’s answers or poll');
 
     // The class follows the teacher: a link to another task opens at the teacher's.
-    await p.locator('.task-list').getByText('Again talk').first().click(); await p.getByRole('button', { name: 'Follow me' }).click();
+    await p.locator('.task-list').getByText('Again talk').first().click(); await p.getByRole('button', { name: 'Follow me', pressed: true }).waitFor();
     await m.locator('.task-title').filter({ hasText: 'Again talk' }).waitFor();
     await m.goto(`${BASE}/learn/${s.demo.itemId}?task=${ids[0]}`); await m.getByText('Your screen changes with the class.').waitFor(); await m.waitForTimeout(800);
     need(/Again talk/.test(await m.locator('.task-title').first().innerText()), 'A learner who came by a link is not where the class is');

@@ -422,8 +422,8 @@ export function LearnerLesson() {
   // Once for each link: a list of tasks that comes while the link is being cleared never takes a learner back.
   const linkTaken = useRef<URLSearchParams | null>(null);
   useEffect(() => {
-    const t = params.get('task');
-    if (t && linkTaken.current !== params && tasks.some((x) => x.id === t && !x.locked)) {
+    const to = params.get('task'), entry = to ? entryFor(to) : undefined, t = entry && !entry.locked ? entry.id : '';
+    if (t && linkTaken.current !== params) {
       linkTaken.current = params;
       seeAnswer.current = params.get('see') ?? '';
       if (!(synced && syncTo)) setCurrent(t);

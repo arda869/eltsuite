@@ -12,6 +12,7 @@ export type LiveState = {
   teacherName: string;
   teacherUid?: string; // which teacher is presenting (co-teachers)
   sync?: boolean; showMarker?: boolean; // learners follow the teacher's task
+  follow?: boolean; // what the teacher last chose with Follow me in this class, kept for its next lesson (startsFollowing)
   revealed?: Record<string, number>; // taskId -> how many answers are revealed (-1 = all)
   revealedQs?: Record<string, string[]>; // taskId -> single questions the teacher revealed
   timer?: { endsAt: number; total: number; up?: boolean; startedAt?: number } | null; // countdown (or count-up stopwatch) everyone sees
@@ -40,6 +41,9 @@ export type LiveState = {
   startedAt?: Timestamp;
   updatedAt?: Timestamp;
 };
+
+/** Where Join goes: the task the teacher is on, whichever one the learner had open last. */
+export const joinTo = (live: Pick<LiveState, 'itemId' | 'taskId'>) => `/learn/${live.itemId}${live.taskId ? `?task=${encodeURIComponent(live.taskId)}` : ''}`;
 
 /** What kept learners out of a lesson before it was taught. */
 export type Opened = { hidden?: true; locked?: true };
@@ -83,6 +87,8 @@ export function isLive(s: LiveState | null | undefined) {
   return now - t < 10 * 60 * 1000;
 }
 
+/** Follow me is on when a lesson starts, unless the teacher turned it off in this class last time. */
+export const startsFollowing = (s: LiveState | null | undefined) => s?.follow !== false;
 export const isSynced = (s: LiveState | null | undefined, itemId: string) => isLive(s) && s!.itemId === itemId && !!s!.sync;
 export const revealedCount = (s: LiveState | null | undefined, itemId: string, taskId: string) =>
   isLive(s) && s!.itemId === itemId ? s!.revealed?.[taskId] ?? 0 : 0;
