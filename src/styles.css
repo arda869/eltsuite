@@ -3895,6 +3895,8 @@ p:has(> .pic-node.pic-align-right, > .react-renderer > .pic-node.pic-align-right
 .up-drop:hover, .up-drop.over, .up-drop:focus-visible { border-color: var(--accent); background: var(--tint-strong); outline: none; }
 .up.locked .up-drop { cursor: default; }
 .up-drop strong { font-size: 14px; color: var(--ink); }
+.up-choose { min-height: 24px; border-radius: 8px; }
+html[data-phone] .up-choose { display: grid; place-items: center; min-height: 44px; }
 .up-drop-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 99px; background: var(--paper); color: var(--accent-text); box-shadow: 0 1px 4px rgba(51, 48, 44, .08); }
 .up-camera { margin-top: 4px; display: inline-flex; align-items: center; gap: calc(6px * var(--dn-space, 1)) 6px; }
 @media (hover: hover) and (pointer: fine) { .up-camera { display: none; } }

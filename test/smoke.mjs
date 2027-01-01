@@ -3181,7 +3181,7 @@ const J = {
     const cdp = await c.newCDPSession(f), sheet = f.locator('.ctx-menu.ctx-sheet');
     const hold = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sheet.waitFor({ timeout: 10000 }); await f.waitForTimeout(300); /* the finger stays until the menu is there: a busy computer is slow to open it */ await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(400); return sheet.locator('.ctx-l').allInnerTexts(); };
     // A phone starts on the schedule: the hours are one press away.
-    await f.goto(`${BASE}/timetable`); await f.getByRole('radio', { name: 'Day', exact: true }).tap(); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
+    await f.goto(`${BASE}/timetable`); await calendarView(f, 'Day'); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
     const r = await block.boundingBox();
     same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'How long…', 'Remove'], 'A long press on a session');
     await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
@@ -9318,10 +9318,10 @@ const J = {
     if (await s.p.getByRole('dialog', { name: 'Start teaching' }).count()) throw Error('A face-to-face lesson should not ask about video.');
     if (await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow())) throw Error('A face-to-face lesson should open no video.');
     await s.p.evaluate(async (was) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'sessions', 'on-now'), was); }, onNow);
-    // 32 px at the sides, 16 px from 1024 px down, and no widest size: the week and Call history alike.
+    // 32 px at the sides, 16 px from 1024 px down, and no widest size: the week and Call history alike. On a phone the calendar fills the screen.
     for (const [path, inner] of [['/timetable', '.ttb-main'], ['/timetable?history', '.ttc-head']]) {
       await s.p.goto(BASE + path); await s.p.locator(inner).first().waitFor();
-      for (const [width, side] of [[1920, 32], [1440, 32], [1024, 16], [390, 16]]) {
+      for (const [width, side] of [[1920, 32], [1440, 32], [1024, 16], [390, inner === '.ttb-main' ? 0 : 16]]) {
         await s.p.setViewportSize({ width, height: 900 });
         await s.p.waitForFunction(([inner, side]) => { const r = document.querySelector(inner).getBoundingClientRect(); const page = document.querySelector('.shell').getBoundingClientRect(); return page.width >= innerWidth - 16 && Math.abs(page.right - r.right - side) <= 1; }, [inner, side], { timeout: 5000 }).catch(() => { throw Error(`${path} should end ${side} px from the edge at ${width} px.`); });
       }

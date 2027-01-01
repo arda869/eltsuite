@@ -8,6 +8,8 @@ const BROWSE = (d) => [['/', '.hm'], ['/classes', '.home'], [`/class/${d.classId
 const READ = [['/settings', '.page-frame']];
 // On a phone the list of People is the page itself, from edge to edge: what lines up with the other pages is what is in it.
 const PHONE_EDGE = { '/people': '.pp-find > .pp-search', '/people?show=colleagues': '.pp-find > .pp-search' };
+// On a phone the calendar fills the screen, from edge to edge, as a screen to work in does.
+const PHONE_FULL = ['/timetable'];
 
 // The clear space at both sides of what the page shows. A frame without a panel has it as padding, inside its scroll bar.
 const sides = ([sel, box]) => {
@@ -32,7 +34,7 @@ export async function pageWidths(s, BASE) {
       await p.locator(sel).first().waitFor({ timeout: 60000 });
       // Let the page finish loading, so moving on doesn’t cut its parts short.
       await p.waitForLoadState('networkidle');
-      const m = await p.evaluate(sides, [sel, width < 700 ? PHONE_EDGE[path] : undefined]), side = READ.some(([r]) => r === path) ? Math.max(gutter, (width - 1080) / 2) : gutter;
+      const m = await p.evaluate(sides, [sel, width < 700 ? PHONE_EDGE[path] : undefined]), side = READ.some(([r]) => r === path) ? Math.max(gutter, (width - 1080) / 2) : width < 700 && PHONE_FULL.includes(path) ? 0 : gutter;
       seen.push(`${width} ${path}: ${m.left} and ${m.right}, bar ${m.bar}`);
       bars.set(m.bar, path);
       assert.ok(Math.abs(m.left - side) <= 1 && Math.abs(m.right - side) <= 1, `The sides of ${path} at ${width} should both be ${side} px.\n${seen.join('\n')}`);

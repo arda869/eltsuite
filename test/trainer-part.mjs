@@ -78,7 +78,7 @@ async function trainerPart(s, BASE) {
   await shot(M, 'trainee-after');
 
   // Handed in again: the trainer's answers stay, the earlier version keeps its own, and the form waits again.
-  await M.getByRole('button', { name: 'Try again', exact: true }).click();
+  await M.getByRole('button', { name: 'Do it again', exact: true }).click();
   await M.getByLabel('What did the learners do well?').fill('They checked their answers together.');
   await M.getByText('You noticed how learners helped each other.').first().waitFor();
   await until(M, 'the new words are not saved', async () => JSON.stringify((await work()).responses).includes('checked their answers'));

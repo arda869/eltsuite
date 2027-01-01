@@ -2,7 +2,7 @@ import { tell } from '../lib/ask';
 import { NSelect } from '../components/Select';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { newId } from '../lib/tasks';
 import { auth } from '../lib/firebase';
 import { formatBytes } from '../lib/archive';
@@ -143,6 +143,8 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
   };
   const pics = kinds.includes('pictures') || kinds.includes('any');
   const what = kinds.includes('any') ? 'Any file' : kinds.map((k) => FILE_KINDS.find((x) => x.k === k)?.label).join(', ');
+  // The whole box opens the files. With “Take a photo” inside it, its words are the button, so no button is inside another.
+  const press = { role: 'button', tabIndex: 0, onKeyDown: (e: KeyboardEvent) => void ((e.key === 'Enter' || e.key === ' ') && can && (e.preventDefault(), pick.current?.click())) };
   return (
     <div className={'up' + (disabled ? ' locked' : '')}>
       {a.note && <p className="up-note"><AttrWords attrs={a as unknown as Record<string, unknown>} field="note" text={a.note} classId={classId} /></p>}
@@ -157,14 +159,12 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
             if (can) add(e.dataTransfer.files);
           }}
           onClick={() => can && pick.current?.click()}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && can && (e.preventDefault(), pick.current?.click())}
+          {...(pics ? {} : press)}
         >
           <span className="up-drop-icon">
             <UiIcon name="upload" size={20} />
           </span>
-          <strong>{files.length ? 'Add another file' : byTouch() ? pics ? 'Choose a photo or a file' : 'Choose a file' : 'Drop files here, or choose them'}</strong>
+          <strong {...(pics ? { ...press, className: 'up-choose' } : {})}>{files.length ? 'Add another file' : byTouch() ? pics ? 'Choose a photo or a file' : 'Choose a file' : 'Drop files here, or choose them'}</strong>
           <span className="hint">
             {what} · up to {a.maxMB || 5} MB each · {max === 1 ? 'one file' : `up to ${max} files`}
           </span>
