@@ -260,11 +260,15 @@
 .ttb-weeks { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; color: var(--muted); }
 .ttb-weeks input { width: 58px; height: 30px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
 
+/* Tell the class: room for the whole message as it opens */
+.tell-class .an-card textarea { min-height: 246px; } .tell-class .an-card { margin-bottom: 12px; }
+
 /* A short note, with Undo */
 .ttb-toast { position: fixed; left: 50%; bottom: 22px; z-index: 74; display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 32px); padding: 6px 6px 6px 18px; transform: translateX(-50%); border-radius: 14px; background: #2f2c29; color: #f4f1ec; font: 500 13.5px var(--sans); box-shadow: 0 16px 36px -10px rgba(0, 0, 0, .4); animation: ttb-toast var(--t-move) var(--e-out); }
 .ttb-toast > span { padding-right: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ttb-toast button { height: 32px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: color-mix(in srgb, var(--accent) 55%, #fff); font: 700 13.5px var(--sans); cursor: pointer; }
 .ttb-toast button:hover { background: rgba(255, 255, 255, .1); }
+.ttb-toast > button { flex: none; white-space: nowrap; }
 .ttb-toast .ttb-toast-x { width: 32px; padding: 0; display: grid; place-items: center; color: #cfcac2; }
 
 .ttb-fab { display: none; }
@@ -436,6 +440,8 @@ html[data-phone] .ttb-dialog .ttb-when { grid-template-columns: repeat(2, minmax
 html[data-phone] .ttb-days button { width: 44px; height: 44px; } html[data-phone] .ttb-chip button[aria-label^='Remove'] { width: 44px; height: 44px; }
 html[data-phone] .ttb-tick { min-height: 44px; }
 html[data-phone] :is(.ttb-toast button, .ttb-toast .ttb-toast-x) { min-width: 44px; height: 44px; }
+/* With three things to press, the words have a line of their own. */
+html[data-phone] .ttb-toast.has-tell { flex-wrap: wrap; justify-content: flex-end; width: calc(100vw - 32px); box-sizing: border-box; padding-left: 8px; } html[data-phone] .ttb-toast.has-tell > span { flex: 1 0 100%; box-sizing: border-box; padding: 8px 10px 0; white-space: normal; }
 
 /* The month on a phone: the days, and the chosen day's sessions under them. */
 .ttb-pm { display: flex; flex-direction: column; height: 100%; min-height: 0; }

@@ -721,6 +721,11 @@ try {
   await updateDoc(doc(co, 'sessions/s1'), { title: 'Lesson two' });
   await denied('a co-teacher cannot put a session into a class they do not teach', () => updateDoc(doc(co, 'sessions/s1'), { classId: 'c2' }));
   await denied('a session keeps its owner', () => updateDoc(doc(co, 'sessions/s1'), { owner: 'co' }));
+  // “Tell the class” without a class chat: an announcement by any of the class's teachers, never by a learner or a teacher of another class.
+  const news = (by, id) => setDoc(doc(by, `classes/c1/announcements/${id}`), { text: 'There is no class on Wednesday.', to: 'all', chime: true, byName: 'T', sendAt: Date.now() - 240000, acks: {}, at: serverTimestamp() });
+  await news(teacher, 'n1'); await news(co, 'n2'); await getDoc(doc(learner, 'classes/c1/announcements/n2'));
+  await denied('a learner cannot announce anything to the class', () => news(learner, 'n3'));
+  await denied('nor can a teacher of another class', () => news(outsider, 'n3'));
   // “This one and the ones after”: the series ends and the rest starts as a session of whoever did it, in one write.
   const weekly = { freq: 'week', every: 1, days: [1], end: 'count' };
   const cut = (by, owner, id, more = {}) => { const b = writeBatch(by); b.update(doc(by, 'sessions/s1'), { repeat: { ...weekly, count: 3 }, skip: [] }); b.set(doc(by, `sessions/${id}`), { owner, ownerName: owner, kind: 'class', title: 'Lesson two', classId: 'c1', from: 's1', start: 2, mins: 60, weeks: 1, repeat: { ...weekly, count: 9 }, skip: [], ...more }); return b.commit(); };

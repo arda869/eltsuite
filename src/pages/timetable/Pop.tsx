@@ -154,21 +154,22 @@ export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void })
   );
 }
 
-// A short note at the bottom, with Undo.
-export type Toast = { id: number; text: string; undo?: () => Promise<unknown> | void };
-export function ToastBar({ toast, onDone }: { toast: Toast; onDone: () => void }) {
+// A short note at the bottom, with Undo. tell: the class whose learners may want to know; again: they have a message that is wrong now.
+export type Toast = { id: number; text: string; undo?: () => Promise<unknown> | void; tell?: string; again?: boolean };
+export function ToastBar({ toast, onTell, onDone }: { toast: Toast; onTell?: () => void; onDone: () => void }) {
   useEffect(() => {
-    const t = window.setTimeout(onDone, 7000);
+    const t = window.setTimeout(onDone, onTell ? 12000 : 7000);
     return () => window.clearTimeout(t);
-  }, [toast.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [toast.id, !!onTell]); // eslint-disable-line react-hooks/exhaustive-deps
   return createPortal(
-    <div className="ttb-toast" role="status" key={toast.id}>
+    <div className={'ttb-toast' + (onTell ? ' has-tell' : '')} role="status" key={toast.id}>
       <span>{toast.text}</span>
       {toast.undo && (
         <button type="button" onClick={() => (void toast.undo?.(), onDone())}>
           Undo
         </button>
       )}
+      {onTell && <button type="button" onClick={onTell}>{toast.again ? 'Tell them again' : 'Tell the class'}</button>}
       <button type="button" className="ttb-toast-x" aria-label="Close" onClick={onDone}>
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
           <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
