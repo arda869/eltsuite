@@ -53,7 +53,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (name === 'whyNotSent') { const w = await import('../../functions/safety/words.js'); return { data: await r.whyNotSentFor(db, auth, d, { hasWords: w.hasWords, patternNow: w.patternNow }) }; }
     return { data: await (name === 'sendReport' ? r.sendReportFor : r.answerReportFor)(db, auth, d) };
   }
-  if (name === 'voiceNoteWords') return { data: { state: await (await import('./voice')).writeWords(`chats/${d.chatId}/msgs/${d.msgId}`) } };
+  if (name === 'voiceNoteWords') { const v = await import('./voice'), path = `chats/${d.chatId}/msgs/${d.msgId}`; return { data: { state: await (d.putBack === undefined ? v.writeWords(path) : v.putBack(path, d.putBack)) } }; }
   // The real check on this database. `mockDeleted` in sessionStorage: 'down', or how long it takes in milliseconds.
   if (name === 'deletedComment') {
     const { getAuth } = await import('./auth');
