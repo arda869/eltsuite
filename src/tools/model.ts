@@ -92,9 +92,9 @@ export const addName = (kind: unknown) => (standsAlone(kind) ? 'Add to a class' 
 /** A game for groups can only be in a lesson (`playsAlone`). */
 export const NEEDS_LESSON = (game: string) => `${game} is for groups. Add it in a lesson.`;
 /** The class it was made for, from that class's Add menu: chosen already. */
-export type Into = { classId: string; topicId: string; at: string };
+export type Into = { classId: string; topicId: string; at: string; /** The file is new, and is made ready before it goes in the class: its page says that it isn’t there yet. `done` when it is. */ fresh?: { done: () => void } };
 /** The address of a file that is to go in a class: its Add to a class is open, with this class, topic and date. */
-export const addAddress = (id: string, at: { classId: string; topicId?: string | null; due?: number | null }) => `/doc/${id}?${new URLSearchParams({ for: at.classId, ...(at.topicId ? { topic: at.topicId } : {}), ...(at.due ? { due: String(at.due) } : {}), add: '1' })}`;
+export const addAddress = (id: string, at: { classId: string; topicId?: string | null; due?: number | null }, fresh = false) => `/doc/${id}?${new URLSearchParams({ for: at.classId, ...(at.topicId ? { topic: at.topicId } : {}), ...(at.due ? { due: String(at.due) } : {}), ...(fresh ? { fresh: '1' } : { add: '1' }) })}`;
 
 /** Areas to comment on, offered first. The last choice is always the teacher's own words. */
 export const AREAS = {

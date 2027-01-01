@@ -1,6 +1,7 @@
 // Materials, notes and quick questions beside the lessons in a class. Joined into test/smoke.mjs.
 import assert from 'node:assert/strict';
 import { asMia } from './alone-in-class.mjs';
+import { readFile } from 'node:fs/promises';
 import { seedPdf } from './pdf-edit-journey.mjs';
 
 const fsOf = (p) => p.evaluate(() => JSON.parse(localStorage.mockfs));
@@ -118,6 +119,12 @@ async function pdfAndSound({ p, ctx, demo, errors }, BASE, axe) {
     const x = await made('pdf'); assert.equal(x.type, way === 'read' ? 'material' : 'practice'); assert.equal(!!x.givenPdf, way === 'copy');
     if (way === 'read') { const l = await asMia(ctx, BASE); await l.goto(`${BASE}/learn/${x.id}`); await l.locator('.pdf-pagewrap, .pdf-stack').first().waitFor({ timeout: 60000 }); assert.equal(await l.locator('.frame-foot').count(), 0, 'nothing to hand in'); await axe(l, 'A PDF to read, as a learner'); await l.waitForFunction(() => { const c = document.querySelector('canvas.pdf-page'); return c && c.width > 300; }, null, { timeout: 30000 }).catch(() => {}); await l.waitForTimeout(1500); await pic(l, 'learner-pdf'); await l.close(); }
   }
+  // One uploaded just now opens to be made ready: its page says that it isn't in the class yet. With boxes, each learner starts with a copy, in this class.
+  await p.goto(home); await add('PDF'); let u = p.getByRole('dialog', { name: 'PDF', exact: true }); const [chooser] = await Promise.all([p.waitForEvent('filechooser'), u.getByRole('button', { name: 'Upload a PDF' }).click()]); await chooser.setFiles({ name: 'New form.pdf', mimeType: 'application/pdf', buffer: await readFile(new URL('./fixtures/pdf-edit/worksheet.pdf', import.meta.url)) }); await u.getByRole('radio', { name: /New form/ }).waitFor({ timeout: 60000 }); await u.getByRole('button', { name: 'Next', exact: true }).click({ timeout: 60000 }); await p.waitForURL(/\/doc\//);
+  const notYet = p.getByText(/^This PDF isn’t in your class yet/); await notYet.waitFor({ timeout: 60000 }); await p.locator('.pdf-pagewrap').first().waitFor(); assert.equal(await p.getByRole('dialog', { name: 'Add to a class' }).count(), 0); await axe(p, 'A new PDF for a class'); await pic(p, 'I6-not-in-the-class-yet');
+  await p.evaluate(() => { const ed = [...document.querySelectorAll('.ProseMirror')].find((x) => x.querySelector('.pdf-pagewrap')).editor; ed.commands.insertContentAt(ed.state.doc.firstChild.nodeSize - 1, [{ type: 'pdfBox', attrs: { page: 0, x: .2, y: .2, w: .3, h: .03, fs: 13 }, content: [{ type: 'paragraph', content: [{ type: 'gap', attrs: { id: 'nf1', answers: ['yes'] } }] }] }]); });
+  await p.locator('.pds-say').getByRole('button', { name: 'Add to a class' }).click(); u = p.getByRole('dialog', { name: 'Add to a class' }); await u.getByRole('button', { name: 'Add to Demo class', exact: true }).waitFor({ timeout: 60000 }); assert.equal(await u.getByRole('radio', { name: /Each learner writes/ }).getAttribute('aria-checked'), 'true'); await pic(p, 'I5-each-writes-on-a-copy');
+  await u.getByRole('button', { name: 'Add to Demo class', exact: true }).click(); await p.getByText('Added to Demo class.').waitFor({ timeout: 90000 }); const form = await made('pdf'); assert.ok(form.givenPdf); await notYet.waitFor({ state: 'detached' });
   // A recording: uploaded in the window, kept in My Files, one player for learners.
   await p.goto(home); await add('Recording or video'); const w = p.getByRole('dialog', { name: 'Recording or video' }); await axe(p, 'Add a recording to a class'); await w.getByRole('button', { name: /Upload/ }).click();
   const up = p.getByRole('dialog', { name: 'Add a recording or video' }); await up.locator('input[type=file]').first().setInputFiles({ name: 'Announcement.wav', mimeType: 'audio/wav', buffer: wav() });

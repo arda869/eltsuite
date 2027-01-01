@@ -22,10 +22,11 @@ export function groupWork<T extends NeedsAnswer>(answers: T[], a: T): T[] {
   return key ? [a, ...answers.filter((x) => x !== a && (x.learnerId !== a.learnerId || x.taskId !== a.taskId) && groupKey(x) === key && JSON.stringify(x.responses) === text)] : [a];
 }
 const oncePerGroup = () => { const seen = new Set<string>(); return (a: NeedsAnswer) => { const k = groupKey(a); if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; }; };
-export type NeedsItem = Pick<Item, 'id' | 'type'> & { exam?: Item['exam']; examReleased?: boolean; work?: Item['work'] };
-/** The self-practice task with No checking that this answer is in: nobody presses a button there, so it is never `checked`. */
+export type NeedsItem = Pick<Item, 'id' | 'type'> & { exam?: Item['exam']; examReleased?: boolean; work?: Item['work']; givenPdf?: Item['givenPdf'] };
+/** The self-practice task with No checking that this answer is in: nobody presses a button there, so it is never `checked`.
+ *  A PDF each learner writes on isn't one: it has Hand in. */
 export const savedUnit = (a: Pick<NeedsAnswer, 'taskId' | 'checked'>, item: NeedsItem | null | undefined) =>
-  a.checked || !item?.work || item.work.of !== item.id || (item.type !== 'practice' && item.type !== 'homework') ? undefined : item.work.units.find((u) => !!u.own && u.t.includes(a.taskId));
+  a.checked || !item?.work || item.givenPdf || item.work.of !== item.id || (item.type !== 'practice' && item.type !== 'homework') ? undefined : item.work.units.find((u) => !!u.own && u.t.includes(a.taskId));
 /** `mark`: work to read and mark, the same pieces as Reports → To mark. `exams` and `tests`: handed in, with nothing to mark by hand,
  * and the results aren’t released yet. One count, for Home, Classes, a class and its lessons. */
 export type Needs = { mark: number; corrections: number; exams?: number; tests?: number };

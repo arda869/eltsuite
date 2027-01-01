@@ -208,7 +208,7 @@ export function DocPage() {
   if (!lesson && d === undefined) return <Opening {...looksOf.get(id ?? '')} />;
   if (!lesson && d && startN && start === undefined) return <Opening kind={d.kind} />;
   if (!lesson && d?.deletedAt && !teacher) return <CantOpen after={after} title="This file has been deleted" actions={<Link className="btn primary" to={profile?.role === 'teacher' ? '/my-files' : '/'}>{profile?.role === 'teacher' ? 'Go to My Files' : 'Go to Home'}</Link>}>{d.ownerName || 'The owner'} deleted this file. If you still need it, ask them to restore it.</CantOpen>;
-  if (!lesson && d?.deletedAt) return <CantOpen after={after} title="This file is in the bin" actions={<Link className="btn primary" to="/my-files?show=bin">Open the bin</Link>}>Restore the file from the bin to open it again.</CantOpen>;
+  if (!lesson && d?.deletedAt) return <CantOpen after={after} title="This file was deleted" actions={<Link className="btn primary" to="/my-files?show=bin">Open Recently deleted</Link>}>Restore the file from Recently deleted to open it again.</CantOpen>;
   if (!lesson && (d === null || !role)) return <CantOpen after={after} account title="You can’t open this file" actions={<Link className="btn primary" to={profile?.role === 'teacher' ? '/my-files' : '/'}>{profile?.role === 'teacher' ? 'Go to My Files' : 'Go to Home'}</Link>}>It isn’t shared with you, or it has been deleted. Ask the person who sent the link to share it with you.</CantOpen>;
   const docKey = lesson ? key : d!.docKey;
   const cite = ((d as { citeStyle?: CiteStyle } | null | undefined)?.citeStyle ?? 'apa') as CiteStyle;
@@ -224,7 +224,7 @@ export function DocPage() {
   // One bar for every app that makes something: its own buttons (Print, Practise…), Comments, Share and, last and filled, Add to a lesson.
   const adds = !lesson && !!d && withClasses && (kind === 'pdf' || kind === 'flash' ? profile?.role === 'teacher' && role === 'edit' : teacher && (!!tool || kind === 'minigame' || kind === 'doc'));
   // Made from a class's Add menu: Add to a class has that class already (tools/FeedbackToClass.tsx).
-  const into = qs.get('for') ? { classId: qs.get('for')!, topicId: qs.get('topic') ?? '', at: qs.get('due') ?? '' } : undefined, addsTo = addName(kind);
+  const into = qs.get('for') ? { classId: qs.get('for')!, topicId: qs.get('topic') ?? '', at: qs.get('due') ?? '', ...(qs.has('fresh') ? { fresh: { done: () => setQs((was) => { const next = new URLSearchParams(was); next.delete('fresh'); return next; }, { replace: true }) } } : {}) } : undefined, addsTo = addName(kind);
   const props = { docKey, title, modes, teacher, me: { uid, name }, classId, author: d?.ownerName, mediaSpace: lesson ? classId : 'doc:' + d!.id, display: 'inline' as const, canDownload: true, known, onNamed };
   // After the path, for anyone but the owner: whose file it is and what they can do with it.
   const note = lesson ? `${qs.get('cn') ? qs.get('cn') + ' · ' : ''}Shared with the class` : !teacher && d ? <span className="dp-sub">{`${d.ownerName}’s ${(KIND_LABEL[kind] ?? 'File').toLowerCase()} · ${ROLES.find((r) => r.k === role)?.label.toLowerCase()}`}</span> : undefined;

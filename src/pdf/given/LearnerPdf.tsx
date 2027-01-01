@@ -131,9 +131,12 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
   const count = done ? <strong className="gv-score" role="status">{work?.total ? `Handed in · ${work.score ?? 0} of ${work.total} right` : 'Handed in'}</strong>
     : loaded && !closed && of > 0 && <span className="gv-count" role="status">{answered} of {of} answered</span>;
   const send = !done && loaded && !closed && (of > 0 || mine.length > 0) && <button type="button" className="btn primary gv-in" disabled={busy || isProxyTab()} onClick={() => void handIn()}>{busy ? 'One moment…' : 'Hand in'}</button>;
+  // Page Down, Space and End move the page at once, without a click on it first.
+  const page = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (loaded && !phone && document.activeElement === document.body) page.current?.focus({ preventScroll: true }); }, [loaded, phone]);
   const say = item.givenPdf!.say || (of ? 'Write your answers on the page.' : 'Read the PDF. You can highlight words and draw on the pages.'), by = item.due && !done ? `Hand in by ${day(item.due)}` : '', late = !!item.due && item.due < serverNow();
   return (
-    <div className="shell wide lesson-shell gv-learner" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
+    <div ref={page} tabIndex={-1} className="shell wide lesson-shell gv-learner" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       <LearnerBar classId={classId} c={c} title={item.title} inside back={{ label: 'Home', to: '/' }} />
       <main className="gv-card">
         <h1 className="sr-only">{item.title}</h1>

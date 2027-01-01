@@ -62,6 +62,7 @@ import { useFileComments, type FileTalk } from '../comments/fileNotes';
 import { RegionPicker, RegionToTaskDialog } from './RegionToTask';
 import { MediaBlock } from '../editor/MediaNode';
 import { useCopyMaker, useGiven, type LearnersCopy } from './given/given';
+import { hasAnswers } from './answerBox';
 import { LearnerCopy, LearnersTab, MarkingPanel, useGivenClass, useMarking } from './given/Learners';
 import { goLive } from './edit/records';
 import { useEditStore, useTextEditing } from './edit/useTextEditing';
@@ -765,6 +766,7 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
             {!ready && <span className="pdff-wait" role="status"><span className="pdff-spin" aria-hidden="true" />Opening the pages…</span>}
             {work && <p className="pds-say pds-work" role="status">{work.say && <span>{work.say}</span>}<button type="button" aria-haspopup="dialog" onClick={() => { setTab('pages'); setDrawer(true); }}>{work.more}</button><button type="button" onClick={work.end}>{work.last ?? 'Done'}</button></p>}
             {!side && ((toolOn && (!hand || !!st.pending || st.tool === 'text' || st.tool === 'shape')) || placingComment || open === 'task') && <p className="pds-say" role="status"><span>{open === 'task' ? hand ? 'Tap an exercise, or draw round the part you want.' : 'Click an exercise, or drag round the part you want.' : placingComment ? hand ? 'Tap the page where the comment goes.' : 'Click the page to place the comment.' : toolHint(editor)}</span><button type="button" onClick={() => (open ? void openTool(null) : rest())}>Done</button></p>}
+            {into?.fresh && setPlacing && ready && !open && !toolOn && !placingComment && <p className="pds-say" role="status"><span>This PDF isn’t in your class yet. Put in the boxes for the answers, then add the PDF.</span><button type="button" aria-haspopup="dialog" onClick={() => setPlacing(true)}>Add to a class</button></p>}
             {exportError && <p className="pds-say bad" role="alert"><span>{exportError}</span><button type="button" onClick={() => setExportError('')}>Close</button></p>}
             {exportNote && <p className="pds-say pdff-reading" role="status"><span>{exportSkipping ? 'Finishing this page. Then your download will start…' : exportNote}</span>{!exportSkipping && <button type="button" data-tip="Download now. You won’t be able to search the pages we haven’t read yet." onClick={() => { exportSkip.current = true; setExportSkipping(true); }}>Download now</button>}</p>}
             {busy && open !== 'arrange' && <p className="pds-say pdff-busy" role="status">{busy}</p>}
@@ -790,7 +792,7 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
       </div>
       {showing && editor && <ShowGate ready={gaps.ready} onClose={() => setShowing(false)}><ShowInClass of={{ file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages, ocr: ocrLeft }} list={toShow} start={Math.max(0, toShow.findIndex((e) => e.page >= cur && (e.gaps.length > 0 || !toShow.some((x) => x.page === e.page && x.gaps.length))))} title={d.title || 'PDF'} onClose={() => setShowing(false)} /></ShowGate>}
       {region && <RegionToTaskDialog key={regionEx?.key ?? 'part'} region={region} exercise={regionEx} src={src} rev={revNow} first={first} title={d.title || 'PDF'} onClose={() => { setRegion(null); setRegionEx(undefined); }} />}
-      {placing && setPlacing && <AddPdfToLesson d={d} into={into} onClose={() => setPlacing(false)} />}
+      {placing && setPlacing && <AddPdfToLesson d={d} into={into} boxes={hasAnswers(editor?.getJSON().content?.[0] ?? {}) || te.edits.some((e) => e.k === 'text' && !!e.gaps?.length)} onClose={() => setPlacing(false)} />}
       {art === 'pic' && <PictureDialog classId="" onClose={() => setArt(null)} pick={{ title: 'Add a picture to the page', options: null, onPick: (src, about) => { setArt(null); void readPicture(src).then((p) => placeArt(editor, { kind: 'pic', ...p, alt: about.alt, credit: about.credit }, cur, pages)).catch(() => showToast('We couldn’t add that picture. Save the picture to your device, then upload it.')); } }} />}
       {art === 'sign' && <SignatureWindow uid={me.uid} name={me.name} onClose={() => setArt(null)} onAdd={(s) => { setArt(null); sign(s); }} />}
       {art === 'qr' && <QrWindow uid={me.uid} onClose={() => setArt(null)} onAdd={(a) => { setArt(null); placeArt(editor, a, cur, pages); }} />}
