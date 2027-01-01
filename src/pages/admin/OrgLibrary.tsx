@@ -28,7 +28,7 @@ export function OrgDrives({ d }: { d: OrgData }) {
   useEffect(() => {
     if (folders.length) void syncDrive(org, folders);
   }, [sig, folders.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const saveDrive = (k: string, x: Drive, what: string) => void saveDrives(org, { ...drives, [k]: x }).then(() => d.note('Changed the library', what));
+  const saveDrive = (k: string, x: Drive, what: string) => void saveDrives(org, { ...drives, [k]: x }).then(() => d.note(`Changed ${libName(org)}`, what));
   const addDrive = () => {
     const n = newDrive?.trim();
     if (!n) return;
@@ -43,7 +43,7 @@ export function OrgDrives({ d }: { d: OrgData }) {
     if (who) return void tell(`${who} made “${f.name}”, so only they can delete it. To hide it from teachers, open Who can see it and choose Hidden.`);
     const n = await countDriveFiles([f]).catch(() => null);
     if (n === null) return void tell('We couldn’t open that folder. Check your connection and try again.');
-    if (!(await ask(`Delete “${f.name}” from the library?${binned(n)} You can’t undo this.`, { ok: 'Delete folder', danger: true }))) return;
+    if (!(await ask(`Delete “${f.name}” from ${libName(org)}?${binned(n)} You can’t undo this.`, { ok: 'Delete folder', danger: true }))) return;
     await deleteDriveFolder(f).then(() => d.note('Deleted a library folder', f.name), () => tell('We couldn’t delete all of that folder. Check your connection and try again. Its files are safe.'));
   };
   const removeSection = async (k: string, x: Drive, list: DriveFolder[]) => {
@@ -65,10 +65,10 @@ export function OrgDrives({ d }: { d: OrgData }) {
   return (
     <div className="hq-page">
       <PageHead
-        title="Library"
+        title={libName(org)}
         lede={
           <>
-            Teachers at {org.name} can copy these lessons and files into their classes. Add them to {libName(org)} in My Files. Choose who can see each folder here.{' '}
+            Teachers at {org.name} can add these lessons and files to their classes. Add them to {libName(org)} in My Files. Choose who can see each folder here.{' '}
             <a href="/library">Open it in My Files</a>
           </>
         }
@@ -151,7 +151,7 @@ function LibNameRow({ d }: { d: OrgData }) {
         <span>If you leave the box empty, teachers see “{libDefault(org)}”.</span>
       </span>
       <span className="hq-set-c">
-        <input className="hq-in" value={v} placeholder={libDefault(org)} maxLength={40} aria-label="Name of the library" onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() !== (org.libraryName ?? '') && void saveOrg(org.id, { libraryName: v.trim() }).then(() => d.note('Renamed the library', v.trim() || libDefault(org)))} />
+        <input className="hq-in" value={v} placeholder={libDefault(org)} maxLength={40} aria-label="Name of the shared files" onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() !== (org.libraryName ?? '') && void saveOrg(org.id, { libraryName: v.trim() }).then(() => d.note('Renamed the library', v.trim() || libDefault(org)))} />
       </span>
     </div>
   );
@@ -252,7 +252,7 @@ function AccessEditor({ org, access, onSave, inherit }: { org: Org; access: Driv
         )}
       </span>
       <span className="hint lib-sum">
-        {summary ? `So: ${summary}.` : ''}
+        {summary ? `Now: ${summary}.` : ''}
         {!tags.length ? ' Use a tag from Teachers to set access for a whole group.' : ''}
       </span>
     </div>
@@ -282,7 +282,7 @@ function DriveFolderRow({ d, f, driveAccess, open, onToggle, onDelete }: { d: Or
         <FolderIcon size={20} />
         <b>{f.name}</b>
         <span className={'lib-pill' + (own ? ' own' : '')}>{own ? 'Its own settings' : 'Same as the section'}</span>
-        <span className="hint">{plural(f.memberIds.length, 'teacher')} can see it</span>
+        <span className="hint">{plural(new Set([f.owner, ...f.memberIds]).size, 'teacher')} can see this folder</span>
         <span style={{ flex: 1 }} />
         <a className="btn link small" href={`/library?f=${f.id}`}>
           Open
