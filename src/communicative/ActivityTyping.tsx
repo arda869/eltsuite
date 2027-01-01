@@ -8,6 +8,8 @@ import { hasEditPoint, peekEditPoint, takeEditPoint } from './editPoint';
 import type { ActivityConfig, ActivitySettings } from './model';
 import { LEAST_PICTURE, promptFits } from './players';
 import { thingToWrite } from './paperShapes';
+import { useLessonMode } from '../lib/lessonModeContext';
+import { playsOnScreen } from '../lib/lessonMode';
 
 // Any activity in the lesson editor, drawn as a learner sees it, at rest and while editing. Clicked, the words
 // of a card, square or question take typing where they are; the edit window beside it has the rest. It is the
@@ -126,6 +128,7 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
   /** Words that belong to the whole activity were typed (the ends of a line, a time). */
   onWhole: (patch: Partial<ActivitySettings>) => void;
 }) {
+  const paper = !playsOnScreen(useLessonMode() ?? 'online');
   const host = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null);
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [editing, setEditing] = useState<Spot | null>(null);
@@ -255,7 +258,7 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
   if (!look) return null;
   const fieldLabel = editing?.row === WHOLE ? own.find(w => w.key === editing.key)?.label ?? 'Words' : editing ? `${cols.find(x => x.key === editing.key)?.label ?? 'Words'}${editing.i === undefined ? '' : `, ${listOne(c.kind, editing.key)} ${editing.i + 1}`}, ${noun} ${editing.row + 1}` : '';
   return (
-    <div ref={host} className={'ca-typing' + (active ? ' is-active' : '')} data-kind={c.kind}>
+    <div ref={host} className={'ca-typing' + (active ? ' is-active' : '')} data-kind={c.kind} data-paper={paper ? '' : undefined}>
       <div ref={stage} className="ca-typing-look ca-rest-stage">
         <div className="ca-typing-zoom"><div className="ca-typing-frame">
           <ActivityStage fit classId={classId} teacher={look.teacher} config={look.config} state={look.state} selfId={look.selfId} send={() => {}} emptyNote={settingsWords(emptyNote(c.kind))} />
@@ -289,12 +292,13 @@ export default function ActivityAtRest({ c, half, classId }: { c: ActivityConfig
   const row = ONE_CARD_KINDS.includes(c.kind) ? Math.max(0, Math.min(c.items.length - 1, chosen?.row ?? 0)) : 0;
   const key = JSON.stringify(c);
   const look = useMemo(() => learnerLook(c, { half, row }), [key, half, row]); // eslint-disable-line react-hooks/exhaustive-deps
+  const paper = !playsOnScreen(useLessonMode() ?? 'online');
   const stage = useRef<HTMLDivElement>(null);
   useLookRoom(stage, UNDER_LOOK, takesRoom(c));
   useStillLook(stage);
   if (!look) return null;
   return (
-    <div className="ca ca-typed"><div className="ca-typing" data-kind={c.kind}>
+    <div className="ca ca-typed"><div className="ca-typing" data-kind={c.kind} data-paper={paper ? '' : undefined}>
       <div ref={stage} className="ca-typing-look ca-rest-stage">
         <div className="ca-typing-zoom"><div className="ca-typing-frame">
           <ActivityStage fit classId={classId} teacher={look.teacher} config={look.config} state={look.state} selfId={look.selfId} send={() => {}} emptyNote={settingsWords(emptyNote(c.kind))} />

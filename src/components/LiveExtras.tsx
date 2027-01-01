@@ -11,6 +11,7 @@ import { chime } from '../lib/announce';
 import { clearSignal, setSignal, useMySignal, type Reaction } from '../lib/session';
 import type { LiveState } from '../lib/live';
 import { serverNow } from '../lib/serverTime';
+import { HAND, inCallLesson } from '../lib/callSeat';
 import { OVER_FOR, useLastMinute } from '../lib/liveTimer';
 import { Icon } from '../editor/Icons';
 
@@ -315,6 +316,11 @@ export function SignalBar({ classId, uid, name, learnerId }: { classId: string; 
   const up = useRef(false);
   up.current = !!me?.hand || !!me?.stuck;
   useEffect(() => () => { if (uid && up.current) void clearSignal(classId, uid); }, [classId, uid]);
+  useEffect(() => {
+    if (!uid || !inCallLesson || !sessionStorage.getItem(HAND)) return;
+    sessionStorage.removeItem(HAND);
+    void setSignal(classId, uid, { name, learnerId, hand: true, handAt: serverNow() });
+  }, [classId, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!uid) return null;
   const send = (p: Parameters<typeof setSignal>[2]) => setSignal(classId, uid, { name, learnerId, ...p });
   return (

@@ -586,7 +586,7 @@
 [data-lesson-style='young'] .frame-body .task-editor:not(.task-editor .task-editor) .doc { padding: 0; border-radius: 0; background: none; box-shadow: none; }
 
 /* Pictures: a frame round each picture, its words and the answer under it. */
-[data-lesson-style='young'] .pp { gap: calc(24px * var(--dn-space, 1)) 24px; margin: calc(8px * var(--dn-space, 1)) 0 calc(24px * var(--dn-space, 1)); }
+[data-lesson-style='young'] .pic-panels { gap: calc(24px * var(--dn-space, 1)) 24px; margin: calc(8px * var(--dn-space, 1)) 0 calc(24px * var(--dn-space, 1)); }
 [data-lesson-style='young'] .pp-panel:has(.pic) { padding: 0; border-radius: 0; background: none; box-shadow: none; }
 [data-lesson-style='young'] .pp-body .para, [data-lesson-style='young'] .pp-body p { margin: 0; }
 [data-lesson-style='young'] .pp-body p:has(> .pic-rendered:only-child), [data-lesson-style='young'] .pp-body p:has(> :is(.react-renderer, .node-picture) .pic) {
@@ -596,10 +596,10 @@
 [data-lesson-style='young'] .pp-panel .para:not(:has(.pic)) { padding-inline: 4px; }
 [data-lesson-style='young'] .pp-badge { background: var(--yl-strong); color: var(--yl-on-strong); }
 [data-lesson-style='young'] .pp-you { background: var(--yl-strong); color: var(--yl-on-strong); }
-[data-lesson-style='young'] .pp .drop-slot { min-width: 4em; }
+[data-lesson-style='young'] .pic-panels .drop-slot { min-width: 4em; }
 /* The magnifying glass alone, out of the way of a small picture; its words when you point at it. */
-[data-lesson-style='young'] .pp .pic-enlarge-cue > span { display: none; }
-[data-lesson-style='young'] .pp .pic-enlarge-cue { top: auto; right: 0; bottom: 0; }
+[data-lesson-style='young'] .pic-panels .pic-enlarge-cue > span { display: none; }
+[data-lesson-style='young'] .pic-panels .pic-enlarge-cue { top: auto; right: 0; bottom: 0; }
 
 /* Short answers go across the page, not down its left side. */
 [data-lesson-style='young'] .task-body .stacked-choice:not(:has(> .stack-num)) { grid-template-columns: minmax(0, 1fr); }
@@ -656,7 +656,7 @@
   /* Room for the whole count: the steps need a wider screen. */
   [data-lesson-style='young'] .foot-status .yl-progress { display: none; }
   [data-lesson-style='young'] .slash-sep { display: none; }
-  [data-lesson-style='young'] .pp { gap: 16px 12px; }
+  [data-lesson-style='young'] .pic-panels { gap: 16px 12px; }
   [data-lesson-style='young'] .pp-body p:has(> .pic-rendered:only-child) { min-height: 116px; }
   [data-lesson-style='young'] .task-body .stacked-choice .stack { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   [data-lesson-style='young'] .dialogue .dl { max-width: 96%; }

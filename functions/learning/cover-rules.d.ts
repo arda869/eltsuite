@@ -12,4 +12,5 @@ export function dayIn(tz: string, now?: number): string;
 export function startOfDay(day: string, tz: string): number;
 export function dayWords(day: string): string;
 export function daysWords(first: string, last: string): string;
+export function leftLine(n: { school?: string }): string;
 export function coverLine(n: { what: string; you?: boolean; className?: string; name?: string; first: string; last: string }): string;

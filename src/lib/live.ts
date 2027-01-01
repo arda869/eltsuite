@@ -38,6 +38,7 @@ export type LiveState = {
   chat?: 'all' | 'teachers' | 'off' | null; // an online lesson: who can write in the class chat beside it (messages/classChat)
   show?: 'teacher' | 'task' | null; // what learners look at: the teacher's video large, or the task
   compare?: Compare | null; // two groups' answers, side by side for the class
+  stay?: boolean | null; // chosen from inside the class's call: the call goes on when the lesson ends
   opened?: Opened | null; // the lesson was hidden or locked before it was taught, so it can be closed again when it ends
   before?: { itemId: string; taskId: string; teacherUid: string; teacherName: string; startedAt: Timestamp | null; updatedAt: Timestamp | null } | null; // the last lesson really taught before this one (lib/lastTime.ts)
   startedAt?: Timestamp;

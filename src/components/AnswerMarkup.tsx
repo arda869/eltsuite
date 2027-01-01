@@ -58,25 +58,5 @@ function CodeTip({ code, says }: { code: string; says: string[] }) {
   );
 }
 
-// The code key learners can open.
-export function CodeKey({ codes }: { codes: Code[] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <span className="code-key">
-      <button type="button" className="btn link small" onClick={() => setOpen((o) => !o)}>
-        {open ? 'Hide the code key' : 'What do the codes mean?'}
-      </button>
-      {open && (
-        <span className="code-key-list">
-          {codes.map((c) => (
-            <span key={c.code}>
-              <strong>{c.code}</strong> {c.meaning}
-            </span>
-          ))}
-        </span>
-      )}
-    </span>
-  );
-}
-
+export { CodeKey } from './CodeKey';
 export { addAnnotation, removeAnnotation };

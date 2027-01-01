@@ -12,6 +12,7 @@ import { countTry } from '../learning/tries.js';
 import { documentKey, ownerOf } from '../collab/owner.js';
 import { cleanName, newCode, uniqueName } from '../quiz/engine.js';
 import { coversNow, grantedNow } from '../learning/cover-rules.js';
+import { asCoTeachers, forgetCalls, putOn, setTeacher, stillTaught, takeOff, teachesCall } from './call-lesson.js';
 
 const ID = /^[A-Za-z0-9_-]{1,150}$/;
 const MINUTE = 60 * 1000;
@@ -24,6 +25,9 @@ export const GRACE_MS = 10 * MINUTE;
 export const KEEP_MS = 30 * DAY;
 export const MAX_SEATS = 100;
 const MAX_TASKS = 60;
+/** How often a lesson taught in a call is looked at, so that it ends with the call. */
+export const CALL_CHECK_MS = 5 * MINUTE;
+const MOST_IN_ONE = 900_000;
 const JOIN_WINDOW_MS = 10 * MINUTE;
 const SEATS_AT_ONCE = 100;
 export const MAX_JOINS_PER_ADDRESS = 240;
@@ -84,19 +88,27 @@ async function teacher(db, auth) {
   if (!profile.exists || profile.get('role') !== 'teacher' || account.get('suspended') === true) fail('permission-denied', 'Teachers only.');
   return auth.uid;
 }
-async function teachableFile(db, uid, fileId) {
+/** In a call, whoever can open a file can teach it: the lesson is a copy, and the file itself stays closed to everybody else. */
+async function openFile(db, uid, fileId) {
+  const snap = await db.doc(`sharedDocs/${fileId}`).get(), file = snap.data();
+  if (!snap.exists || file.deletedAt || file.purgeRequestedAt || file.purgingAt) fail('not-found', 'We couldn’t open this file. It may have been deleted.');
+  if (file.owner !== uid && !file.members?.[uid]) fail('permission-denied', 'You can’t open this file, so you can’t teach it.');
+  return file;
+}
+async function teachableFile(db, uid, fileId, toOpen = false) {
   const snap = await db.doc(`sharedDocs/${fileId}`).get();
   const file = snap.data();
   if (!snap.exists || file.kind !== 'lesson' || file.standaloneLesson !== true || file.deletedAt || file.purgeRequestedAt || file.purgingAt || file.sourceClassId || file.originClassId || file.classId)
     fail('not-found', 'We couldn’t open this lesson file. Open it from My Files and try again.');
-  if (file.owner !== uid && file.members?.[uid]?.role !== 'edit') fail('permission-denied', 'You need editing access to teach this lesson file.');
+  if (file.owner !== uid && (toOpen ? !file.members?.[uid] : file.members?.[uid]?.role !== 'edit')) fail('permission-denied', 'You need editing access to teach this lesson file.');
   if (file.mode === 'printouts') fail('failed-precondition', 'You can’t teach a lesson with printouts live. Change the lesson type first.');
   return file;
 }
-async function ownSession(db, auth, classId) {
+/** shared: in a call, the others who teach there can end what is on. */
+async function ownSession(db, auth, classId, shared = false) {
   const uid = await teacher(db, auth);
   const snap = await db.doc(`classes/${idOf(classId, 'lesson')}`).get();
-  if (!snap.exists || snap.get('status') !== 'session' || !snap.get('session') || snap.get('teacherId') !== uid) fail('not-found', 'We couldn’t open this live lesson.');
+  if (!snap.exists || snap.get('status') !== 'session' || !snap.get('session') || (snap.get('teacherId') !== uid && !(shared && snap.get('session').call && snap.data().coTeachers?.[uid]?.role === 'co'))) fail('not-found', 'We couldn’t open this live lesson.');
   return { uid, ref: snap.ref ?? db.doc(`classes/${classId}`), data: snap.data(), session: snap.get('session') };
 }
 
@@ -219,13 +231,13 @@ async function sessionRows(db, classId, itemId, back) {
 
 // ------------------------------------------------------------------ start
 
-async function claimCode(db, classId, itemId, now) {
+async function claimCode(db, classId, itemId, now, lasts = CODE_MS) {
   for (let attempt = 0; attempt < 12; attempt++) {
     const code = newCode();
     const taken = await db.runTransaction(async tx => {
       const prior = await tx.get(codeRef(db, code));
       if (prior.exists && (prior.get('expiresAt') ?? 0) > now) return true;
-      tx.set(codeRef(db, code), { classId, itemId, expiresAt: now + CODE_MS, deleteAt: new Date(now + CODE_MS + DAY) });
+      tx.set(codeRef(db, code), { classId, itemId, expiresAt: now + lasts, deleteAt: new Date(now + lasts + DAY) });
       return false;
     });
     if (!taken) return code;
@@ -235,10 +247,13 @@ async function claimCode(db, classId, itemId, now) {
 const sessionsOf = async (db, uid, fileId) => (await db.collection('classes').where('teacherId', '==', uid).where('status', '==', 'session').where('session.fileId', '==', fileId).get()).docs;
 
 async function start(db, auth, data, now, context) {
-  const uid = await teacher(db, auth);
-  const fileId = idOf(data.fileId, 'lesson file');
-  const file = await teachableFile(db, uid, fileId);
-  const rows = await fileRows(db, fileId);
+  const uid = await teacher(db, auth), call = data.call ? await teachesCall(db, uid, data.call, now) : null;
+  // Anything but a lesson is taught in a call as a lesson with one task, which the app puts together as when it adds the same thing to a lesson.
+  const one = call && data.task ? oneTask(data.task) : null;
+  const fileId = one && !data.fileId ? '' : idOf(data.fileId, 'lesson file');
+  const opened = one && fileId ? await openFile(db, uid, fileId) : null;
+  const file = one ? { owner: opened?.owner ?? uid, members: opened?.members, title: one.title, mode: 'online' } : await teachableFile(db, uid, fileId, !!call);
+  const rows = one ? [one] : await fileRows(db, fileId);
   const tasks = rows.filter(row => row.kind !== 'section');
   if (!tasks.some(task => !task.hidden)) fail('failed-precondition', 'Add a task to this lesson first, then teach it live.');
   if (rows.length > MAX_TASKS || tasks.some(task => !ID.test(task.id) || (task.content && task.content.type !== 'doc'))) fail('failed-precondition', `A live lesson can have up to ${MAX_TASKS} tasks. Make a shorter copy and teach that.`);
@@ -248,6 +263,9 @@ async function start(db, auth, data, now, context) {
   for (const old of await sessionsOf(db, uid, fileId)) {
     const session = old.get('session');
     if (session.endedAt || session.expiresAt <= now) continue;
+    // In a call it is the call’s own: one taught there before is ended when the new one is on.
+    if (!call && session.call) continue;
+    if (call && !(session.callAt === call.at && call.on?.classId === old.id && session.source === source)) continue;
     if (!(old.get('learnerCount') > 0) && session.source !== source) { await closeSession(db, old.id, old.data(), now); continue; }
     let code = session.code;
     if (session.codeExpiresAt <= now) {
@@ -261,7 +279,7 @@ async function start(db, auth, data, now, context) {
   const refs = lessonRefs(rows);
   // Only media the teacher, the file’s owner or the people it is shared with put there can come along.
   const people = [...new Set([file.owner, uid, file.createdBy, ...Object.keys(file.members ?? {})].filter(Boolean))];
-  const spaces = people.map(person => `user:${person}`);
+  const spaces = [...(opened ? [`doc:${fileId}`] : []), ...people.map(person => `user:${person}`)];
   const mine = async space => {
     if (!space || space.includes(':')) return spaces.includes(space) || space === `doc:${fileId}`;
     if (!ID.test(space)) return false;
@@ -349,19 +367,40 @@ async function start(db, auth, data, now, context) {
   await baseRef(db, classId).set({ hashes, back: JSON.stringify(back), media: copied, order: rows.map(row => row.id) });
 
   // The class itself comes last: until it is there, nothing of this can be opened.
-  const code = await claimCode(db, classId, itemId, now);
+  // In a call nobody types the code: it lasts as long as the lesson, so that people can come late.
+  const codeLasts = call ? SESSION_MS : CODE_MS, code = await claimCode(db, classId, itemId, now, codeLasts);
   const classCode = `session-${randomId(40)}`;
+  const coTeachers = call && await asCoTeachers(db, call, uid);
   const batch = db.batch();
   batch.set(db.doc(`classCodes/${classCode}`), { classId, teacherId: uid, className: 'Live lesson', roster: [], createdAt: at });
   batch.set(db.doc(`classes/${classId}`), {
     teacherId: uid, name: 'Live lesson', level: '', themeColor: file.themeColor ?? 'flame', kind: 'language', classCode, status: 'session', learnerCount: 0, meeting: null,
-    lessonStyle: ['young', 'exam'].includes(file.lessonStyle) ? file.lessonStyle : 'adult', messaging: { mode: 'off', learnerElements: false }, discussion: { learnersStart: false },
-    session: { fileId, itemId, title, org: (await db.doc(`users/${uid}`).get()).get('org') ?? null, code, codeExpiresAt: now + CODE_MS, startedAt: now, endedAt: null, expiresAt: now + SESSION_MS, deleteAt: now + SESSION_MS + KEEP_MS, nextAt: now + SESSION_MS, source },
+    lessonStyle: ['young', 'exam'].includes(file.lessonStyle) ? file.lessonStyle : 'adult', messaging: { mode: 'off', learnerElements: false }, discussion: { learnersStart: false }, ...(call ? { coTeachers } : {}),
+    session: { fileId, itemId, title, org: (await db.doc(`users/${uid}`).get()).get('org') ?? null, code, codeExpiresAt: now + codeLasts, startedAt: now, endedAt: null, expiresAt: now + SESSION_MS, deleteAt: now + SESSION_MS + KEEP_MS, nextAt: now + (call ? CALL_CHECK_MS : SESSION_MS), source, ...(call ? { call: call.ids, callAt: call.at, from: call.from, thing: String(data.kind ?? 'lesson').slice(0, 20) } : {}) },
     createdAt: at,
   });
   await batch.commit();
   await context.realtime.ref(`classOwners/${classId}`).set(uid);
+  if (call) {
+    if (Object.keys(coTeachers).length) await context.realtime.ref(`classTeachers/${classId}`).set(Object.fromEntries(Object.keys(coTeachers).map(id => [id, true])));
+    const on = { classId, itemId, code, title, kind: String(data.kind ?? 'lesson').slice(0, 20), by: uid, byName: String((await db.doc(`users/${uid}`).get()).data()?.displayName ?? '').slice(0, 80) || 'Your teacher', at: now };
+    const close = async id => { const snap = await db.doc(`classes/${id}`).get(); if (snap.exists && snap.get('session')) await closeSession(db, id, snap.data(), now); };
+    let put;
+    try { put = await putOn(db, uid, call, on); } catch (error) { await close(classId); throw error; }
+    // Who teaches was changed meanwhile: the lesson follows what the record says now.
+    if (canonical(put.teachers) !== canonical(call.teachers)) {
+      const now_ = await asCoTeachers(db, { ...call, teachers: put.teachers }, uid);
+      await db.doc(`classes/${classId}`).update({ coTeachers: now_ });
+      await context.realtime.ref(`classTeachers/${classId}`).set(Object.fromEntries(Object.keys(now_).map(id => [id, true])));
+    }
+    if (put.before && put.before.classId !== classId) await close(put.before.classId);
+  }
   return { classId, itemId, code, resumed: false };
+}
+function oneTask(given) {
+  const text = (value, most) => String(value ?? '').slice(0, most), content = plain(given.content);
+  if (content?.type !== 'doc' || !Array.isArray(content.content) || !content.content.length || JSON.stringify(content).length > MOST_IN_ONE) fail('invalid-argument', 'We couldn’t teach this one live. It may be too long. Open it and make it shorter, then try again.');
+  return { id: randomId(12), kind: 'task', title: text(given.title, 160).trim() || 'Untitled', instructions: text(given.instructions, 400), content, notes: '', notesDoc: null, order: 0, hidden: false, locked: false };
 }
 const backPage = (back, text) => { const page = /^(pdf-page:\d+:)(.+)$/.exec(text); return page && back[page[2]] ? page[1] + back[page[2]] : text; };
 
@@ -458,6 +497,7 @@ async function closeSession(db, classId, data, now) {
   }
   const live = db.doc(`classes/${classId}/live/state`);
   if ((await live.get()).data()?.teaching) await live.set({ teaching: false, sync: false, board: null, groupsOn: null, compare: null, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  await takeOff(db, session.call, classId);
   await db.doc(`classes/${classId}`).update({ 'session.code': null, 'session.endedAt': next.endedAt, 'session.deleteAt': next.deleteAt, 'session.nextAt': next.nextAt });
   return next;
 }
@@ -525,12 +565,12 @@ async function keep(db, auth, data) {
 }
 
 async function end(db, auth, data, now) {
-  const { ref, data: c, session } = await ownSession(db, auth, data.classId);
+  const { uid, ref, data: c, session } = await ownSession(db, auth, data.classId, true);
   const classId = ref.id ?? data.classId;
   const closed = await closeSession(db, classId, c, now);
   const { changed, added, moved } = await changesIn(db, classId, session);
   // The file may be gone, or no longer shared for editing: then there is nowhere to keep them.
-  const open = await teachableFile(db, c.teacherId, session.fileId).then(() => true, () => false);
+  const open = uid === c.teacherId && !!session.fileId && await teachableFile(db, c.teacherId, session.fileId).then(() => true, () => false);
   return { fileId: session.fileId, learners: c.learnerCount ?? 0, deleteAt: closed.deleteAt, changed: open ? changed.length + added.length || (moved ? 1 : 0) : 0 };
 }
 
@@ -540,6 +580,13 @@ async function history(db, auth, data) {
   return { sessions: sessions.map(snap => { const s = snap.get('session'); return { classId: snap.id, itemId: s.itemId, title: s.title, startedAt: s.startedAt, endedAt: s.endedAt ?? null, deleteAt: s.deleteAt, learners: snap.get('learnerCount') ?? 0, open: !s.endedAt }; }).filter(s => s.open || s.learners > 0).sort((a, b) => b.startedAt - a.startedAt) };
 }
 
+/** The organiser says who teaches in the call. What a person was teaching ends when they are a learner again. */
+async function teachers(db, auth, data, now, context) {
+  const uid = await teacher(db, auth), { end: classId } = await setTeacher(db, context.realtime, uid, data, now);
+  if (classId) { const snap = await db.doc(`classes/${classId}`).get(); if (snap.exists && snap.get('session')) await closeSession(db, classId, snap.data(), now); }
+  return { ended: !!classId };
+}
+
 export async function lessonSessionService(db, auth, data, now = Date.now(), context = {}) {
   switch (data?.action) {
     case 'start': return start(db, auth, data, now, context);
@@ -547,6 +594,7 @@ export async function lessonSessionService(db, auth, data, now = Date.now(), con
     case 'end': return end(db, auth, data, now);
     case 'keep': return keep(db, auth, data);
     case 'history': return history(db, auth, data);
+    case 'teacher': return teachers(db, auth, data, now, context);
     default: return fail('invalid-argument', 'Choose what to do with the lesson.');
   }
 }
@@ -606,10 +654,13 @@ export async function tidySessions(db, now, context) {
     try {
       const data = snap.data(), session = data.session;
       if (data.status !== 'session' || !session) continue;
-      if (session.endedAt && session.deleteAt <= now) { await deleteSession(db, snap.id, context); done.deleted++; }
+      const call = !session.endedAt && session.call && session.expiresAt > now && await stillTaught(db, snap.id, session, now);
+      if (call) await db.doc(`classes/${snap.id}`).update({ 'session.nextAt': Math.min(now + CALL_CHECK_MS, session.expiresAt), 'session.call': call });
+      else if (session.endedAt && session.deleteAt <= now) { await deleteSession(db, snap.id, context); done.deleted++; }
       else if (!session.endedAt) { await closeSession(db, snap.id, data, now); done.ended++; }
       else { await removeGuests(db, snap.id, context); await db.doc(`classes/${snap.id}`).update({ 'session.nextAt': session.deleteAt }); done.guests++; }
     } catch (error) { done.failed++; console.error('A finished live lesson could not be tidied; it is tried again next time', snap.id, error); }
   }
+  await forgetCalls(db, now);
   return done;
 }

@@ -4,7 +4,7 @@ import { UiIcon } from '../UiIcon';
 import { PhoneSheet } from './PhoneSheet';
 import './pick-sheet.css';
 
-export type Choice = { v: string; label: string; hint?: string; icon?: string; pic?: ReactNode };
+export type Choice = { v: string; label: string; hint?: string; icon?: string; pic?: ReactNode; off?: boolean };
 
 /** A choice on a phone: every drop-down (Select.tsx, MultiSelect.tsx) opens this sheet, never a list over the fields.
     `find` is a field above the choices, which waits to be pressed. `many`: several can be ticked, and it stays open. */
@@ -41,7 +41,7 @@ export function PickSheet({ title, options, chosen, onPick, onClose, find, many,
             {shown.map((o) => {
               const on = chosen.includes(o.v);
               return (
-                <button key={o.v} type="button" role="option" aria-selected={on} data-value={o.v} aria-label={o.pic ? o.label : undefined} aria-description={o.pic ? o.hint : undefined} className="pho-row" onClick={() => onPick(o.v)}>
+                <button key={o.v} type="button" role="option" aria-selected={on} disabled={o.off} data-value={o.v} aria-label={o.pic ? o.label : undefined} aria-description={o.pic ? o.hint : undefined} className="pho-row" onClick={() => onPick(o.v)}>
                   {many && <i className={'pick-box' + (on ? ' on' : '')} aria-hidden="true">{on && <UiIcon name="check" size={16} />}</i>}
                   {o.pic ?? (o.icon ? <UiIcon name={o.icon} size={22} /> : null)}
                   <span>{o.label}{o.hint && <small>{o.hint}</small>}</span>

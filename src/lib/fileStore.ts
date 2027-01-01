@@ -1,6 +1,6 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
-import { newSharedDoc, setDocPath } from './sharedDocs';
+import { newSharedDoc, setDocPath, type DocKind } from './sharedDocs';
 
 // Any other file (a Word file, a spreadsheet, a zip…): kept in parts inside the file in Files,
 // shared like the others, and downloaded to open in the app it belongs to.
@@ -42,12 +42,13 @@ export const fileKindName = (name: string) => {
 export const sizeText = (n: number) => (n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 
 /** Several files at once: `make` takes its name in its turn, and `turn` is waited for before it is in the lists. */
-export type InLine = { turn?: () => Promise<unknown>; make?: <T>(create: () => Promise<T>) => Promise<T> };
+export type InLine = { turn?: () => Promise<unknown>; make?: <T>(create: () => Promise<T>) => Promise<T>; /** Makes its record somewhere else than My Files: in a shared folder, with all it will say but its size. */ create?: (kind: DocKind, title: string, more: Record<string, unknown>) => Promise<string> };
 export async function saveAnyFile(owner: { uid: string; name: string }, f: File, folder = '', at?: (part: number) => void, line: InLine = {}): Promise<string> {
   const bytes = new Uint8Array(await f.arrayBuffer());
   const hash = await sha256(bytes);
-  const make = () => newSharedDoc(owner, 'file', f.name, folder), id = await (line.make ? line.make(make) : make());
   const n = Math.max(1, Math.ceil(bytes.length / PART));
+  const file: FileInfo = { name: f.name, type: f.type || 'application/octet-stream', bytes: bytes.length, parts: n, sha256: hash };
+  const make = () => (line.create ? line.create('file', f.name, { file, uploadStatus: 'ready', size: 0 }) : newSharedDoc(owner, 'file', f.name, folder)), id = await (line.make ? line.make(make) : make());
   try {
     for (let k = 0; k < n; k += 4) {
       const writes = await Promise.allSettled(Array.from({ length: Math.min(4, n - k) }, (_, j) => setDoc(partRef(id, k + j), { part: k + j, data: toBase64(bytes.subarray((k + j) * PART, (k + j + 1) * PART)) })));
@@ -55,10 +56,9 @@ export async function saveAnyFile(owner: { uid: string; name: string }, f: File,
       if (failed?.status === 'rejected') throw failed.reason;
       at?.(Math.min(1, (k + 4) / n)); // throws when the teacher cancels: what was sent is then taken away
     }
-    const file: FileInfo = { name: f.name, type: f.type || 'application/octet-stream', bytes: bytes.length, parts: n, sha256: hash };
     await line.turn?.();
     // The record becomes visible only after every part has saved.
-    await updateDoc(doc(db, 'sharedDocs', id), { file, uploadStatus: 'ready', size: Math.round((bytes.length * 4) / 3), updatedAt: serverTimestamp() });
+    await updateDoc(doc(db, 'sharedDocs', id), { file, uploadStatus: 'ready', size: Math.max(1, Math.round((bytes.length * 4) / 3)), updatedAt: serverTimestamp() });
     if (folder) await setDocPath(id, folder).catch(() => {});
     return id;
   } catch (error) {

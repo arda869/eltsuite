@@ -5,7 +5,7 @@ import { lessMotion } from '../lib/motion';
 // A card under the finger: it goes with it, turning a little, and lets go again. `ref` is the card's place; the card
 // (.fc) moves in it, and the words of the way it is going (.st-way) show more the further it is. `done` is asked once the
 // card has gone: until then a finger can take it back.
-export function useCardSwipe(ref: RefObject<HTMLElement>, on: boolean, { can, done }: { can?: (way: 1 | -1) => boolean; done: (way: 1 | -1) => void }, card: unknown) {
+export function useCardSwipe(ref: RefObject<HTMLElement>, on: boolean, { can, done, may }: { can?: (way: 1 | -1) => boolean; done: (way: 1 | -1) => void; /** Where a finger may start: not on something that is dragged itself. */ may?: (e: PointerEvent) => boolean }, card: unknown) {
   const newest = useRef(done);
   newest.current = done;
   const sure = (d: number) => Math.min(1, Math.abs(d) / 90);
@@ -20,7 +20,7 @@ export function useCardSwipe(ref: RefObject<HTMLElement>, on: boolean, { can, do
   // On a phone the words are on the card, and go with it.
   const words = () => [...(ref.current?.querySelectorAll<HTMLElement>('.fcp .st-way') ?? [])];
   useSwipe(ref, on, {
-    axis: 'x', can, move: at,
+    axis: 'x', can, may, move: at,
     hold: () => {
       const fc = ref.current?.querySelector<HTMLElement>('.fc'), was = fc ? caught(fc, 'x') : null;
       if (was) { words().forEach((el) => caught(el, 'x')); at(was.at); }

@@ -267,8 +267,8 @@ export function AnnotationLayer({
                   <button key={c.key} type="button" className={'ann-sw sm' + ((b.a.color ?? 'yellow') === c.key ? ' on' : '')} style={{ background: c.bg }} aria-label={'Colour ' + c.key} onClick={() => updateAnnotation(classId, b.id, { color: c.key })} />
                 ))}
               {!forceVisibility && (
-                <button type="button" className={'ann-btn vis' + (shared ? ' on' : '')} title={shared ? 'The class sees this. Click to keep it to yourself.' : 'Only you see this. Click to show the class.'} onClick={() => updateAnnotation(classId, b.id, { visibility: shared ? 'private' : 'class' })}>
-                  {shared ? 'Class sees it' : 'Only me'}
+                <button type="button" className={'ann-btn vis' + (shared ? ' on' : '')} title={shared ? 'The class sees this. Click to keep it to yourself.' : 'Learners don’t see this. Click to show the class.'} onClick={() => updateAnnotation(classId, b.id, { visibility: shared ? 'private' : 'class' })}>
+                  {shared ? 'Class sees it' : 'Teachers only'}
                 </button>
               )}
               <button type="button" className="ann-btn del" aria-label="Remove" title="Remove" onClick={() => (removeMark(classId, b.a), setHover(null))}>
@@ -296,7 +296,7 @@ export function AnnotationLayer({
             </button>
           ))}
           <button type="button" className={'ann-btn vis'} title="Who sees it" disabled={!!forceVisibility} onClick={() => setVis((v) => (v === 'class' ? 'private' : 'class'))}>
-            {forceVisibility ? 'Private' : vis === 'class' ? 'Class sees it' : 'Only me'}
+            {forceVisibility ? 'Private' : vis === 'class' ? 'Class sees it' : 'Teachers only'}
           </button>
         </div>,
         document.body,

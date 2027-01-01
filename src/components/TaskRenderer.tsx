@@ -192,7 +192,7 @@ type Props = {
   trainerSet?: (id: string, fields: Record<string, string>) => void; // the trainer, filling in their part of a training form
   notSentUntil?: string; // learners: the button that hands in the files they have added, or 'parts' when each part has its own
   versions?: Record<string, ShownVersion[]>; // writing and files handed in before what is there now
-  writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[]; onResubmit: (qid: string) => void };
+  writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[] };
   liveHere?: boolean; // learners: the teacher is teaching this lesson now
   asExample?: boolean; // an example question, shown answered and numbered 0
   numberAs?: Record<string, { n: number; listed?: boolean }>; // a question's number in the whole task, when only part of it is drawn (the lesson editor)
@@ -967,7 +967,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     // Feedback in its parts: what went well, their marks against the guide, and one thing to try next.
     if (given && said) return (
       <div className="t-mark gfb">
-        <span className="t-mark-head"><span className="eyebrow">Your teacher</span></span>
+        <span className="t-mark-head"><span className="eyebrow">{given.by ?? 'Your teacher'}</span></span>
         <FeedbackBand areas={node.attrs?.getsBack?.kind === 'areas' ? node.attrs.getsBack.areas : []} mark={guide && given.crit ? shortMark(guide, given.crit) : ''}>{said.well}</FeedbackBand>
         <TaskTip>{said.tip}</TaskTip>
         {guide && given.crit && <CriteriaList guide={guide} crit={given.crit} />}
@@ -977,7 +977,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     return given && (given.score !== null || given.comment) && (
       <div className="t-mark">
         <span className="t-mark-head">
-          <span className="eyebrow">Your teacher</span>
+          <span className="eyebrow">{given.by ?? 'Your teacher'}</span>
           {!ungraded.has(id) && given.score !== null && (
             <span className="t-mark-score">
               {given.score} / {given.max ?? outOf(node.attrs)}
@@ -1045,11 +1045,11 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         {(myAnns.length > 0 || corr) && (
           <div className="wr-review">
             <span className="eyebrow">
-              {corr?.status === 'open' ? 'Your teacher marked some things to correct' : corr?.status === 'resubmitted' ? 'Corrections sent. Your teacher will check them.' : corr?.status === 'approved' ? 'Your teacher approved your corrections' : 'Your teacher’s notes'}
+              {corr?.status === 'open' ? `${corr.by ?? 'Your teacher'} marked some things to correct` : corr?.status === 'resubmitted' ? 'Corrections sent. Your teacher will check them.' : corr?.status === 'approved' ? `${corr.by ?? 'Your teacher'} approved your corrections` : 'Your teacher’s notes'}
             </span>
             <AnswerMarkup of={id} text={corr?.before ?? text} anns={myAnns} codes={writingReview?.codes ?? []} />
             <CodeKey codes={writingReview?.codes ?? []} />
-            {fixing && <span className="hint">Correct your writing in the box below, then send it again.</span>}
+            {fixing && <span className="hint">Correct your writing in the box below. Then press “Send my corrections” at the bottom.</span>}
           </div>
         )}
         <div className={'wr-now' + (showLast ? ' has-last' : '')}>
@@ -1077,11 +1077,6 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
           {count} {count === 1 ? 'word' : 'words'}
           {handedIn ? (writingReview && !isMarked(teacherMarks?.[id]) ? '. Your teacher has it.' : '') : <>{aim ? ` · ${aim}` : ''}{under ? ' · keep going' : over ? ' · too long' : ''}</>}
         </span>
-        {fixing && (
-          <button type="button" className="btn small-btn primary" style={{ alignSelf: 'flex-start' }} onClick={() => writingReview?.onResubmit(id)}>
-            Send my corrections
-          </button>
-        )}
         {again ? stillThere(id) : markOf(node)}
       </div>
     );

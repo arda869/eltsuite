@@ -241,6 +241,12 @@ const withOff = (s: Session, why: Why, weeks: number[], items: NonNullable<Off['
 };
 /** These times are cancelled. Their lessons lose the date, and have no time until they get another or this is put back. */
 export const cancelTimes = (list: Times[], why: Why = {}, also?: Also): Promise<Undo> => changeTimes(list, also, turnOff(why));
+/** The same for several reasons at once: each has its own times, and no time is in two of them. All in one write. */
+export function cancelEach(list: { why: Why; times: Times[] }[], also?: Also): Promise<Undo> {
+  const by = new Map<string, Times & { parts: { why: Why; weeks: number[] }[] }>();
+  for (const { why, times } of list) for (const { s, weeks } of times) { const t = by.get(s.id) ?? { s, weeks: [], parts: [] }; t.weeks.push(...weeks); t.parts.push({ why, weeks }); by.set(s.id, t); }
+  return changeTimes([...by.values()], also, ({ s, parts }, at, items, dates) => parts.reduce((now, p) => turnOff(p.why)({ s: now, weeks: p.weeks }, at, items, dates), s));
+}
 const turnOff = (why: Why): One => ({ s, weeks }, at, items, dates) => {
   const had: NonNullable<Off['items']> = {};
   for (const w of weeks) {

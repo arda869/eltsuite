@@ -2,7 +2,7 @@ import { collection, doc, onSnapshot, type WriteBatch } from 'firebase/firestore
 import { useEffect, useState } from 'react';
 import { db } from './firebase';
 import type { Off } from './series';
-import { cancelTimes, changeOff, occurrences, putBack, startOf, zoneOf, type Session, type Times, type Undo } from './sessions';
+import { cancelEach, cancelTimes, changeOff, occurrences, putBack, startOf, zoneOf, type Session, type Times, type Undo } from './sessions';
 import { wallOf } from './tz';
 
 // Days without lessons: a teacher's own list (users/{uid}/holidays). Saving one cancels the class sessions in it, each
@@ -34,6 +34,17 @@ const write = (uid: string, h: Holiday, there: boolean) => (batch: WriteBatch, b
 export async function addHoliday(uid: string, h: New, sessions: Session[]): Promise<{ undo: Undo; times: Times[] }> {
   const id = doc(col(uid)).id, times = coveredBy(h, sessions);
   return { times, undo: await cancelTimes(times, { name: h.name, holiday: id }, write(uid, { ...h, id, at: Date.now() }, true)) };
+}
+/** What each of these cancels, for several at once: a lesson on two of them counts for the first. */
+export function coveredByEach<H extends Pick<Holiday, 'from' | 'to' | 'classes'>>(list: H[], sessions: Session[], now = Date.now()): { h: H; times: Times[] }[] {
+  const had = new Set<string>();
+  return list.map((h) => ({ h, times: coveredBy(h, sessions, now).map(({ s, weeks }) => ({ s, weeks: weeks.filter((w) => { const key = `${s.id}:${w}`; return !had.has(key) && had.add(key); }) })).filter((t) => t.weeks.length) }));
+}
+/** Saves several and cancels what is in them, in one write. */
+export async function addHolidays(uid: string, list: New[], sessions: Session[]): Promise<{ undo: Undo; times: Times[] }> {
+  const all = coveredByEach(list, sessions).map((x) => ({ ...x, h: { ...x.h, id: doc(col(uid)).id, at: Date.now() } }));
+  const undo = await cancelEach(all.map(({ h, times }) => ({ why: { name: h.name, holiday: h.id }, times })), (batch, back) => all.forEach(({ h }) => write(uid, h, true)(batch, back)));
+  return { undo, times: all.flatMap((x) => x.times) };
 }
 /** What these days cancelled, in the classes this teacher still has. */
 export const cancelledBy = (h: Holiday, sessions: Session[]): Times[] => sessions.flatMap((s) => { const weeks = (s.off ?? []).filter((o) => o.holiday === h.id).flatMap((o) => o.weeks); return weeks.length ? [{ s, weeks }] : []; });

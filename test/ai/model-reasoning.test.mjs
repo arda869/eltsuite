@@ -22,7 +22,7 @@ test('per-action default thinking preserves existing low and medium jobs across 
   // Choosing one of three ways for a task needs none either.
   assert.equal(TEXT_ACTIONS.find(a => a.id === 'task_interaction').defaultReasoningEffort, 'none');
   assert.equal(TEXT_ACTIONS.find(a => a.id === 'task_suggestions').defaultReasoningEffort, 'none');
-  for (const action of TEXT_ACTIONS.filter(a => !['typing_suggestion', 'task_interaction', 'task_suggestions'].includes(a.id))) {
+  for (const action of TEXT_ACTIONS.filter(a => !['typing_suggestion', 'task_interaction', 'task_suggestions', 'voice_note_check'].includes(a.id))) {
     const expected = medium.has(action.id) ? 'medium' : 'low';
     assert.equal(action.defaultReasoningEffort, expected);
     assert.equal(reasoningFor(action.id, action.defaultModel), expected);

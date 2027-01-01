@@ -12,7 +12,7 @@ export const INTERACTIONS: Interaction[] = ['class', 'own', 'groups'];
 export const INTERACTION_NAME: Record<Interaction, string> = { own: 'On their own', groups: 'Pairs or groups', class: 'Whole class' };
 /** One line under the choice: what learners experience. */
 export const INTERACTION_WHAT: Record<Interaction, string> = {
-  own: 'Each learner has their own copy. Only you see their answers.',
+  own: 'Each learner has their own copy. Only the class’s teachers see their answers.',
   groups: 'Each group shares one copy, and they see each other typing.',
   class: 'Everyone shares one copy, and your cursor is easy to spot.',
 };

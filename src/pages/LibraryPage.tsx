@@ -2,7 +2,7 @@ import { makingFile, useMakeFile } from '../lib/useMaking';
 import { worldOf } from '../minigames/worlds';
 import { useOpenFile, type Click } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { UiIcon } from '../components/UiIcon';
 import { usePhone } from '../components/phone';
@@ -15,12 +15,13 @@ import { FileIcon, kindColour, type FileKind } from '../components/FileIcon';
 import { Loader } from '../components/Loader';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { ask, askText, tell } from '../lib/ask';
-import { currentOrg, libName, type DriveFolder } from '../lib/admin';
+import { currentOrg, libName, useAppOn, type DriveFolder } from '../lib/admin';
 import { KIND_LABEL, newDocInFolder, removeSharedDoc, renameDoc, useFolderDocs, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
-import { CopyToClass } from '../lessons/LessonFile';
+import { AddSchoolFile } from '../beside/Adds';
+import { uploadToFolder } from '../lib/uploadToFolder';
 import { modeOfItem, type LessonMode } from '../lib/lessonMode';
 import { kindLabel, NEW_SELF_PRACTICE } from '../lib/itemKind';
-import { libraryCopyRows, newFileRows } from '../lib/newFileMenu';
+import { libraryCopyRows, newFileRows, schoolToClass } from '../lib/newFileMenu';
 import { copyFile } from '../lib/copyFile';
 import { copying } from '../lib/fileJobs';
 import { nameFailed } from '../lib/fileNames';
@@ -49,7 +50,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
       .filter((d) => (!kind || (kind === 'lesson' ? d.kind === 'lesson' : d.kind !== 'lesson')) && (!s || d.title.toLowerCase().includes(s)))
       .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
   }, [docs, q, kind]);
-  const makeFile = useMakeFile(f.name);
+  const makeFile = useMakeFile(f.name), appOn = useAppOn(), withClasses = appOn('classes'), picker = useRef<HTMLInputElement>(null);
   const make = (k: DocKind, mode?: LessonMode, extra: { ltype?: SharedDoc['ltype']; title?: string } = {}) => void makeFile({ ...makingFile(k, mode ?? extra.ltype), where: `“${f.name}”` }, () => newDocInFolder(sf, me, k, { mode, ...extra, toOpen: true }));
   const open = useOpenFile(f.name);
   const openDoc = (d: SharedDoc, e?: Click) => { if (!openDocPicture(d, shown, e)) open(`/doc/${d.id}`, e); };
@@ -64,7 +65,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
   };
   const menuFor = (d: SharedDoc): MenuItem[] => [
     { label: 'Open', icon: 'fullscreen', onClick: () => openDoc(d) },
-    ...libraryCopyRows(d, () => void toMine([d]), () => setToClass(d)),
+    ...libraryCopyRows(d, () => void toMine([d]), withClasses ? () => setToClass(d) : undefined),
     ...(canAdd ? [{ label: 'Rename', icon: 'rename', onClick: () => void askText('New name', d.title, { ok: 'Rename' }).then((v) => typeof v === 'string' && v.trim() && void renameDoc(d.id, v).catch((e) => void tell(nameFailed(e)))) } as MenuItem] : []),
     ...(d.owner === uid ? [{ label: 'Delete', icon: 'trash', danger: true, onClick: () => void ask(`Move “${d.title}” to the recycle bin? You can restore it for 30 days.`, { ok: 'Delete' }).then((ok) => ok && void removeSharedDoc(d.id)) } as MenuItem] : []),
   ];
@@ -90,17 +91,18 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         </div>
         {canAdd && (
           <span className="ma-add">
-            <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(make, { selfPractice: () => make('lesson', undefined, { ltype: NEW_SELF_PRACTICE, title: 'Untitled self-practice' }) }))}>
+            <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(make, { on: appOn, upload: () => picker.current?.click(), selfPractice: () => make('lesson', undefined, { ltype: NEW_SELF_PRACTICE, title: 'Untitled self-practice' }) }))}>
               + New
             </button>
+            <input ref={picker} type="file" multiple hidden aria-label={`Upload files to ${f.name}`} onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ''; if (l.length) void uploadToFolder(l, sf, me, (id) => open(`/doc/${id}`)); }} />
           </span>
         )}
       </div>
       <div className="ma-toolwrap">
         <SelectionBar picks={picks}>
           {chosen && <BarButton icon="fullscreen" label="Open" onClick={() => openDoc(chosen)} />}
-          {chosen?.kind === 'lesson' && <BarButton icon="classes" label="Add to a class" onClick={() => setToClass(chosen)} />}
-          <BarButton icon="archive" label="Copy to My Files" onClick={() => void toMine(picked)} />
+          {chosen && withClasses && schoolToClass(chosen) && <BarButton icon="classes" label="Add to a class" onClick={() => setToClass(chosen)} />}
+          <BarButton icon="copyall" label="Copy to My Files" onClick={() => void toMine(picked)} />
           {chosen && <BarButton icon="more" label="More" menu onClick={(e) => openMenuAt(e.currentTarget, menuFor(chosen))} />}
         </SelectionBar>
         <div className={'ma-bar-row ma-tools' + (picks.sel.size && !phone ? ' under' : '')} aria-hidden={picks.sel.size && !phone ? true : undefined}>
@@ -137,11 +139,11 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
           </div>
         ) : (
           <div className="ma-empty">
-            <span className="hint">{q || kind ? 'Nothing matches.' : canAdd ? 'Nothing here yet. Use + New to add a lesson or another file.' : 'Nothing here yet.'}</span>
+            <span className="hint">{q || kind ? 'Nothing matches.' : canAdd ? 'Nothing here yet. Use + New to make a lesson or another file, or to upload files.' : 'Nothing here yet.'}</span>
           </div>
         )}
       </div>
-      {toClass && <CopyToClass docId={toClass.id} title={toClass.title} type={toClass.ltype} mode={modeOfItem(toClass) ?? undefined} onClose={() => setToClass(null)} />}
+      {toClass && <AddSchoolFile d={toClass} school={libName(currentOrg())} onClose={() => setToClass(null)} />}
     </>
   );
 }

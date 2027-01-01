@@ -18,6 +18,7 @@ import {
   addOrgAdmin,
   answerOf,
   cancelInvite,
+  changeInvite,
   inviteAsAdmin,
   inviteLink,
   inviteTeachers,
@@ -36,12 +37,13 @@ import {
   setTrainer,
   useTeacherProfile,
   type OrgInvite,
+  libName,
 } from '../../lib/admin';
 import { GB, BulkBar, Check, PhoneRows, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Sheet, Switch, TextInput, Who, ago, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
 import { AskEltSuite } from './AskEltSuite';
 import { LeaveWindow, type Leaver } from './LeaveWindow';
 import { fromText, type InviteRow } from './inviteList';
-import { WAIT_DAYS, orgGbOf, teachesIn } from './attention';
+import { WAIT_DAYS, andWaiting, orgGbOf, teachesIn } from './attention';
 import { saveOrgWorkbook } from './sheets';
 import type { Go, OrgData } from './types';
 
@@ -492,7 +494,7 @@ const statusOf = (i: OrgInvite) => (i.status === 'accepted' ? 'Joined' : i.statu
 
 // Asks, then takes invitations back. False when the answer was no.
 async function askTakeBack(d: OrgData, list: OrgInvite[]) {
-  if (!(await ask(list.length === 1 ? `Cancel the invitation to ${list[0].name || list[0].email}? The link will stop working.` : `Cancel ${plural(list.length, 'invitation')}? The links will stop working.`, { ok: 'Cancel invitation', danger: true }))) return false;
+  if (!(await ask(list.length === 1 ? `Cancel the invitation to ${list[0].name || list[0].email}? The link will stop working.` : `Cancel ${plural(list.length, 'invitation')}? The links will stop working.`, { ok: list.length === 1 ? 'Cancel invitation' : 'Cancel invitations', cancel: list.length === 1 ? 'Keep it' : 'Keep them', danger: true }))) return false;
   await Promise.all(list.map((i) => cancelInvite(i.id)));
   d.note(`Cancelled ${plural(list.length, 'invitation')}`, list.map((i) => i.name || i.email).join(', '));
   return true;
@@ -519,7 +521,9 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
   ].map((p) => ({ ...p, n: invites.filter(groups[p.v]).length }));
   const shown = invites.filter(groups[f] ?? groups.waiting);
   const sel = useSelection(shown.filter((i) => i.status === 'pending').map((i) => i.id)), phone = usePhone();
-  const rowMenu = (i: OrgInvite): MenuItem[] => [...(i.mailed ? [{ label: 'Send the email again', onClick: () => void again([i]) }, 'sep' as const] : []), { label: 'Cancel the invitation', danger: true, onClick: () => void takeBack([i]) }];
+  // An invitation as an admin is a super admin's to make, so to change too (firestore.rules).
+  const [changing, setChanging] = useState<OrgInvite | null>(null), { owner } = d;
+  const rowMenu = (i: OrgInvite): MenuItem[] => [...(owner || !i.admin ? [{ label: 'Edit the invitation…', onClick: () => setChanging(i) }] : []), ...(i.mailed ? [{ label: 'Send the email again', onClick: () => void again([i]) }, 'sep' as const] : []), { label: 'Cancel the invitation', danger: true, onClick: () => void takeBack([i]) }];
   const copyLink = (i: OrgInvite) => void copyText(inviteLink(i.id)).then(() => say(`The link for ${i.name || i.email} is copied.`));
   const chosen = invites.filter((i) => sel.has(i.id));
   const again = async (list: OrgInvite[]) => {
@@ -633,6 +637,7 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
         <p>The admins can see: {ADMIN_SEE}</p>
       </details>
       </>}
+      {changing && <InviteSheet d={d} was={changing} onClose={() => setChanging(null)} onSent={(n) => say(n ? 'The new invitation is on its way. The old link has stopped working.' : 'They’ve just answered the invitation, so it stays as it was.')} />}
       {inviting && <InviteSheet d={d} onClose={() => go({ tab: 'invites', f: f === 'waiting' ? '' : f, replace: true })} onSent={(n) => say(n ? `${plural(n, 'invitation')} on the way. Emails usually arrive within five minutes.` : 'They’ve already been invited but haven’t answered yet.')} />}
       {toast}
     </div>
@@ -642,12 +647,14 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
 type Row = InviteRow;
 type Checked = Row & { why: string };
 
-function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; onSent: (n: number) => void }) {
+/** `was`: a waiting invitation to change. A new one goes out in its place. */
+function InviteSheet({ d, was, onClose, onSent }: { d: OrgData; was?: OrgInvite; onClose: () => void; onSent: (n: number) => void }) {
   const { user } = useAuth();
   const { org, owner } = d;
   const blank: Row = { name: '', email: '', title: '', admin: false };
   const [mode, setMode] = useState<'one' | 'list'>('one');
-  const [rows, setRows] = useState<Row[]>([blank]);
+  const first: Row = was ? { name: was.name, email: was.email, title: was.title ?? '', admin: !!was.admin } : blank, others = d.invites.filter((i) => i.status === 'pending' && i.id !== was?.id);
+  const [rows, setRows] = useState<Row[]>([first]), [error, setError] = useState('');
   const [text, setText] = useState('');
   const [listAdmin, setListAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -657,7 +664,7 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
   const checked: Checked[] = (() => {
     const seen = new Set<string>();
     const here = new Set(Object.values(org.teachers).map((t) => t.email.toLowerCase()));
-    const waiting = new Set(d.invites.filter((i) => i.status === 'pending').map((i) => i.email.toLowerCase()));
+    const waiting = new Set(others.map((i) => i.email.toLowerCase()));
     return raw.map((r) => {
       const e = r.email.trim().toLowerCase();
       const why = !/^\S+@\S+\.\S+$/.test(e) ? 'Not an email address' : here.has(e) ? 'Already a teacher here' : waiting.has(e) ? 'Already invited' : seen.has(e) ? 'In the list twice' : '';
@@ -668,12 +675,16 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
   const ready = checked.filter((r) => !r.why);
   // The organisation's limit of teachers: its admins cannot invite past it (joining is held to it too).
   const limit = orgLimit(org, 'teachers');
-  const room = limit === null ? Infinity : Math.max(0, limit - orgUsed(org, 'teachers'));
-  const overLimit = !owner && ready.length > room;
+  // An invitation that waits has a place kept for it, or some of the people asked would be turned away.
+  const waits = others.length, places = limit === null ? Infinity : Math.max(0, limit - orgUsed(org, 'teachers'));
+  const room = Math.max(0, places - waits);
+  const tooMany = !was && ready.length > room, overLimit = tooMany && !owner, extra = ready.length - room;
+  const ways = [room ? `take ${extra === 1 ? 'one name' : `${extra} names`} out here` : '', waits ? `cancel ${waits === 1 ? 'the' : 'a'} waiting invitation` : '', 'ask ELT Suite to raise the limit'].filter(Boolean);
+  const way = ways.length > 1 ? `${ways.slice(0, -1).join(', ')}${ways.length > 2 ? ',' : ''} or ${ways.at(-1)}` : `you can ${ways[0]}`, instead = `${way[0].toUpperCase()}${way.slice(1)}.`;
   const set = (i: number, k: keyof Row, v: string | boolean) =>
     setRows((r) => {
       const n = r.map((x, j) => (j === i ? { ...x, [k]: v } : x));
-      return i === n.length - 1 && typeof v === 'string' && v ? [...n, blank] : n;
+      return !was && i === n.length - 1 && typeof v === 'string' && v ? [...n, blank] : n;
     });
   const read = async (f?: File) => {
     if (!f) return;
@@ -682,21 +693,29 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
   };
   const send = async () => {
     if (!user || busy || !ready.length || overLimit) return;
-    setBusy(true);
+    setBusy(true); setError('');
     try {
-      const n = await inviteTeachers(org, ready, { uid: user.uid, name: d.me.name });
-      onSent(n);
+      const by = { uid: user.uid, name: d.me.name };
+      if (was) {
+        const sent = await changeInvite(org, was, ready[0], by);
+        if (sent) d.note('Changed an invitation', `${was.name || was.email} (${was.email}): now ${ready[0].name || ready[0].email} (${ready[0].email})`);
+        onSent(sent ? 1 : 0);
+      } else onSent(await inviteTeachers(org, ready, by));
       onClose();
+    } catch (e) {
+      console.error(e);
+      setError(was ? 'We couldn’t change the invitation. Check your connection and try again. The old one still works.' : 'We couldn’t send the invitations. Check your connection and try again. What you typed is still here.');
     } finally {
       setBusy(false);
     }
   };
   // Escape or a click outside: a list of names is not thrown away without a question.
-  const typed = !!text.trim() || rows.some((r) => r.name.trim() || r.email.trim() || r.title.trim());
-  const close = () => void closeUnlessTyped(typed, onClose, 'Close without inviting them? You’ll lose the names you typed.', { ok: 'Close', cancel: 'Keep writing' });
+  const same = !!was && (['name', 'email', 'title', 'admin'] as const).every((k) => rows[0][k] === first[k]);
+  const typed = was ? !same : !!text.trim() || rows.some((r) => r.name.trim() || r.email.trim() || r.title.trim());
+  const close = () => void closeUnlessTyped(typed, onClose, was ? 'Close without changing the invitation? You’ll lose what you typed.' : 'Close without inviting them? You’ll lose the names you typed.', { ok: 'Close', cancel: 'Keep writing' });
   return (
-    <Sheet title="Invite teachers" onClose={close} wide steady>
-      <span className="seg hq-seg" role="radiogroup" aria-label="How to add them">
+    <Sheet title={was ? 'Change the invitation' : 'Invite teachers'} onClose={close} wide steady>
+      {was ? <p className="hint">We’ll send a new invitation to this email address. The link in the first invitation stops working.</p> : <span className="seg hq-seg" role="radiogroup" aria-label="How to add them">
         {(
           [
             ['one', 'One by one'],
@@ -707,12 +726,12 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
             {l}
           </button>
         ))}
-      </span>
+      </span>}
       {mode === 'one' ? (
         <div className="hq-inv-rows" onKeyDown={(e) => { if (e.key !== 'Enter' || e.nativeEvent.isComposing || (e.target as HTMLInputElement).type === 'checkbox') return; e.preventDefault(); void send(); }}>
           {rows.map((r, i) => (
             <div key={i} className={'hq-inv-row' + (owner ? ' admin' : '')}>
-              <input className="hq-in" value={r.name} autoCapitalize="words" autoCorrect="off" enterKeyHint="next" onChange={(e) => set(i, 'name', e.target.value)} placeholder="Name" aria-label={`Name ${i + 1}`} />
+              <input className="hq-in" value={r.name} autoCapitalize="words" autoCorrect="off" enterKeyHint="next" onChange={(e) => set(i, 'name', e.target.value)} placeholder="Name" data-autofocus={i === 0 || undefined} aria-label={`Name ${i + 1}`} />
               <input className="hq-in" type="email" value={r.email} enterKeyHint="send" onChange={(e) => set(i, 'email', e.target.value)} placeholder="Email" aria-label={`Email ${i + 1}`} />
               <input className="hq-in" value={r.title} onChange={(e) => set(i, 'title', e.target.value)} placeholder="Job title (optional)" aria-label={`Job title ${i + 1}`} />
               {owner && (
@@ -742,11 +761,14 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
           </span>
         </div>
       )}
-      {checked.length > 0 && (
+      {/* There from the start, so that a screen reader says what changes in it. */}
+      <div role="status">
+      {checked.length > 0 && (!was || checked.some((r) => r.why)) && (
         <div className="hq-inv-check">
           <b>
-            {plural(ready.length, 'teacher')} ready{checked.length > ready.length ? `, ${checked.length - ready.length} left out` : ''}
+            {tooMany ? (room ? `There’s room for ${plural(room, 'more teacher')}` : 'There’s no room for more teachers') : `${plural(ready.length, 'teacher')} ready`}{checked.length > ready.length ? `, ${checked.length - ready.length} left out` : ''}
           </b>
+          {tooMany && <p>{`${org.name}’s limit is ${limit}. It has ${plural(orgUsed(org, 'teachers'), 'teacher')}${andWaiting(waits)}. ${owner ? 'As a super admin you can still invite them, but they can’t join until you raise the limit.' : instead}`}</p>}
           {checked.some((r) => r.why) && (
             <ul>
               {checked
@@ -761,10 +783,11 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
           )}
         </div>
       )}
-      {limit !== null && (
-        <span className={'hint' + (overLimit || room === 0 ? ' ic-full' : '')}>
-          {room === 0 ? limitMessage(org, 'teachers', owner ? 'super' : 'admin') : `${org.name} has room for ${plural(room, 'more teacher')} (its limit is ${limit}).`}
-          {owner && ready.length > room ? ' As a super admin you can still invite them, but they can’t join until you raise the limit.' : ''}
+      </div>
+      {error && <span className="error" role="alert">{error}</span>}
+      {limit !== null && !was && !tooMany && (
+        <span className={'hint' + (room === 0 ? ' ic-full' : '')}>
+          {places === 0 ? limitMessage(org, 'teachers', owner ? 'super' : 'admin') : `${org.name} has room for ${plural(places, 'more teacher')} (its limit is ${limit}).${waits ? ` ${waits === 1 ? '1 invitation is' : `${waits} invitations are`} already waiting, so ${room ? `you can invite ${room} more` : 'there’s no place left to offer'}.` : ''}`}
           {room === 0 && <> <a href={`?${new URLSearchParams({ ...(owner ? { org: org.id } : {}), tab: 'space' })}`}>Open Plan and limits</a></>}
         </span>
       )}
@@ -772,8 +795,8 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
         <button type="button" className="btn" onClick={close}>
           Cancel
         </button>
-        <button type="button" className="btn primary" disabled={!ready.length || busy || overLimit} onClick={() => void send()}>
-          {ready.length > 1 ? `Invite ${ready.length} teachers` : 'Invite'}
+        <button type="button" className="btn primary" disabled={!ready.length || busy || overLimit || same} onClick={() => void send()}>
+          {was ? 'Send new invitation' : ready.length > 1 ? `Invite ${ready.length} teachers` : 'Invite'}
         </button>
       </WinActions>
     </Sheet>
@@ -820,7 +843,7 @@ export function OrgAdmins({ d }: { d: OrgData }) {
   };
   return (
     <div className="hq-page">
-      <PageHead title="Admins" lede={`Admins are teachers in ${org.name} who can also use Organisation admin to manage teachers, classes, rules, branding and the library.`} />
+      <PageHead title="Admins" lede={`Admins are teachers in ${org.name} who can also use Organisation admin to manage teachers, classes, rules, branding and ${libName(org)}.`} />
       <Panel>
         <ul className="hq-people">
           {org.adminEmails.map((e) => {

@@ -10,7 +10,7 @@ import { build } from 'esbuild';
 // The notice itself, without the pages around it: nothing it says about models needs them.
 const alone = { name: 'alone', setup(b) {
   b.onResolve({ filter: /^\.\.?\// }, (a) => (a.importer ? { path: a.path, namespace: 'stub' } : null));
-  b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const localDay = () => "", spaceOf = () => 0, hasTeacher = () => true, GB = 1, daysSince = () => 0, millis = () => 0, plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;' }));
+  b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const LIMITS = [], libName = () => "", orgLimit = () => null, orgUsed = () => 0, localDay = () => "", spaceOf = () => 0, hasTeacher = () => true, GB = 1, daysSince = () => 0, millis = () => 0, plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;' }));
 } };
 const built = await build({ entryPoints: ['src/pages/admin/attention.ts'], bundle: true, format: 'esm', write: false, logLevel: 'error', plugins: [alone] });
 const { superAttention } = await import('data:text/javascript;base64,' + Buffer.from(built.outputFiles[0].text).toString('base64'));

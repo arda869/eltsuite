@@ -53,7 +53,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (name === 'whyNotSent') { const w = await import('../../functions/safety/words.js'); return { data: await r.whyNotSentFor(db, auth, d, { hasWords: w.hasWords, patternNow: w.patternNow }) }; }
     return { data: await (name === 'sendReport' ? r.sendReportFor : r.answerReportFor)(db, auth, d) };
   }
-  if (name === 'voiceNoteWords') return { data: { state: await (await import('./voice')).writeWords(`chats/${d.chatId}/msgs/${d.msgId}`) } };
+  if (name === 'voiceNoteWords') { const v = await import('./voice'), path = `chats/${d.chatId}/msgs/${d.msgId}`; return { data: { state: await (d.putBack === undefined ? v.writeWords(path) : v.putBack(path, d.putBack)) } }; }
   // The real check on this database. `mockDeleted` in sessionStorage: 'down', or how long it takes in milliseconds.
   if (name === 'deletedComment') {
     const { getAuth } = await import('./auth');
@@ -880,6 +880,13 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try { return { data: name === 'renameLearner' ? await renameLearnerIn(adminDb as never, auth as never, d as never) : await moveLearnerTo(adminDb as never, mockIdentities as never, auth as never, d as never) }; }
     catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + (e as { code?: string }).code }); }
   }
+  if (name === 'giveLearnerPin') {
+    if (sessionStorage.getItem('mockLearnerOffline')) throw Object.assign(new Error('internal'), { code: 'functions/internal' });
+    const [{ giveNewPin }, { adminDb }, { getAuth, mockIdentities }] = await Promise.all([import('../../functions/learners/new-pin.js'), import('./quiz-admin'), import('./auth')]);
+    const u = getAuth().currentUser;
+    try { return { data: await giveNewPin(adminDb as never, mockIdentities as never, (u ? { uid: u.uid, token: { email: u.email } } : null) as never, d as never) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal') }); }
+  }
   if (name === 'deletedLesson') {
     const [{ getAuth }, { deletedLesson }] = await Promise.all([import('./auth'), import('./beside')]);
     try { return { data: await deletedLesson(getAuth().currentUser?.uid, d) }; }
@@ -970,6 +977,8 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const current=(await getDoc(ref)).data()??{};
     return {data:{features:AI_FEATURES,limits:current.limits??{},testingAccess:current.testingAccess??[],version:current.version??0,counts:{song:2,lyrics:4},day:new Date().toISOString().slice(0,10),isAdmin:d.uid==='teacher1',week:{worth,on:week.on,plan:'teacher',planMicroUsd:week.plans.teacher,ownMicroUsd:current.weeklyMicroUsd??null,amountMicroUsd:current.weeklyMicroUsd??week.plans.teacher,usedMicroUsd:week.on?460000:0,heldMicroUsd:0,kinds:week.on?[{kind:'Lesson plans',microUsd:300000},{kind:'Pictures',microUsd:160000}]:[],startsAgainAt:Date.now()+3*864e5}}};
   }
+  // The owner's Cantonese app: a made-up voice and a small list of phrases (mock/cantonese.ts).
+  if (name.startsWith('cantonese')) return { data: await (await import('./cantonese')).answer(name, d) };
   // The AI voice (functions/speech/spoken-words.js): a short tone for everything, already made unless a test says so.
   // `mockSpoken` in localStorage: 'down' never answers with a sound, 'new' has nothing ready, a number is how long a new
   // sound takes. window.__spokenWords lists what was asked for.
@@ -1186,7 +1195,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if(['rebuildPicture','rebuildPictureStatus'].includes(d.action)){const pictureId='a'.repeat(64),r={pictureId,status:'ready',preview:job.sourcePreviews[d.picture.sourceImage-1],qualityPassed:true,summary:'Source illustration details compared.',issues:[]};job.pictures[pictureId]=r;jobs[d.requestId]=job;localStorage.setItem('mockMaterialJobs',JSON.stringify(jobs));return {data:r};}
     if(d.action==='rebuildStatus')return {data:{...job,status:'completed'}};
     if(d.moves?.length){localStorage.setItem('mockMaterialMoves',JSON.stringify(d.moves));const {regroup}=await import('../../functions/ai/task-scope.js');job.rebuilt={...job.rebuilt,tasks:regroup(job.rebuilt.tasks,d.moves)};}
-    if(JSON.stringify(d.rebuilt.tasks)!==JSON.stringify(job.rebuilt.tasks)){job.rebuilt=d.rebuilt;jobs[d.requestId]=job;localStorage.setItem('mockMaterialJobs',JSON.stringify(jobs));return {data:{rebuilt:d.rebuilt,checks:job.checks,needsReview:true}};}
+    if(JSON.stringify(d.rebuilt.tasks)!==JSON.stringify(job.rebuilt.tasks)){const put=JSON.parse(localStorage.getItem('mockImportReview')||'null');job.rebuilt=put?JSON.parse(JSON.stringify(d.rebuilt).replace(put.from,put.to)):d.rebuilt;localStorage.removeItem('mockImportReview');jobs[d.requestId]=job;localStorage.setItem('mockMaterialJobs',JSON.stringify(jobs));return {data:{rebuilt:job.rebuilt,checks:job.checks,needsReview:true}};}
     const id=d.fileId||d.itemId||'import-'+d.requestId,taskId='import-task-'+d.requestId;
     const {nativeTask}=await import('../../functions/ai/activities.js');
     const {importPicturePlans,resolveImportPictures}=await import('../../functions/ai/import-pictures.js');const plans=importPicturePlans(d.rebuilt),assetUrls:Record<string,string>={};for(const plan of plans){if(plan.asset&&job.pictures[plan.asset]){assetUrls[plan.asset]='media:import_'+plan.asset;await setDoc(d.fileId?doc(db,'users','teacher1','media','import_'+plan.asset):doc(db,'classes',d.classId,'media','import_'+plan.asset),{data:job.pictures[plan.asset].preview,type:'image/jpeg',public:false});}}

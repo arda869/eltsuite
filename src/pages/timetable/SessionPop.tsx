@@ -23,6 +23,7 @@ import { otherClocks } from './Cards';
 import { useSessionInvites, useVisitors } from '../../lib/visitors';
 import { NotesView } from '../../editor/NotesEditor';
 import { LinkRow } from './LinkRow';
+import { WhoWasThere } from '../../components/WhoWasThere';
 
 // “11 learners: 4 pairs and 1 group of 3”.
 function groupsText(set: GroupSet, learners: number) {
@@ -133,6 +134,7 @@ export function SessionPop({ o, c, uid, name, item, fromList, online, waiting, g
         {onTell && <Line icon="announce" title="Your class doesn’t know about your change yet" act="Tell the class" onAct={onTell} />}
         {isClass && item && <Line icon="task" title={item.title} sub={[fromList ? FROM_LIST.replace(/^t/, 'T') : null, mode ? MODE_LABEL[mode] : null, tasks ? `${tasks} ${tasks === 1 ? 'task' : 'tasks'}` : 'No tasks yet'].filter(Boolean).join(' · ')} {...(fromList ? { act: mine ? 'Choose' : undefined, actLabel: 'Choose a lesson', onAct: onLesson } : { act: go && opens ? undefined : 'Open', actLabel: `Open ${item.title}`, onAct: onOpenLesson })} />}
         {isClass && !item && <Line icon="task" title="No lesson chosen" sub="Choose one and you can open it from here" act={mine ? 'Choose' : undefined} actLabel="Choose a lesson" onAct={onLesson} />}
+        {isClass && <WhoWasThere o={o} c={c} item={fromList ? undefined : item} />}
         {isClass && !alone && <Line icon="groups" title={set ? (inUse ? `${set.name}, from last lesson` : set.name) : 'No groups yet'} sub={set ? groupsText(set, learners.length) : 'Make pairs or groups before you start'} act={mine ? (set ? 'Change' : 'Make') : undefined} actLabel={set ? 'Change the groups' : 'Make groups'} onAct={onGroups} />}
         {isClass && online && !external(s) && <Line icon="video" title={waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'learner is' : 'learners are'} waiting in the room` : noVideo ? VIDEO_USED : c?.video?.paused ? 'The video room is paused' : c?.video?.url ? 'No one is waiting yet' : 'The video room will be ready soon'} sub={waiting.length ? names(waiting) : noVideo ? `${startsAgain(noVideo)}. You can teach this lesson without video.` : c?.video?.paused ? 'Your organisation has used all its call minutes for this month' : c?.video?.url ? 'Learners can join 15 minutes before' : 'It’s ready within a few minutes'} />}
         {!online && <Line icon="classes" title={s.place?.trim() || 'In person'} sub={isClass ? 'Face to face, so there’s no video' : 'In person'} />}

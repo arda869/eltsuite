@@ -22,12 +22,13 @@ import './slides.css';
 
 const ANSWERS: [Answers, string, string?][] = [
   ['slides', 'On a separate slide after each task', 'The same slide again, with the answers.'],
-  ['notes', 'In the speaker notes', 'Only you see them.'],
+  ['notes', 'In the speaker notes', 'Learners don’t see them on the board.'],
   ['none', 'Leave out'],
 ];
 const WHY: Record<LeftOut['why'], string> = {
   live: 'This task only works in a live lesson or on learners’ devices.',
   link: 'This task is played on a screen. To add a QR code to the slide, turn on the task’s link in the lesson.',
+  cards: 'Partners have different parts, so they aren’t on the slides. Print them from the lesson’s Worksheet window.',
   print: 'Each learner needs a printed part. Print the parts from the lesson’s Worksheet window.',
 };
 const NO_TASKS = 'This lesson has no tasks yet. Add a task to make a slide.';

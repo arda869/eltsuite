@@ -198,13 +198,13 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       await end.fill('0:11'); await end.press('Enter'); await t.getByRole('slider', { name: 'End' }).press('ArrowLeft'); await t.waitForFunction(() => [...document.querySelectorAll('.pt-times input')].at(-1)?.value === '0:10.5'); await axe(t, 'Where the answer is, in a question’s settings', out);
       await t.waitForFunction((k) => JSON.parse(localStorage.mockfs)[k]?.g0?.heard?.b === 10.5, `${task}/private/key`); assert.equal((await read(`${task}/private/key`)).g0.heard.media, s.made.one); assert.ok(!/heard":\{/.test(JSON.stringify((await read(task)).content)), 'nothing about it is in the learners’ task'); await t.close();
       // Before checking there is nothing to press.
-      await s.open('one'); await row(p, 'At the harbour').waitFor(); assert.equal(await p.locator('.hp').count(), 0);
+      await s.open('one'); await row(p, 'At the harbour').waitFor(); assert.equal(await p.locator('.hear-part').count(), 0);
       await patch(p, `${c}/answers/one_${s.uid}`, { learnerUid: s.uid, itemId: 'heard', taskId: 'one', responses: { g0: 'y' }, checked: true, score: 0, total: 24, updatedAt: Date.now() }); await s.open('one');
       const mp = row(p, 'At the harbour'), hear = p.getByRole('button', { name: /^Hear the part, question 1, / }); await hear.click(); await p.getByRole('button', { name: /^Stop, question 1, / }).waitFor(); await p.waitForFunction(() => window.__on() === 1); await axe(p, 'The part with the answer, for a learner', out);
       // It stops at the end of the part, isn’t one of the plays, and the recording is where it was.
       await hear.waitFor(); await p.waitForFunction(() => window.__on() === 0); assert.equal(await mp.locator('.mp-plays').innerText(), '1 play left'); assert.equal(await read(`${c}/plays/one_${s.made.one}_${s.uid}`), null); assert.equal(await at(mp), 0);
       // The teacher took the recording out: nothing to press.
-      await p.evaluate((k) => { const fs = JSON.parse(localStorage.mockfs); fs[k].content.content.shift(); localStorage.mockfs = JSON.stringify(fs); }, task); await s.open('one'); await p.getByText('Question 1:').waitFor(); assert.equal(await p.locator('.hp').count(), 0);
+      await p.evaluate((k) => { const fs = JSON.parse(localStorage.mockfs); fs[k].content.content.shift(); localStorage.mockfs = JSON.stringify(fs); }, task); await s.open('one'); await p.getByText('Question 1:').waitFor(); assert.equal(await p.locator('.hear-part').count(), 0);
       return s;
     },
     'The player: a task uses only a part of a recording, and everything goes by the part': async (b) => {

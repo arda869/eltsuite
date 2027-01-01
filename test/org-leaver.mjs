@@ -119,6 +119,9 @@ try {
     const r = await ask('head', { action: 'leave', uid: 'sam', give: { solo: 'ben', bin: 'ben' } });
     assert.deepEqual(r, { done: true, classes: 6, needs: [] });
     const [org, account, solo, pair, help, seen, asked, mine] = await Promise.all(['orgs/hill', 'accounts/sam', 'classes/solo', 'classes/pair', 'classes/help', 'classes/seen', 'classes/ask', 'classes/mine'].map(read));
+    // Sam is told once, and only Sam can read the notice or put it away.
+    assert.deepEqual(await read('reportNews/left_hill_sam').then((n) => [n.to, n.kind, n.school]), ['sam', 'left', (await read('orgs/hill')).name]);
+    await assertFails(getDoc(doc(as('ben'), 'reportNews/left_hill_sam'))); await assertSucceeds(getDoc(doc(as('sam'), 'reportNews/left_hill_sam')));
     assert.equal(org.teachers.sam, undefined); assert.equal(account.org, null); assert.equal(account.plan, 'free'); assert.equal(account.limitGb, undefined);
     assert.equal(solo.teacherId, 'ben'); assert.equal(solo.teacherName, 'Ben Cole'); assert.equal(pair.teacherId, 'ana', 'the co-teacher from the organisation, not the one from outside');
     assert.deepEqual(Object.keys(pair.coTeachers), ['out']); assert.deepEqual(pair.teacherIds, ['out']); assert.deepEqual(pair.lessonEditorIds, []);

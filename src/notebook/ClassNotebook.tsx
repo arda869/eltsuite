@@ -44,9 +44,9 @@ export type Place = { sid: string; pid: string | null };
 const fail = (e: unknown) => { console.error('notebook', e); void tell('Something went wrong. Check your connection and try again.'); };
 
 /** A class's notebook: sections down the left, the pages of the one that is open, and the page itself. */
-export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true, archived, start, only, follow, onPlace, onBack, pane, onPane, onReading }: {
+export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true, archived, start, only, sees, follow, onPlace, onBack, pane, onPane, onReading }: {
   classId: string; me: Me; lessons: Lesson[]; /** For a learner: lessons they can't see now, whose sections they don't see either. */ away?: string[]; lessonsReady?: boolean; archived?: boolean; start?: { sid?: string | null; pid?: string | null; /** Changes when an address opens this page again. */ at?: string }; onPlace?: (p: Place) => void;
-  /** In a lesson: that lesson's section alone. */ only?: boolean; /** The page the teacher is on, while the class follows them. */ follow?: string | null; /** Back to the task. */ onBack?: () => void;
+  /** In a lesson: that lesson's section alone. */ only?: boolean; /** Who can see a page that is shown, for the teacher. */ sees?: string; /** The page the teacher is on, while the class follows them. */ follow?: string | null; /** Back to the task. */ onBack?: () => void;
   /** For a learner's own page: on a phone an open page has the whole screen. Says when it does. */ onReading?: (on: boolean) => void;
   /** The lesson's own pane holds the page's settings: where (null while it is closed), and how it opens. */ pane?: HTMLElement | null; onPane?: () => void;
 }) {
@@ -312,6 +312,7 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
               <>
                 {!teacher && meta.locked && <p className="cnb-note-line"><UiIcon name="lock" size={14} /> You can read this page. Your teacher writes on it.</p>}
                 {teacher && !meta.shown && <p className="cnb-note-line"><UiIcon name="hide" size={14} /> Learners can’t see this page yet.</p>}
+                {teacher && meta.shown && sees && <p className="cnb-note-line is-seen"><UiIcon name="eye" size={14} /> {sees} can see this page.</p>}
                 <PageCanvas key={page.pid} ref={canvas} classId={classId} page={page} meta={meta} me={me} writes={mayWrite && (!phone || writing)} tool={tool} zoom={zoom} setZoom={setZoom} mayTitle={teacher || meta.by === me.uid}
                   onTitle={(t) => { if (t !== meta.title) void renamePage(classId, meta.id, t).catch((e) => console.error('notebook title', e)); }} onEditor={setEditor} onLink={onLink} onUploading={onUploading} onTool={setTool} onSound={(file) => setSound({ from: 'upload', file })} />
               </>

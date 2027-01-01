@@ -27,7 +27,7 @@ export const WHO: { k: DeckWho; label: string; about: string }[] = [
 // The names are the ones learners see on the cards themselves (MODES in Modes.tsx).
 export const WAYS: { k: Mode; label: string; about: string }[] = [
   { k: 'flashcards', label: 'Flashcards', about: 'Turn each card over and sort it: I know it, or still learning.' },
-  { k: 'learn', label: 'Learn', about: 'Short rounds: choose the meaning first, then write the word.' },
+  { k: 'learn', label: 'Learn', about: 'Short rounds: choose the answer first, then write it.' },
   { k: 'write', label: 'Write', about: 'See the meaning and write the word. You see wrong answers again until you get each one right.' },
   { k: 'match', label: 'Match', about: 'Match the pairs against the clock.' },
   { k: 'test', label: 'Test', about: 'A short test: choice, true or false, matching and written questions.' },
@@ -116,7 +116,7 @@ export const INLINE: InlineKind[] = [
     about: 'Learners turn each card over and sort it into “I know it” or “Still learning”. The result shows as Said they know, not as an answer.' },
   { key: 'flash-match', label: 'Match the cards', hint: 'Match words and meanings against the clock', use: one('match'),
     about: 'Learners match each word to its meaning against the clock and try to beat their own time. Each pair counts as a game answer.' },
-  { key: 'flash-learn', label: 'Choose, then write', hint: 'Choose the meaning first, then write the word', use: one('learn'),
+  { key: 'flash-learn', label: 'Choose, then write', hint: 'Choose the answer first, then write it', use: one('learn'),
     about: 'Short rounds. Learners choose the answer first, then write it. A card counts as known when they get it right on two different days.' },
   { key: 'flash-write', label: 'Write the word', hint: 'See the meaning and write the word', use: one('write'),
     about: 'Learners see the meaning and write the word. They see wrong answers again until they get each one right.' },

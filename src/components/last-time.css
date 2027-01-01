@@ -12,4 +12,5 @@
 .cw-last-note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
 @media (pointer: coarse) { .cw-last li :is(a, button) { min-height: 44px; padding-block: 12px; } }
 .cw-cover-card p { margin: 0; color: var(--ink); font: 14.5px/1.5 var(--sans); overflow-wrap: anywhere; white-space: pre-line; }
+.cvh { display: grid; gap: 12px; }
 .cw-cover-card p b { display: block; color: var(--muted); font-size: 13px; }

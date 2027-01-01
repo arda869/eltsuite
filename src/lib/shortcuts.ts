@@ -47,6 +47,9 @@ export function pressed(e: KeyboardEvent, id: ShortcutId, within?: Element | nul
   return !isLetterKey(combo) || letterFree(e, within);
 }
 
+/** Print and Save are the page's, wherever in it the person is: a box or a setting that keeps its keys to itself lets these through. */
+export const pagesKey = (e: { nativeEvent: KeyboardEvent }) => pressed(e.nativeEvent, 'print') || pressed(e.nativeEvent, 'save');
+
 /** The number of an answer, 1 to 4, or 0. The cards may fill the window themselves. */
 export const numberPressed = (e: KeyboardEvent) => (pressed(e, 'answer', document.querySelector('.fl-full')) ? Number(comboOf(e)) : 0);
 

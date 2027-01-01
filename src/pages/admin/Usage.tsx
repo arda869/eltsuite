@@ -71,7 +71,7 @@ const PAGES: [RegExp, string][] = [
   [/^\/doc\//, 'A file'],
   [/^\/studio\//, 'Studio'],
   [/^\/(people|messages|colleagues)/, 'People'],
-  [/^\/library/, 'Organisation library'],
+  [/^\/library/, 'Organisation’s files'],
   [/^\/settings/, 'Settings'],
   [/^\/org-admin/, 'Organisation admin'],
   [/^\/admin/, 'Super Admin'],

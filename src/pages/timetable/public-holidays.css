@@ -1,0 +1,38 @@
+/* The public holidays of a country: their names in the calendar, and the list they are added from. */
+html[data-phone] .ttb-pm-list h3 > button.ttb-off-name { padding: 0; }
+button.ttb-off-name { border: 0; background: none; cursor: pointer; border-radius: 4px; }
+.ttb-off-name.is-public { font-weight: 500; }
+button.ttb-off-name:hover, .ttb-head-day .ttb-off-name:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+button.ttb-off-name:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.ttb-sday-l > button.ttb-off-name { align-self: flex-start; text-align: start; }
+html[data-phone] :is(.ttb-pm-list h3, .ttb-sday-l, .ttb-top) > button.ttb-off-name { position: relative; text-align: start; overflow: visible; white-space: normal; }
+html[data-phone] :is(.ttb-pm-list h3, .ttb-sday-l, .ttb-top) > button.ttb-off-name::before { content: ''; position: absolute; inset-inline: 0; top: 50%; height: 44px; min-height: 100%; transform: translateY(-50%); } /* as tall as a finger needs */
+html[data-phone] .ttb-pm-days button.is-public .ttb-num, html[data-phone] .ttb-week-d.is-public .ttb-num { text-decoration: underline; text-decoration-color: var(--muted); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+html[data-phone] .ttb-grid[data-cols='7'] .ttb-off-name.is-public:not(.is-run) { visibility: visible; width: 100%; padding: 0 1px; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 11px; line-height: 13px; text-align: center; }
+/* The list */
+.pubh-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pubh-top > .btn { height: 36px; }
+.pubh-place { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.pubh .wn-body { gap: 12px; padding-block: 16px; }
+.pubh .wn-body > .pubh-none { flex: 1; margin: 0; padding: 32px 0; text-align: center; color: var(--muted); }
+.pubh-none p { margin: 0 0 12px; }
+.pubh .pubh-list { list-style: none; flex: 1 1 0; min-height: 168px; margin: 0; padding: 0; overflow: auto; border-block: 1px solid var(--hair); }
+.pubh-list li + li { border-top: 1px solid var(--hair); }
+.pubh-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 12px 8px 4px; cursor: pointer; }
+@media (hover: hover) { .pubh-row:hover { background: var(--surface); } }
+.pubh-row:has(:disabled), .pubh-row:not(:has(input)) { cursor: default; background: none; }
+.pubh-row input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent-text); }
+.pubh-row > svg { color: var(--muted); }
+.pubh-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pubh-what b { font-weight: 500; }
+.pubh-moves::before { content: ' · '; }
+.pubh-n { max-width: 180px; color: var(--muted); font-size: 13px; text-align: end; }
+.pubh-row.has-lessons :is(.pubh-what b, .pubh-n) { color: var(--ink); font-weight: 650; }
+.pubh-total { min-height: 3em; }
+html[data-phone] .pubh { --wn-phone-h: min(88dvh, 760px); }
+html[data-phone] .pubh-top > .btn { height: 44px; }
+html[data-phone] .pubh-row { min-height: 48px; padding-inline: 0; }
+html[data-phone] .pubh-row input { width: 22px; height: 22px; }
+html[data-phone] .pubh-moves { display: block; }
+html[data-phone] .pubh-moves::before { content: none; }
+html[data-phone] .pubh-n { max-width: 96px; }

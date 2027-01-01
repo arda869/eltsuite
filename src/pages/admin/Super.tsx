@@ -708,7 +708,7 @@ export function SuperApps({ d }: { d: SuperData }) {
   const change = async (k: { k: string; name: string }, v: boolean) => {
     const orgOf = (t: Teacher) => d.orgs.find((o) => o.id === d.accounts[t.uid]?.org) ?? null;
     const n = v ? 0 : d.teachers.filter((t) => { const s = appSwitch(k.k, { features: d.accounts[t.uid]?.features, org: orgOf(t), everyone: f }); return s.on && s.from === 'everyone'; }).length;
-    if (n && !(await askAppOff(k.name, plural(n, 'teacher')))) return;
+    if (n && !(await askAppOff(k, plural(n, 'teacher')))) return;
     await setFeature(k.k, v);
   };
   return (

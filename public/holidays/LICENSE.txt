@@ -1,0 +1,16 @@
+The files in this folder were made by scripts/public-holidays.mjs from the open package date-holidays 4.0.1
+(https://github.com/commenthol/date-holidays), by commenthol and the people who contribute to it.
+
+The data: its dates and names rely on Wikipedia articles and are available under the Creative Commons
+Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
+The articles are listed in the package's own LICENSE file:
+https://github.com/commenthol/date-holidays/blob/master/LICENSE
+
+What we changed: only public holidays are kept, with some days that are for banks only, half days and a few wrong dates
+left out; days that follow each other are joined; names are in English, some of them translated by us; and only the years
+the files say are there.
+
+The .json files in this folder are shared under the same licence, CC BY-SA 4.0.
+
+The package's code, which worked the dates out and is not in this folder, is under the ISC licence:
+Copyright (c) 2015-present, commenthol.

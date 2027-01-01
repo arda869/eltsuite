@@ -732,6 +732,8 @@ export function micLevel(): number {
 }
 export const removeOther = (id: string) => co?.updateParticipant(id, { eject: true });
 export const clearError = () => emit({ error: undefined });
+/** A short line over the call. */
+export const noteInCall = (note: string) => emit({ note });
 export const clearAsk = () => emit({ ask: null, note: null });
 export const turnOn = (what: 'mic' | 'cam') => {
   if (!co) return;

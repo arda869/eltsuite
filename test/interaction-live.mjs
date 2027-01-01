@@ -141,6 +141,9 @@ async function nobodyAlone({ ctx, p: T, demo: d }, BASE, check) {
   await T.locator('.task-list .task-row').filter({ hasText: 'The board' }).first().click(); await M.goto(`${BASE}/learn/${d.itemId}?task=board`);
   const played = () => T.evaluate((d) => { const fs = JSON.parse(localStorage.mockfs), k = Object.keys(fs).filter((k) => k.startsWith(`classes/${d.classId}/activities/board_`) && /\/rooms\/[^/]+$/.test(k)); for (const x of k) fs[x].state.seq += 1; localStorage.mockfs = JSON.stringify(fs); return k.length; }, d);
   await until(T, 'the board game does not start', async () => (await played()) > 0);
+  // Learners may still be given their places just then, which starts a room again: a move counts once it stays.
+  const begun = () => T.evaluate((d) => { const all = Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => k.startsWith(`classes/${d.classId}/activities/board_`)), run = all.find(([, v]) => v.startSeqs)?.[1]; return !!run && all.some(([k, v]) => /\/rooms\/[^/]+$/.test(k) && v.state.seq !== run.startSeqs[k.split('/').pop()]); }, d);
+  await until(T, 'the move made is not kept', async () => { await T.waitForTimeout(1500); if (await begun()) return true; await played(); return false; });
   await T.locator('.cp-way').getByRole('button', { name: /^Interaction: / }).click();
   await T.getByText('Learners have started. This activity goes on as it is until you restart it, and then their answers so far are deleted.').waitFor();
 }

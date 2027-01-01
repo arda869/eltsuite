@@ -32,6 +32,9 @@ export async function lesson(T, d, BASE, tasks, { teach = true } = {}) {
   if (!teach) return;
   if (!teaching) { await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /Teaching/ }).click(); }
   await T.locator('.live-panel').waitFor();
+  // Follow me is on at the start. Here the learners go from game to game by themselves, so it is turned off.
+  const follow = T.getByRole('button', { name: 'Follow me', exact: true });
+  if (!teaching) { await follow.and(T.getByRole('button', { pressed: true })).click(); await follow.and(T.getByRole('button', { pressed: false })).waitFor(); }
 }
 /** A learner's own page in the lesson. world: the drawn game; without it, the plain version, which plays the same. */
 export async function learner(ctx, BASE, d, name, task, size, { world = false, touch = false } = {}) {

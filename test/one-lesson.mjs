@@ -61,7 +61,7 @@ async function oneLesson(s, BASE, axe) {
   await p.getByRole('button', { name: 'Teach live' }).first().waitFor(); assert.ok(await read(p, `sharedDocs/${f.full}`), 'the original is gone');
   // The file says where it is, and so does My Files.
   await p.goto(`${BASE}/doc/${f.full}`); const where = bar.getByRole('link', { name: 'In Demo class. Open the class’s lesson' }); await where.waitFor({ timeout: 30000 }); await axe(p, 'A lesson file that is in a class'); await pic(p, 'one-file');
-  await add.click(); await w.getByText('Has a lesson from this file already').waitFor(); await pick('Demo class', 'B1 Evening'); await w.getByRole('button', { name: 'Add to 2 classes' }).click();
+  await add.click(); await w.getByText('Has a lesson from this file already').waitFor(); assert.equal(await w.locator('.lf-classes').getByRole('checkbox', { name: /^Demo class/ }).getAttribute('aria-checked'), 'false', 'a class that has the lesson isn’t ticked for a second one'); await pick('Demo class', 'B1 Evening'); await w.getByRole('button', { name: 'Add to 2 classes' }).click();
   const list = p.getByRole('dialog', { name: '“Market day” is in 2 classes' }); await list.waitFor({ timeout: 30000 }); await axe(p, 'Where the lesson went'); await pic(p, 'one-several'); assert.ok(p.url().includes(f.full), 'the page left the file');
   await list.getByRole('link', { name: 'Open the lesson in B1 Evening' }).click(); await p.waitForURL(/\/class\/evening\/lesson\//);
   await p.goto(`${BASE}/`); const on = p.locator('.hm-sheet', { hasText: 'Carry on with' }); await on.getByText('Market day').first().waitFor({ timeout: 30000 });
@@ -83,15 +83,15 @@ async function hiddenExam(s, BASE, axe) {
     await p.goto(`${BASE}/doc/${f.full}`); await p.locator('.suite-topbar').getByRole('button', { name: 'Add to a class' }).click({ timeout: 30000 });
     const w = p.getByRole('dialog', { name: 'Add to a class' }); await w.locator('.lf-classes').getByRole('checkbox').first().waitFor();
     for (const b of await w.locator('.lf-classes').getByRole('checkbox').all()) if (((await b.getAttribute('aria-checked')) === 'true') !== (await b.innerText()).startsWith('Demo class')) await b.click();
-    assert.equal(await w.getByText('hidden from learners until you show the lesson').count(), ltype === 'exam' ? 1 : 0);
+    assert.equal(await w.getByText('hidden from learners until you show the lesson').count(), 1);
     await w.getByRole('button', { name: 'Add to Demo class' }).click(); await p.waitForURL(new RegExp(`/class/${d.classId}/lesson/`), { timeout: 30000 });
   };
   await add('Secret mock exam', 'exam'); await p.getByText('It’s hidden from learners until you show it or teach it live.').waitFor();
   const [exam] = await mine('Secret mock exam'); assert.equal(exam.hidden, true, 'an exam’s file is shown at once');
   await p.getByRole('button', { name: /^Hidden from learners/ }).waitFor({ timeout: 30000 });
-  await add('Word practice', 'practice'); assert.equal((await mine('Word practice'))[0].hidden, false, 'self-practice is hidden');
+  await add('Word practice', 'practice'); assert.equal((await mine('Word practice'))[0].hidden, true, 'new self-practice is shown before the teacher has looked through it');
   // A test that is there stays as it is; its copy is a test nobody sees yet.
-  await change(p, `${C}/items/${(await mine('Word practice'))[0].id}`, { title: 'Unit test', type: 'exam', exam: { minutes: 20, test: true }, examReleased: false });
+  await change(p, `${C}/items/${(await mine('Word practice'))[0].id}`, { title: 'Unit test', hidden: false, type: 'exam', exam: { minutes: 20, test: true }, examReleased: false });
   await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: 'More for Unit test', exact: true }).click({ timeout: 30000 }); await p.getByRole('menuitem', { name: 'Make a copy' }).click();
   await until(p, 'the test isn’t copied', async () => (await mine('Unit test')).length === 2); const copy = (await mine('Unit test (copy)'))[0];
   assert.deepEqual([copy.type, copy.exam.test, copy.hidden, (await mine('Unit test')).find((i) => i.id !== copy.id).hidden], ['exam', true, true, false]);

@@ -1,4 +1,4 @@
-import { GETS_COPY, GETS_OWN } from '../lib/giveWords';
+import { GETS_COPY, GETS_MINE, GETS_OWN } from '../lib/giveWords';
 import { useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DateTimeField } from '../components/DateTimeField';
@@ -9,6 +9,7 @@ import { Window } from '../components/Window';
 import { useAuth } from '../lib/auth';
 import type { ClassDoc, Topic } from '../lib/classes';
 import { placeOf } from '../lib/openFile';
+import { COPY_FIRST } from '../lib/schoolFiles';
 import { useNextLesson } from '../lib/sessions';
 import { newSharedDoc, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { makeThing, makingFile } from '../lib/useMaking';
@@ -26,6 +27,8 @@ export type Start = { name: string; about: string; icon?: string } & ({ /** File
 type What<T extends { id: string; title: string }> = {
   /** The app, as the menu says it. */ title: string;
   /** Learners open the file itself, not a copy. */ own?: boolean;
+  /** The organisation's files of this kind, listed after the teacher's own. `copies`: the class gets one from My Files, so a copy goes there. */
+  school?: { name: string; files: T[] }; copies?: boolean;
   /** What one is called in a sentence: “writing task”. */ thing: string; kind?: DocKind;
   files: T[] | null | 'error'; line: (d: T) => string; /** What is said when there are none to choose. */ none?: string;
   /** In place of a new one made in its app. */ starts?: Start[]; /** Chosen from outside: one just made. */ made?: string;
@@ -46,7 +49,8 @@ export function FileToClass<T extends { id: string; title: string } = SharedDoc>
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const mine = Array.isArray(files) ? files : [], [seen, setSeen] = useState(what.made ?? ''), picker = useRef<HTMLInputElement>(null), taking = useRef<((f: File) => Promise<string | void>) | null>(null), [wait, setWait] = useState('');
   if (what.made && what.made !== seen) { setSeen(what.made); setTo(what.made); }
-  const file = mine.find((d) => d.id === to);
+  const school = files === 'error' ? undefined : what.school, file = mine.find((d) => d.id === to) ?? school?.files.find((d) => d.id === to), ofSchool = !!file && !mine.includes(file);
+  const row = (d: T) => <button key={d.id} type="button" role="radio" aria-checked={to === d.id} disabled={busy || !!what.off?.(d)} onClick={() => setTo(d.id)}><span><b>{d.title}</b><small>{what.off?.(d) || what.line(d)}</small></span>{to === d.id && <UiIcon name="check" size={18} />}</button>;
   const take = async (f: File) => {
     setWait(`Uploading “${f.name}”…`); setError('');
     const [{ uploadEach }] = [await import('../lib/uploadPlan')];
@@ -82,7 +86,7 @@ export function FileToClass<T extends { id: string; title: string } = SharedDoc>
     }
   };
   return (
-    <Window size="md" steady kicker={`Add to ${c.name}`} title={what.title} sub={what.own ? GETS_OWN : GETS_COPY} onClose={onClose} closeDisabled={busy} onSubmit={() => void go()} bodyClassName="xt-add"
+    <Window size="md" steady kicker={`Add to ${c.name}`} title={what.title} sub={what.own && ofSchool && what.copies ? GETS_MINE : what.own ? GETS_OWN : GETS_COPY} onClose={onClose} closeDisabled={busy} onSubmit={() => void go()} bodyClassName="xt-add"
       note={error ? <span className="error" role="alert">{error}</span> : wait ? <span role="status">{wait}</span> : undefined}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
@@ -97,9 +101,14 @@ export function FileToClass<T extends { id: string; title: string } = SharedDoc>
       <div className="xt-lessons" role="radiogroup" aria-label={`Which ${thing}`} tabIndex={-1}>
         {!starts && <button type="button" role="radio" aria-checked={!file} disabled={busy} onClick={() => setTo('new')}><span><b>New {thing}</b><small>{`Make the ${thing}, then add it here`}</small></span><UiIcon name={file ? 'plus' : 'check'} size={18} /></button>}
         {files === null ? <p className="xt-wait" role="status">One moment…</p> : files === 'error' ? <p className="xt-wait" role="alert">We couldn’t open your files. Check your connection and try again.</p>
-          : !mine.length && what.none ? <p className="xt-wait">{what.none}</p> : mine.map((d) => <button key={d.id} type="button" role="radio" aria-checked={to === d.id} disabled={busy || !!what.off?.(d)} onClick={() => setTo(d.id)}><span><b>{d.title}</b><small>{what.off?.(d) || what.line(d)}</small></span>{to === d.id && <UiIcon name="check" size={18} />}</button>)}
+          : !mine.length && !school && what.none ? <p className="xt-wait">{what.none}</p> : <>
+            {school && mine.length > 0 && <span className="xt-from">My Files</span>}
+            {mine.map(row)}
+            {school && <><span className="xt-from">{school.name}</span>{school.files.map(row)}</>}
+          </>}
       </div>
       {what.more?.(file ?? null, busy)}
+      {ofSchool && what.copies && <p className="xt-note">{COPY_FIRST(file.title, school!.name)}</p>}
       <div className="xt-two">
         <TopicChoice topics={topics} value={topicId} onChange={setTopicId} />
         {dated && <DateTimeField label="Due (optional)" time="23:59" value={due} onChange={setDue} next={next} />}

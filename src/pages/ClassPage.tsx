@@ -14,11 +14,12 @@ import { Loader } from '../components/Loader';
 import { sendKeptMarks } from '../lib/giveMarks';
 import { sendKeptNotes } from '../lib/giveNotes';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { DELETE_AFTER_DAYS, restoreClass } from '../lib/deletion';
 import { ClassInvite } from '../components/ClassInvite';
+import { coverOver, endedCover } from '../lib/cover';
 import { canEdit, emailKey, keepsClass, roleIn } from '../lib/coteach';
 import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import type { Learner, MovedLearner } from '../lib/learners';
@@ -97,6 +98,8 @@ function TabArrives({ tab }: { tab: string }) {
   return <span ref={here} hidden />;
 }
 
+const tabIn = (at: URLSearchParams): Tab => { const t = at.get('tab'); return t === 'notebook' ? 'notebook' : t === 'discussion' || at.get('thread') ? 'discussion' : t === 'reports' ? 'reports' : t === 'portfolio' || t === 'learners' || at.get('learner') ? 'learners' : 'lessons'; };
+
 export function ClassPage() {
   const { classId = '' } = useParams();
   useClassTerms(classId);
@@ -109,7 +112,7 @@ export function ClassPage() {
   // Portfolios live on each learner's page now: an old link to them opens the learners, and the
   // learner chosen opens at their portfolio.
   const [portfolio, setPortfolio] = useState(wanted === 'portfolio');
-  const [tab, setTab] = useState<Tab>(wanted === 'notebook' ? 'notebook' : wanted === 'discussion' || params.get('thread') ? 'discussion' : wanted === 'reports' ? 'reports' : wanted === 'portfolio' || wanted === 'learners' || params.get('learner') ? 'learners' : 'lessons');
+  const [tab, setTab] = useState<Tab>(() => tabIn(params));
   // Open the Learners tab with the names box ready (the Get started list, an empty class).
   // Search can open a notebook page of the class that is open already.
   const visit = useLocation().key;
@@ -145,7 +148,15 @@ export function ClassPage() {
   // The class, tried again a few times before giving up: right after signing in, or when the
   // connection drops, the first read can fail even though the class is there.
   const [why, setWhy] = useState<{ code: string; attempt: number }>({ code: '', attempt: 0 });
-  useEffect(() => { if (!phone) keepTab(tab === 'learners' && portfolio ? 'portfolio' : tab, { learner: learnerOpen, thread }); else if (tab !== 'notebook') keepPlace(null, true); }, [phone, tab, portfolio, learnerOpen, thread]);
+  const kept = useRef(false), how = useNavigationType(), opened = useRef(visit);
+  // The browser's Back and Forward, on a computer: what was open at that step.
+  useEffect(() => {
+    if (phone || how !== 'POP' || opened.current === visit) return;
+    const at = new URLSearchParams(window.location.search);
+    setTab(tabIn(at)); setPortfolio(at.get('tab') === 'portfolio'); setLearnerOpen(at.get('learner') ?? ''); setThread(at.get('thread'));
+  }, [visit]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { opened.current = visit; }, [visit]);
+  useEffect(() => { if (!phone) keepTab(tab === 'learners' && portfolio ? 'portfolio' : tab, { learner: learnerOpen, thread }, kept.current ? (to) => navigate(to) : undefined), kept.current = true; else if (tab !== 'notebook') keepPlace(null, true); }, [phone, tab, portfolio, learnerOpen, thread]);
   useEffect(() => {
     let timer = 0;
     const stop = onSnapshot(
@@ -167,6 +178,11 @@ export function ClassPage() {
     return () => (stop(), clearTimeout(timer));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId, why.attempt]);
+
+  // Their days as its cover teacher have ended: said by name, and nothing of the class is shown.
+  const [covered, setCovered] = useState(''), coverDone = coverOver(c, user?.uid);
+  useEffect(() => { if (coverDone) { keepKnown(`class ${classId}`, undefined); setCovered(c!.name); setC(null); } }, [coverDone]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (why.code === 'permission-denied' && user) void endedCover(classId, user.uid).then(setCovered); else if (c && !coverDone) setCovered(''); }, [why.code, classId, user?.uid, c, coverDone]);
 
   // Invited, but the invitation isn’t answered yet: the class opens by itself once it is accepted.
   const asked = !!c && !roleIn(c, user?.uid) && !!user?.email && !!c.invites?.[emailKey(user.email)];
@@ -241,7 +257,9 @@ export function ClassPage() {
         {c && !asked && phone && (!over || over.more) && <span className="cw-bar-more">{over ? <button type="button" className="icon-btn cw-more" aria-label={`More for ${over.title}`} aria-haspopup="dialog" onClick={over.more}><UiIcon name="more" size={18} /></button> : <MoreButton label="Class actions" items={() => actions(c)} />}</span>}
       </TopBar>
 
-      {c === null && (
+      {c === null && (covered ? (
+        <ClassMissing title="Your days as cover teacher have ended" back={{ label: 'Back to your classes', to: '/classes' }}>{`What you marked and wrote stays with ${covered}.`}</ClassMissing>
+      ) : (
         <ClassMissing title={why.code === 'deleted' ? 'We couldn’t find this class' : why.code === 'unavailable' ? 'We couldn’t reach the class' : 'This class can’t be opened'}
           detail={why.code === 'deleted' ? undefined : `Class ${classId} · ${why.code || 'unknown'}`} onRetry={why.code === 'deleted' ? undefined : () => (setC(undefined), setWhy({ code: '', attempt: 0 }))} back={{ label: 'Back to your classes', to: '/classes' }}>
           {why.code === 'deleted'
@@ -252,7 +270,7 @@ export function ClassPage() {
                 ? 'Check your connection and try again.'
                 : 'We couldn’t open it. Try again in a moment.'}
         </ClassMissing>
-      )}
+      ))}
       {c === undefined && <Loader full label="Opening the class" />}
       {c && projectQr && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} onClose={() => setProjectQr(false)} />}
       {c && asked && <div className="class-missing"><h1 className="page-title">You’re invited to this class</h1><p className="hint">Accept the invitation to open the class here and in your Classes.</p><section className="invite-card" aria-label="Invitation"><ClassInvite c={c} onDecline={() => navigate('/classes')} /></section></div>}

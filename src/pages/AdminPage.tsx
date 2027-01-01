@@ -11,7 +11,7 @@ import { Chevron } from '../components/Chevron';
 import { Loader } from '../components/Loader';
 import { Select } from '../components/Select';
 import { OrgOverview, SuperOverview } from './AdminOverview';
-import { useSuper, logOrg, useAccounts, useAllClasses, useAllInvites, useDrive, useOrgAccounts, useOrgClasses, useOrgInvites, useOrgLog, useOrgPictures, useOrgs, useTeachers, type Org } from '../lib/admin';
+import { libName, useSuper, logOrg, useAccounts, useAllClasses, useAllInvites, useDrive, useOrgAccounts, useOrgClasses, useOrgInvites, useOrgLog, useOrgPictures, useOrgs, useTeachers, type Org } from '../lib/admin';
 import { useInvitationRequests } from '../lib/invitationRequests';
 import { WAIT_DAYS } from './admin/attention';
 import { useOpenErrors, useOpenProblems, useOpenReports } from './admin/openReports';
@@ -225,7 +225,7 @@ function SuperArea({ orgs, start, tab, params, go, mainRef }: { orgs: Org[] | nu
     { k: 'codes', label: 'Invitations', icon: 'link', n: asking.length || undefined, keys: 'invite join sign up' },
     { k: 'reports', label: 'Reports', icon: 'flag', n: reports || undefined, keys: 'report message block rude words filter safety safeguarding' },
     { k: 'errors', label: 'Errors', icon: 'info', n: errors || undefined, keys: 'broken faults bugs crash alerts something went wrong' },
-    { k: 'problems', label: 'Problems', icon: 'message', n: problems || undefined, keys: 'report a problem teachers told us feedback help support' },
+    { k: 'problems', label: 'Problems from teachers', icon: 'message', n: problems || undefined, keys: 'report a problem teachers told us feedback help support' },
     { k: 'supers', label: 'Super admins', icon: 'lock', keys: 'owner access admins' },
     { k: 'ai', label: 'AI usage and access', icon: 'board', keys: 'allowance weekly percent credits who can use ai' },
     { k: 'ai-costs', label: 'AI costs', icon: 'poll', keys: 'money spend price budget' },
@@ -335,7 +335,7 @@ function OrgArea({ org, orgs, owner, start, tab, params, go, mainRef }: { org: O
       'Teaching',
       [
         { k: 'classes', label: 'Classes', icon: 'classes', n: active.length, keys: 'learners levels groups' },
-        { k: 'library', label: 'Library', icon: 'folder', keys: 'shared folders files drive resources' },
+        { k: 'library', label: libName(org), icon: 'folder', keys: 'library shared folders files drive resources' },
         ...(org.allow?.trainers ? [{ k: 'forms', label: 'Training forms', icon: 'task', n: Object.keys(org.ttForms ?? {}).length }] : []),
       ],
     ],

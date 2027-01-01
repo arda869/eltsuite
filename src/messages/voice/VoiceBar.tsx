@@ -19,7 +19,7 @@ import { askForWords, sendVoice } from './voice';
 // finger it can also be held: letting go sends, left throws it away, up leaves it recording. A tap does the same as a press.
 // A held note goes five seconds after the finger, so one let go of too soon can be taken back.
 
-const TAP = 450, AWAY = 90, LOCK = 70, UNDO = 5000;
+const TAP = 450, AWAY = 90, LOCK = 70, UNDO = 5000, AFTER_SEND = 500;
 type Hold = { x: number; y: number };
 
 export function useVoiceNote(c: Chat, me: Person, reply: () => Msg['replyTo'], after: () => void) {
@@ -79,7 +79,10 @@ export function useVoiceNote(c: Chat, me: Person, reply: () => Msg['replyTo'], a
   const now = useRef({ r, sendSoon, cancel });
   now.current = { r, sendSoon, cancel };
 
+  // The microphone comes up where Send was: for a moment after a message goes, a second tap on Send isn't a press on it.
+  const quiet = useRef(0), wait = () => { quiet.current = performance.now() + AFTER_SEND; };
   const down = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.timeStamp < quiet.current) return void (quiet.current = e.timeStamp + 700); // the click that comes with it too
     if (e.pointerType !== 'touch' || !e.isPrimary || r.state !== 'idle') return;
     const from = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId };
     handled.current = performance.now();
@@ -103,11 +106,11 @@ export function useVoiceNote(c: Chat, me: Person, reply: () => Msg['replyTo'], a
     const list = [['pointermove', move], ['pointerup', up], ['pointercancel', lost]] as const;
     for (const [k, f] of list) window.addEventListener(k, f as EventListener);
   };
-  const press = () => { if (performance.now() - handled.current < 700) return; if (r.state === 'idle') void r.start(); };
+  const press = (e: React.MouseEvent) => { if (e.detail > 1 || e.timeStamp < quiet.current) return; if (performance.now() - handled.current < 700) return; if (r.state === 'idle') void r.start(); };
   // Send comes up where the finger was: the tap that started a note isn't a press on it.
   // (It also stops the click that follows a finger's own press, below, from sending twice or reaching the microphone.)
   const pressSend = (finger = false) => { if (performance.now() - handled.current < 700) return; if (finger) handled.current = performance.now(); void send(); };
-  return { ...r, held, leaving, flush, undo: () => way.current?.undo(), send: pressSend, cancel, down, press, open: r.open, busy: r.state !== 'idle' };
+  return { ...r, held, leaving, flush, undo: () => way.current?.undo(), send: pressSend, cancel, down, press, wait, open: r.open, busy: r.state !== 'idle' };
 }
 export type VoiceNoteMaker = ReturnType<typeof useVoiceNote>;
 

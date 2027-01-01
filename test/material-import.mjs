@@ -91,6 +91,7 @@ try {
   assert.deepEqual(await named(), ['1. The night market', '2. Choose the correct word', '3. Complete the sentences'], 'the numbers of the page are kept');
   if (process.env.SHOTS_DIR) await page.screenshot({ path: process.env.SHOTS_DIR + '/new-import-1-three-tasks.png' });
   await tasks.first().locator(':scope > summary').click();
+  await tasks.first().getByText('Change or split this task').click();
   assert.deepEqual(await tasks.first().getByRole('list', { name: 'Parts of this task' }).getByRole('button').allInnerTexts(), ['Start a new task here', 'Make this a task of its own']);
   if (process.env.SHOTS_DIR) await page.screenshot({ path: process.env.SHOTS_DIR + '/new-import-2-parts.png' });
   await tasks.first().getByRole('button', { name: 'Make this a task of its own' }).click();
@@ -100,7 +101,6 @@ try {
   await tasks.nth(3).waitFor({ state: 'detached' });
   assert.equal(await tasks.count(), 3);
   if (process.env.SHOTS_DIR) await page.screenshot({ path: process.env.SHOTS_DIR + '/new-import-3-joined.png' });
-  await dialog.getByLabel('I’ve checked the content, answer keys and notes.').check();
   await dialog.getByRole('button', { name: 'Add to the lesson', exact: true }).click();
   await dialog.waitFor({ state: 'detached' });
   assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem('mockMaterialMoves'))), [{ split: [0, 2] }, { join: 3 }], 'the server does the same again to the tasks it checked');

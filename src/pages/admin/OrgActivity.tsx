@@ -83,7 +83,7 @@ export function OrgActivity({ d, params, go }: { d: OrgData; params: URLSearchPa
         <Pills value={f} options={pills} onChange={(v) => go({ tab: 'activity', f: v === 'all' ? '' : v, replace: true })} label="Show" />
       </div>
       {!shown.length ? (
-        <Empty title="Nothing yet" text="Invitations, new classes and changes to rules, branding and the library will show here." />
+        <Empty title="Nothing yet" text="Invitations, new classes and changes to rules, branding and shared files will show here." />
       ) : (
         <>
           <EventList list={shown.slice(0, more)} />

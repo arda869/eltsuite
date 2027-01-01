@@ -36,6 +36,10 @@ export function whenLabel(due: number, now = Date.now()): string {
   return `in ${Math.round(days / 7)} weeks`;
 }
 
+/** What a set says of the days to come: how many cards are back today, or when the next ones are. */
+export const reviewSays = ({ due, next }: { due: number; next: number | null }, now = Date.now()) =>
+  due ? `${due === 1 ? '1 card' : `${due} cards`} to review today.` : next ? `Your next review is ${whenLabel(next, now)}.` : '';
+
 // The four Review buttons: what each means, and when the card would come back.
 export const RATINGS: { k: Extract<SelfOutcome, 'again' | 'hard' | 'good' | 'easy'>; label: string; means: string }[] = [
   { k: 'again', label: 'Again', means: 'I didn’t know it' },

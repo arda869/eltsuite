@@ -49,9 +49,8 @@ export function useJoinClass({ classes, myName, given = '' }: { classes: ClassDo
       const why = reasonOf(e);
       if (noMatch((e as { code?: string }).code ?? '')) buzz('no');
       wrong('secret', why === 'own' ? OWN : why === 'many' ? (e as Error).message : joinProblem((e as { code?: string }).code ?? '', usePassword));
-      setPin(NO_PIN);
-      setPassword('');
-      window.setTimeout(() => (usePassword ? passwordBox.current : boxes.current[0])?.focus(), 0);
+      // What was typed stays: the name is wrong as often as the PIN, and only what is wrong is typed again.
+      window.setTimeout(() => { nameBox.current?.focus(); nameBox.current?.select(); }, 0);
     } finally {
       setBusy(false);
     }

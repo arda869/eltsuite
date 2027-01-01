@@ -1,4 +1,5 @@
 import { isHere } from './whichApp';
+import { inCallLesson } from './callSeat';
 
 // A teacher who is a learner in someone else's class opens that class in the same tab. While it is open, this tab is
 // signed in as the learner and nothing of the teacher's is in it: everything the tab had kept for the teacher is put
@@ -12,6 +13,7 @@ const KEPT = 'll.teacherTab'; // what the tab had kept for the teacher
 export type LearningTab = { learning: true; classId: string; className: string; teacherName: string; name: string; path: string; token?: string; email?: string; password?: string; signedIn?: boolean };
 
 export function learningNow(): LearningTab | null {
+  if (inCallLesson) return null;
   try {
     const p = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
     return p?.learning ? p : null;
@@ -51,6 +53,7 @@ if (typeof window !== 'undefined') {
   try { if (typeof sessionStorage !== 'undefined') boot(); } catch { /* storage or history is blocked: the tab stays the teacher's */ }
 }
 function boot() {
+  if (inCallLesson) return;
   const marked = (s: unknown) => (s as { learning?: string } | null)?.learning ?? '';
   const path = location.pathname + location.search + location.hash;
   let now = learningNow();

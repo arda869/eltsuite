@@ -95,8 +95,8 @@ export const phoneCameraJourneys = ({ session, BASE, axe }) => {
       assert.equal(await d.getByText('Check every question, answer, table and instruction.').isVisible(), false);
       const top = await d.locator('.mi-main:not([hidden])').evaluate((e) => e.querySelector('.mi-native-preview .task-content, .mi-native-preview .hint').getBoundingClientRect().top - e.getBoundingClientRect().top);
       assert.ok(top < 420, `the task is near the top (${Math.round(top)})`);
-      const add = d.getByRole('button', { name: 'Add to the lesson' }), checked = d.getByRole('checkbox', { name: /I’ve checked the content/ });
-      assert.equal(await checked.isChecked(), false); assert.equal(await add.isDisabled(), true);
+      const add = d.getByRole('button', { name: 'Add to the lesson' });
+      assert.equal(await add.isEnabled(), true, 'one button adds it');
       await axe(p, 'Import a task: check the task');
       await q.reload(); await q.getByText('This code has expired').waitFor();
       return s;
@@ -167,12 +167,10 @@ export const phoneCameraJourneys = ({ session, BASE, axe }) => {
       const permit = d.getByRole('checkbox', { name: /I have permission/ });
       assert.equal(await permit.isChecked(), false, 'only the teacher ticks the permission');
       await permit.check(); await make.click();
-      await d.getByRole('checkbox', { name: /I’ve checked the content/ }).check({ timeout: 60000 });
+      await d.getByRole('region', { name: 'Answer key' }).waitFor({ timeout: 60000 });
       assert.equal(await d.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), true, 'nothing runs off the side');
       await d.getByRole('button', { name: /Add to the lesson/ }).click();
-      // The checks changed something: the teacher looks once more, as on a computer.
-      const again = d.getByRole('button', { name: 'Confirm and add' }); await again.waitFor({ timeout: 30000 });
-      await d.getByRole('checkbox', { name: /I’ve checked the content/ }).check(); await again.click();
+      // The second check changed nothing, so the task goes straight in.
       const said = p.getByText('The task is in your lesson.'); await said.waitFor({ timeout: 30000 });
       await p.waitForTimeout(400);
       // It comes with Undo, which takes the task out again.

@@ -14,7 +14,7 @@ import { useClassAnswers } from '../lib/reports';
 import { useWaitingInStep } from '../lib/waitingSync';
 import { answersToRead, piecesToMark, type Piece } from '../lib/markWork';
 import { sameNames } from '../lib/sameNames';
-import { addLearners, removeLearner, resetPin, type Learner, type MovedLearner } from '../lib/learners';
+import { addLearners, changeProblem, giveLearnerPin, removeLearner, resetPin, type Learner, type MovedLearner } from '../lib/learners';
 import { MoveLearner, RenameLearner } from './LearnerChange';
 import { LANGUAGES, saveLearnerLangs } from '../lib/langs';
 import { isDemo, type ClassDoc } from '../lib/classes';
@@ -181,15 +181,16 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
   }
 
   async function reset(l: Learner) {
-    if (!(await ask(`Give ${l.displayName} a new PIN? The old one will stop working.`))) return;
+    const first = l.displayName.split(' ')[0], mine = own[l.id];
+    if (!(await ask(mine ? `Give ${l.displayName} a new PIN? The ${mine} that ${first} chose will stop working. We’ll tell ${first} that you gave them a new PIN, and they can choose their own again.` : `Give ${l.displayName} a new PIN? The old one will stop working.`))) return;
     setBusy(l.id);
     setError('');
     try {
-      await resetPin(c, l, pins[l.id] ?? '');
-      setShown((s) => ({ ...s, [l.id]: true }));
+      if (mine) await giveLearnerPin(c.id, l.id); else await resetPin(c, l, pins[l.id] ?? '');
+      if (phone) setSheet({ what: 'pin', id: l.id }); else setShown((s) => ({ ...s, [l.id]: true }));
     } catch (err) {
       console.error(err);
-      setError(`We couldn’t reset ${l.displayName}’s PIN. Try again.`);
+      setError(changeProblem(err) || `We couldn’t give ${l.displayName} a new PIN. Check your connection and try again.`);
     } finally {
       setBusy('');
     }
@@ -240,9 +241,9 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
     const first = l.displayName.split(' ')[0];
     return [
       ...(phone ? [{ label: 'Message', icon: 'message', onClick: () => void message(l) }, ...(own[l.id] ? [] : [{ label: 'Show PIN', icon: 'key', swipe: 'PIN', onClick: () => setSheet({ what: 'pin', id: l.id }) }]), { label: 'Languages…', icon: 'definition', onClick: () => setSheet({ what: 'langs', id: l.id }) }, 'sep' as const] : []),
-      ...(manage ? [] : [{ label: `See ELT Suite as ${first}`, icon: 'eye', hint: isSuper || pins[l.id] ? 'New tab' : 'They chose their own PIN', disabled: !isSuper && !pins[l.id], onClick: () => seeAs(l) }, 'sep' as const]),
+      ...(manage ? [] : [{ label: `See ELT Suite as ${first}`, icon: 'eye', hint: isSuper || pins[l.id] ? 'New tab' : `Own ${own[l.id] ?? 'PIN'}`, disabled: !isSuper && !pins[l.id], onClick: () => seeAs(l) }, 'sep' as const]),
       ...(pins[l.id] && !own[l.id] ? [{ label: 'Copy how to sign in', icon: 'copyall', onClick: () => void copyText(howToJoin(c, l.displayName, pins[l.id])).then((ok) => tell(ok ? 'Copied. Paste it into a message.' : 'We couldn’t copy that. Press Show PIN and copy it yourself.')) }, { label: 'Print their PIN card', icon: 'print', onClick: () => printCards([l]) }] : []),
-      { label: busy === l.id ? 'Working…' : 'Give a new PIN…', icon: 'lock', swipe: phone ? undefined : 'New PIN', disabled: !!own[l.id] || busy === l.id, hint: own[l.id] ? 'They set their own' : undefined, onClick: () => void reset(l) },
+      { label: busy === l.id ? 'Working…' : 'Give a new PIN…', icon: 'lock', swipe: phone ? undefined : 'New PIN', disabled: busy === l.id, onClick: () => void reset(l) },
       ...(manage ? [] : ['sep' as const,
         { label: 'Change the name…', icon: 'rename', disabled: !!l.teacherUid, hint: l.teacherUid ? 'Their own account' : undefined, onClick: () => setChanging({ what: 'name', l }) },
         { label: 'Move to another class…', icon: 'folder', disabled: !!l.teacherUid, hint: l.teacherUid ? 'Their own account' : undefined, onClick: () => setChanging({ what: 'class', l }) }]),

@@ -56,6 +56,33 @@ export function fromSegments(segments, secs, how) {
   return fromWords(out, secs, how);
 }
 
+/** A time for each word, to light them one by one. Words that share a sentence's time have it divided by their length, with a
+ *  short rest after a comma. Where the service timed each word, its times stay as they are. Only for showing: what is kept isn't changed. */
+export function eachWord(w, t) {
+  const out = [...t], same = (i, j) => t[i * 2] === t[j * 2] && t[i * 2 + 1] === t[j * 2 + 1];
+  for (let i = 0, j; i < w.length; i = j) {
+    for (j = i + 1; j < w.length && same(i, j);) j++;
+    if (j - i < 2) continue;
+    const size = (k) => w[k].length + 2 + (k < j - 1 && /[,;:–—]$/.test(w[k]) ? 3 : 0);
+    let all = 0, at = t[i * 2];
+    const long = t[i * 2 + 1] - at;
+    for (let k = i; k < j; k++) all += size(k);
+    for (let k = i, sum = 0; k < j; k++) { sum += size(k); out[k * 2] = at; out[k * 2 + 1] = at = t[i * 2] + Math.round((long * sum) / all); }
+  }
+  return out;
+}
+
+/** The words as a recording's script: a line for each sentence, with when it starts and ends in seconds. */
+export function scriptOf(w, t, lang) {
+  const out = [], times = eachWord(w, t);
+  for (let i = 0, from = 0; i < w.length; i++) {
+    if (i < w.length - 1 && !/[.?!…。？！]["'”’]?$/.test(w[i])) continue;
+    out.push({ t: times[from * 2] / 100, e: times[i * 2 + 1] / 100, text: textOf(w.slice(from, i + 1), lang) });
+    from = i + 1;
+  }
+  return out;
+}
+
 /** The last word begun by this moment, or -1 before the first. */
 export function begunAt(t, time) {
   let a = 0, b = t.length / 2 - 1, i = -1;

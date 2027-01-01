@@ -6,6 +6,7 @@ export { sessionInvitations, sessionChanged, tidyInvitedPeople } from './notific
 export { visitorDoor, answerVisitor } from './learning/visitors.js';
 export { deleteLearnerIdentity } from './learners/delete.js';
 export { renameLearner, moveLearner } from './learners/change.js';
+export { giveLearnerPin } from './learners/new-pin.js';
 export { deleteClass } from './learners/class.js';
 export { learningClass } from './learning/learning.js';
 export { organisationTeacher, organisationLeaver } from './orgs/index.js';
@@ -26,6 +27,7 @@ export { deleteConversation } from './messaging/delete.js';
 export { openClassChats, classChatFollows, classChatPeople, classChatsFollowOrg } from './messaging/class-chat.js';
 export { startChat } from './messaging/start.js';
 export { voiceNoteWritten, voiceNoteWords } from './messaging/voice-notes.js';
+export { cantoneseFill, cantoneseSpeak, cantoneseHear, cantoneseVoices, cantoneseSheet } from './cantonese/index.js';
 export { learnerDiscussionTimeline } from './learning/discussion-timeline.js';
 export { assessTask, manageExam, resubmitCorrection } from './learning/assessment.js';
 export { givePdfToClass } from './learning/give-pdf.js';
@@ -219,7 +221,7 @@ export const pushCallRing = onDocumentWritten({ document: 'callRings/{key}', reg
 export const pushReportNews = onDocumentWritten({ document: 'reportNews/{id}', region: 'us-central1', maxInstances: 2 }, async (event) => {
   const n = event.data?.after.data();
   if (!n?.to || (event.data.before.exists && !(n.kind === 'cover' && event.data.before.get('at') !== n.at))) return;
-  await sendTo([n.to], { title: 'ELT Suite', body: n.kind === 'cover' ? coverLine(n) : n.kind === 'result' ? 'There is an answer to your report.' : 'There is a notice for you in Messages.', link: n.kind === 'cover' && n.you && n.what !== 'ended' ? '/classes' : '/messages', tag: 'report-' + event.params.id }, 86400);
+  await sendTo([n.to], { title: 'ELT Suite', body: n.kind === 'cover' ? coverLine(n) : n.kind === 'left' ? 'There is a notice for you in ELT Suite.' : n.kind === 'result' ? 'There is an answer to your report.' : 'There is a notice for you in Messages.', link: n.kind === 'cover' && n.you && n.what !== 'ended' ? '/classes' : n.kind === 'left' ? '/' : '/messages', tag: 'report-' + event.params.id }, 86400);
 });
 
 export { videoStudio, convertVideo, refreshVideoJobs } from './video/index.js';

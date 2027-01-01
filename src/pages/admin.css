@@ -309,6 +309,7 @@ textarea.hq-in { height: auto; padding: 10px 12px; line-height: 1.5; resize: ver
 .hq-inv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .hq-inv-tools .hint { font-size: 12.5px; }
 .hq-inv-check { padding: 12px 14px; border-radius: 12px; background: var(--surface); font-size: 14px; }
+.hq-inv-check p { margin: 4px 0 0; }
 .hq-inv-check ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
 .hq-people { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .hq-people li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--hair); }

@@ -12,10 +12,10 @@ import { examAt, type AnswerDoc, type Mark } from './tasks';
 
 /** What was read in one task: each mark and correction as it was then, and the time of the newest note. */
 export type Seen = { m: string[]; n: number };
-type Part = { qid: string; is: string };
+type Part = { qid: string; is: string; by?: string };
 type Note = Pick<Annotation, 'taskId' | 'qid' | 'at' | 'replies'>;
 /** `is`: the kind of work, for the words that tell the learner. */
-export type NewFeedback = { itemId: string; taskId: string; qid: string; is: 'writing' | 'work' };
+export type NewFeedback = { itemId: string; taskId: string; qid: string; is: 'writing' | 'work'; /** The teacher it is from, where the work says so. */ by?: string };
 
 /** Work handed in before this was read or not long ago, and nobody knows: only what came after it is called new. */
 const SINCE = Date.UTC(2026, 11, 18);
@@ -28,12 +28,14 @@ const markIs = (m: Mark) => JSON.stringify([m.score ?? null, m.max ?? null, m.co
 export function partsOf(a: AnswerDoc, since = SINCE): Part[] {
   const handed = Math.max(a.submittedAt ?? 0, a.updatedAt?.toMillis?.() ?? 0);
   return [
-    ...Object.entries(a.marks ?? {}).flatMap(([qid, m]) => (handed >= since && isMarked(m) ? [{ qid, is: short(`${qid} ${markIs(m)}`) }] : [])),
-    ...Object.entries(a.corrections ?? {}).flatMap(([qid, c]) => (c && c.status !== 'resubmitted' && c.at >= since ? [{ qid, is: short(`${qid} ${c.status} ${c.at}`) }] : [])),
+    ...Object.entries(a.marks ?? {}).flatMap(([qid, m]) => (handed >= since && isMarked(m) ? [{ qid, is: short(`${qid} ${markIs(m)}`), ...(m.by ? { by: m.by } : {}) }] : [])),
+    ...Object.entries(a.corrections ?? {}).flatMap(([qid, c]) => (c && c.status !== 'resubmitted' && c.at >= since ? [{ qid, is: short(`${qid} ${c.status} ${c.at}`), ...(c.by ? { by: c.by } : {}) }] : [])),
   ];
 }
 /** When a teacher last wrote in a note: the note itself, or a reply. */
 const noteAt = (n: Note) => Math.max(n.at?.toMillis?.() ?? 0, ...(n.replies ?? []).filter((r) => r.teacher).map((r) => r.at));
+/** Who wrote that last word, if the note says. */
+const noteBy = (n: Note) => [...(n.replies ?? [])].filter((r) => r.teacher).sort((a, b) => b.at - a.at)[0]?.name;
 const notesAt = (notes: Note[]) => Math.max(0, ...notes.map(noteAt));
 
 /** The first thing to read in each task, the newest work first. */
@@ -42,8 +44,8 @@ export function unread(answers: AnswerDoc[], notes: Note[], seen: Record<string,
     const was = seen[a.taskId], part = partsOf(a, since).find((p) => !was?.m?.includes(p.is)), note = part ? undefined : notes.find((n) => n.taskId === a.taskId && noteAt(n) > Math.max(was?.n ?? 0, since));
     const qid = part?.qid ?? note?.qid;
     if (!qid) return [];
-    const given = a.responses?.[qid];
-    return [{ itemId: a.itemId, taskId: a.taskId, qid, is: typeof given === 'string' && given.trim().split(/\s+/).length > 7 ? 'writing' : 'work' }];
+    const given = a.responses?.[qid], by = part ? part.by : noteBy(note!);
+    return [{ itemId: a.itemId, taskId: a.taskId, qid, is: typeof given === 'string' && given.trim().split(/\s+/).length > 7 ? 'writing' : 'work', ...(by ? { by } : {}) }];
   });
 }
 
@@ -81,6 +83,3 @@ export function useNewFeedback(classId: string, uid: string | undefined, answers
   };
   return { list, read };
 }
-
-/** “Arda”, where the learner has one teacher, or “Your teacher”. */
-export const teacherOf = (c: { teacherName?: string; teacherIds?: string[] } | null | undefined) => (c?.teacherName && (c.teacherIds?.length ?? 1) < 2 ? c.teacherName : 'Your teacher');

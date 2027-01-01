@@ -65,7 +65,7 @@ export function validateFish(c: ActivityConfig): ActivityIssue[] {
   if (sets.length < FISH_SETS.min) out.push({ field: 'items', message: 'You need at least four families of four cards for Go fish.' });
   if (sets.length > FISH_SETS.max) out.push({ field: 'items', message: 'You can have up to eight families in Go fish.' });
   for (const set of sets) {
-    if (!set.key) { bad(set.cards[0].id, 'Give every family a name. Only you see it.'); continue; }
+    if (!set.key) { bad(set.cards[0].id, 'Give every family a name. Learners don’t see the name.'); continue; }
     if (set.cards.length !== FISH_SETS.cards) bad(set.cards[0].id, `“${set.name}” has ${set.cards.length} ${set.cards.length === 1 ? 'card' : 'cards'}. Every family needs four.`);
     const silent = set.cards.find(i => !filled(i));
     if (silent) bad(silent.id, `Write the word for every card in “${set.name}”. Learners don’t see it, but the game needs it.`, '.title');
