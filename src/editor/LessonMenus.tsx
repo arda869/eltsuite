@@ -68,6 +68,7 @@ export type LessonMenuContext = {
   insights?: () => void;
   lessonWords: () => number;
   versionHistory?: () => void;
+  /** Tasks deleted from this lesson. */ deletedTasks?: () => void;
   deleteTask?: () => void;
   /** The last task deleted or moved, while Undo can take it back. */
   taskUndo?: { label: string; back: () => Promise<void> } | null;
@@ -144,6 +145,7 @@ export function LessonMenus(c: LessonMenuContext) {
   const menus: { label: string; items: DocumentMenuItem[] }[] = [
     { label: 'File', items: [
       { label: 'New task', icon: 'add', disabled: !c.canEdit, run: c.newTask },
+      ...(c.deletedTasks ? [{ label: 'Recently deleted…', icon: 'trash', keys: ['restore', 'bring back', 'bin', 'undo delete'], run: c.deletedTasks }] : []),
       ...(c.versionHistory ? [{ label: 'Earlier versions of this task…', icon: 'history', keys: ['version history', 'restore'], disabled: !c.hasTask, run: c.versionHistory }] : []),
       'sep',
       ...lessonRows(c.lesson).map(asCommand),

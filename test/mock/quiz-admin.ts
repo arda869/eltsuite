@@ -44,6 +44,7 @@ async function setDoc(path: string, v: Data, o?: { merge?: boolean; mergeFields?
   return fs.setDoc(r, v, o?.merge ? { merge: true } : undefined);
 }
 const colRef = (path: string): any => ({
+  id: path.split('/').pop(),
   get parent() { return path.includes('/') ? docRef(path.split('/').slice(0, -1).join('/')) : null; },
   doc: (id?: string) => docRef(path + '/' + (id || Math.random().toString(36).slice(2, 12))),
   path,

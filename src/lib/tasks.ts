@@ -186,8 +186,8 @@ export const flagsShownBy = (f: ShowFlags) => { showFlags = f; return () => { if
 /** Everything a task has, in one write with whatever else goes with it: a task is never left with half of itself gone. */
 export function deleteTaskIn(batch: WriteBatch, classId: string, itemId: string, taskId: string) {
   keyCache.delete(cacheId(classId, itemId, taskId));
-  if (fileLessonOf(classId)) batch.delete(notesRef(classId, itemId, taskId));
-  else for (const ref of [activityContentRef, keyRef, bodyRef]) batch.delete(ref(classId, itemId, taskId));
+  batch.delete(notesRef(classId, itemId, taskId));
+  if (!fileLessonOf(classId)) for (const ref of [activityContentRef, keyRef, bodyRef]) batch.delete(ref(classId, itemId, taskId));
   batch.delete(taskRef(classId, itemId, taskId));
 }
 /** Tasks being written side by side into a lesson: if one can't be, those already there are taken out again, so a
@@ -199,7 +199,6 @@ export async function allOrNone<T>(classId: string, itemId: string, taskIds: str
       try {
         const b = writeBatch(db);
         deleteTaskIn(b, classId, itemId, id);
-        if (!fileLessonOf(classId)) b.delete(notesRef(classId, itemId, id));
         await b.commit();
       } catch (x) { console.error(x); }
     });

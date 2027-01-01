@@ -34,7 +34,7 @@ steps:
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-guides "node test/guides-rules.mjs && node test/schwa-rules.mjs && node test/errors-rules.mjs && node test/problem-reports.mjs && node test/email-studio.mjs && node test/own-emails.mjs"
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-feedback-checks "node test/feedback-checks.mjs"
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-say "node test/pronunciation-rules.mjs"
-      npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-lesson-topic "node test/lesson-topic-rules.mjs && node test/plays-rules.mjs && node test/caught-rules.mjs && node test/class-times-rules.mjs && node test/replays-rules.mjs && node test/lesson-deletion.mjs && node test/lesson-bin.mjs && node test/class-materials.mjs && node test/due-moved.mjs && node test/marking-again.mjs"
+      npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-lesson-topic "node test/lesson-topic-rules.mjs && node test/plays-rules.mjs && node test/caught-rules.mjs && node test/class-times-rules.mjs && node test/replays-rules.mjs && node test/lesson-deletion.mjs && node test/lesson-bin.mjs && node test/task-bin.mjs && node test/class-materials.mjs && node test/due-moved.mjs && node test/marking-again.mjs"
   - name: Learners’ new names and moves to another class
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-learner-move "node test/learner-move.mjs && node test/new-pin.mjs"
   - name: Release publishing prepared worksheets to the Resource Hub

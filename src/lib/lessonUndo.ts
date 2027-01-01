@@ -1,12 +1,13 @@
 // Undo for whole tasks, while the lesson is open: one deleted comes back and one moved goes back, with Undo (the
 // button, the Edit menu or Ctrl+Z) when nothing in the text is newer. A notice offers a deleted task back too.
 // What was deleted is kept here, in the open page, as it was read just before: the task, its other versions,
-// its answer key and its notes. Learners' answers, their marks and comments, exams handed in, activities, recordings and
+// its answer key and its notes. It also waits in Recently deleted for 30 days (taskBin.ts). Learners' answers, their marks and comments, exams handed in, activities, recordings and
 // the task's earlier versions are kept apart from it, by its id, and are never deleted with it: it comes back to all of them.
 import { useSyncExternalStore } from 'react';
 import { collection, deleteField, doc, getDoc, getDocs, type DocumentData, type DocumentReference, type WriteBatch } from 'firebase/firestore';
 import { showUndo, undone } from '../components/UndoToast';
 import { unlinkedMain } from './groups';
+import { intoBin } from './taskBin';
 import type { Keep } from './taskAhead';
 import { deleteTaskIn, fileLessonOf, notesRef, taskRef, writeShares, type Task } from './tasks';
 
@@ -69,10 +70,11 @@ async function deleteAndOffer(classId: string, itemId: string, out: Task[], { na
   const size = (k: Kept) => JSON.stringify(k.map(([, data]) => data)).length;
   const set = (k: Kept) => (b: WriteBatch) => k.forEach(([ref, data]) => b.set(ref, data)), gone = (id: string) => (b: WriteBatch) => deleteTaskIn(b, classId, itemId, id);
   const change = (patch: Partial<Task>, was = false) => (b: WriteBatch) => void b.update(taskRef(classId, itemId, main!.id), was ? asSaved(patch) : patch);
+  const bin = intoBin(classId, itemId, out, main);
   const back = push(lessonKey(classId, itemId), `Restore ${name}`, async () => {
     const put = keep({ add: out, ...(main ? { change: { [main.id]: main.was } } : {}) }, () => writeShares([
       ...(main ? [{ writes: 1, put: change(main.was, true), back: change(main.now) }] : []),
-      ...kept.map((k, i) => ({ writes: k.length, size: size(k), put: set(k), back: gone(out[i].id) })),
+      ...kept.map((k, i) => ({ writes: k.length * 2 + 1, size: size(k), put: (b: WriteBatch) => { set(k)(b); bin.out(b, out[i], k); }, back: (b: WriteBatch) => { gone(out[i].id)(b); bin.put(b, out[i], k); } })),
     ]));
     onBack();
     await put;
@@ -81,7 +83,7 @@ async function deleteAndOffer(classId: string, itemId: string, out: Task[], { na
     kept = await Promise.all(out.map((x) => readTask(classId, itemId, x.id)));
     await writeShares([
       ...(main ? [{ writes: 1, put: change(main.now), back: change(main.was, true) }] : []),
-      ...out.map((x, i) => ({ writes: 5, put: gone(x.id), back: set(kept[i]) })),
+      ...out.map((x, i) => ({ writes: 6 + kept[i].length, size: size(kept[i]), put: (b: WriteBatch) => { bin.put(b, x, kept[i]); gone(x.id)(b); }, back: (b: WriteBatch) => { set(kept[i])(b); bin.out(b, x, kept[i]); } })),
     ]);
   });
   showUndo(said, back);

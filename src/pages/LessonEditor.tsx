@@ -282,6 +282,7 @@ import { ExamSettings } from '../components/ExamSettings';
 import { endQuiz } from '../lib/quiz';
 import { decksIn, RaceBoard, RaceSetup } from '../flash/RaceHost';
 import { endRace, useRace } from '../flash/raceLive';
+import { DeletedLessons } from '../components/DeletedLessons';
 import { NotebookDrawer, SelectionNote } from '../components/NotebookDrawer';
 // The class notebook is switched off for now; its parts stay for later.
 const NOTEBOOK = false as boolean;
@@ -1615,7 +1616,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     editor.on('transaction', on);
     return () => void editor.off('transaction', on);
   }, [taskApi]);
-  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false), [binOpen, setBinOpen] = useState(false);
 
   // A minigame's own link: a class's teachers, or the owner of a lesson file, can turn it on.
   const saveFirst = useRef(flush);
@@ -2702,10 +2703,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       remove: inClassHere && keeps && (() => void askDelete(classId, item, user?.uid).then((ok) => { if (ok) void deleteWithUndo(classId, item).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson. Check your connection and try again.')); })),
     }),
   };
+  const binHere = keeps && canEdit && !viewer && !session;
   const moreRows = (role?: 'menuitem') => (
     <>
       {phone && !teachScreen && canEdit && !viewer && <>
         {taskUndo && <button role={role} onClick={() => (setExportOpen(false), void taskUndo.back())}>{ic('undo')}Undo<span className="hint" style={{ display: 'block' }}>{taskUndo.label}</span></button>}
+        {binHere && <button role={role} onClick={() => (setExportOpen(false), setBinOpen(true))}>{ic('trash')}Recently deleted…</button>}
       </>}
       {phone && !viewer && !teachingHere && user && canTryAsLearner(lessonMode) && <button role={role} onClick={() => (setExportOpen(false), setAsOpen(true))}>{ic('eye')}As a learner</button>}
       {/* Teaching from a phone: what the task list has on a computer. */}
@@ -3009,6 +3012,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     teachLive={!isFile && item.type === 'lesson' && canTeachLive(lessonMode) ? () => void changeMode('teach') : undefined}
     groups={!isFile ? () => setGroupsOpen(true) : undefined}
     insights={!isFile && hasReports(lessonMode) ? () => setInsightsOpen(true) : undefined}
+    deletedTasks={binHere ? () => setBinOpen(true) : undefined}
     versionHistory={task && draft ? () => void whenSaved(() => { setVersionsOpen(true); }) : undefined}
     taskUndo={taskUndo}
     deleteTask={task && task.kind !== 'section' ? () => void remove(task) : undefined}
@@ -3646,6 +3650,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {phone && phoneOpen === 'notes' && task && <NotesSheet look={look} taskName={task.title || 'Untitled task'} notes={{ first: noteLine, view: <NotesView doc={notesDoc} text={notes} />, edit: notesEditor('pn-editor', 'Add notes') }} onClose={() => { flushNotes(); setPhoneOpen(''); }} />}
       {taskDialog === 'who' && task && !isFile && <WhoSeesDialog title={task.title} onClose={() => setTaskDialog(null)} classId={classId} itemId={itemId} task={task} tasks={tasks} sets={groupSets} roster={classmates} onOpenGroups={(start) => { setGroupsStart(start); setGroupsOpen(true); }} />}
       {taskDialog === 'versions' && task && <TaskVersionsDialog title={task.title} onClose={() => setTaskDialog(null)} classId={classId} itemId={itemId} task={task} tasks={tasks} sets={groupSets} roster={classmates} choices={choices} onMakeVersion={(label) => void newVersion(label)} onOpen={(id) => void select(id)} onOpenGroups={(start) => { setGroupsStart(start); setGroupsOpen(true); }} file={isFile} />}
+      {binOpen && <DeletedLessons classId={classId} only={itemId} onClose={() => setBinOpen(false)} />}
       {versionsOpen && task && draft && (
         <VersionsDialog
           classId={classId}
