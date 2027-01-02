@@ -4,7 +4,7 @@ import { UiIcon } from '../components/UiIcon';
 import { lessMotion } from '../lib/motion';
 import { HOP } from './pitch';
 import { shapeAt, type Sign } from './melody';
-import { coloursOf, fadeOut, inside, line, liveAt, open, ribbon, stave, wave, xOf, yOf, SIDE, type Column } from './draw';
+import { coloursOf, fadeOut, inside, line, liveAt, liveCurve, open, ribbon, stave, wave, xOf, yOf, SIDE, type Column } from './draw';
 import { chunksOf, splitRows } from './chunks';
 import { about } from './partTry';
 import { verdictOf, type Live, type Said, type Verdict } from './say';
@@ -167,12 +167,8 @@ function drawLive(c: CanvasRenderingContext2D, lives: Live, r: Row, rows: Row[],
   const first = said[0].from, long = said.at(-1)!.to - first, gone = lives.points.at(-1)!.t, along = (t: number) => first + liveAt(t, gone, long);
   const heights = lives.points.filter((p) => p.hz).map((p) => 12 * Math.log2(p.hz / 100)).sort((a, b) => a - b), model = voice.curve.slice(only ? Math.round(first / HOP) : 0, only ? Math.round((first + long) / HOP) : undefined).filter((v): v is number => v !== null).sort((a, b) => a - b);
   // Where this voice's middle is, from what has been said so far: it settles after a syllable or two.
-  const mid = (heights[heights.length >> 1] ?? 0) - (model[model.length >> 1] ?? 0), n = Math.ceil((first + long) / HOP), curve: (number | null)[] = new Array(n).fill(null), loud = new Float32Array(n);
-  const top = Math.max(-34, ...lives.points.map((p) => p.loud)), height = (hz: number) => { const v = 12 * Math.log2(hz / 100) - mid; return Math.abs(v) < 11 ? v : null; };
-  lives.points.forEach((p, k) => {
-    const last = lives.points[k - 1], f = Math.min(n - 1, Math.round(along(p.t) / HOP)), g0 = last ? Math.round(along(last.t) / HOP) : f, a = last?.hz ? height(last.hz) : null, b = p.hz ? height(p.hz) : null, joined = a !== null && b !== null && Math.abs(a - b) < 2.5 && f - g0 < 14;
-    for (let g = Math.max(0, g0 + 1); g <= f; g++) { curve[g] = b === null ? null : joined ? a + ((b - a) * (g - g0)) / Math.max(1, f - g0) : b; loud[g] = 10 ** ((p.loud - top) / 28); }
-  });
+  const mid = (heights[heights.length >> 1] ?? 0) - (model[model.length >> 1] ?? 0), n = Math.ceil((first + long) / HOP);
+  const height = (hz: number) => { const v = 12 * Math.log2(hz / 100) - mid; return Math.abs(v) < 11 ? v : null; }, { curve, loud } = liveCurve(lives.points, n, along, height);
   const end = along(gone);
   line(c, colours, { curve }, here, { ...place, joined: true });
   wave(c, colours.ink, loud, here.filter((q) => q.from < end), { middle, height: low, way: 1, pale: 0, upTo: end >= here.at(-1)!.to ? Infinity : end < here[0].from ? -Infinity : xOf(here, end) });
