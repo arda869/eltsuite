@@ -7,6 +7,7 @@ import { scanEdits, wordsNow } from './edit/scan';
 import { SeesAnswers } from './seesAnswers';
 import { NotesOver } from './PageNotes';
 import { useOcrWords, type OcrWord } from './ocr';
+import { BOX_W } from './fitWords';
 import './stack.css';
 
 // The pages of a PDF, one under the other at the same width, drawn when they come into view.
@@ -219,7 +220,7 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
 
 // Boxes are laid out as on a page this wide, then drawn at the size the page is shown at: zooming never
 // moves a line of their text. Boxes from before keep the look they had at this width.
-export const BOX_W = 1280;
+export { BOX_W };
 export function PdfStack({ src, pics, classId = '', pages, children, onDown, onPress, tool, first = 0, rev = 0 }: { src: string; /** The pages as pictures, where the PDF itself isn’t at hand (a downloaded lesson). */ pics?: string[]; classId?: string; pages: PageSize[]; children?: ReactNode; onDown?: (e: React.PointerEvent<HTMLDivElement>) => void; /** Select, in the PDF app: the pages take the press, and their words are chosen. */ onPress?: (e: React.MouseEvent<HTMLDivElement>) => void; tool?: string; first?: number; rev?: number }) {
   const { pdf, error } = usePdf(src, classId, rev);
   const spread = useSpread();

@@ -69,6 +69,13 @@ export function placeAt(kind: 'gap' | 'writing', at: { page: number; x: number; 
   const w = kind === 'gap' ? 0.2 : Math.min(0.8, Math.max(0.3, 0.92 - at.x));
   return { page: at.page, x: keep(at.x, 1 - w), y: keep(at.y - (kind === 'gap' ? tall / 2 : 0), 1 - tall), w, h: tall };
 }
+/** A new box clicked just under (or over) one that is there stands clear of it, so neither covers the other's words. */
+export function clearOf(place: BoxPlace, y: number, others: BoxPlace[]): BoxPlace {
+  const near = others.find((o) => o.page === place.page && o.h > 0 && place.x < o.x + o.w && o.x < place.x + place.w && place.y < o.y + o.h && o.y < place.y + place.h);
+  if (!near) return place;
+  const to = y >= near.y + near.h ? near.y + near.h + 0.001 : y <= near.y ? near.y - place.h - 0.001 : place.y;
+  return to < 0 || to + place.h > 1 || others.some((o) => o !== near && o.page === place.page && o.h > 0 && place.x < o.x + o.w && o.x < place.x + place.w && to < o.y + o.h && o.y < to + place.h) ? place : { ...place, y: to };
+}
 /** A box drawn by dragging, never too small to write in. */
 export function placeDrawn(page: number, a: { x: number; y: number }, b: { x: number; y: number }, size: PageSize): BoxPlace {
   const w = Math.max(24 / size.w, Math.abs(b.x - a.x)), h = Math.max(12 / size.h, Math.abs(b.y - a.y));

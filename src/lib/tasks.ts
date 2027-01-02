@@ -20,7 +20,7 @@ import {
   type WriteBatch,
 } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
-import { waitingFlag } from './needs';
+import { copyBackMarks, waitingFlag } from './needs';
 import { auth, db } from './firebase';
 import { hasUnresolvedActivities, splitKey, type AnswerKey, type Responses } from './questions';
 import { turner } from './keptPlaces';
@@ -258,7 +258,7 @@ export async function prefetchKeys(classId: string, itemId: string, taskIds: str
 
 // Learner answers --------------------------------------------------------------
 
-export type Mark = { /** The name of the teacher who marked it. Older marks have none. */ by?: string; score: number | null; max?: number; comment: string; crit?: Record<string, number | null>; given?: true; /** What came back for each recording (src/pronunciation/model.ts). */ say?: import('../pronunciation/model').SayBack[]; /** The trainer's answers on a training form (src/training/whoFills.ts). */ fields?: Record<string, string> }; // crit: score per rubric criterion; given: feedback without a mark has gone to the learner
+export type Mark = { /** The name of the teacher who marked it. Older marks have none. */ by?: string; score: number | null; max?: number; comment: string; crit?: Record<string, number | null>; given?: true; /** When a copy of a PDF was given back (`copyBackMarks` in needs.ts). */ at?: number; /** What came back for each recording (src/pronunciation/model.ts). */ say?: import('../pronunciation/model').SayBack[]; /** The trainer's answers on a training form (src/training/whoFills.ts). */ fields?: Record<string, string> }; // crit: score per rubric criterion; given: feedback without a mark has gone to the learner
 export type Correction = { status: 'open' | 'resubmitted' | 'approved'; before?: string; at: number; /** The teacher who asked for it. */ by?: string };
 /** The teacher giving a mark, by name: a class can have a co-teacher and a cover teacher, and learners are told who marked. */
 const byMe = (): { by?: string } => { const by = auth.currentUser?.displayName?.trim(); return by ? { by } : {}; };
@@ -309,6 +309,8 @@ export async function examAt(classId: string, itemId: string, taskId: string, ui
   const run = exam ? (await getDoc(doc(db, 'classes', classId, 'examRuns', `${whole ? 'i_' + itemId : 't_' + taskId}_${uid}`))).data() as ExamRun | undefined : undefined;
   return { exam, held: exam && !sharedWith(!!(whole ? item : task).data()?.examReleased, run) };
 }
+/** A learner's copy of a PDF was given back: nothing on it waits any more, and the learner's Home says it came back. */
+export const copyGivenBack = (classId: string, taskId: string, learnerUid: string, itemId: string) => giveHand(classId, taskId, learnerUid, itemId, (now, _, answer) => (answer ? { ...now, marks: copyBackMarks(now.marks, answer.toMark, byMe(), Date.now()) } : null));
 export async function setCorrection(classId: string, taskId: string, learnerUid: string, qid: string, given: Correction) {
   const c = { ...given, ...byMe() };
   const a = (await getDoc(answerRef(classId, taskId, learnerUid)).catch(() => null))?.data() as AnswerDoc | undefined;

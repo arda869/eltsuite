@@ -1,3 +1,4 @@
+import { useFitGap } from '../pdf/fitWords';
 import { tapWords } from '../lib/tapWords';
 import { E, T, lessMotion } from '../lib/motion';
 import { justPasted } from './justPasted';
@@ -203,7 +204,8 @@ function GapView(p: NodeViewProps) {
   // A letter gap shows lines, not its answer: chosen, it keeps them, and its answer is typed in its settings.
   const editing = fresh || focused || (selected && !node.attrs.letters);
   const [value, setValue] = useState(answers.join(' | '));
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null), chipRef = useRef<HTMLSpanElement>(null);
+  useFitGap(chipRef, `${editing}|${editing ? value : answers.join('|')}`);
   const joined = answers.join(' | ');
   useEffect(() => {
     if (!focused) setValue(joined);
@@ -251,7 +253,7 @@ function GapView(p: NodeViewProps) {
       {editing ? (
         // A gap that already has its answer keeps its size and place while the answer is typed: the words stay
         // under the typing box, unseen, and give the gap its width. A new gap has none yet.
-        <span className={'gap-chip is-editing' + (!fresh && answers.length ? ' keeps-size' : '')} contentEditable={false}>
+        <span ref={chipRef} className={'gap-chip is-editing' + (!fresh && answers.length ? ' keeps-size' : '')} contentEditable={false}>
           {!fresh && answers.length > 0 && <span className="gap-under" aria-hidden="true">{value.trim() ? value.split('|').map((x) => x.trim()).filter(Boolean).join(' / ') || '\u00a0' : '\u00a0'}</span>}
           <input
             ref={inputRef}
@@ -280,7 +282,7 @@ function GapView(p: NodeViewProps) {
           />
         </span>
       ) : (
-        <span className={'gap-chip' + (answers.length ? '' : ' empty')} contentEditable={false} onMouseDown={() => { clickedRef.current = true; }} title="Click to type the answers">
+        <span ref={chipRef} className={'gap-chip' + (answers.length ? '' : ' empty')} contentEditable={false} onMouseDown={() => { clickedRef.current = true; }} title="Click to type the answers">
           {preview}
         </span>
       )}
@@ -353,7 +355,8 @@ registerElement('gap', {
   example: true,
   noAnswer: true,
   choices: ({ editor, node, pos }) => [
-    { type: 'button', label: 'Add a gap', quick: true, onPage: true, tip: 'Add another gap after this one', run: () => addGapAfter(editor, pos, node) },
+    // An answer box on a PDF holds one answer: the next one is a box of its own.
+    ...(Number(editor.state.doc.resolve(pos).node(-1)?.attrs.h) > 0 ? [] : [{ type: 'button' as const, label: 'Add a gap', quick: true, onPage: true, tip: 'Add another gap after this one', run: () => addGapAfter(editor, pos, node) }]),
     // Only where a box can stand above the text (not on a PDF's page, which has word boxes of its own).
     ...(!editor.schema.nodes.textBox || editor.state.doc.canReplaceWith(0, 0, editor.schema.nodes.textBox) ? [{ type: 'button' as const, label: 'Word box', quick: true, tip: 'A box above the text, with the words for the gaps', run: () => wordBoxForGaps(editor) }] : []),
   ],

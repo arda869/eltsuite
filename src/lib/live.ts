@@ -4,6 +4,7 @@ import { db } from './firebase';
 import { serverNow } from './serverTime';
 import { clearSignals } from './session';
 import { keptBefore } from './lastTime';
+import type { PdfPlace } from './pdfPlace';
 
 // Where the teacher is in a lesson. One document per class.
 export type LiveState = {
@@ -29,6 +30,7 @@ export type LiveState = {
   quiz?: boolean | null; // a team quiz is running (details in the Realtime Database)
   liveQuiz?: { runId: string; code: string; title: string; itemId: string; taskId: string; at: number } | null; // a game is being played live (set by the game service)
   games?: Record<string, { runId: string; code: string; title: string; mode: 'live' | 'self'; itemId: string; taskId: string; blockId: string | null; at: number } | null>; // games running in the class, by game block (or task)
+  pdf?: PdfPlace | null; // where the teacher is in the task's PDF, while learners follow (lib/pdfPlace.ts)
   board?: { open: boolean; page: string } | null; // the lesson board, and the page the teacher is on
   notebook?: { page: string } | null; // the teacher is in the class notebook, on this page
   video?: boolean | null; // the teacher is in the class video room: learners are asked to join
@@ -65,7 +67,7 @@ export const liveRef = (classId: string) => doc(db, 'classes', classId, 'live', 
 
 // What the last lesson left on the class's screens. Starting to teach clears it, so no answers it showed, poll or
 // clock come back. The answers to a poll are kept with the class's surveys.
-const LEFT_OVER = ['revealed', 'revealedQs', 'timer', 'picked', 'turns', 'spotlight', 'poll', 'teams', 'syncRoom', 'roomTask', 'chat'] as const;
+const LEFT_OVER = ['revealed', 'revealedQs', 'timer', 'picked', 'turns', 'spotlight', 'poll', 'teams', 'syncRoom', 'roomTask', 'chat', 'pdf'] as const;
 
 export async function setLive(classId: string, patch: Partial<LiveState>) {
   const starts = patch.teaching === true && !!patch.itemId;

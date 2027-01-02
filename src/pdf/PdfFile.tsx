@@ -31,6 +31,7 @@ import { Guard, drawSafely, safeNodes } from '../editor/drawSafely';
 import { tell } from '../lib/ask';
 import { keyLabel } from '../lib/keys';
 import { covered, hintOf, pressed, useShortcutPlace } from '../lib/shortcuts';
+import { usePageKeys } from './screen/pageKeys';
 import { PAGE_PRESSED, PDF_NODES, PEN_USED, chooseNothing, chosenItem, holdPages, markChosen, pdfQuestions, pointAt, wordsChosen, pdfStore, setPdfTool, toolHint, TOOLS } from './PdfNodes';
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
@@ -53,7 +54,7 @@ import { changePages, joinPdfs, newPdf, pagesToNewFile, trailOf, usePageHistory,
 import type { Unit } from './pagePlan';
 import { openMenu, usePagePrint, type MenuItem } from '../components/ContextMenu';
 import { DocumentMenuBar } from '../components/DocumentMenuBar';
-import { showUndo } from '../components/UndoToast';
+import { offerUndo } from './offerUndo';
 import { showToast } from '../components/Window';
 import { command } from '../lib/editorCommands';
 import { useNavigate } from 'react-router-dom';
@@ -97,7 +98,7 @@ import { PanelToggle, usePanels } from '../components/PanelToggles';
 import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
 import { PANE_WIDTHS } from '../components/SettingsPane';
 import { ShowInClass } from './screen/ShowInClass';
-import { isTeachersPage, type Exercise } from './screen/exercises';
+import { isTeachersPage, toShowOf, type Exercise } from './screen/exercises';
 import { useSetup } from './screen/setup';
 import { useZoom } from './screen/useZoom';
 import { PageChip, PagesSheet, useCloseWriting, usePhoneTouch } from './screen/PhonePdf';
@@ -238,6 +239,7 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
     return () => { gone = true; window.clearTimeout(placeLater); stopHeal(); aw.off('change', f); };
   }, [editor, session, d.id, d.docKey, d.title, canEdit, again]);
   useShortcutPlace(['pdf']);
+  usePageKeys(stage);
   const escape = useRef<() => boolean>(() => false), pickRef = useRef<Pick>(() => {});
   // Keys for the tools when you aren't writing, and Esc to stop.
   useEffect(() => {
@@ -435,7 +437,7 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
   const pageOp = async (op: PageOp, busy: string, done?: string, going = false): Promise<boolean> => {
     if ((pageBusy && !going) || undoing || !(await te.close())) return false;
     setPageBusy(busy);
-    try { await changePages(editor, d.id, op); if (done) showUndo(done, () => { editor.commands.undo(); }); return true; }
+    try { await changePages(editor, d.id, op); if (done) offerUndo(editor, done); return true; }
     catch (e) { console.error(e); void tell(e instanceof Error && /at least one page/.test(e.message) ? e.message : e instanceof ProtectedPdf || e instanceof PagesBusy ? e.message : 'We couldn’t change the pages. Check your connection and try again. Your PDF is safe.'); return false; }
     finally { setPageBusy(''); }
   };
@@ -541,11 +543,13 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
     </span>
   );
   // One tool at a time: choosing one closes the other, and what was typed is kept.
+  // Something for the teacher's own PDF was chosen in a menu: the page changes, and says so.
+  const leaveCopy = () => { if (!given.open) return; showToast(`This is your own PDF again. ${given.open.name.split(' ')[0]}’s copy is in the Learners tab.`); given.setWho(null); };
   const openTool = async (k: Open) => {
     if (!(await te.close())) return;
     setPdfTool(editor, 'select'); setPlacingComment(false); setFindOpen(false); gaps.setChosen(null);
     editor.commands.blur();
-    if (k) { given.setWho(null); setTab('pages'); if (wide && !panels.right) panels.toggleRight(); }
+    if (k) { leaveCopy(); setTab('pages'); if (wide && !panels.right) panels.toggleRight(); }
     setOpen(k); setPicked([]); setAdding(!hand); setDrawer(k !== null && k !== 'task' && !(hand && (k === 'arrange' || ON_PAGE.includes(k))));
   };
   // A picture or a QR code goes on the page that is on the screen, chosen and ready to drag.
@@ -559,7 +563,7 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
   });
   const pick: Pick = (t, more) => {
     // On a learner's copy, Draw is the red pen.
-    if (given.open) { if (t === 'draw' && marking.on) return setTab('pages'); given.setWho(null); }
+    if (given.open) { if (t === 'draw' && marking.on) return redPen(); leaveCopy(); }
     // Words chosen with Select are what Highlight and Comment are for.
     if (t === 'mark' && canEdit && markChosen(editor)) return;
     if (t === 'comment' && wordsChosen()) { setTab('comments'); return void window.dispatchEvent(new CustomEvent(COMMENT_WORDS)); }
@@ -614,11 +618,13 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
   useBackCloses(hand && !!given.open && !drawer, () => given.setWho(null));
   useBackCloses(hand && findOpen, () => setFindOpen(false));
   const rest = () => pick('select'), st = pdfStore(editor);
-  const undo = { can: !!te.draft || editor.can().undo(), run: () => void undoAll(true) }, redo = { can: !!te.draft || editor.can().redo(), run: () => void undoAll(false) };
+  const undo = given.open ? { can: marking.canUndo, run: marking.undo } : { can: !!te.draft || editor.can().undo(), run: () => void undoAll(true) }, redo = given.open ? { can: false, run: () => {} } : { can: !!te.draft || editor.can().redo(), run: () => void undoAll(false) };
+  // Beside the pages the pens are always there; on a small screen they are taken out and put away.
+  const redPen = () => { setTab('pages'); if (side) { if (wide && !panels.right) panels.toggleRight(); } else { marking.take(!marking.out); setDrawer(!marking.out); } };
   const find = () => { setFindOpen((v) => !v); window.setTimeout(() => findInput.current?.focus(), 0); };
   const busy = pageBusy || (undoing ? 'Restoring the pages…' : '');
   const teach = async () => { if (await te.close()) { setOpen(null); setShowing(true); } };
-  const toShow = gaps.list.filter((e) => !isTeachersPage(gaps.titles[e.page] ?? ''));
+  const toShow = gaps.list.filter((e) => !isTeachersPage(gaps.titles[e.page] ?? '')), onShow = toShowOf(toShow);
   const showPane = (t: SideTab) => { setTab(t); if (wide && !panels.right) panels.toggleRight(); if (!side) setDrawer(true); };
   const T = (k: string, label: string, icon: Group['icon'], run: () => void, disabled = false) => ({ k, label, icon, run, disabled });
   const toggle = (k: NonNullable<Open>) => () => void openTool(open === k ? null : k);
@@ -718,7 +724,7 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
       {besideSlot && createPortal(<SaveState className={'cd-saved' + (saveNow === 'problem' ? ' error' : '')} status={saveNow}>Not saved</SaveState>, besideSlot)}
       {toolSlot && createPortal(hand && pen ? <button type="button" className="cd-done" onClick={() => { rest(); editor.commands.blur(); setPen(false); }}>Done</button> : <PeopleHere people={people} me={me.uid} max={4} />, toolSlot)}
       {menuSlot && createPortal(<DocumentMenuBar editor={editor} menus={menus} label="PDF menus" oneButton={phone} />, menuSlot)}
-      <QuickBar editor={editor} art={teacher && isFile ? addArt : undefined} canEdit={canEdit && pages.length > 0} canComment={canComment && pages.length > 0} asks={sees} edit={wide && own} pick={pick} plain={!open} placing={placingComment} busy={!!busy} undo={undo} redo={redo} finding={findOpen} find={find} cur={cur} count={pages.length} go={goPage} zoom={zoom} />
+      <QuickBar copy={given.open ? { name: given.open.name.split(' ')[0], ...(marking.on ? { pen: { on: side || marking.out, run: redPen } } : {}) } : undefined} editor={editor} art={teacher && isFile ? addArt : undefined} canEdit={canEdit && pages.length > 0} canComment={canComment && pages.length > 0} asks={sees} edit={wide && own} pick={pick} plain={!open} placing={placingComment} busy={!!busy} undo={undo} redo={redo} finding={findOpen} find={find} cur={cur} count={pages.length} go={goPage} zoom={zoom} />
       <OlderCopyBanner editor={editor} aw={session.provider.awareness} />
       <div className={'pds-body' + (wide ? ' lesson-layout' + panels.cls : '')} style={wide ? { ['--lw' as string]: '200px', ['--rw' as string]: `${Math.max(PANE_WIDTHS.right, widths.widths.right)}px` } : undefined}>
         {wide ? (panels.left || panels.moving) && <PagesPane pages={pagesProps} arranging={open === 'arrange'} arrange={own ? toggle('arrange') : undefined} /> : <ToolList groups={groups} on={showing ? 'show' : editingText ? 'edit' : open ?? ''} small />}
@@ -790,7 +796,7 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
           : (side || drawer) && <aside ref={overRef} className={'pds-side' + (side ? '' : ' over')} aria-label="Details">{hand && <span className="pho-grab" aria-hidden="true" />}{given.open && tab === 'learners' ? resting : panel ?? resting}</aside>}
         {!side && !drawer && !phone && <button type="button" className="pds-more" onClick={() => setDrawer(true)}><Ic n={chosen ? itemName(chosen)[1] : inBox && canEdit ? 'text' : 'pages'} /><span>{chosen ? itemName(chosen)[0] : inBox && canEdit ? 'Text box' : tab === 'comments' ? 'Comments' : 'Pages'}</span></button>}
       </div>
-      {showing && editor && <ShowGate ready={gaps.ready} onClose={() => setShowing(false)}><ShowInClass of={{ file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages, ocr: ocrLeft }} list={toShow} start={Math.max(0, toShow.findIndex((e) => e.page >= cur && (e.gaps.length > 0 || !toShow.some((x) => x.page === e.page && x.gaps.length))))} title={d.title || 'PDF'} onClose={() => setShowing(false)} /></ShowGate>}
+      {showing && editor && <ShowGate ready={gaps.ready} onClose={() => setShowing(false)}><ShowInClass of={{ file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages, ocr: ocrLeft }} list={onShow} start={Math.max(0, onShow.findIndex((e) => e.page >= cur && (e.gaps.length > 0 || !onShow.some((x) => x.page === e.page && x.gaps.length))))} title={d.title || 'PDF'} onClose={() => setShowing(false)} /></ShowGate>}
       {region && <RegionToTaskDialog key={regionEx?.key ?? 'part'} region={region} exercise={regionEx} src={src} rev={revNow} first={first} title={d.title || 'PDF'} onClose={() => { setRegion(null); setRegionEx(undefined); }} />}
       {placing && setPlacing && <AddPdfToLesson d={d} into={into} boxes={hasAnswers(editor?.getJSON().content?.[0] ?? {}) || te.edits.some((e) => e.k === 'text' && !!e.gaps?.length)} onClose={() => setPlacing(false)} />}
       {art === 'pic' && <PictureDialog classId="" onClose={() => setArt(null)} pick={{ title: 'Add a picture to the page', options: null, onPick: (src, about) => { setArt(null); void readPicture(src).then((p) => placeArt(editor, { kind: 'pic', ...p, alt: about.alt, credit: about.credit }, cur, pages)).catch(() => showToast('We couldn’t add that picture. Save the picture to your device, then upload it.')); } }} />}

@@ -1,11 +1,12 @@
 import { getPdf } from './PdfStack';
 import { ocrText } from './ocr';
+import { fold, placesOf } from './hitPlaces';
 import { editsVersion } from './edit/records';
 
 // Searching a PDF: each page's own text, or the words OCR found on a scanned page.
 // Accents and capitals don't matter ("cafe" finds "café").
 
-export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
+export { fold };
 
 // The same, with where each letter came from: `at[i]` is the place in `s` of letter i of `text`.
 function foldAt(s: string): { text: string; at: number[] } {
@@ -92,10 +93,15 @@ export function markHits(root: ParentNode, query: string, hits: Hit[], selected:
       text += piece.text;
       pieces.push({ span, from, to: text.length, at: piece.at });
     }
-    let at = text.indexOf(q);
-    let ordinal = 0;
-    while (at >= 0) {
+    const here = hits.filter((h) => h.page === page);
+    placesOf(here, text, q).forEach(({ at, near }, ordinal) => {
       const on = page === current && ordinal === currentOrdinal;
+      // A word read from a scan that has no place of its own: the words on its line are lit instead.
+      if (at === null) {
+        const by = near === null ? undefined : pieces.find((p) => p.to > near)?.span, row = by && spans.filter((s) => Math.abs(s.offsetTop - by.offsetTop) < by.offsetHeight * 0.6);
+        row?.forEach((s) => s.classList.add(on ? 'pdf-hit-on' : 'pdf-hit'));
+        return;
+      }
       for (const piece of pieces) {
         if (piece.from < at + q.length && piece.to > at) {
           piece.span.classList.add(on ? 'pdf-hit-on' : 'pdf-hit');
@@ -108,9 +114,7 @@ export function markHits(root: ParentNode, query: string, hits: Hit[], selected:
           (on ? now : others).push(r);
         }
       }
-      ordinal++;
-      at = text.indexOf(q, at + q.length);
-    }
+    });
   });
   if (others.length) m?.set(ALL, new Highlight(...others));
   if (now.length) m?.set(NOW, new Highlight(...now));

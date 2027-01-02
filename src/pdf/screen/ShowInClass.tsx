@@ -76,7 +76,7 @@ function Board({ pdf, ex, size, shown, next, show, ink }: { next: string; pdf: P
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), [room, setRoom] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => { const el = box.current?.parentElement; if (!el) return; const f = () => setRoom({ w: el.clientWidth, h: el.clientHeight }), ro = new ResizeObserver(f); f(); ro.observe(el); return () => ro.disconnect(); }, []);
   // As large as the screen allows, and never so large that fewer than a few lines fit.
-  const pw = ex.view.w * size.w, ph = ex.view.h * size.h, k = Math.min((Math.min(room.w - 48, 1280) - 64) / pw, Math.max((room.h - 24 - 64) / ph, 1.9)), w = Math.max(0, pw * k), h = ph * k;
+  const pw = ex.view.w * size.w, ph = ex.view.h * size.h, k = Math.min((Math.min(room.w - 48, 1280) - 64) / pw, Math.max((room.h - 24 - 64) / ph, ex.whole ? 0 : 1.9)), w = Math.max(0, pw * k), h = ph * k;
   useEffect(() => {
     if (!pdf || !w || !canvas.current) return;
     let live = true, task: { cancel: () => void } | null = null;
@@ -98,7 +98,7 @@ function Board({ pdf, ex, size, shown, next, show, ink }: { next: string; pdf: P
       <div className="sic-page" style={{ width: w, height: h }}>
         <canvas ref={canvas} aria-label={`${ex.name}. ${ex.title}`} role="img" />
         {!pdf && <span className="sic-say">One moment…</span>}
-        {pdf && ex.gaps.map((g, i) => { const b = ex.blocks.find((x) => x.id === g.block), fs = Math.min((b?.size ?? 12) * k, (g.view.w * size.w * k) / Math.max(1, g.answer.length * 0.54)); return <button key={g.id} type="button" data-gap={g.id} className={'sic-gap' + (shown.has(g.id) ? ' on' : g.id === next ? ' next' : '')} aria-label={shown.has(g.id) ? `Answer ${i + 1}: ${g.answer}` : `Show answer ${i + 1}`} style={{ left: `${((g.view.x - ex.view.x) / ex.view.w) * 100}%`, top: `${((g.view.y - ex.view.y) / ex.view.h) * 100}%`, width: `${(g.view.w / ex.view.w) * 100}%`, height: `${(g.view.h / ex.view.h) * 100}%`, fontSize: fs }} onClick={() => show(g.id)}>{shown.has(g.id) ? g.answer : ''}</button>; })}
+        {pdf && ex.gaps.map((g, i) => { const b = ex.blocks.find((x) => x.id === g.block), fs = Math.min((b?.size ?? 12) * k, (g.view.w * size.w * k) / Math.max(1, g.answer.length * 0.54)); return <button key={g.id} type="button" data-gap={g.id} className={'sic-gap' + (shown.has(g.id) ? ' on' : g.id === next ? ' next' : '')} aria-label={shown.has(g.id) ? `Answer ${i + 1}: ${g.answer}` : `Show answer ${i + 1}`} style={{ left: `${((g.view.x - ex.view.x) / ex.view.w) * 100}%`, top: `${((g.view.y - ex.view.y) / ex.view.h) * 100}%`, width: `${(g.view.w / ex.view.w) * 100}%`, height: `${(g.view.h / ex.view.h) * 100}%`, fontSize: fs, ...(g.view.turn ? { transform: `rotate(${g.view.turn}deg)`, transformOrigin: '0 0' } : {}) }} onClick={() => show(g.id)}>{shown.has(g.id) ? g.answer : ''}</button>; })}
       </div>
       {ink}
     </div>

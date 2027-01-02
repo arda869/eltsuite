@@ -22,15 +22,15 @@ import { Window } from './Window';
 import { usePhone } from './phone';
 import { onPhone } from '../lib/useMedia';
 
-type Opened = { id: string; title: string; asks: string; content: JSONContent; key: AnswerKey; exam: Pick<Task, 'exam' | 'examReleased'> };
+type Opened = { pdf: boolean; id: string; title: string; asks: string; content: JSONContent; key: AnswerKey; exam: Pick<Task, 'exam' | 'examReleased'> };
 async function readPiece(classId: string, piece: Piece): Promise<Opened> {
   const [task, key] = await Promise.all([getDoc(taskRef(classId, piece.item.id, piece.taskId)), loadKey(classId, piece.item.id, piece.taskId)]);
-  const data = task.data() as { title?: string; instructions?: string; content?: JSONContent; restricted?: boolean; exam?: Task['exam']; examReleased?: boolean } | undefined;
+  const data = task.data() as { title?: string; instructions?: string; content?: JSONContent; restricted?: boolean; exam?: Task['exam']; examReleased?: boolean; givenPdf?: boolean } | undefined;
   const content = (data?.restricted ? ((await getDoc(bodyRef(classId, piece.item.id, piece.taskId))).data()?.content as JSONContent | undefined) : undefined) ?? data?.content;
   if (!content) throw new Error('This task has been deleted');
   // Anything still in the task's own words comes out here too, so the page shows it as learners see it.
   const split = openCopy(content, key, true);
-  return { id: piece.taskId, title: data?.title ?? '', asks: data?.instructions ?? '', content: split.content, key: split.key, exam: { exam: data?.exam, examReleased: data?.examReleased } };
+  return { pdf: !!data?.givenPdf, id: piece.taskId, title: data?.title ?? '', asks: data?.instructions ?? '', content: split.content, key: split.key, exam: { exam: data?.exam, examReleased: data?.examReleased } };
 }
 
 /** `start`: the piece to open first. `reading`: opened from a result to read the answers, not from what waits to be marked. The list is kept as it was when the window opened, so marking one never moves the others. */
@@ -100,7 +100,7 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
       {error ? <p role="alert">We couldn’t open this piece of work. The learner’s work is safe. <button type="button" className="btn link" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p> : <Loader label="Opening the work" />}
     </Window>
   );
-  return <AnswerWindow key={pieceId(piece)} classId={c.id} taskId={piece.taskId} learner={piece.learner} group={piece.group} answer={answer} content={loaded.content} answerKey={loaded.key} codes={c.codes ?? DEFAULT_CODES} annotations={notes} about={[...new Set([loaded.title, piece.item.title].filter(Boolean))].join(' · ')} task={loaded.asks} note={where} actions={move} onClose={onClose}
+  return <AnswerWindow key={pieceId(piece)} classId={c.id} taskId={piece.taskId} learner={piece.learner} group={piece.group} answer={answer} pdf={loaded.pdf} content={loaded.content} answerKey={loaded.key} codes={c.codes ?? DEFAULT_CODES} annotations={notes} about={[...new Set([loaded.title, piece.item.title].filter(Boolean))].join(' · ')} task={loaded.asks} note={where} actions={move} onClose={onClose}
     // What is written stays with this learner's work, and only Next sends it.
     pages={list.length > 1 ? { can: (to) => !!list[at + to], go: (to) => setAt(at + to) } : undefined} />;
 }

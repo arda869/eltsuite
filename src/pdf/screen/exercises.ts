@@ -2,7 +2,7 @@ import type { GapBox, PageWords, ViewBox, WordBlock } from '../edit/types';
 
 // The exercises on a page, found from its words: a bold line that starts with a number begins one, and
 // what comes after it in the same column belongs to it. Only names and places, no screen.
-export type Exercise = { key: string; page: number; name: string; title: string; n: string; blocks: WordBlock[]; view: ViewBox; gaps: GapBox[] };
+export type Exercise = { key: string; page: number; name: string; title: string; n: string; blocks: WordBlock[]; view: ViewBox; gaps: GapBox[]; /** All of the page, to fit the screen. */ whole?: true };
 const cap = (v: number) => Math.max(0, Math.min(1, v));
 const around = (list: ViewBox[]): ViewBox => { const x = Math.min(...list.map((v) => v.x)), y = Math.min(...list.map((v) => v.y)); return { x, y, w: Math.max(...list.map((v) => v.x + v.w)) - x, h: Math.max(...list.map((v) => v.y + v.h)) - y, turn: 0 }; };
 const clean = (t: string) => t.replace(/[\u00ad\ufffc]/g, '').replace(/\s+/g, ' ').trim();
@@ -29,6 +29,19 @@ export function exercisesOf(p: PageWords): Exercise[] {
   else if (left.length) out.push({ key: `p${p.page}`, page: p.page, n: '', name: `Page ${p.page + 1}`, title: '', blocks: left, view: around(left.map((b) => b.view)), gaps: gapsIn(left) });
   return out.map((e) => { const v = e.view, x = cap(v.x - 0.035), y = cap(v.y - 0.012); const last = v.y + v.h, under = p.blocks.filter((b) => !e.blocks.includes(b) && b.view.y > last - 0.004 && across(b.view, v) > 0).map((b) => b.view.y - 0.004);
     return { ...e, view: { x, y, w: cap(v.x + v.w + 0.02) - x, h: Math.max(last, Math.min(cap(last + 0.012), ...under)) - y, turn: 0 } }; });
+}
+/** What Show in class shows. On a page whose words run sideways there are no lines to find an exercise by, so it is shown whole. */
+export function toShowOf(list: Exercise[]): Exercise[] {
+  const sideways = new Set<number>();
+  for (const p of new Set(list.map((e) => e.page))) { const all = list.filter((e) => e.page === p).flatMap((e) => e.blocks); if (all.filter((b) => Math.abs(b.view.turn) > 20).length * 2 > all.length) sideways.add(p); }
+  const out: Exercise[] = [];
+  for (const e of list) {
+    if (!sideways.has(e.page)) { out.push(e); continue; }
+    const on = out.find((x) => x.page === e.page);
+    if (on) { on.blocks = [...on.blocks, ...e.blocks]; on.gaps = [...on.gaps, ...e.gaps]; }
+    else out.push({ ...e, key: `p${e.page}`, n: '', name: `Page ${e.page + 1}`, title: '', whole: true, view: { x: 0, y: 0, w: 1, h: 1, turn: 0 } });
+  }
+  return out;
 }
 const gapsIn = (blocks: WordBlock[]) => blocks.flatMap((b) => [...b.gaps].sort((x, y) => x.from - y.from));
 // What a page is about: its biggest words.

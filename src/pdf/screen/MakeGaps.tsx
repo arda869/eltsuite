@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
 import { yUndoPluginKey } from 'y-prosemirror';
 import { tell } from '../../lib/ask';
-import { showUndo } from '../../components/UndoToast';
+import { offerUndo } from '../offerUndo';
 import { liveEdits, type EditStore } from '../edit/records';
 import { EditError, listWords, setGaps, type PdfRef } from '../edit/client';
 import { CLASH } from '../edit/TextLayer';
@@ -71,7 +71,7 @@ export function useGaps({ file, pages, cur, active, all, edits, store, editor, s
   };
   const exOf = (block: string) => list.find((e) => e.blocks.some((b) => b.id === block));
   const add = (page: number, b: WordBlock, from: number, to: number) => { if (b.locked) return void tell(LOCKED); step(); setChosen(null); setLast(exOf(b.id)?.key ?? ''); void change(page, b.id, (g) => (g.some((x) => x.from < to && x.to > from) ? g : [...g, { id: Math.random().toString(36).slice(2, 8), from, to }])); };
-  const remove = (page: number, g: GapBox) => { step(); setChosen(null); void change(page, g.block, (l) => l.filter((x) => x.id !== g.id)).then(() => showUndo(`“${g.answer}” is back on the page.`, () => { editor?.commands.undo(); })); };
+  const remove = (page: number, g: GapBox) => { step(); setChosen(null); void change(page, g.block, (l) => l.filter((x) => x.id !== g.id)).then(() => { if (editor) offerUndo(editor, `“${g.answer}” is back on the page.`); }); };
   const patch = (page: number, g: GapBox, more: Partial<Gap>) => { step(); void change(page, g.block, (l) => l.map((x) => (x.id === g.id ? { ...x, ...more } : x))); };
   const relength = (v: boolean) => { step(); const at = edits.flatMap((e) => (e.k === 'text' && e.gaps?.length ? [[e.page, e.id] as const] : [])); at.forEach(([p, id]) => void change(p, id, (g) => g, v)); };
 

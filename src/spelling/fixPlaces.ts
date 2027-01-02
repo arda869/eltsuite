@@ -1,10 +1,10 @@
 // Where typos are fixed. A teacher often writes a wrong word on purpose, and a learner's answer is their own work, so
-// this says where the fixer works, where it never does, and where only the few typos it always knew are put right.
+// this says where the fixer works and where it never does. Nothing a learner writes for a teacher is ever changed: an
+// answer in a lesson, on a PDF, in a Collab document or a notebook stays as it was typed, mistakes and all.
 //
 // 'on'    the fixer: what teachers write, and what anyone writes in a message
 // 'off'   nothing is changed: the word may be wrong on purpose
-// 'as was' the old short list, with the class's own settings: every answer a learner writes
-export type FixPlace = 'on' | 'off' | 'as was';
+export type FixPlace = 'on' | 'off';
 
 /** Where learners write for themselves, not for their teacher to see how they write. */
 const MESSAGES = '.chat-compose, .aq-doc';
@@ -33,16 +33,16 @@ const line = (el: HTMLElement) => el instanceof HTMLInputElement;
 export function fixPlace(el: HTMLElement, teacher: boolean): FixPlace {
   const own = el.closest<HTMLElement>('[data-typos]')?.dataset.typos;
   if (own === 'off') return 'off';
-  if (el.closest(ANSWERS)) return 'as was';
+  if (el.closest(ANSWERS)) return 'off';
   const message = !!el.closest(MESSAGES);
-  if (!teacher && !message) return 'as was';
+  if (!teacher && !message) return 'off';
   if (el.closest(LISTS)) return 'off';
   // A box inside an element (the element itself is one thing to its document), or the element's settings.
   const inElement = !!el.closest(ELEMENT) || !!el.closest('.ProseMirror [contenteditable="false"]');
   if (inElement) return SENTENCES.test(labelOf(el)) ? 'on' : 'off';
   if (line(el)) { const l = labelOf(el); return LINES.test(l) && !NOT_LINES.test(l) ? 'on' : 'off'; }
   if (TERMS.test(labelOf(el))) return 'off';
-  if (!el.isContentEditable || !(el as HTMLElement & { editor?: unknown }).editor) return el instanceof HTMLTextAreaElement ? 'on' : 'as was';
+  if (!el.isContentEditable || !(el as HTMLElement & { editor?: unknown }).editor) return el instanceof HTMLTextAreaElement ? 'on' : 'off';
   return mistakesAsked(el) ? 'off' : 'on';
 }
 /** The task's own text, under an instruction or a title about mistakes. The instruction itself is always on. */
