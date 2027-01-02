@@ -43,7 +43,7 @@ export function TalkButton({ onHeard, onStart, onCannot, disabled = false, label
   const press = async () => { if (told || await hearsOnDevice()) start(); else setAsking(true); };
   const click = () => { if (on) ear.current?.stop(); else void press(); };
   if (asking) return <div className="talk talk-ask" role="group" aria-label="Before you speak">
-    <p>Your browser listens and writes your words. It may send your voice to the company that makes the browser. We don’t keep your voice.</p>
+    <p><b>Press and say it.</b> Your browser may send your voice to its maker.</p>
     <span><button type="button" className="btn small-btn primary" onClick={() => { told = true; start(); }}>Start speaking</button><button type="button" className="btn small-btn" onClick={() => { setAsking(false); onCannot?.(); }}>{instead === 'type' ? 'Type instead' : 'Tap instead'}</button></span>
   </div>;
   return <div className={`talk${on ? ' on' : ''}`}>

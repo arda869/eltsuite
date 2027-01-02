@@ -57,6 +57,7 @@ import { cardsIn, firstIn } from '../lib/flash';
 import { FilePreview, ago } from './FilesHome';
 import { pageOfFile, pageOfLesson } from '../components/LessonPage';
 import type { CardLesson } from '../lib/lessonPages';
+import { LessonGames } from '../startPages/LessonGames';
 import { MakeRow, type MakeCard } from '../startPages/MakeRow';
 import { BlankPage, GameWorld, UploadPage } from '../startPages/Preview';
 import { WordFiles, type WordFile } from '../collab/word/WordFiles';
@@ -486,6 +487,7 @@ export function AppFiles({ app }: { app: AppKey }) {
             {buttons}
           </header>
         )}
+        {app === 'minigames' && <LessonGames play={params.get('play') ?? ''} onPlayed={() => setParams({}, { replace: true })} onMake={starter.lessonWithGame} busy={!!busy} />}
         <div className="ma-toolwrap">
         <SelectionBar picks={picks}>
           {one && <BarButton icon="fullscreen" label="Open" onClick={() => open(one.to)} />}

@@ -40,7 +40,7 @@ import { UNSAFE_LocationContext as LocationContext, BrowserRouter, Link, Navigat
 import { UpdateBanner } from './components/UpdateBanner';
 import { AppGate } from './components/AppGate';
 import { ConnectionBanner } from './components/ConnectionBanner';
-import { AuthProvider, leftDone, leftHere, useAuth } from './lib/auth';
+import { AuthProvider, learnerLeft, leftDone, leftHere, useAuth } from './lib/auth';
 import { SignIn } from './pages/SignIn';
 import { ProxyGate } from './components/ProxyGate';
 import { isProxyTab } from './lib/proxy';
@@ -269,6 +269,7 @@ function Home() {
   const code = inLink || (ready && user ? keptCode() : '');
   useEffect(() => { if (ready && user && after) { try { sessionStorage.removeItem(AFTER_SIGN_IN); } catch { /* This browser may block session storage. */ } } }, [ready, user, after]);
   if (!ready) return <Boot />;
+  if (!user && !onLearnSite() && learnerLeft()) return <ToStart />;
   // learn.eltsuite.com: the learners' home page, to join a class.
   if (!user) return onLearnSite() ? <LearnerJoin home /> : new URLSearchParams(window.location.search).has('code') || inApp() ? <SignIn /> : <PublicHome />;
   // The page asked for while signed out: a document, a class, a shared link, a learner's lesson. It is
@@ -360,10 +361,11 @@ function useKeepAddress(signedIn: boolean, ready: boolean) {
   }, [ready, signedIn, pathname, search, hash]);
 }
 
-// After signing out: the start page, instead of a page that now asks for a sign-in.
+// After signing out: the start page (for a learner, where learners sign in), instead of a page that now asks for a sign-in.
 function ToStart() {
   const navigate = useNavigate();
-  useEffect(() => { leftDone(); navigate('/', { replace: true }); }, [navigate]);
+  const [to] = useState(() => (learnerLeft() ? '/join' : '/'));
+  useEffect(() => { leftDone(); navigate(to, { replace: true }); }, [navigate, to]);
   return <Boot />;
 }
 

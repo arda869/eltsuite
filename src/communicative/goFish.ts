@@ -11,6 +11,7 @@
 //
 // Privacy: hands, and which card was given back, stay in the teacher's copy of the game. A learner's device gets
 // its own hand and what was said aloud: who asked whom, for which card, and the answer.
+import { shortName } from '../lib/shortNames';
 import { askedFor, howMany, itIs, nounOf, type HowMany } from '../lib/nounPhrase';
 import { chooseOne, computerCount, computerPlayers, isComputer, remembered } from './computerPlayer';
 import { shuffled, type ActivityConfig, type ActivityIssue, type ActivityItem, type Participant } from './model';
@@ -111,7 +112,6 @@ export const setsInPlay = (hands: number, sets: number) => (hands < 2 || sets < 
 /** The most hands this many sets can be dealt to. */
 export const mostSeats = (sets: number) => (sets < 3 ? 0 : Math.min(FISH_SEATS, sets));
 
-const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 /** Who holds a hand: each learner their own; teams when there are more learners than hands; computers for one alone. */
 export function fishSeats(c: ActivityConfig, people: readonly Participant[]): FishSeat[] {
   const most = mostSeats(fullSets(c.items).length);
@@ -125,7 +125,7 @@ export function fishSeats(c: ActivityConfig, people: readonly Participant[]): Fi
   if (people.length <= most) return people.map(p => ({ id: p.id, name: p.name, who: [p.id] }));
   const teams: Participant[][] = Array.from({ length: most }, () => []);
   people.forEach((p, n) => teams[Math.floor((n * most) / people.length)].push(p));
-  return teams.map((team, n) => ({ id: `team-${n + 1}`, name: team.length === 1 ? team[0].name : team.length === 2 ? `${firstName(team[0].name)} and ${firstName(team[1].name)}` : `Team ${n + 1}`, who: team.map(p => p.id) }));
+  return teams.map((team, n) => ({ id: `team-${n + 1}`, name: team.length === 1 ? team[0].name : team.length === 2 ? team.map(p => shortName(p.name, people.map(x => x.name))).join(' and ') : `Team ${n + 1}`, who: team.map(p => p.id) }));
 }
 
 const setKey = (c: ActivityConfig, id: string) => norm(c.items.find(i => i.id === id)?.match);

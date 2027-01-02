@@ -43,7 +43,7 @@ test('a learner’s count is said one way, without tasks that are closed or only
   assert.deepEqual(tasksDone(units, answers, 'M'), { done: 2, of: 3 }, 'one that saves by itself counts');
   assert.deepEqual(tasksDone(units, answers, 'M', ['c']), { done: 2, of: 2 });
   assert.deepEqual([[4, 5], [1, 5], [5, 5], [0, 1], [1, 1], [2, 2], [1, 2]].map(([done, of]) => tasksSay({ done, of })), ['4 of 5 tasks are done', '1 of 5 tasks is done', 'All 5 tasks are done', 'Your task isn’t done yet', 'Your task is done', 'Both tasks are done', '1 of 2 tasks is done']);
-  assert.deepEqual([[0, 5, 6], [1, 5, 6], [5, 5, 6], [0, 1, 2], [1, 1, 2], [5, 5, 5]].map(([done, of, all]) => tasksSay({ done, of, all })), ['0 of 5 tasks with answers are done', '1 of 5 tasks with answers is done', 'All 5 tasks with answers are done', 'The task with answers isn’t done yet', 'The task with answers is done', 'All 5 tasks are done'], 'beside a list with a text to read');
+  assert.deepEqual([[0, 5, 6], [1, 5, 6], [5, 5, 6], [0, 1, 2], [1, 1, 2], [5, 5, 5]].map(([done, of, all]) => tasksSay({ done, of, all })), ['0 of 5 done', '1 of 5 done', '5 of 5 done', '0 of 1 done', '1 of 1 done', 'All 5 tasks are done'], 'beside a list with a text to read');
 });
 test('a lesson in a learner’s lists says New, how much is done, or Done', () => {
   const item = lesson({ id: 'a', content: gap('g') }, { id: 'b', content: read }, { id: 'c', content: gap('h') }), says = (i, answers, read) => { const n = learnerCount(i, answers, 'M', read), m = lessonMark(itemResult(i, answers, 'M'), n); return [m.state, m.text]; };

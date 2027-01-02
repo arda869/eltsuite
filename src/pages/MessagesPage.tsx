@@ -666,7 +666,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         {msgs === null && (phone ? <ChatWords /> : <Loader label="Opening the chat" />)}
         {msgs && hasOlder && !long && <button type="button" className="btn small-btn chat-older" onClick={showOlder}>Load earlier messages</button>}
         {msgs && msgs.length === 0 && c.shut && <span className="hint chat-start">Nobody wrote in this chat.</span>}
-        {msgs && msgs.length === 0 && !c.shut && !shut && !stopped && <span className="hint chat-start">{teacher ? 'Use @ to tag people and + to add pictures, files and questions.' : ofClass ? 'Say hello. Your messages go to everyone in the class.' : c.kind === 'group' ? 'Say hello. Your messages go to everyone in the group.' : isSelf(c) ? 'Write notes for yourself here.' : 'Say hello. Write your first message below.'}</span>}
+        {msgs && msgs.length === 0 && !c.shut && !shut && !stopped && !talk.words && <span className="hint chat-start">{teacher ? 'Use @ to tag people and + to add pictures, files and questions.' : ofClass ? 'Say hello. Your messages go to everyone in the class.' : c.kind === 'group' ? 'Say hello. Your messages go to everyone in the group.' : isSelf(c) ? 'Write notes for yourself here.' : 'Say hello. Write your first message below.'}</span>}
         {days.map(([d, list]) => (
           <div key={d} className="chat-day">
             {list[0].id !== firstOfLesson && <span className="chat-day-h">{d}</span>}

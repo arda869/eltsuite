@@ -39,6 +39,9 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
   const [level, setLevel] = useState('B1');
   const [ages, setAges] = useState<Ages>();
   const [lessonStyle, setLessonStyle] = useState<LessonStyle>('adult');
+  // Under 13 chooses the look for children, unless the teacher has chosen one.
+  const ownStyle = useRef(false);
+  const pickAges = (a: Ages) => { setAges(a); setLearningProfile((p) => ({ ...p, ageGroup: AGE_GROUP[a] })); if (!ownStyle.current) setLessonStyle(a === 'under13' ? 'young' : 'adult'); };
   const [themeColor, setThemeColor] = useState<ThemeKey>('flame');
   // In an organisation where admins make the classes, a teacher trainer still makes training classes.
   const onlyTraining = currentOrg()?.policy?.createClasses === false && isTrainerIn(currentOrg(), teacherId);
@@ -110,7 +113,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
           <SuggestionInput value={course} onChange={(next) => { setCourse(next); setTrainingProfile(profileForCourse(trainingProfile, course, next)); }} suggestions={COURSES} />
         </label>
       )}
-      {!training && <AgesField value={ages} org={currentOrg()} onChange={setAges} />}
+      {!training && <AgesField value={ages} org={currentOrg()} onChange={pickAges} />}
       {calendar && <ClassTimesFields title="Days and times (optional)" hint="Choose the days it meets, and the lessons appear in your calendar. You can add them later." value={times} onChange={setTimes} uid={teacherId} from={start} until={end} setFrom={setStart} setUntil={setEnd} />}
       <div className="field"><span>Colour</span>
         <div className="nc-colours" role="radiogroup" aria-label="Colour">
@@ -119,11 +122,11 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
       </div>
       <button type="button" className="nc-more" aria-expanded={more} onClick={(e) => { const b = e.currentTarget; setMore(!more); if (!more) requestAnimationFrame(() => b.scrollIntoView({ block: 'start', behavior: 'smooth' })); }}>
         <UiIcon name="next" size={16} />
-        <span><b>More details</b><small>{meets ? 'Details' : 'Dates, details'} about your learners and how lessons look. You can add them later.</small></span>
+        <span><b>More details</b><small>{!training && lessonStyle === 'young' && 'Lessons have the Young learner look. '}{meets ? 'Details' : 'Dates, details'} about your learners and how lessons look. You can add them later.</small></span>
       </button>
       {more && <div className="nc-extra">
         {!meets && <ClassDatesFields start={start} end={end} setStart={setStart} setEnd={setEnd} />}
-        <LessonStylePicker value={lessonStyle} onChange={setLessonStyle} colour={themeColor} />
+        <LessonStylePicker value={lessonStyle} onChange={(v) => { ownStyle.current = true; setLessonStyle(v); }} colour={themeColor} />
         {training ? <TrainingProfileFields value={trainingProfile} onChange={(v) => { setTrainingProfile(v); setCourse(courseForProfile(course, trainingProfile, v)); }} /> : <ClassProfileFields value={learningProfile} onChange={setLearningProfile} />}
         {!onlyTraining && !trainer && pick}
       </div>}

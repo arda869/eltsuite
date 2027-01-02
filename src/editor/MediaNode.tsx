@@ -8,6 +8,8 @@ import { registerElement, type BarChoice, type ElementProps } from './elementKin
 import { clock, partOf, type Span } from '../lib/recordingPart';
 import { PartPick } from '../media/PartPick';
 import { tr } from '../lib/terms';
+import { autoScript, isGap, scriptGapsLine } from '../lib/scriptGaps';
+import { Plugin } from '@tiptap/pm/state';
 import { ElementPanel, PCheck, PField, PFold, PHint, PSeg } from './ElementPanel';
 import { useEditorClass } from './context';
 import { archiveGet, archiveUpdate, setManifestScript, type ScriptLine } from '../lib/archive';
@@ -136,7 +138,9 @@ function PartFold({ a, space, update }: { a: MediaAttrs; space: string; update: 
   );
 }
 
-function MediaPanel({ node, update, space }: ElementProps) {
+const gapsIn = (doc: PMNode) => { let found = false; doc.descendants((n) => { found ||= isGap(n); return !found; }); return found; };
+
+function MediaPanel({ node, update, space, editor }: ElementProps) {
   const a = node.attrs as MediaAttrs & { notes?: boolean; caught?: boolean };
   const inline = node.type.name === 'inlineMedia';
   if (!a.media) return <ElementPanel sound={<PHint>Choose a sound or video first: from My Files, an upload, a recording or a link.</PHint>} />;
@@ -150,10 +154,11 @@ function MediaPanel({ node, update, space }: ElementProps) {
           <PField label="Name" value={a.title} placeholder={a.kind === 'video' ? 'Video' : 'Recording'} set={(v) => update({ title: v })} />
           <label className="el-field">
             <span className="el-label">Script</span>
-            <NSelect value={a.scriptMode} onChange={(e) => update({ scriptMode: e.target.value })}>
+            <NSelect value={a.scriptMode} onChange={(e) => update({ scriptMode: e.target.value, scriptAuto: false })}>
               {SCRIPT_MODES.map((m) => <option key={m.k} value={m.k}>{m.label}</option>)}
             </NSelect>
           </label>
+          {!inline && scriptGapsLine(a, gapsIn(editor.state.doc)) && <PHint>{scriptGapsLine(a, gapsIn(editor.state.doc))}</PHint>}
           <label className="el-field">
             <span className="el-label">Number of plays</span>
             <NSelect value={a.plays} onChange={(e) => update({ plays: Number(e.target.value) })}>
@@ -191,10 +196,22 @@ function mediaChoices({ node, pos, space, editor }: ElementProps): BarChoice[] {
 const mediaName = (node: PMNode) => (!node.attrs.media ? 'Sound or video' : node.attrs.kind === 'video' ? 'Video' : 'Recording');
 registerElement('media', { name: mediaName, choices: mediaChoices, Panel: MediaPanel });
 registerElement('inlineMedia', { name: mediaName, choices: mediaChoices, Panel: MediaPanel });
-export const MediaBlock = MediaBlockSchema.extend({addNodeView:()=>ReactNodeViewRenderer(MediaView)});
+export const MediaBlock = MediaBlockSchema.extend({
+  addNodeView:()=>ReactNodeViewRenderer(MediaView),
+  // Gaps came into the task, or went: the script of a recording nobody has chosen for follows (scriptGaps.ts).
+  addProseMirrorPlugins:()=>[new Plugin({ appendTransaction: (trs, _old, state) => {
+    if (!trs.some((t) => t.docChanged)) return null;
+    const auto: [number, PMNode][] = [];
+    state.doc.descendants((n, pos) => { if (n.attrs.scriptAuto === true) auto.push([pos, n]); });
+    if (!auto.length) return null;
+    const gaps = gapsIn(state.doc), tr = state.tr;
+    for (const [pos, n] of auto) { const mode = autoScript(n, gaps); if (mode) tr.setNodeMarkup(pos, undefined, { ...n.attrs, scriptMode: mode }); }
+    return tr.docChanged ? tr : null;
+  } })],
+});
 
-export const newMedia = () => ({ type: 'media', attrs: { media: '', archiveId: '', kind: 'audio', title: '', scriptMode: 'karaoke', plays: 0, caught: lastCaught() } });
+export const newMedia = () => ({ type: 'media', attrs: { media: '', archiveId: '', kind: 'audio', title: '', scriptMode: 'karaoke', scriptAuto: true, plays: 0, caught: lastCaught() } });
 
 // Atomic inline node: can be placed inside any rich paragraph, including nested elements.
 export const InlineMedia = InlineMediaSchema.extend({addNodeView:()=>ReactNodeViewRenderer(MediaView,{as:'span'})});
-export const newInlineMedia = () => ({ type: 'inlineMedia', attrs: { ...newMedia().attrs, kind: 'video', scriptMode: 'none', size: 'm' } });
+export const newInlineMedia = () => ({ type: 'inlineMedia', attrs: { ...newMedia().attrs, kind: 'video', scriptMode: 'none', scriptAuto: false, size: 'm' } });

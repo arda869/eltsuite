@@ -77,7 +77,7 @@ try {
   step = 'one learner’s device';
   const device = (n) => page.frameLocator(`.dv-device >> nth=${n} >> iframe`);
   await page.locator('.as-learner-btn').click();
-  await device(0).getByText('0 of 5 tasks with answers are done').waitFor({ timeout: 60000 });
+  await device(0).getByText('0 of 5 done').waitFor({ timeout: 60000 });
   assert.equal(await page.locator('.dv-device').count(), 1);
   await shot('one');
 
@@ -135,7 +135,7 @@ try {
 
   step = 'start again';
   await page.getByRole('button', { name: 'Start again' }).click();
-  await device(0).getByText('0 of 5 tasks with answers are done').waitFor({ timeout: 90000 });
+  await device(0).getByText('0 of 5 done').waitFor({ timeout: 90000 });
 
   step = 'some of the app doesn’t arrive: the device is opened again, then it says so';
   let lost = 0, most = 1;
@@ -144,14 +144,14 @@ try {
   await forget();
   await page.route('**/src/main.tsx*', (r) => (lost < most ? (lost++, r.abort()) : r.continue()));
   await page.getByRole('button', { name: 'Start again' }).click();
-  await device(0).getByText('0 of 5 tasks with answers are done').waitFor({ timeout: 90000 });
+  await device(0).getByText('0 of 5 done').waitFor({ timeout: 90000 });
   assert.equal(lost, 1);
   most = 99; await forget();
   await page.getByRole('button', { name: 'Start again' }).click();
   await page.getByText('We couldn’t open this device. Check your connection.').first().waitFor({ timeout: 90000 });
   most = 0;
   await page.getByRole('button', { name: 'Try again', exact: true }).first().click();
-  await device(0).getByText('0 of 5 tasks with answers are done').waitFor({ timeout: 90000 });
+  await device(0).getByText('0 of 5 done').waitFor({ timeout: 90000 });
   await page.unroute('**/src/main.tsx*');
 
   step = 'the desk is remembered, what was written is not';

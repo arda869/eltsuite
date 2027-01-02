@@ -901,7 +901,15 @@ function mixed(list, seed) {
   if (a.length > 1 && a.every((x, i) => x === list[i])) a.push(a.shift());
   return a;
 }
-var matchOptions = (rights, extras, id) => shuffle2([...rights.filter((r) => r.trim()), ...extras.filter((x) => x.trim()).sort()], id);
+var matchOptions = (rights, extras, id) => {
+  const a = shuffle2([...rights.filter((r) => r.trim()), ...extras.filter((x) => x.trim()).sort()], id);
+  rights.forEach((r, i) => {
+    if (!r.trim() || a[i] !== r) return;
+    const from = a.findIndex((_, k) => a[(i + 1 + k) % a.length] !== r && r !== rights[(i + 1 + k) % a.length]), j = (i + 1 + from) % a.length;
+    if (from >= 0) [a[i], a[j]] = [a[j], a[i]];
+  });
+  return a;
+};
 var teachersBox = (n) => n.type === "pdfBox" && !!n.attrs?.key && !n.attrs.sealed;
 var printOf = (s) => {
   let h = 2166136261;

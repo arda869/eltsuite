@@ -4,7 +4,7 @@ import { currentPerson, type ActivityState } from './state';
 import { fishMover } from './goFish';
 import { moverOf, speakerOf } from './gridgame/game';
 import { activityResult, teamProgress, type ActivityResult } from './results';
-import { PlayerPiece, callName, playerColours } from './players';
+import { PlayerPiece, playerColours, useCalled } from './players';
 import './livePane.css';
 
 // The teacher's side of a running activity, in the live teaching pane: the activity's name and its
@@ -64,7 +64,7 @@ const gridTurn = (g: NonNullable<ActivityState['grid']>) => { const side = mover
 
 export function ProgressPanel({ config: c, state: s, selected, onSelect, extras = {}, plays = false }: { /** The teacher is one of the players: the pane has their commands, and nothing the other player hasn't shown. */ plays?: boolean; config: ActivityConfig; state: ActivityState; selected: string; onSelect: (id: string) => void; extras?: PaneExtras }) {
   const [open, setOpen] = useState('');
-  const colours = playerColours(s.people);
+  const colours = playerColours(s.people), called = useCalled(s.people);
   // In Go fish the one to move can be a whole team, or a computer player who is in nobody’s row.
   const turn = s.phase !== 'running' ? undefined : c.kind === 'goFish' ? fishMover(s.fish)?.who[0] : s.grid ? gridTurn(s.grid) : c.settings.playTeams && c.kind === 'backToBoard' ? s.board?.done ? undefined : s.board?.guesser : TURN_KINDS.includes(c.kind) || c.settings.playTeams ? currentPerson(s)?.id : undefined;
   const people = s.people.filter(p => !p.teacher).map((p, n) => ({ ...p, n, result: activityResult(c, s, p.id) }));
@@ -102,7 +102,7 @@ export function ProgressPanel({ config: c, state: s, selected, onSelect, extras 
       return <li key={p.id} className={`${now ? 'now' : ''} ${isOpen ? 'open' : ''} st-${p.result.status}`}>
         <button type="button" className={'lr-row' + (p.id === selected ? ' selected' : '')} aria-expanded={isOpen} onClick={() => press(p.id)} title={p.name}>
           <PlayerPiece player={p} colour={colours[p.id]} size={28} />
-          <b>{callName(p)}</b>
+          <b>{called.player(p)}</b>
           {now && <span className="lr-now-mark" title="Playing now">{c.kind === 'board' ? DIE : PLAY}<span className="sr-only">Playing now</span></span>}
           {p.result.correct !== null && <span className={`lr-mark ${p.result.correct ? 'correct' : 'wrong'}`}>{p.result.correct ? '✓' : 'Review'}</span>}
           <span className="lr-value">{c.kind === 'board' && <span className="sr-only">Square </span>}{value(p.id, p.result)}</span>

@@ -19,9 +19,9 @@ function startLine(ages: Ages, org: Limits | null | undefined, admin: boolean) {
   const to = r.who === 'free' ? 'their teachers and each other' : r.who === 'groups' ? `their teachers, and in groups ${you}` : 'their teachers only', sends = (['pictures', 'gifs', 'voice'] as const).filter((k) => !r.no.includes(k)).map((k) => (k === 'gifs' ? 'GIFs' : KIND_NAMES[k].toLowerCase()));
   const only = [r.chat && r.write === 'teachers' && 'write in the class chat', d.on && !d.starts && 'start discussions'].filter(Boolean);
   return [
-    `Learners write to ${to}.`,
+    `Learners write to ${to}${r.who === 'teacher' && d.on && !d.replies ? ', and can’t reply to each other' : ''}.`,
     r.chat && r.write !== 'teachers' ? 'Everyone writes in the class chat.' : '',
-    sends.length ? `Learners can send ${sends.length > 1 ? sends.slice(0, -1).join(', ') + ' and ' : ''}${sends.at(-1)}.` : 'Learners can’t send pictures, GIFs or voice notes.',
+    sends.length ? `Learners can send ${sends.length > 1 ? sends.slice(0, -1).join(', ') + ' and ' : ''}${sends.at(-1)}.` : r.no.includes('links') ? 'Learners can’t send pictures, links, GIFs or voice notes.' : 'Learners can’t send pictures, GIFs or voice notes.',
     only.length ? `Only teachers ${only.join(' and ')}.` : '',
   ].filter(Boolean).join(' ');
 }

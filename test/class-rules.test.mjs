@@ -67,8 +67,8 @@ test('what is in a message', () => {
 test('a class starts as its learners’ ages say, never past what the organisation allows', () => {
   const start = (ages, org) => { const c = startFor(ages, org); return { m: messageRules(c, org), d: discussionRules(c, org), c }; };
   const young = start('under13'), teens = start('teens'), adults = start('adults');
-  assert.deepEqual([young.m.on, young.m.chat, young.m.who, young.m.write, young.m.lesson, young.m.no], [true, true, 'teacher', 'teachers', 'teachers', ['pictures', 'gifs', 'voice', 'questions', 'files']]);
-  assert.deepEqual([young.d.on, young.d.starts, young.d.replies, young.d.no], [true, false, true, ['pictures']]);
+  assert.deepEqual([young.m.on, young.m.chat, young.m.who, young.m.write, young.m.lesson, young.m.no], [true, true, 'teacher', 'teachers', 'teachers', ['pictures', 'gifs', 'voice', 'questions', 'files', 'links']]);
+  assert.deepEqual([young.d.on, young.d.starts, young.d.replies, young.d.no], [true, false, false, ['pictures', 'links']], 'as the window says: no replies between learners, and no links');
   assert.deepEqual([teens.m.who, teens.m.write, teens.m.no, teens.d.starts], ['groups', 'all', ['files'], true]);
   assert.deepEqual([adults.m, adults.d], [messageRules({}, null), discussionRules({}, null)], 'adults start as an older class is');
   // Learners of 13 to 17 with no groups yet: their teachers, and nobody else.

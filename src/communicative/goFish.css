@@ -27,7 +27,7 @@
 .gf, .gf-sheet, .gf-pane { --gf-ink: color-mix(in srgb, var(--accent-text, var(--accent)) 82%, #1d1a17); }
 :root[data-theme='dark'] :is(.gf, .gf-sheet, .gf-pane) { --gf-ink: color-mix(in srgb, var(--accent) 52%, #17140f); }
 .gf { position: relative; container: gf / size; height: 560px; min-height: 0; color: var(--ink); }
-.gf-in { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.gf-in { height: 100%; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
 .ca[data-fit] .gf { flex: 1; height: auto; }
 /* Seats stand round the edge, going clockwise from your left; what is said and done is in the middle. */
 .gf-table { position: relative; min-height: 0; display: grid; grid-template: 'left top right' auto 'left mid right' minmax(0, 1fr) 'left near right' auto / minmax(150px, 1fr) minmax(0, 2.7fr) minmax(150px, 1fr); gap: 8px 12px; padding: 16px 16px 36px; border-radius: 28px; border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
@@ -157,7 +157,7 @@ button.gf-seat:hover:not(:disabled) .gf-tag { border-color: var(--accent-text); 
   .gf-hand[data-n='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .gf-hand:is([data-n='6'], [data-n='7'], [data-n='8']) { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: clamp(84px, 17cqh, 104px); }
   .gf-sound { right: 10px; top: auto; bottom: 10px; }
-  .gf-type { width: 100%; }
+  .gf-build, .gf-acts { max-width: 100%; min-width: 0; } .gf-acts:has(.gf-type), .gf-build:has(.gf-type) { width: 100%; } .gf-type { width: 100%; } .gf-type input { flex: 1 1 0; width: 0; }
 }
 /* On its side: the table on the left, the hand on the right. */
 @container gf (min-width: 700px) and (max-height: 479px) {

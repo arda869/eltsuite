@@ -56,7 +56,11 @@ export class Desk {
     return media ? [...new Set([`users/${owner}${media}`, `sharedDocs/${id}${media}`, `users/${this.me.uid}${media}`])] : null;
   };
 
-  async open(): Promise<void> {
+  /** What learners can't open yet, and is open on these devices: a lesson is looked at before it is shown. */
+  shut: { lesson?: 'hidden' | 'locked'; task?: 'hidden' | 'locked' } = {};
+
+  /** `taskId`: the task the teacher is on. */
+  async open(taskId = ''): Promise<void> {
     const { store, c } = this, tasks = `${c}/items/${this.itemId}/tasks`;
     if (this.lesson.file) await this.build();
     await Promise.all([store.load(c), store.load(`${c}/items/${this.itemId}`), store.loadList(tasks), store.loadList(`${c}/topics`), store.loadList(`${c}/learners`), store.loadList(`${c}/groupSets`)]);
@@ -70,6 +74,7 @@ export class Desk {
       const names = all.map((id, i) => String(store.peek(`${tasks}/${id}`)?.variant ?? letter(i)));
       if (names.length > this.versions.length) this.versions = names;
     }
+    this.unshut(taskId);
     const sets = store.list(`${c}/groupSets`);
     this.sets = sets.length;
     this.groups = sets.length ? ((sets[0][1].groups as { name: string }[]) ?? []).map((g) => g.name) : [];
@@ -84,6 +89,16 @@ export class Desk {
       this.teaching = !!now?.teaching;
       this.tell.forEach((f) => f(this.teaching));
     }, () => {});
+  }
+
+  // Learners' devices read only what learners may (mayRead.ts), so the lesson, its topic and the task the teacher came from are opened
+  // here, and nowhere else. Other hidden tasks stay as learners have them.
+  private unshut(taskId: string) {
+    const { store, c, itemId } = this, item = `${c}/items/${itemId}`;
+    const how = (r: Row | null) => (r?.hidden === true ? 'hidden' as const : r?.locked === true ? 'locked' as const : undefined), open = (path: string) => { const r = store.peek(path), was = how(r); if (r && was) store.seed({ [path]: { ...r, hidden: false, locked: false } }); return was; };
+    const lesson = open(item), topicId = store.peek(item)?.topicId, topic = topicId ? open(`${c}/topics/${topicId}`) : undefined;
+    const tasks = taskId ? (this.families.get(taskId) ?? [taskId]).map((id) => open(`${item}/tasks/${id}`)) : [];
+    this.shut = { lesson: [lesson, topic].includes('hidden') ? 'hidden' : lesson ?? topic, task: tasks.find((x) => x === 'hidden') ?? tasks.find(Boolean) };
   }
 
   private teaching = false;

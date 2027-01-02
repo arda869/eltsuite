@@ -7,6 +7,7 @@ import { fetchLessonPage } from '../lib/fetchAhead';
 import { tr } from '../lib/terms';
 import { makeThing } from '../lib/useMaking';
 import { LevelChip } from '../resourceHub/LevelChip';
+import { atItsLevel } from '../lib/readyLessons';
 import type { ReadyLesson } from './readyList';
 import { UiIcon } from './UiIcon';
 
@@ -28,7 +29,7 @@ export function ReadyLessons({ c, topicNow, own }: { c: ClassDoc; topicNow: () =
     void import('./readyList').then((m) => m.readyFor(c, hub, WAIT)).then((x) => on && setList(x), () => on && setList([]));
     return () => { on = false; };
   }, [c.id, c.level, c.ages, c.learningProfile?.ageGroup, one, hub, language]); // eslint-disable-line react-hooks/exhaustive-deps
-  const some = list === null || list.length > 0;
+  const some = list === null || list.length > 0, noneAt = !!list && language && !atItsLevel(list, c);
   const add = async (x: ReadyLesson) => {
     if (busy) return;
     setBusy(x.id); setError('');
@@ -43,6 +44,7 @@ export function ReadyLessons({ c, topicNow, own }: { c: ClassDoc; topicNow: () =
         <h2>{some ? 'Choose your first lesson' : 'Make your first lesson'}</h2>
         <p>{some ? tr('These are ready to teach. Add one and you get your own copy to change. It stays hidden from learners until you show it or teach it live.')
           : 'Start with an empty lesson. Teach it online or face-to-face, with devices or printouts. You can group lessons into topics now or later.'}</p>
+        {noneAt && <p>{some ? `We have no ready lessons at ${c.level} yet. These are the nearest, so read them through first.` : `We have no ready lessons at ${c.level} for this class yet.`}</p>}
       </span>
       {some && <ul className="cw-ready-list" aria-busy={list === null || undefined} aria-label="Ready lessons">
         {list === null ? [1, 2, 3].map((n) => <li key={n} className="is-coming" aria-hidden="true" />) : list.map((x) => (

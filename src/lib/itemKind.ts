@@ -88,3 +88,5 @@ export const newTest = (minutes: number | null = null) => ({ type: 'exam' as con
 /** The fields an exam or a test has in a copy of it. */
 export const copiedExam = (item: Kinded) => (isTest(item) ? newTest((item!.exam as { minutes?: number | null }).minutes ?? null) : { type: NEW_SELF_PRACTICE });
 export const copyOfItem = <T extends Record<string, unknown>>(item: T) => ({ ...withoutExam(item), ...(item.type === 'exam' ? copiedExam(item) : {}) });
+/** Whether a blank one opens with its first task ready, with the ways to start under it: a lesson, and self-practice made of tasks. */
+export const opensReady = (x: Kinded) => !!x && ((x.type ?? x.ltype) === 'lesson' || (kindOfItem(x) === 'self' && (x.type ?? x.ltype) !== 'exam' && !isAlone(x) && !x.givenPdf));

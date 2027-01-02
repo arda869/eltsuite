@@ -66,7 +66,7 @@ export const learningClassJourneys = ({ session, BASE, axe, FOUND }) => {
     assert.equal(await win(p).getByText('Turkish').count(), 0, 'no class name before the PIN');
     await axe(p, `Join a class, the PIN${phone ? ', phone' : ''}`, FOUND);
     // The wrong PIN, then the right one.
-    await typePin(p, '0001'); await win(p).getByRole('alert').filter({ hasText: 'We couldn’t sign you in.' }).waitFor(); assert.equal(await win(p).getByText('Turkish').count(), 0);
+    await typePin(p, '0001'); await win(p).getByRole('alert').filter({ hasText: 'That didn’t work.' }).waitFor(); assert.equal(await win(p).getByText('Turkish').count(), 0);
     await typePin(p, '7214'); await win(p).getByText('Elif Demir teaches this class.').waitFor(); await axe(p, `Join a class, in${phone ? ', phone' : ''}`, FOUND);
     await win(p).getByRole('button', { name: 'Close' }).click();
     await card(p, 'Turkish for beginners').getByText('You’re a learner').waitFor(); await card(p, 'Turkish for beginners').getByText('Elif Demir teaches you').waitFor(); await card(p, 'Turkish for beginners').getByText('Tomorrow, 18:00').waitFor();
@@ -127,7 +127,7 @@ export const learningClassJourneys = ({ session, BASE, axe, FOUND }) => {
         await typeCode(p, own.replace('-', '')); await win(p).getByRole('alert').filter({ hasText: 'You teach this class.' }).waitFor(); await same('a class they teach');
         await typeCode(p, 'KTR482'); await win(p).getByLabel('PIN digit 1').waitFor(); await same('the name and PIN');
         await win(p).getByRole('button', { name: 'Join', exact: true }).click(); await win(p).getByText('Type the 4 numbers of your PIN.').waitFor(); await same('no PIN');
-        await typePin(p, '0001'); await win(p).getByText('We couldn’t sign you in.', { exact: false }).waitFor(); await same('a wrong PIN');
+        await typePin(p, '0001'); await win(p).getByText('That didn’t work.', { exact: false }).waitFor(); await same('a wrong PIN');
         if (phone) {
           // The keyboard takes half the screen: the PIN and the button are both in what is left.
           await p.evaluate(() => { Object.defineProperty(visualViewport, 'height', { value: 480, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); }); await p.waitForTimeout(400);

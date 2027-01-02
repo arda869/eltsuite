@@ -155,3 +155,5 @@ html:root[data-phone][data-phone] body .mk-about { font-size: var(--t13); }
 .mk-survey span { display: block; margin-top: 12px; padding: 18px 28px; border-radius: 16px; background: #fff; font: 32px/1.2 var(--sans); }
 .mk-survey p { display: flex; gap: 0; margin: 0; border-radius: 16px; background: #fff; }
 .mk-survey i { flex: 1; padding: 30px 0; font: 600 44px/1 var(--serif); text-align: center; }
+.mk-lessongames { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 16px 0 0; color: var(--muted); font-size: 13.5px; }
+.mk-lessongames .btn { display: inline-flex; align-items: center; gap: 8px; }

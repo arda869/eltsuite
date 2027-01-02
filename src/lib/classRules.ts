@@ -37,6 +37,6 @@ export function useWhyNot(r: MessageRules | null, chat: Parameters<typeof whyNot
     return () => window.clearInterval(t);
   }, [timed]);
   const now = serverNow(), why = r ? whyNot(r, chat, { now, live }) : '';
-  const words = !why ? '' : why === 'hours' ? fromWhen(opensAt(r!.hours, now), now) : why === 'off' ? 'Messages are off in your class. You can still read them.' : why === 'who' ? 'You can only read this chat.' : why === 'lesson' ? 'The class chat is closed in this lesson.' : 'Only teachers can write here now.';
+  const words = !why ? '' : why === 'hours' ? fromWhen(opensAt(r!.hours, now), now) : why === 'off' ? (r!.on ? 'The class chat is off. You can write to your teacher.' : 'Messages are off in your class. You can still read them.') : why === 'who' ? 'You can only read this chat.' : why === 'lesson' ? 'The class chat is closed in this lesson.' : live ? 'Only teachers can write here now.' : 'Your teacher’s messages to the class appear here.';
   return { why, words };
 }

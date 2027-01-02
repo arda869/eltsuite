@@ -51,7 +51,7 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
       await fillNewClass(w, name, ages); need(size === await high(), 'The window changed size.'); if (axe && ages === 'Under 13') await axe(p, 'Make a class, ages', out);
       await w.getByRole('button', { name: 'Make the class' }).click(); await p.waitForURL('**/class/**'); return made(name);
     };
-    let c = await make('Tuesday club', 'Under 13'); need(c.ages === 'under13' && c.messaging.mode === 'teacher' && c.messaging.write === 'teachers' && c.messaging.no.includes('voice') && c.discussion.learnersStart === false, 'A class for under 13s starts differently: ' + JSON.stringify(c.messaging));
+    let c = await make('Tuesday club', 'Under 13'); need(c.ages === 'under13' && c.messaging.mode === 'teacher' && c.messaging.write === 'teachers' && c.messaging.no.includes('voice') && c.messaging.no.includes('links') && c.discussion.learnersStart === false && c.discussion.replies === false && c.discussion.no.includes('links'), 'A class for under 13s starts differently: ' + JSON.stringify(c.messaging));
     // Another answer later changes nothing by itself; the starting settings are offered, with what they change.
     let box = await settings(p, 'Messages'); await pick(p, box, 'Learners’ ages', '13 to 17'); await box.getByText('Your settings haven’t changed.', { exact: false }).waitFor(); await box.getByText('Learners can message: teachers, and groups I make').waitFor();
     await box.getByRole('button', { name: 'Use the starting settings for 13 to 17s' }).click(); await box.locator('.ages-offer').waitFor({ state: 'detached' }); await box.getByRole('button', { name: 'Save changes' }).click(); await box.waitFor({ state: 'detached' });
@@ -87,7 +87,7 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     need(!await p.getByRole('button', { name: 'Rename the group' }).count(), 'The class chat can be given a name of its own.');
     const tile = (q) => q.locator('.pp-group-face').first().evaluate((e) => e.textContent + getComputedStyle(e).backgroundColor); need(await tile(p) === await tile(l), 'The class chat’s tile isn’t the same for a teacher and a learner.');
     await say({ name: 'A1 Saturday' }); await p.waitForFunction((key) => JSON.parse(localStorage.mockfs)[key].title === 'A1 Saturday', key, { polling: 300 });
-    await say({ messaging: { write: 'teachers' } }); await theirs.getByText('Only teachers can write here now.').waitFor(); need(!await theirs.locator('.ProseMirror').count(), 'The writing box is still there.');
+    await say({ messaging: { write: 'teachers' } }); await theirs.getByText('Your teacher’s messages to the class appear here.').waitFor(); need(!await theirs.locator('.ProseMirror').count(), 'The writing box is still there.');
     // Outside the times: when they can write again, in plain words.
     const min = new Date().getUTCHours() * 60 + new Date().getUTCMinutes(), later = min < 1300 ? [min + 60, min + 120] : [60, 120], y = Object.fromEntries([0, 1].map((i) => [new Date().getUTCFullYear() + i, [0, 4e12, 0, 4e12, 0]]));
     await say({ messaging: { hours: { from: later[0], to: later[1], tz: 'UTC', y } } }); await theirs.getByText(/^You can write from \d+:\d\d/).waitFor();

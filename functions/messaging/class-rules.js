@@ -51,7 +51,7 @@ export function classProfile(c) {
 /** The same, from a record read on our server. */
 export const profileOf = (cls) => classProfile({ ages: cls?.get('ages'), learningProfile: cls?.get('learningProfile') });
 const STARTS = {
-  under13: { messaging: { mode: 'teacher', chat: true, write: 'teachers', lesson: 'teachers', calls: 'teachers', no: ['pictures', 'gifs', 'voice', 'questions', 'files'] }, discussion: { on: true, learnersStart: false, replies: true, no: ['pictures'] } },
+  under13: { messaging: { mode: 'teacher', chat: true, write: 'teachers', lesson: 'teachers', calls: 'teachers', no: ['pictures', 'gifs', 'voice', 'questions', 'files', 'links'] }, discussion: { on: true, learnersStart: false, replies: false, no: ['pictures', 'links'] } },
   teens: { messaging: { mode: 'groups', chat: true, write: 'all', lesson: 'all', calls: 'free', no: ['files'] }, discussion: { on: true, learnersStart: true, replies: true, no: [] } },
   adults: { messaging: { mode: 'free', chat: true, write: 'all', lesson: 'all', calls: 'free', no: ['files'] }, discussion: { on: true, learnersStart: true, replies: true, no: [] } },
 };

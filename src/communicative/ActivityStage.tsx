@@ -5,9 +5,9 @@ import { Avatar } from '../components/avatars';
 import { PeoplePicker, WinHead, type PersonOption } from '../components/Window';
 import { useClassAvatars } from '../lib/avatars';
 import { ProgressPanel, type PaneCommand, type PaneExtras } from './ProgressPanel';
-import { ActivitySide, usePhone, FitBox, MainAction, PlayerPiece, PlayersRow, PromptCard, callName, pieceLetters, playerColour, playerColours, useFitFrame } from './players';
+import { ActivitySide, usePhone, FitBox, MainAction, PlayerPiece, PlayersRow, PromptCard, pieceLetters, playerColour, playerColours, useCalled, useFitFrame } from './players';
 import { whatNow } from './whatNow';
-import { KEYS_SAY, notForGame, useGameKeys } from '../lib/gameKeys';
+import { KEYS_SAY, notForGame, useGameKeys, useKeyPressed } from '../lib/gameKeys';
 import { carry, mayCarry } from '../lib/touch';
 import { keyed } from '../minigames/together';
 import { useTaskInteraction } from './wayContext';
@@ -118,6 +118,7 @@ export function SimpleTimer({ config: c, teacher, run, onRun }: TimerProps) {
   const tell = scope === 'class' ? onRun : undefined, follows = scope === 'class' && !teacher && !!run;
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [banked, setBanked] = useState(0);
+  const called = useCalled(s.people), keyed = useKeyPressed();
   const [now, setNow] = useState(Date.now());
   const audio = useRef<AudioContext | null>(null), rang = useRef(false);
   const elapsed = banked + (startedAt === null ? 0 : (now - startedAt) / 1000);
@@ -320,13 +321,13 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const turnOf = !running ? undefined : canRoll ? rollerPerson : active;
       const winner = s.people.find(p => (s.positions[p.id] ?? 0) >= c.items.length - 1);
       const action = <MainAction
-        label={canRoll ? (teacher && rollerPerson ? `${teams || roller === active?.id ? verb : `Next: ${verb.toLowerCase()}`} for ${callName(rollerPerson)}` : verb) : undefined}
-        rest={s.phase === 'ended' ? (winner ? <><b>{winner.id === selfId ? 'You' : callName(winner)}</b> finished first</> : <>The game has ended</>) : canRoll || !running || !active ? undefined : roller === selfId ? <>You {verb.toLowerCase()} next</> : active.id === selfId && rollerPerson ? <><b>{callName(rollerPerson)}</b> {verb.toLowerCase()}s next</> : <span className="mact-playing"><b>{callName(active)}</b> is playing</span>}>{die}</MainAction>;
+        label={canRoll ? (teacher && rollerPerson ? `${teams || roller === active?.id ? verb : `Next: ${verb.toLowerCase()}`} for ${called.player(rollerPerson)}` : verb) : undefined}
+        rest={s.phase === 'ended' ? (winner ? <><b>{winner.id === selfId ? 'You' : called.player(winner)}</b> finished first</> : <>The game has ended</>) : canRoll || !running || !active ? undefined : roller === selfId ? <>You {verb.toLowerCase()} next</> : active.id === selfId && rollerPerson ? <><b>{called.player(rollerPerson)}</b> {verb.toLowerCase()}s next</> : <span className="mact-playing"><b>{called.player(active)}</b> is playing</span>}>{die}</MainAction>;
       inner = <div className={`ca-board-wrap bg bg-${style}`}>
         <div className="bg-board"><BoardDrawing c={c} people={s.people} positions={positions} colours={colours} activeId={active?.id} landedAt={landedAt}
           openAt={running && !moving && s.die !== null ? shown.at : -1} words={(item, text) => <MainWords item={item} text={text} classId={classId} />} picture={item => <Picture item={item} />} /></div>
         <ActivitySide label="This turn" players={<PlayersRow people={s.people} colours={colours} activeId={running ? active?.id : undefined} selfId={teacher ? undefined : selfId} />} card={card} action={action}
-          turn={{ who: turnOf, colour: turnOf && colours[turnOf.id], self: !teacher && turnOf?.id === selfId, said: teams && teacher && canRoll }} />
+          turn={{ who: turnOf, name: turnOf && called.player(turnOf), colour: turnOf && colours[turnOf.id], self: !teacher && turnOf?.id === selfId, said: teams && teacher && canRoll }} />
       </div>;
       break;
     }
@@ -510,7 +511,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   if (running && firstSeq.current === null) firstSeq.current = s.seq; else if (!running) firstSeq.current = null;
   const begun = firstSeq.current !== null && s.seq > firstSeq.current;
   const finished = s.completed?.includes(selfId);
-  const sideRest = !running ? undefined : takesTurns && active ? (active.id === selfId ? <><b>Your turn</b></> : <><b>{callName(active)}</b> is playing</>) : finished && !host ? <>Wait for your teacher.</> : undefined;
+  const sideRest = !running ? undefined : takesTurns && active ? (active.id === selfId ? <><b>Your turn</b></> : <><b>{called.player(active)}</b> is playing</>) : finished && !host ? <>Wait for your teacher.</> : undefined;
   const sideTime = remaining !== null && running ? <span className="as-time" role="timer" aria-label={`${remaining} seconds remaining`}>{remaining}s</span> : null;
   const sideGo = !teacher && c.kind === 'cue' && running ? <button type="button" className="btn primary as-go" disabled={busy || finished} onClick={() => send({ type: 'finishResponse' })}>{finished ? 'Finished' : 'I’ve finished'}</button> : null;
   const sideAction = sideRest || sideTime || sideGo ? <MainAction rest={sideRest}>{sideTime}{sideGo}</MainAction> : undefined;
@@ -528,7 +529,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     {s.phase === 'ended' && (isBoard || stageSide ? <p role="status" className="sr-only">This activity has ended.</p> : <p role="status" className="ca-ended">This activity has ended.</p>)}
     {showScores && !stageSide && <ul className="as-scores as-scores-foot" aria-label="Scores">{Object.entries(s.scores).map(([id, score]) => <li key={id}><span>{s.people.find(p => p.id === id)?.name ?? c.settings.teamNames?.[id] ?? id}</span><b>{score}</b></li>)}</ul>}
     <span className="sr-only" aria-live="polite">{s.phase === 'ready' ? 'The activity hasn’t started yet. ' : s.phase === 'running' ? 'The activity has started. ' : s.phase === 'revealed' ? 'Look at the answers together. ' : ''}{active && running && (takesTurns || c.kind === 'board') ? `${active.name}’s turn.` : ''}{c.kind === 'board' && s.die !== null && active ? ` ${active.name} ${boardMoverOf(c.settings.mover) === 'coin' ? `got ${s.coin === 'tails' ? 'tails and moves 2' : 'heads and moves 1'}` : `rolled ${s.die}`}.` : ''}{s.submitted ? 'Everyone has agreed.' : ''}</span>
-    {running && !phone && (teacher || !teams) && ['board', 'goFish', 'ships', 'secretPicture'].includes(c.kind) && <p className="ca-keys">With a keyboard: {KEYS_SAY[c.kind]}</p>}
+    {keyed && running && !phone && (teacher || !teams) && ['board', 'goFish', 'ships', 'secretPicture'].includes(c.kind) && <p className="ca-keys">With a keyboard: {KEYS_SAY[c.kind]}</p>}
     <span className="sr-only" aria-live="polite">{liftSaid}</span>
   </section></MediaClass.Provider>;
 }

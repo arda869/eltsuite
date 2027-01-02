@@ -14,7 +14,7 @@ import { FishBack, FishCard, fishOthers, FishPicture, FishSheet } from './FishCa
 import { fishArt } from './fishPictures';
 import { FISH_HERE, FISH_WAIT, FISH_WHAT, FISH_WIN, fishMover, fishNames, fishNeeds, fishPlease, fishQuestion, fishQuestions, fishSetOf, fishSpoken, fishWords, seatById, seatOf, type FishSeat, type FishState } from './goFish';
 import type { ActivityConfig, ActivityItem } from './model';
-import { firstName, playerColour, PlayerPiece, usePinned } from './players';
+import { firstName, playerColour, PlayerPiece, useCalled, usePinned } from './players';
 import type { ActivityAction, ActivityState } from './state';
 import { useComputerTurn } from './useComputerTurn';
 import { useRoom } from './useRoom';
@@ -67,6 +67,7 @@ function Flying({ flight, root, zoom, classId, done }: { flight: Flight; root: D
 }
 
 export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, drive }: Props) {
+  const firstNameOf = shortOf(useCalled(s.people));
   const f = s.fish, root = useRef<HTMLDivElement>(null);
   usePinned(root);
   useRoom(root, s.phase === 'running');
@@ -260,7 +261,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
   else if (mover) doing = <div className="gf-build">
     <p className="gf-line">{step === 'answer' ? <><b>{nameOf(mover)}</b> is answering.</> : step === 'please' ? <><b>{nameOf(mover)}</b> asks for it politely.</> : step === 'give' ? <><b>{nameOf(mover)}</b> is choosing a card to give back.</> : <><b>{nameOf(mover)}</b> is choosing what to ask for.</>}</p>
     {!me && !teacher && <p className="gf-tell">You’ll get cards in the next deal.</p>}
-    {slow && me && !mover.computer && <button type="button" className="btn small-btn" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, mover)}</button>}
+    {slow && me && !mover.computer && <button type="button" className="btn small-btn" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, mover, firstNameOf)}</button>}
   </div>;
 
   if (!plain) {
@@ -295,7 +296,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
       </>}
       {mine && step === 'please' && <>{talk && canHear() && speak3('Tap and ask', heardPlease)}<button type="button" className={`${talk ? 'mini-other' : 'mini-go'} is-long`} disabled={!canAct} aria-keyshortcuts="Space" onClick={() => please()}>{about ? fishPlease(about) : 'Can I have it, please?'}</button></>}
       {give && pickedItem && <button type="button" className="mini-go" disabled={!canAct} aria-keyshortcuts="Space" data-next="" onClick={() => { warm(); send({ type: 'fishGive', card: picked }); }}>Give this card</button>}
-      {!mine && slow && me && mover && !mover.computer && <button type="button" className="mini-other" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, mover)}</button>}
+      {!mine && slow && me && mover && !mover.computer && <button type="button" className="mini-other" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, mover, firstNameOf)}</button>}
     </>;
     // The ask card: what somebody says, or what to do now.
     const said = step !== 'won' && saidBy && !(building && pickedItem) && !(give && pickedItem), again = said && saidBy.computer && soundOn && !building;
@@ -365,12 +366,12 @@ function LookFirst({ items, classId, canAct, onDone }: { items: readonly Activit
 }
 
 /** A team with a name of its own keeps it whole: “Team 2”, “Mia and Leo”. */
-const firstNameOf = (x: FishSeat) => (x.who.length > 1 ? x.name : firstName(x.name));
-export const helpLabel = (f: FishState, mover: FishSeat) => (f.step === 'answer' ? `Answer for ${firstNameOf(mover)}` : f.step === 'please' ? `Take the card for ${firstNameOf(mover)}` : f.step === 'give' ? `Give a card for ${firstNameOf(mover)}` : `Skip ${firstNameOf(mover)}’s turn`);
+const shortOf = (called: ReturnType<typeof useCalled>) => (x: FishSeat) => (x.who.length > 1 ? x.name : called.name(x.name));
+const helpLabel = (f: FishState, mover: FishSeat, firstNameOf: (x: FishSeat) => string) => (f.step === 'answer' ? `Answer for ${firstNameOf(mover)}` : f.step === 'please' ? `Take the card for ${firstNameOf(mover)}` : f.step === 'give' ? `Give a card for ${firstNameOf(mover)}` : `Skip ${firstNameOf(mover)}’s turn`);
 
 /** The teacher's right-hand pane: everyone's cards, whose turn it is, and help for whoever is away. */
 export function FishHands({ c, s, colours, busy, send, classId }: { c: ActivityConfig; s: ActivityState; colours: Record<string, number>; busy: boolean; send: (action: ActivityAction) => void; classId: string }) {
-  const f = s.fish, mover = fishMover(f);
+  const firstNameOf = shortOf(useCalled(s.people)), f = s.fish, mover = fishMover(f);
   if (!f || s.phase !== 'running' || !f.seats.length) return null;
   const away = s.people.filter(p => f.out.includes(p.id));
   return <section className="lr-after gf-pane" aria-label="Everyone’s cards"><h4>Everyone’s cards</h4>
@@ -382,7 +383,7 @@ export function FishHands({ c, s, colours, busy, send, classId }: { c: ActivityC
         <div className="gf-pane-who"><SeatDisc seat={x} s={s} colours={colours} size={24} /><b>{x.name}</b>{x.computer && <small>Computer</small>}{now && <span className="gf-pane-turn">{f.step === 'answer' ? 'Answering' : f.step === 'please' || f.step === 'give' ? 'Swapping a card' : 'Asking'}</span>}<Wins n={f.wins[x.computer ? x.id : x.who[0]] ?? 0} /></div>
         <dl>{[...sets].sort((a, b) => b[1].length - a[1].length).map(([name, cards]) => <div key={name} className={cards.length === best && best > 2 ? 'near' : ''}><dt>{name}<span>{cards.length} of 4</span></dt><dd>{cards.map(i => <span key={i.id}>{fishArt(i) && <FishPicture item={i} classId={classId} />}{i.title}</span>)}</dd></div>)}</dl>
         {!x.computer && (now || x.who.length === 1) && <div className="gf-pane-acts">
-          {now && <button type="button" className="btn small-btn" disabled={busy} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, x)}</button>}
+          {now && <button type="button" className="btn small-btn" disabled={busy} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, x, firstNameOf)}</button>}
           {x.who.length === 1 && f.seats.filter(y => !y.computer).length > 1 && <button type="button" className="btn small-btn" disabled={busy} title="Everyone else gets new cards" onClick={() => send({ type: 'fishOut', id: x.who[0], out: true })}>Remove</button>}
         </div>}
       </li>;

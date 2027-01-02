@@ -2,3 +2,4 @@
 .gfq-head { margin: 0; font: 700 14px/1.35 var(--sans); }
 .gf-computer { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
 
+.gf-voice { margin: -4px 0 0; }

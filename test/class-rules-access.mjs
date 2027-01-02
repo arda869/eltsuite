@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { Timestamp, addDoc, collection, deleteDoc, deleteField, doc, getDoc, setDoc, updateDoc, writeBatch, arrayRemove, increment } from 'firebase/firestore';
+import { Timestamp, addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, where, setDoc, updateDoc, writeBatch, arrayRemove, increment } from 'firebase/firestore';
 import { changeKept } from './kept-copy.mjs';
-import { discussionRules, hoursIn, kindsIn, mayCall, messageRules, whyNot } from '../functions/messaging/class-rules.js';
+import { discussionRules, hoursIn, kindsIn, mayCall, messageRules, startFor, whyNot } from '../functions/messaging/class-rules.js';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
 const env = await initializeTestEnvironment({ projectId: 'demo-class-rules', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
@@ -73,6 +73,12 @@ try {
   assert.deepEqual(await agrees('messages off', { messaging: { mode: 'off' } }), { room: false, teacher: false, group: false, mate: false, self: true });
   // ---- each new choice
   await agrees('class chat off', { messaging: { chat: false } });
+  // Our server has taken the learners out of it (functions/messaging/class-chat.js): they can't find, open or read it.
+  await server((db) => updateDoc(doc(db, 'chats/room'), { off: true, members: ['ana', 'ben'] }));
+  await is(false, () => getDoc(doc(as('u-mia'), 'chats/room')), 'the class chat, turned off'); await is(false, () => getDocs(collection(as('u-mia'), 'chats/room/msgs')), 'its messages'); await is(true, () => getDocs(collection(as('ana'), 'chats/room/msgs')), 'its messages, for the teacher');
+  assert.deepEqual((await getDocs(query(collection(as('u-mia'), 'chats'), where('members', 'array-contains', 'mia')))).docs.map((x) => x.id).sort(), ['group', 'mate', 'self', 'teacher'], 'the learner’s list of chats');
+  // ---- what a class for under 13s starts with
+  const young = startFor('under13'); await agrees('under 13', { messaging: young.messaging }, true);
   await agrees('only teachers write in the class chat', { messaging: { write: 'teachers' } });
   await agrees('nobody calls', { messaging: { calls: 'off' } }); await agrees('calls to teachers', { messaging: { calls: 'teachers' } });
   for (const k of ['pictures', 'gifs', 'voice', 'questions', 'files', 'links']) await agrees('without ' + k, { messaging: { no: [k], learnerElements: true } }, true);

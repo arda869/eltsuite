@@ -108,6 +108,7 @@ test('group rows read like a sharing window', () => {
   assert.equal(pane.namesLine(['Ana Silva', 'Ken Ho']), 'Ana and Ken');
   assert.equal(pane.namesLine(['Ana', 'Ken', 'Leo']), 'Ana, Ken and Leo');
   assert.equal(pane.namesLine(['Ana', 'Ken', 'Leo', 'Mia', 'Tom']), 'Ana, Ken and 3 more');
+  assert.equal(pane.namesLine(['Ali Demir', 'Can Ak'], ['Ali Demir', 'Can Ak', 'Ali Kaya']), 'Ali D. and Can', 'two called Ali are told apart');
   assert.equal(pane.isPairs(set), true);
   assert.equal(pane.isPairs({ ...set, groups: [{ id: 'g', name: 'G', members: ['a', 'b', 'c', 'd'] }] }), false);
   assert.equal(pane.isPairs(undefined), false);

@@ -8,6 +8,8 @@ import type { SharedDoc } from '../lib/sharedDocs';
 import { justPasted } from './justPasted';
 import { RowRemove } from './rowKeys';
 import { withRest } from './AtRest';
+import { WRITE_FIRST } from './emptyQuestion';
+import { onPhone } from '../lib/useMedia';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type JSONContent, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
@@ -276,7 +278,7 @@ export const Match = Node.create({
   }),
   parseHTML: () => [{ tag: 'div[data-match]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-match': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(MatchView, 'Matching', { empty: (n) => (n.attrs.pairs.some((x: { left: string; right: string }) => (x.left + x.right).trim()) ? '' : 'Nothing to match yet. Tap Settings to write the pairs.') })),
+  addNodeView: () => ReactNodeViewRenderer(withRest(MatchView, 'Matching', { empty: (n) => (n.attrs.pairs.some((x: { left: string; right: string }) => (x.left + x.right).trim()) ? '' : onPhone() ? 'Nothing to match yet. Tap Settings to write the pairs.' : WRITE_FIRST.match) })),
 });
 
 // Word order -----------------------------------------------------------------------------
@@ -308,7 +310,7 @@ export const Order = Node.create({
   addAttributes: () => ({ id: { default: null }, sentence: { default: '' }, hint: { default: '' }, feedback: { default: '' }, example: { default: false } }),
   parseHTML: () => [{ tag: 'div[data-order]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-order': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(OrderView, 'Put in order', { empty: (n) => (String(n.attrs.sentence).trim() ? '' : 'Nothing to put in order yet. Tap Settings to write the sentence.') })),
+  addNodeView: () => ReactNodeViewRenderer(withRest(OrderView, 'Put in order', { empty: (n) => (String(n.attrs.sentence).trim() ? '' : onPhone() ? 'Nothing to put in order yet. Tap Settings to write the sentence.' : WRITE_FIRST.order) })),
 });
 
 // Long answer ------------------------------------------------------------------------------

@@ -36,6 +36,13 @@ test('a deal is never a whole family, even when the shuffle is stuck', () => {
   const s = start(game(4), people(4), () => 0.999); assert.ok(Object.values(s.fish.hands).every(h => !m.wholeSet(game(4), h)));
 });
 
+test('two called Ali are told apart in a team’s name', () => {
+  const who = [...people(11), { id: 'a1', name: 'Ali Demir' }, { id: 'a2', name: 'Ali Kaya' }], names = start(game(5), who).fish.seats.filter((x) => x.who.length === 2).map((x) => x.name);
+  for (const n of names) assert.ok(!/\bAli\b(?! [DK]\.)/.test(n), n);
+  const two = m.transition(game(5), m.initialActivity(game(5, { mode: 'class' }), who, rng()), { type: 'start' }, teacher, 1000, rng()).fish.seats.map((x) => x.name).join(' | ');
+  assert.ok(two.includes('Ali D.') && two.includes('Ali K.') || !/Ali/.test(two.replace(/Team \d/g, '')), two);
+});
+
 test('more learners than hands: they share hands as teams', () => {
   const c = game(5), s = start(c, people(13));
   assert.equal(s.fish.seats.length, 5); assert.equal(s.fish.seats.flatMap(x => x.who).length, 13); assert.equal(s.fish.seats[0].name, 'Team 1');

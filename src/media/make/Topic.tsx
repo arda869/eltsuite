@@ -13,11 +13,17 @@ const EXAMPLES = {
   listening: ['A customer returns a faulty phone', 'Friends plan their Saturday', 'Two colleagues move a meeting'],
   song: ['Daily routines', 'Food we like', 'Friends and family'],
 };
+/** What a topic could be, for who it is for: young beginners don’t sing about the past simple. */
+const songHint = (w: Who) => {
+  const first = w.level === 'Pre-A1' || w.level === 'A1';
+  if (w.ageGroup === 'Young learners') return first ? { hint: 'Animals on a farm and the sounds they make.', examples: ['Colours and toys', 'Food we like', 'My family'] } : { hint: 'A day at the beach, and what we can see there.', examples: ['Our school day', 'Food we like', 'Animals and where they live'] };
+  return { hint: first ? 'What we do every morning, with the present simple.' : 'Things we did at the weekend, with the past simple.', examples: EXAMPLES.song };
+};
 export function Topic({ kind, topic, onTopic, own, onOwn, who, onWho, classes, kept, onCarry, onForget, disabled }: {
   kind: 'listening' | 'song'; topic: string; onTopic: (t: string) => void; own: string | null; onOwn: (t: string | null) => void;
   who: Who; onWho: (w: Who) => void; classes: ClassDoc[]; kept: KeptMake[]; onCarry: (m: KeptMake) => void; onForget: (m: KeptMake) => void; disabled: boolean;
 }) {
-  const song = kind === 'song';
+  const song = kind === 'song', forSong = songHint(who);
   return <>
     {kept.slice(0, 3).map((m) => <div className="mks-kept" key={m.id}>
       <button type="button" className="btn" disabled={disabled} onClick={() => onCarry(m)}><UiIcon name={song ? 'music' : 'announce'} size={16} /><span><b>Carry on with “{m.title || (song ? 'your song' : 'your listening')}”</b><small>Kept {whenKept(m.at)}</small></span></button>
@@ -25,8 +31,8 @@ export function Topic({ kind, topic, onTopic, own, onOwn, who, onWho, classes, k
     </div>)}
     {own === null ? <>
       <h3 className="mks-q" id={kind + '-about'} tabIndex={-1}>Topic</h3>
-      <textarea className="mks-topic" aria-labelledby={kind + '-about'} value={topic} maxLength={2000} disabled={disabled} placeholder={song ? 'Things we did at the weekend, with the past simple.' : 'A hotel guest asks reception about breakfast and the wifi.'} onChange={(e) => onTopic(e.target.value)} />
-      <AiExamples examples={EXAMPLES[kind]} disabled={disabled} onPick={onTopic} />
+      <textarea className="mks-topic" aria-labelledby={kind + '-about'} value={topic} maxLength={2000} disabled={disabled} placeholder={song ? forSong.hint : 'A hotel guest asks reception about breakfast and the wifi.'} onChange={(e) => onTopic(e.target.value)} />
+      <AiExamples examples={song ? forSong.examples : EXAMPLES[kind]} disabled={disabled} onPick={onTopic} />
       <WhoFor who={who} onWho={onWho} classes={classes} song={song} disabled={disabled} />
     </> : <>
       <h3 className="mks-q" id={kind + '-own'} tabIndex={-1}>{song ? 'Your lyrics' : 'Your script'}</h3>

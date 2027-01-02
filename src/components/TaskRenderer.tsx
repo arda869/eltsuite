@@ -21,6 +21,7 @@ import { ChatGame } from '../minigames/inChat';
 import { MiniTask } from '../minigames/MiniTask';
 import { dropSourceNumbers } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode, LocalTimer } from '../communicative/LocalActivity';
+import { EmptyQuestion } from '../editor/emptyQuestion';
 import { LiveActivity } from '../communicative/LiveActivity';
 import { ACTIVITY_LABELS, configFromNode } from '../communicative/model';
 import { OfflineAnswers } from '../offline/answers';
@@ -118,6 +119,7 @@ import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { emptyWordBox } from '../editor/readingLooks';
 import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
+import { picOnly } from '../lib/picOnly';
 import { heldAt, shownAnswers, shownContent, shownKeyOf, turner } from '../lib/keptPlaces';
 import { useSteadyKeys, useKeepWriting } from './steady';
 import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
@@ -631,7 +633,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
               {LETTERS[i]}
             </span>
           )}
-          <span data-opt="">
+          <span data-opt="" data-pic={picOnly(o) ? '' : undefined}>
             <AttrWords attrs={attrs} field={`options.${i}`} text={o} classId={classId} />
             {checkedId(id) && optionState(id, i, chosen, correct) === 'right' && <span className="sr-only">{chosen.includes(i) ? ', right' : ', the right answer'}</span>}
             {checkedId(id) && optionState(id, i, chosen, correct) === 'wrong' && <span className="sr-only">, not right</span>}
@@ -801,7 +803,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
               <li key={i}>
                 {num(id, i)}
                 <button type="button" className={'match-item' + (active('l', i) ? ' active' : '')} data-pair={!checkedId(id) && c >= 0 ? i % 6 : undefined} disabled={!live} onPointerDown={(e) => drag(e, 'l', i)} onClick={(e) => pickLeft(i, e.currentTarget)}>
-                  <span className="match-l"><ListWords attrs={a} list="left" text={l} classId={classId} /></span>
+                  <span className="match-l" data-pic={picOnly(l) ? '' : undefined}><ListWords attrs={a} list="left" text={l} classId={classId} /></span>
                   {checkedId(id) ? (
                     <span className="gap-result">
                       <Marked given={c >= 0 ? meaning(c) : ''} right={unkeyed ? null : ok} fix={!hidden(id) && map[i] >= 0 ? meaning(map[i]) : undefined} />
@@ -823,7 +825,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                 <span className="letter" aria-hidden="true">
                   {LETTERS[k]}
                 </span>
-                <span><ListWords attrs={a} list="right" text={r} classId={classId} /></span>
+                <span data-pic={picOnly(r) ? '' : undefined}><ListWords attrs={a} list="right" text={r} classId={classId} /></span>
               </button>
             </li>
           ))}
@@ -1354,12 +1356,14 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       case 'mcq':
         return node.attrs?.example ? exampleBlock(node, key) : mcq(node, key);
       case 'match':
+        if (![...(node.attrs?.left ?? []), ...(node.attrs?.right ?? [])].some((x: string) => x.trim())) return <EmptyQuestion key={key} kind="match">{match(node, key)}</EmptyQuestion>;
         return node.attrs?.example ? exampleBlock(node, key) : match(node, key);
       case 'dropgap':
         return node.attrs?.example ? exampleOf(node, key) : dropgap(node, key);
       case 'wordbank':
         return wordbank(node, key);
       case 'order':
+        if (!(node.attrs?.words ?? []).length) return <EmptyQuestion key={key} kind="order">{order(node, key)}</EmptyQuestion>;
         return node.attrs?.example ? exampleBlock(node, key) : order(node, key);
       case 'writing':
         return node.attrs?.example ? exampleBlock(node, key) : writing(node, key);

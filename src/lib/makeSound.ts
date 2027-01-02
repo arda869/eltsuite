@@ -136,6 +136,7 @@ export const soundKey = (lines: SpokenLine[], c: Cast) => JSON.stringify([c.peop
 
 export const MUSIC_STYLES = [
   { name: 'Acoustic', hint: 'Warm, gentle and easy to hear.', value: 'Acoustic: warm guitar, gentle rhythm and clear vocals' },
+  { name: 'Children’s song', hint: 'A short, happy tune with lots of repeating and actions.', value: 'Children’s song: a short, happy tune, simple repeated lines, claps and actions' },
   { name: 'Pop', hint: 'Bright melodies and an easy chorus.', value: 'Pop: bright melody and a memorable chorus' },
   { name: 'Chant', hint: 'Simple phrases with plenty of rhythm.', value: 'Rhythmic classroom chant: clear words and repeated patterns' },
   { name: 'Rap', hint: 'Spoken rhythm and word play.', value: 'Clean classroom rap: clear, manageable rhythmic speech' },

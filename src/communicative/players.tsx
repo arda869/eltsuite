@@ -1,5 +1,5 @@
-import { calledName, madeUpName } from '../lib/shortNames';
-import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { calledName, madeUpName, shortName } from '../lib/shortNames';
+import { createContext, useContext, useState, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { Chevron } from '../components/Chevron';
 import { Avatar } from '../components/avatars';
 import { useClassAvatars } from '../lib/avatars';
@@ -18,7 +18,14 @@ const keyOf = (p: Player) => p.learnerId ?? p.id;
 const hash = (s: string) => { let h = 7; for (let n = 0; n < s.length; n++) h = (h * 31 + s.charCodeAt(n)) >>> 0; return h; };
 export const firstName = (name: string) => madeUpName.test(name) ? name : name.trim().split(/\s+/)[0] || name;
 /** What a player is called in the game: a learner's first name, a team's whole name, and a teacher as the class calls them (“Ms Kaya”). */
-export const callName = (p: Player) => (p.letter ? p.name : p.teacher ? calledName(p.name, []) : firstName(p.name));
+export const callName = (p: Player, everyone: readonly string[] = []) => (p.letter ? p.name : p.teacher ? calledName(p.name, []) : shortName(p.name, everyone));
+/** Everyone in the task, where more than one game is on the screen: two learners called Ali are in two pairs. */
+export const EveryoneNames = createContext<readonly string[]>([]);
+/** How a name is said in this game: two learners with the same first name have the letter of their surname too (Ali D.). */
+export function useCalled(people: readonly { name: string }[]) {
+  const all = useContext(EveryoneNames), here = [...all, ...people.map(p => p.name)];
+  return { player: (p: Player) => callName(p, here), name: (name: string) => shortName(name, here) };
+}
 /** The letters on a small piece: a learner's initials, a team's letter. */
 export const pieceLetters = (p: Player) => p.letter ?? p.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('');
 
@@ -61,7 +68,7 @@ export function PlayerPiece({ player, colour, size = 32, token = false, now = fa
 export function PlayersRow({ people, colours, activeId, selfId, max = 7, label = 'Players' }: { people: Player[]; colours: Record<string, number>; activeId?: string; selfId?: string; max?: number; label?: string }) {
   const active = people.find(p => p.id === activeId);
   const others = people.filter(p => p.id !== activeId), shown = others.length > max ? others.slice(0, max - 1) : others;
-  const name = (p: Player) => (p.id === selfId ? 'You' : callName(p));
+  const called = useCalled(people), name = (p: Player) => (p.id === selfId ? 'You' : called.player(p));
   return <ul className="pl-row" aria-label={label}>
     {active && <li className="pl-now"><PlayerPiece player={active} colour={colours[active.id]} size={44} /><b>{name(active)}</b><span className="sr-only"> is playing now</span></li>}
     {shown.map(p => <li key={p.id}><PlayerPiece player={p} colour={colours[p.id]} size={28} label={p.id === selfId ? `${p.name} (you)` : p.name} /><span className="sr-only">{name(p)}</span></li>)}
@@ -136,7 +143,7 @@ export function usePinned(ref: RefObject<HTMLElement | null>, on = true) {
 }
 
 /** The slim strip of a board game on a phone: whose turn it is, and the die. */
-function TurnStrip({ who, colour, self, said, action }: { who?: Player; colour?: number; self: boolean; /** The action says who it is for (“Roll for Team B”), so the strip doesn’t say it again. */ said?: boolean; action: ReactNode }) {
+function TurnStrip({ who, name, colour, self, said, action }: { who?: Player; /** What they are called in this game. */ name?: string; colour?: number; self: boolean; /** The action says who it is for (“Roll for Team B”), so the strip doesn’t say it again. */ said?: boolean; action: ReactNode }) {
   const strip = useRef<HTMLDivElement>(null);
   usePinned(strip);
   // Rolling brings the whole board into view, so the learner sees where their counter lands.
@@ -148,14 +155,14 @@ function TurnStrip({ who, colour, self, said, action }: { who?: Player; colour?:
     board.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   return <div className="as-strip" ref={strip} role="group" aria-label="Whose turn it is" onClickCapture={show}>
-    {who && <><PlayerPiece player={who} colour={colour} size={36} />{!said && <b className="as-strip-turn">{self ? 'Your turn' : `${callName(who)}’s turn`}</b>}</>}
+    {who && <><PlayerPiece player={who} colour={colour} size={36} />{!said && <b className="as-strip-turn">{self ? 'Your turn' : `${name ?? callName(who)}’s turn`}</b>}</>}
     {action}
   </div>;
 }
 
 /** The composed side of an activity: players, the card, the main action, on one calm surface. */
 export function ActivitySide({ players, card, action, label = 'Your game', turn, brief, begun, said }: { /** On that line: whose turn it is. */ said?: ReactNode; /** On a phone, one line of players with what to do folded under it. */ brief?: boolean; /** Play has begun. */ begun?: boolean; players?: ReactNode; card?: ReactNode; action?: ReactNode; label?: string;
-  /** On a phone, the action leaves the side for a strip that stays in view, with the player whose turn it is. */ turn?: { who?: Player; colour?: number; self: boolean; said?: boolean } }) {
+  /** On a phone, the action leaves the side for a strip that stays in view, with the player whose turn it is. */ turn?: { who?: Player; name?: string; colour?: number; self: boolean; said?: boolean } }) {
   const phone = usePhone();
   // On a phone what to do folds away once play has begun, so the cards come near the top. A tap shows it again.
   const [shut, setShut] = useState<boolean | null>(null), folded = shut ?? !!begun;

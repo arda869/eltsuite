@@ -26,7 +26,10 @@ export const TEXT_SCALE: Record<TextSize, number> = { S: 0.9, M: 1, L: 1.15, XL:
 // says they need to sign in to see it (main.tsx).
 let leftFrom = '';
 export const leftHere = (pathname: string) => leftFrom !== '' && leftFrom === pathname;
-export const leftDone = () => { leftFrom = ''; };
+export const leftDone = () => { leftFrom = ''; leftLearner = false; };
+let leftLearner = false;
+/** A learner signed out here: the next one on a shared device signs in on the learners’ page, not the one for teachers. */
+export const learnerLeft = () => leftFrom !== '' && leftLearner;
 
 const OUT = 'll.takenOut';
 /** Kept for this tab only; a browser that keeps nothing says nothing. */
@@ -60,8 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       import('./status').then((status) => status.clearStatusBeforeSignOut()).catch(() => {}),
       uid && !isProxyTab() && !isLearningTab() ? import('./push').then((push) => push.forgetThisDevice(uid)).catch(() => {}) : null,
     ]);
-    leftFrom = window.location.pathname;
-    try { await signOut(auth); } catch (e) { leftFrom = ''; throw e; }
+    leftFrom = window.location.pathname; leftLearner = own?.role === 'learner';
+    try { await signOut(auth); } catch (e) { leftDone(); throw e; }
     unsentOnlyOf(null, true);
   };
 
