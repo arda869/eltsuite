@@ -116,6 +116,8 @@ export function levelsFor(o: Org | null | undefined): string[] {
 export const libDefault = (o: Org) => `${o.name} Files`;
 export const libName = (o: Org | null | undefined) => (o ? o.libraryName?.trim() || libDefault(o) : 'Organisation Files');
 export const isOwnerEmail = (e?: string | null) => lower(e) === OWNER_EMAIL;
+/** Cantonese is for the owner's two accounts. The second opens nothing else of the owner's (functions/cantonese/owner.js, firestore.rules). */
+export const opensCantonese = (e?: string | null) => isOwnerEmail(e) || lower(e) === 'arda@eltsuite.com';
 
 // Super admins: the owner, always, and every account a super admin has made one
 // (superAdmins/{email}, by a verified email). They run all of ELT Suite, as the owner does.

@@ -244,10 +244,10 @@ service cloud.firestore {
       allow read, create, update, delete: if isSelf(uid) && isTeacher();
     }
 
-    // Cantonese is for the owner's own account only: not for other super admins (isOwner() includes them), and not for a
+    // Cantonese is for the owner's own two accounts only, each with its own phrases: not for other super admins (isOwner() includes them), and not for a
     // super admin who has opened the owner's account as somebody else. What the server keeps for it has no rule at all.
     function theOwnerAlone(uid) {
-      return isSelf(uid) && request.auth.token.get('email', '').lower() == 'ardanurioglu@gmail.com'
+      return isSelf(uid) && request.auth.token.get('email', '').lower() in ['ardanurioglu@gmail.com', 'arda@eltsuite.com']
         && request.auth.token.get('email_verified', false) == true && request.auth.token.get('proxyBy', null) == null;
     }
     match /cantonese/{uid} {

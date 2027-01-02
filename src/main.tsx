@@ -58,7 +58,7 @@ import { LettersFirst } from './components/LettersFirst';
 import { WaitingHost } from './components/Waiting';
 import { Opening } from './components/Opening';
 import { looksOf } from './lib/looks';
-import { isOwnerEmail } from './lib/admin';
+import { opensCantonese } from './lib/admin';
 import { isLearnerEmail } from './lib/learners';
 import { onDevice } from './devices/base/where';
 import { goTo, isLearnerPath, isSharedPath, learnOrigin, learnReady, live, mainOrigin, onLearnSite, probeLearn } from './lib/site';
@@ -381,7 +381,7 @@ function TeacherOnly({ children }: { children: JSX.Element }) {
 function OwnerOnly({ children }: { children: JSX.Element }) {
   const { user, profile, ready } = useAuth();
   if (!ready) return <Boot />;
-  return user && profile?.role === 'teacher' && isOwnerEmail(user.email) ? children : <NotFound />;
+  return user && profile?.role === 'teacher' && opensCantonese(user.email) ? children : <NotFound />;
 }
 
 /** In the apps: a learner in the teachers' app, or a teacher in the learners', is told which app they need. */

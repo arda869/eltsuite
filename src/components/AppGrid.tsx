@@ -1,13 +1,13 @@
 import '../icons.css';
 import { APP_COLOURS, TOOL_COLOURS, iconMarkup, tabIcon, type IconName } from './suiteIcons';
 import { useAuth } from '../lib/auth';
-import { isOwnerEmail, useSuper, useAppOn, useOrgs } from '../lib/admin';
-import { isOwner } from '../lib/phonAudio';
+import { opensCantonese, useSuper, useAppOn, useOrgs } from '../lib/admin';
+import { auth } from '../lib/firebase';
 
 // The apps in the suite: one account, every app.
 // only: 'learner' is not in a teacher's list; 'site' is in no list (People took over Colleagues, and
 // Messages for teachers), but the public pages still show it by its name.
-// 'owner' is for the one owner's account (lib/phonAudio.ts) and nobody else: not in anybody's list, search or tab.
+// 'owner' is for the owner's two accounts (opensCantonese in lib/admin.ts) and nobody else: not in anybody's list, search or tab.
 // Each app's shape and colour are in suiteIcons.ts, shared by the launcher, the top bar, the tab and sign-in.
 
 type App = { k: string; icon: IconName; name: string; group: 'teach' | 'make' | 'share' | 'develop' | 'run' | 'tools'; about: string; to?: string; soon?: boolean; teacher?: boolean; only?: 'learner' | 'site' | 'owner'; needs?: string; color: string };
@@ -94,7 +94,7 @@ const warmApp = (key: string) => {
 
 // The app a page belongs to, for the tab's icon.
 export function appAt(pathname: string) {
-  return APPS.filter((a) => a.to && a.to !== '/' && (a.only !== 'owner' || isOwner()) && (pathname === a.to || pathname.startsWith(a.to + '/'))).sort((a, b) => b.to!.length - a.to!.length)[0] ?? null;
+  return APPS.filter((a) => a.to && a.to !== '/' && (a.only !== 'owner' || opensCantonese(auth.currentUser?.email)) && (pathname === a.to || pathname.startsWith(a.to + '/'))).sort((a, b) => b.to!.length - a.to!.length)[0] ?? null;
 }
 // The tab's icon: the app's own logo.
 let firstIcon = '';
@@ -117,5 +117,5 @@ export function useSuiteApps() {
   const adminOf = useOrgs(false, teacher ? user?.email : null);
   const show = (k: string) => (k === 'home' ? true : k === 'cantonese' ? true : k === 'superadmin' ? owner : k === 'orgadmin' ? !!adminOf?.length : k === 'people' ? on('messages') || on('colleagues') : on(switchOf(k)));
   const groupRank = (g: App['group']) => ['teach', 'make', 'develop', 'share', 'run', 'tools'].indexOf(g);
-  return APPS.filter((a) => a.to && (teacher ? !a.only || (a.only === 'owner' && isOwnerEmail(user?.email)) : !a.teacher && !a.soon) && show(a.k)).sort((x, y) => groupRank(x.group) - groupRank(y.group) || rank(x.k) - rank(y.k)).map((a) => ({ ...a, warm: () => warmApp(a.k) }));
+  return APPS.filter((a) => a.to && (teacher ? !a.only || (a.only === 'owner' && opensCantonese(user?.email)) : !a.teacher && !a.soon) && show(a.k)).sort((x, y) => groupRank(x.group) - groupRank(y.group) || rank(x.k) - rank(y.k)).map((a) => ({ ...a, warm: () => warmApp(a.k) }));
 }

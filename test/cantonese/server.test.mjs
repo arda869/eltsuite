@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { checkFilled, checkJyutping, fillInput } from '../../functions/cantonese/fill-core.js';
 import { fillPhrases } from '../../functions/cantonese/fill.js';
 import { checkNote, notePieces } from '../../functions/cantonese/usual.js';
-import { ownerOf, useOne, A_DAY } from '../../functions/cantonese/owner.js';
+import { ownerOf, SECOND, useOne, A_DAY } from '../../functions/cantonese/owner.js';
 import { hearPhrase, marksFrom } from '../../functions/cantonese/hear.js';
 import { slower, speakPhrase } from '../../functions/cantonese/speak.js';
 import { timesFrom } from '../../functions/cantonese/timing.js';
@@ -24,10 +24,10 @@ const keys = async name => ({ elevenlabs: 'made-up', azureSpeech: 'made-up', azu
 const without = (...gone) => async name => { if (gone.includes(name)) throw Object.assign(Error('none'), { code: 'failed-precondition', details: { credentialStatus: 'missing' } }); return keys(name); };
 const missed = why => e => e.details?.why === why;
 
-test('only the owner’s own account, never another super admin or somebody standing in', () => {
+test('only the owner’s own two accounts, never another super admin or somebody standing in', () => {
   const token = { email: OWNER, email_verified: true };
-  assert.equal(ownerOf({ uid: 'o', token }), 'o');
-  for (const auth of [undefined, { uid: 'x', token: {} }, { uid: 'x', token: { ...token, email: 'admin@example.com' } }, { uid: 'x', token: { ...token, email_verified: false } }, { uid: 'o', token: { ...token, proxyBy: 'x' } }])
+  assert.equal(ownerOf({ uid: 'o', token }), 'o'); assert.equal(ownerOf({ uid: 'two', token: { ...token, email: SECOND } }), 'two');
+  for (const auth of [undefined, { uid: 'x', token: {} }, { uid: 'x', token: { ...token, email: 'admin@example.com' } }, { uid: 'x', token: { ...token, email_verified: false } }, { uid: 'o', token: { ...token, proxyBy: 'x' } }, { uid: 'two', token: { ...token, email: SECOND, proxyBy: 'x' } }, { uid: 'two', token: { ...token, email: SECOND, email_verified: false } }, { uid: 'x', token: { ...token, email: `x${SECOND}` } }])
     assert.throws(() => ownerOf(auth), { code: 'permission-denied' });
 });
 test('a day and a minute have a limit', async () => {

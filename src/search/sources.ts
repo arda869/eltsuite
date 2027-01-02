@@ -4,7 +4,7 @@ import { PHONE } from '../lib/useMedia';
 import { LESSON_GAME_ENTRIES, MINI_ENTRIES } from './miniEntries';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { useTeacherClasses } from '../lib/coteach';
 import { useMyDocs, KIND_LABEL, type SharedDoc } from '../lib/sharedDocs';
@@ -13,8 +13,7 @@ import { isImageFile, pictureOfDoc, pictureOfItem } from '../lib/pictures';
 import { chatTitle, isSelf, useEveryChat } from '../lib/chat';
 import { chatMessages } from './chatWords';
 import { SUITE_APPS, switchOf } from '../components/AppGrid';
-import { isOwner } from '../lib/phonAudio';
-import { libName, useAppOn, useOrgs, useSuper, useTeachers } from '../lib/admin';
+import { libName, opensCantonese, useAppOn, useOrgs, useSuper, useTeachers } from '../lib/admin';
 import { useColleagues } from '../lib/sharing';
 import { usePublishedHubResources } from '../resourceHub/usePublishedHubResources';
 import { kvGet, kvSet } from './kv';
@@ -314,7 +313,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     // What is in an app that is off for this teacher isn't found either (components/AppGate).
     const has = (...apps: string[]) => !teacher || apps.some((k) => appOn(k));
     if (teacher && has('minigames')) out.push(...MINI_ENTRIES, ...LESSON_GAME_ENTRIES);
-    for (const a of SUITE_APPS) if (a.to && (teacher ? a.only === 'owner' ? isOwner() : !a.only && (a.k === 'people' ? has('messages', 'colleagues') : has(switchOf(a.k))) : !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
+    for (const a of SUITE_APPS) if (a.to && (teacher ? a.only === 'owner' ? opensCantonese(auth.currentUser?.email) : !a.only && (a.k === 'people' ? has('messages', 'colleagues') : has(switchOf(a.k))) : !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
     if (teacher) {
       if (has('timetable')) out.push({ key: 'calls:history', group: 'Apps', title: 'Call history', text: 'Who came to your classes, meetings and calls, and for how long', sub: 'Calendar', to: '/timetable?history', icon: 'timetable', keys: 'Rooms attendance recent calls video call' });
       for (const [t, to, about] of SETTINGS) out.push({ key: 'set:' + t, group: 'Settings', title: t, sub: t === 'Settings' ? about : 'Settings', keys: about, to, icon: 'settings' });
