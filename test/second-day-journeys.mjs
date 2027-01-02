@@ -79,9 +79,12 @@ export const secondDayJourneys = ({ session, BASE }) => {
       const text = m.locator('textarea').first(), reads = (x, words) => x.waitForFunction((w) => document.querySelector('textarea')?.value === w, words, { timeout: 60000 });
       await text.fill('I have climbed a mountain.');
       const row = p.locator('.lg-row').filter({ hasText: 'Mia' }).first(); await row.locator('.lg-tomark').getByText('Writing', { exact: true }).waitFor({ timeout: 20000 });
+      await m.evaluate(() => { window.ownKept = []; new MutationObserver(() => { const x = document.querySelector('.own-kept')?.innerText; if (x && window.ownKept.at(-1) !== x) window.ownKept.push(x); }).observe(document.body, { subtree: true, childList: true, characterData: true }); });
       await p.waitForTimeout(1500); await way(/^Pairs or groups/);
       await m.getByText(/^You’re working with .+ now\. What you wrote before is saved\. You’ll see it here again after the lesson\.$/).waitFor({ timeout: 60000 }); await reads(m, ''); await shot(m, 'b-own-words-kept');
-      const say = await m.locator('.own-kept').innerText(); need(/Ken/.test(say), 'It doesn’t say who with: ' + say);
+      // The screens of a group change one after another. Nobody is named until they are all there, so one name alone is never read.
+      await m.locator('.own-kept').filter({ hasText: 'Ken' }).waitFor({ timeout: 60000 }).catch(() => {}); const say = await m.locator('.own-kept').innerText(); need(/Ken/.test(say), 'It doesn’t say who with: ' + say);
+      const said = await m.evaluate(() => window.ownKept); need(said.every((x) => /your group/.test(x) || x === said.at(-1)), 'It names them one after another: ' + said.join(' / '));
       await text.fill('We have both been to Rome.'); await reads(k, 'We have both been to Rome.');
       // Other pairs, for the task that is on the screen now.
       await p.getByRole('tab', { name: 'Tools' }).click(); await p.getByRole('button', { name: 'Groups', exact: true }).click(); const box = p.getByRole('dialog', { name: 'Groups' });
