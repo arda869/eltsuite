@@ -1,3 +1,4 @@
+import { lessonSpace } from '../lib/media';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { Chevron } from '../components/Chevron';
@@ -47,7 +48,7 @@ export function SlidesDialog({ classId, itemId, onClose }: { classId: string; it
       const lesson = await gatherLesson(classId, itemId), file = classId.startsWith('file:');
       const where = await getDoc(file ? doc(db, 'sharedDocs', classId.slice(5)) : doc(db, 'classes', classId));
       const cls = where.exists() ? (file ? ({ id: classId, lessonStyle: where.get('lessonStyle') } as unknown as ClassDoc) : { id: where.id, ...(where.data() as Omit<ClassDoc, 'id'>) }) : null;
-      const space = file ? 'user:' + String(where.get('owner') ?? '') : classId;
+      const space = file ? lessonSpace(where.id, String(where.get('owner') ?? '')) : classId;
       const tasks: ExportTask[] = lesson.tasks.map((t) => ({ ...t, keyed: true })), shown = new Set(tasks.flatMap((t, i) => (t.kind !== 'section' && !t.hidden && t.print?.show !== 'paper' ? [i] : [])));
       if (!shown.size) { if (!off) setEmpty(tasks.some((t) => t.kind !== 'section') ? 'Every task here is hidden from learners, so there’s nothing to put on slides. Show a task first.' : NO_TASKS); return; }
       const style = lessonStyleOf(cls), items = flattenWithSections(tasks, shown, style), look = await lookOnScreen(theme(cls?.themeColor).accent, style);

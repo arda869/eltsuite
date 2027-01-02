@@ -107,6 +107,7 @@ export { pronunciationSuggest, pronunciationTry } from './pronunciation/index.js
 export { writingFeedback } from './writing/index.js';
 export { answerReport, blockPerson, messageWords, reportReaders, sendReport, whyNotSent, wordsNotAllowed } from './safety/index.js';
 export { setSharedDocumentLink, openSharedDocumentLink, organisationDocumentLinksChanged } from './collab/link.js';
+export { openSharedLesson } from './learning/shared-lesson.js';
 const OWNER = 'ardanurioglu@gmail.com';
 
 async function isSuper(token) {

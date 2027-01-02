@@ -139,20 +139,21 @@ export function lessonRefs(value) {
 }
 
 const mediaPath = (space, id) => space.startsWith('user:') ? `users/${space.slice(5)}/media/${id}` : space.startsWith('doc:') ? `sharedDocs/${space.slice(4)}/media/${id}` : `classes/${space}/media/${id}`;
-const scriptPath = (classId, id) => `classes/${classId}/mediaScripts/${id}`;
+// Beside a lesson file somebody shared (learning/shared-lesson.js), what is said in a sound is kept apart as in a class.
+const scriptPath = (space, id) => `${space.startsWith('doc:') ? `sharedDocs/${space.slice(4)}` : `classes/${space}`}/mediaScripts/${id}`;
 
 /** One sound, picture or PDF with all its parts, under the same id. Its script stays private in a class. */
 async function copyMedia(db, from, to, id, nested = false) {
   const source = await db.doc(mediaPath(from, id)).get();
   if (!source.exists) return false;
-  const { script, ...manifest } = source.data();
+  const { script, from: _from, ...manifest } = source.data(); void _from;
   if (manifest.kind === 'audio' || manifest.kind === 'pdf') await fewAtOnce(manifest.parts ?? 0, async n => {
     const part = (Number(manifest.first) || 0) + n; // a replaced recording’s pieces don’t start at 0
     const piece = await db.doc(mediaPath(from, `${id}_p${part}`)).get();
     if (piece.exists) await db.doc(mediaPath(to, `${id}_p${part}`)).set(piece.data());
   });
   if (!nested && manifest.stems) for (const key of ['vocals', 'instrumental']) if (ID.test(manifest.stems[key] ?? '')) await copyMedia(db, from, to, manifest.stems[key], true);
-  const fromClass = !from.includes(':'), toClass = !to.includes(':');
+  const fromClass = !from.includes(':') || from.startsWith('doc:'), toClass = !to.includes(':');
   const kept = fromClass ? (await db.doc(scriptPath(from, id)).get()).data()?.script ?? script : script;
   if (toClass) {
     if (Array.isArray(kept)) await db.doc(scriptPath(to, id)).set({ script: kept, aiGenerated: manifest.aiGenerated === true, updatedAt: Date.now() });
@@ -196,6 +197,9 @@ async function copyPicture(db, from, to, assetId) {
 function pictureHome(address, fallback) {
   const parts = address.slice('private-activity:'.length).split(':');
   const scope = parts.length > 1 ? parts[0] : fallback, assetId = parts.at(-1);
+  // One a colleague added to a lesson file shared with them is beside that lesson.
+  const lesson = scope.startsWith('lesson~') ? scope.slice(7) : '';
+  if (lesson) return ID.test(assetId) && ID.test(lesson) ? { root: `sharedDocs/${lesson}`, space: `doc:${lesson}`, assetId } : null;
   const user = scope.startsWith('user~') ? scope.slice(5) : '';
   if (!ID.test(assetId) || !ID.test(user || scope)) return null;
   return { root: user ? `users/${user}` : `classes/${scope}`, space: user ? `user:${user}` : scope, assetId };

@@ -9,7 +9,7 @@ import { forgetNames, writeNamedFile } from './fileNames';
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch, type WriteBatch } from 'firebase/firestore';
 import { useEffect, useMemo, useState } from 'react';
 import { db } from './firebase';
-import { mediaCol, mediaDoc } from './media';
+import { mediaCol, mediaDoc, bringOne, lessonIn, mediaGet } from './media';
 import { getClass, notSession } from './classes';
 
 // The resources library: every picture, sound and video a teacher adds, kept so it can be used again in
@@ -123,7 +123,7 @@ export const requestArchivePurge = (uid: string, id: string) => updateDoc(doc(co
 export const formatBytes = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`);
 
 export async function resourceFolderForClass(uid:string,classId:string,folder='') {
-  if(folder||!classId||classId.startsWith('user:'))return folder;
+  if(folder||!classId||classId.startsWith('user:')||lessonOf(classId))return folder;
   const cls=await getClass(classId).catch(()=>null);
   return cls&&notSession(cls)&&(cls.teacherId===uid||cls.teacherIds?.includes(uid))?`Classes/${cls.name.replace(/\//g,'-')}`:'';
 }
@@ -133,8 +133,10 @@ export async function resourceFolderForClass(uid:string,classId:string,folder=''
 // Audio parts and manifests remain available to learners and worksheet QR codes. Class
 // scripts live separately so a Hidden or After listening script cannot be read there.
 const PART = 450 * 1024;
-const generatedScriptRef = (classId: string, id: string) => doc(db, 'classes', classId, 'mediaScripts', id);
-const isClassSpace = (space: string) => !space.includes(':');
+const generatedScriptRef = (classId: string, id: string) => lessonOf(classId) ? doc(db, 'sharedDocs', lessonOf(classId), 'mediaScripts', id) : doc(db, 'classes', classId, 'mediaScripts', id);
+// A shared lesson file keeps them apart too.
+const lessonOf = (space: string) => (space.startsWith('lesson:') ? space.slice(7) : '');
+export const isClassSpace = (space: string) => !space.includes(':') || !!lessonOf(space);
 const classScript = (script: ScriptLine[], aiGenerated = false) => ({ script, aiGenerated, updatedAt: Date.now() });
 async function saveClassScript(classId: string, id: string, script: ScriptLine[], aiGenerated = false) {
   if (isClassSpace(classId)) await setDoc(generatedScriptRef(classId, id), classScript(script, aiGenerated));
@@ -222,11 +224,17 @@ export function useManifest(classId?: string, id?: string) {
     const key = classId + '/' + id;
     setM(onTheWay.has(key) ? hereOr(key, null) ?? undefined : undefined);
     if (!classId || !id) return setM(null);
-    return onSnapshot(
+    let live = true, tried = false;
+    const stop = onSnapshot(
       mediaRef(classId, id),
-      (s) => setM(hereOr(key, s.exists() ? (s.data() as Manifest) : null)),
+      (s) => {
+        if (s.exists() || !lessonIn(classId) || tried) return setM(hereOr(key, s.exists() ? (s.data() as Manifest) : null));
+        tried = true; // beside a shared lesson, it may still be on its way there: if it comes, this hears of it
+        void bringOne(classId, id).finally(() => { if (live) setM((m) => m ?? hereOr(key, null)); });
+      },
       () => setM(hereOr(key, null)),
     );
+    return () => { live = false; stop(); };
   }, [classId, id]);
   return m;
 }
@@ -252,7 +260,7 @@ export function whenTracksCome(classId: string, id: string, then: () => void) {
 }
 
 export async function loadManifest(classId: string, id: string): Promise<Manifest | null> {
-  const s = await getDoc(mediaRef(classId, id));
+  const s = await mediaGet(classId, id);
   return s.exists() && !s.data().coming ? (s.data() as Manifest) : null; // one still on its way isn't there yet
 }
 
@@ -470,7 +478,7 @@ export async function findUses(item: ArchiveItem): Promise<{ cls: string; lesson
   const { collection: col2, getDocs } = await import('firebase/firestore');
   type Use = { cls: string; lesson: string; task: string; classId: string; itemId: string };
   return (await atOnce(placesOf(item), async ({ classId, mediaId }) => {
-    if (classId.startsWith('user:')) return [];
+    if (classId.startsWith('user:') || lessonOf(classId)) return [];
     const [cls, items] = await Promise.all([getDoc(doc(db, 'classes', classId)).catch(() => null), getDocs(col2(db, 'classes', classId, 'items')).catch(() => null)]);
     return (await atOnce(items?.docs ?? [], async (it) => {
       const out: Use[] = [];

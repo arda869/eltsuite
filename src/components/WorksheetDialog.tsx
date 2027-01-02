@@ -1,3 +1,4 @@
+import { lessonSpace } from '../lib/media';
 import { lessonPrinted } from '../schwa/hooks';
 import { notice } from '../schwa/store';
 import { VersionSign } from './Identity';
@@ -102,7 +103,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
   useEffect(() => {
     // A lesson file has no class: its own style, and the lesson type it becomes in a class.
     if (classId.startsWith('file:')) {
-      getDoc(doc(db, 'sharedDocs', classId.slice(5))).then((d) => d.exists() && (setMedia('user:' + String(d.get('owner') ?? '')), setDensityState(densityOf(d.data())), setCls({ id: classId, lessonStyle: d.get('lessonStyle') } as unknown as ClassDoc), setItem({ id: d.id, title: String(d.get('title') ?? ''), type: d.get('ltype') ?? 'lesson', mode: d.get('mode') } as Item)), () => {});
+      getDoc(doc(db, 'sharedDocs', classId.slice(5))).then((d) => d.exists() && (setMedia(lessonSpace(d.id, String(d.get('owner') ?? ''))), setDensityState(densityOf(d.data())), setCls({ id: classId, lessonStyle: d.get('lessonStyle') } as unknown as ClassDoc), setItem({ id: d.id, title: String(d.get('title') ?? ''), type: d.get('ltype') ?? 'lesson', mode: d.get('mode') } as Item)), () => {});
       return;
     }
     getDoc(doc(db, 'classes', classId)).then((d) => d.exists() && setCls({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) }), () => {});

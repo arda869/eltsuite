@@ -1,7 +1,7 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { db } from '../lib/firebase';
-import { mediaCol, mediaDoc } from '../lib/media';
+import { mediaCol, mediaDoc, mediaGet } from '../lib/media';
 import { editsVersion, isLive, keptEdits, liveEdits } from './edit/records';
 
 // PDF files. The file is kept in parts (a database document holds up to 1 MB): in the file itself
@@ -104,7 +104,7 @@ export function loadOriginalPdf(src: string, classId = '', rev = 0): Promise<Uin
         return join(parts.map((d) => fromBase64(String(d.data()?.data ?? ''))));
       }
       const id = src.replace(/^media:/, '');
-      const m = await getDoc(mediaDoc(classId, id));
+      const m = await mediaGet(classId, id);
       const n = Number(m.data()?.parts ?? 0);
       const parts = await Promise.all(Array.from({ length: n }, (_, k) => getDoc(mediaDoc(classId, `${id}_p${k}`))));
       return join(parts.map((d) => fromBase64(String(d.data()?.data ?? ''))));

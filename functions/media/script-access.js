@@ -5,6 +5,7 @@ import { onSchedule } from '../errors/schedule.js';
 import { linesIn, partOf, partsIn, samePart } from './recording-part.js';
 import { savedMediaMode } from './media-mode.js';
 import { teachesNow } from '../learning/cover-rules.js';
+import { sharedLesson } from '../learning/shared-lesson.js';
 
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const denied = () => new HttpsError('permission-denied', 'You don’t have access to this script here.');
@@ -53,9 +54,17 @@ export async function issueMediaQrGrantForTeacher(db, auth, input) {
 
 export async function accessMediaScript(db, auth, input, now = Date.now()) {
   const { classId, itemId, taskId, mediaId, action = 'read', session = '', grant = '', part = null } = input || {};
-  if (![classId, itemId, taskId, mediaId].every(id) || !['read', 'start'].includes(action) || (session && !id(session)) || (grant && !id(grant)))
+  const shared = typeof classId === 'string' && classId.startsWith('lesson:') ? classId.slice(7) : '';
+  if (![shared || classId, itemId, taskId, mediaId].every(id) || !['read', 'start'].includes(action) || (session && !id(session)) || (grant && !id(grant)))
     throw new HttpsError('invalid-argument', 'Choose a recording in a task.');
   if (auth?.token?.proxyBy) throw denied();
+  // A lesson file somebody shared: the same settings, for whoever it is shared with.
+  if (shared) {
+    const { ref, teacher } = await sharedLesson(db, auth, shared), task = await ref.collection('tasks').doc(taskId).get();
+    const mode = task.exists && !(!teacher && (task.get('hidden') || task.get('locked'))) ? savedMediaMode(task.get('content'), mediaId) : null;
+    if (!mode) throw denied();
+    return !teacher && mode === 'none' ? { mode, script: [] } : giveScript(db, auth, { root: ref, content: task.get('content'), mode, teacher, input, now });
+  }
   const cls = db.doc(`classes/${classId}`);
   const itemRef = cls.collection('items').doc(itemId);
   const taskRef = itemRef.collection('tasks').doc(taskId);
@@ -81,6 +90,12 @@ export async function accessMediaScript(db, auth, input, now = Date.now()) {
   if (!mode) throw denied();
   if (!teacher && memberSnap?.exists && (mode === 'none' || mode === 'after') && await alwaysHasScript(cls, { uid: auth.uid, learnerId: memberSnap.get('learnerId'), itemId, item, taskId, task })) mode = 'button';
   if (!teacher && mode === 'none') return { mode, script: [] };
+  return giveScript(db, auth, { root: cls, content, mode, teacher, input, now });
+}
+
+/** The words of a recording in a task, in the mode its teacher chose. `root`: the class or the shared lesson it is in. */
+async function giveScript(db, auth, { root: cls, content, mode, teacher, input, now }) {
+  const { classId, itemId, taskId, mediaId, action = 'read', session = '', part = null } = input;
   const privateRef = cls.collection('mediaScripts').doc(mediaId);
   const whole = (await privateRef.get()).get('script');
   // Only of the part this player has: one that is in the task, or all the parts there are.

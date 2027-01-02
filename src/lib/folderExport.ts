@@ -1,3 +1,4 @@
+import { lessonSpace } from './media';
 import { plural } from './count';
 import { inWords } from '../../functions/emoji/teaching.js';
 import type { ToolKind } from '../tools/model';
@@ -415,7 +416,7 @@ export async function classLessonFiles(c: Pick<ClassLesson, 'classId' | 'itemId'
 export async function lessonPdf(classId: string, itemId: string, key: boolean): Promise<OutFile[]> {
   const [{ gatherLesson }, { fileLessonOf }, { flattenWithSections, printedVersions }, { sheetPictures, sheetSounds }, { allVersionsHtml, worksheetHtml }, { pdfName, worksheetPdf }, { lessonStyleOf }] = await Promise.all([import('./transfer'), import('./tasks'), import('./worksheet'), import('./sheetMedia'), import('./worksheetHtml'), import('./pdfMake'), import('./lessonStyle')]);
   const file = fileLessonOf(classId), [l, home] = await Promise.all([gatherLesson(classId, itemId), getDoc(file ? doc(db, 'sharedDocs', file) : doc(db, 'classes', classId)).then((s) => s.data(), () => undefined)]);
-  const space = file ? 'user:' + String(home?.owner ?? '') : classId, style = lessonStyleOf(home as Parameters<typeof lessonStyleOf>[0]);
+  const space = file ? lessonSpace(file, String(home?.owner ?? '')) : classId, style = lessonStyleOf(home as Parameters<typeof lessonStyleOf>[0]);
   const versions = printedVersions(l.tasks).map((v) => ({ letter: v.letter ?? '', items: flattenWithSections(l.tasks, v.ids, style) })), every = versions.flatMap((v) => v.items);
   if (!every.some((x) => x.kind === 'task')) throw new Error('empty');
   const [media, sounds] = await Promise.all([sheetPictures(space, every), sheetSounds(space, every)]);

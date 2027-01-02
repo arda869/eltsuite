@@ -1,3 +1,4 @@
+import { lessonOpen, lessonSpace } from '../lib/media';
 import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
 import { firstSaid } from '../lib/teacherName';
 import { useClassHere } from '../media/soundReady';
@@ -383,7 +384,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Class-only parts (learners, live teaching, groups) are given no class for a lesson file.
   const cls = isFile ? '' : classId;
   // Pictures, sound and links: a class's own, or a lesson file's owner's.
-  const media = file ? 'user:' + file.owner : classId;
+  const media = file ? lessonSpace(file.id, file.owner) : classId;
+  useEffect(() => { if (file) lessonOpen(file.id, file.owner); }, [file?.id, file?.owner]); // eslint-disable-line react-hooks/exhaustive-deps
   useClassTerms(cls);
   const [classDoc, setC] = useState<ClassDoc | null>(null);
   const fileClass = useMemo(() => (file ? ({ id: classId, name: '', lessonStyle: lessonStyleOf(file) } as unknown as ClassDoc) : null), [file?.id, file?.lessonStyle]); // eslint-disable-line react-hooks/exhaustive-deps

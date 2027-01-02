@@ -1358,7 +1358,10 @@ service cloud.firestore {
 
     // Lessons, tasks, documents and media a teacher shares: a read-only copy, opened by anyone
     // with the link or only by the colleagues it is shared with. The owner can update or stop it.
-    function shareOk(d) { return isTeacher() && (d.owner == request.auth.uid || d.mode == 'link' || request.auth.uid in d.get('people', [])); }
+    function shareOk(d) { return (isTeacher() && (d.owner == request.auth.uid || d.mode == 'link' || request.auth.uid in d.get('people', [])))
+      // A picture or a sound sent in a chat opens for the learners it was sent to (people has their id in the class). Nothing
+      // else here does: a lesson or a task in a link comes with its answers.
+      || (learnerAccount() && d.kind == 'media' && d.mode == 'people' && chatKey() in d.get('people', [])); }
     function shareOf(id) { return get(/databases/$(database)/documents/shares/$(id)).data; }
     match /shares/{id} {
       allow get: if shareOk(resource.data);
@@ -1829,9 +1832,21 @@ service cloud.firestore {
         allow read: if signedIn() && (uid == request.auth.uid || fileData().owner == request.auth.uid);
         allow write: if working() && uid == request.auth.uid && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
       }
+      // A lesson's tasks hold their answers, its scripts what is said in its sounds, and its activities every learner's
+      // card: for teachers only. Learners get the tasks from our server without them (functions/learning/shared-lesson.js),
+      // and the lesson's pictures and sounds (media) one by one, by the ids in those tasks.
+      function teachersPart(part) { return part in ['tasks', 'mediaScripts', 'activityMedia']; }
+      function opensFile() { return signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds); }
+      function filePart(part) { return part != 'comments' && part != 'taskNotes' && part != 'deletedTasks' && part != 'private' && part != 'study'; }
       match /{part}/{rowId} {
-        allow read: if part != 'comments' && part != 'taskNotes' && part != 'deletedTasks' && part != 'private' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
-        allow write: if part != 'comments' && part != 'taskNotes' && part != 'deletedTasks' && part != 'private' && part != 'study' && working() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
+        allow get: if filePart(part) && opensFile() && (!teachersPart(part) || isTeacher());
+        allow list: if filePart(part) && opensFile() && (!(teachersPart(part) || (part == 'media' && fileData().kind == 'lesson')) || isTeacher());
+        allow write: if filePart(part) && working() && (!teachersPart(part) || isTeacher())
+          && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
+      }
+      match /activityMedia/{assetId}/chunks/{chunkId} {
+        allow read: if isTeacher() && opensFile();
+        allow write: if isTeacher() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
       // A lesson file's task history, as in a class lesson (Version history in the task settings).
       match /tasks/{rowId}/versions/{v} {

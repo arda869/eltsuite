@@ -19,9 +19,10 @@ export const REST_LOOK_KINDS=['bingo','taboo','dominoes','memory','findSomeone',
 export const LocalLearnerPreviewMode=createContext<number|null>(null);
 type LocalActivityProps={node:JSONContent;classId?:string;renderItem?:(item:ActivityItem)=>React.ReactNode};
 export function LocalActivity(props:LocalActivityProps){
- if(props.node.attrs?.sealed)return <p className="hint" role="note">This activity is not available in this live lesson. Your teacher can use it from a Class lesson.</p>;
  // In the lesson editor, an activity made as two halves shows the half chosen in the task's version switcher.
  const half=useActivityHalf(),rest=useContext(EditorRestMode),given=useContext(LocalLearnerPreviewMode);
+ // A lesson somebody shared with a learner: who has which card is their teacher's to give out, in class.
+ if(props.node.attrs?.sealed)return <p className="hint" role="note">{given!==null?'You do this activity in class with your teacher.':'This activity is not available in this live lesson. Your teacher can use it from a Class lesson.'}</p>;
  // Only a downloaded lesson is played by everyone on one device. Anywhere else a teacher looks at the activity here, and
  // plays it on the devices of “As a learner” (src/devices).
  if(!rest&&!IN_FILE&&given===null)return <EditorRestMode.Provider value={true}><LocalActivity {...props}/></EditorRestMode.Provider>;
