@@ -8978,7 +8978,7 @@ const J = {
   'Windows keep one size: tabs, searches and folds in a lesson and a class': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
-    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Label', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
+    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Tag', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
     // A message about what was done goes beside the window. Where there is no room, it goes on the window's
     // title row, clear of Close, and never on its page or buttons.
     for (const [width, beside] of [[1720, true], [1280, false]]) {

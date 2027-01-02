@@ -24,7 +24,7 @@ export function tidyMail(raw: string): MailBlock[] | null {
     if (width < MIN || width > MAX || !a?.trim() || !b?.trim() || STAR.test(b) || OWN.test(b.trim())) return false;
     return a.length >= width * 0.7 && a.length + 1 + b.trim().split(/\s/)[0].length > width - 2;
   };
-  const middle = lines.map((l, i) => i).filter((i) => broken(i) && !END.test(lines[i]));
+  const middle = lines.map((_, i) => i).filter((i) => broken(i) && !END.test(lines[i]));
   // Lines of a poem start with a capital. The middle of a sentence mostly doesn't.
   const prose = middle.length > 0 && middle.filter((i) => !/^\p{Lu}/u.test(lines[i + 1].trim())).length >= middle.length * 0.6;
   const joins = (i: number) => prose && broken(i) && (!END.test(lines[i]) || middle.length > 1);
