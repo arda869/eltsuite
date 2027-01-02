@@ -14,6 +14,8 @@ const stubs = {
     export const getDocs = async (r) => { if (F.fail && r.path.endsWith(F.fail)) throw new Error('offline'); return { docs: Object.keys(F.docs).filter((k) => k.startsWith(r.path + '/')).map((k) => ({ id: k.split('/').pop(), data: () => F.docs[k] })) }; };
     export const setDoc = async (r, v) => { F.docs[r.path] = v; }; export const updateDoc = async (r, v) => { Object.assign(F.docs[r.path], v); }; export const serverTimestamp = () => 'now';`,
   './firebase': 'export const db = {};', '../collab/provider': 'export const copyState = async () => true, readState = async () => null, writeState = async () => {};',
+  // What a lesson has with it: a plain file has none of it.
+  './media': 'export const lessonSpace = (id) => `lesson:${id}`;', './fullcopy': 'export const carryMedia = async () => ({}), remap = (v) => v;', '../communicative/privatePictures': 'export const rehomeActivityPictures = async (v) => v;',
   './lessonPlanStore': 'export const fileLesson = () => [], loadPlan = async () => null, placePlan = async () => {};',
   './sharedDocs': `const F = globalThis.copyFileTest; export const newDocInFolder = null, setDocPath = null, removeSharedDoc = async (id) => { F.binned.push(id); };
     export const newSharedDoc = async (_me, kind, title) => { F.docs['sharedDocs/new'] = { kind, title, docKey: 'k', ...(kind === 'file' ? { uploadStatus: 'uploading' } : {}) }; return 'new'; };`,

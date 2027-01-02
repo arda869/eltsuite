@@ -118,7 +118,6 @@ export function SimpleTimer({ config: c, teacher, run, onRun }: TimerProps) {
   const tell = scope === 'class' ? onRun : undefined, follows = scope === 'class' && !teacher && !!run;
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [banked, setBanked] = useState(0);
-  const called = useCalled(s.people), keyed = useKeyPressed();
   const [now, setNow] = useState(Date.now());
   const audio = useRef<AudioContext | null>(null), rang = useRef(false);
   const elapsed = banked + (startedAt === null ? 0 : (now - startedAt) / 1000);
@@ -187,6 +186,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   const progressRoot = useRef<HTMLDivElement>(null);
   const paneSlot = useActivitySideSlot(progressRoot), side = progressHere ? null : paneSlot;
   const avatars = useClassAvatars();
+  const called = useCalled(s.people), keysUsed = useKeyPressed();
   const avatar = (p: Participant, size = 28) => p.letter ? <PlayerPiece player={p} colour={colours[p.id]} size={size} /> : <Avatar k={avatars.byLearner[p.learnerId ?? p.id]} name={p.name} size={size} />;
   const [reason, setReason] = useState(s.opinions[selfId]?.reason ?? '');
   const [position, setPosition] = useState(s.opinions[selfId]?.value ?? 50);
@@ -384,7 +384,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const renderCards = (side?: 'a' | 'b') => { const ids = s.deck.filter(id => !side || (s.deckSides?.[id] ?? s.deckMap?.[id]?.side) === side); return <div className="ca-memory" data-keys="" style={{ ['--mc-cols' as string]: columnsFor(ids.length) }}>{ids.map((id, n) => {
         const face = s.deckMap?.[id] ?? { itemId: id.slice(0, -2), side: s.deckSides?.[id] ?? (id.endsWith(':b') ? 'b' : 'a') }, item = itemById(face.itemId), won = cardWonBy(s, id), up = !!won || s.faceUp.includes(id);
         const sameGroup = two && s.faceUp.length === 1 && (s.deckSides?.[s.faceUp[0]] ?? s.deckMap?.[s.faceUp[0]]?.side) === face.side;
-        return <button type="button" key={id} className={`ca-mcard ${up ? 'up' : ''} ${won ? 'won' : ''}`} disabled={!canAct || !myTurn || up || s.faceUp.length === 2 || sameGroup} aria-label={up ? `${item?.title ?? ''}: ${face.side === 'b' ? item?.match ?? '' : 'first half'}` : `Turn over ${side ? `group ${side.toUpperCase()} ` : ''}card ${n + 1}`} onClick={() => send({ type: 'flip', cardId: id })}>{up ? <span className="face" data-fit-words="">{face.side === 'b' ? <>{item && <Picture item={{ ...item, picture: item.matchPicture }} />}{item?.match}</> : item ? body(item) : ''}{won && <small title={`Matched by ${s.people.find(p => p.id === won)?.name ?? ''}`}><span className="sr-only">Matched by </span>{s.people.filter(p => p.id === won).map(callName)}</small>}</span> : <span className="pk-back" aria-hidden="true">{n + 1}</span>}</button>;
+        return <button type="button" key={id} className={`ca-mcard ${up ? 'up' : ''} ${won ? 'won' : ''}`} disabled={!canAct || !myTurn || up || s.faceUp.length === 2 || sameGroup} aria-label={up ? `${item?.title ?? ''}: ${face.side === 'b' ? item?.match ?? '' : 'first half'}` : `Turn over ${side ? `group ${side.toUpperCase()} ` : ''}card ${n + 1}`} onClick={() => send({ type: 'flip', cardId: id })}>{up ? <span className="face" data-fit-words="">{face.side === 'b' ? <>{item && <Picture item={{ ...item, picture: item.matchPicture }} />}{item?.match}</> : item ? body(item) : ''}{won && <small title={`Matched by ${s.people.find(p => p.id === won)?.name ?? ''}`}><span className="sr-only">Matched by </span>{s.people.filter(p => p.id === won).map(p => called.player(p))}</small>}</span> : <span className="pk-back" aria-hidden="true">{n + 1}</span>}</button>;
       })}</div>; };
       inner = <>{two ? <><p className="hint">Turn over one card from each group.</p><div className="ca-memory-groups">{(['a', 'b'] as const).map(side => <section key={side}><h4>Group {side.toUpperCase()}</h4>{renderCards(side)}</section>)}</div></> : renderCards()}{s.faceUp.length === 2 && myTurn && <button type="button" className="btn primary ca-go" aria-keyshortcuts="Space" disabled={busy} onClick={() => send({ type: 'settle' })}>Turn back and change turns</button>}</>;
       break;
@@ -529,7 +529,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     {s.phase === 'ended' && (isBoard || stageSide ? <p role="status" className="sr-only">This activity has ended.</p> : <p role="status" className="ca-ended">This activity has ended.</p>)}
     {showScores && !stageSide && <ul className="as-scores as-scores-foot" aria-label="Scores">{Object.entries(s.scores).map(([id, score]) => <li key={id}><span>{s.people.find(p => p.id === id)?.name ?? c.settings.teamNames?.[id] ?? id}</span><b>{score}</b></li>)}</ul>}
     <span className="sr-only" aria-live="polite">{s.phase === 'ready' ? 'The activity hasn’t started yet. ' : s.phase === 'running' ? 'The activity has started. ' : s.phase === 'revealed' ? 'Look at the answers together. ' : ''}{active && running && (takesTurns || c.kind === 'board') ? `${active.name}’s turn.` : ''}{c.kind === 'board' && s.die !== null && active ? ` ${active.name} ${boardMoverOf(c.settings.mover) === 'coin' ? `got ${s.coin === 'tails' ? 'tails and moves 2' : 'heads and moves 1'}` : `rolled ${s.die}`}.` : ''}{s.submitted ? 'Everyone has agreed.' : ''}</span>
-    {keyed && running && !phone && (teacher || !teams) && ['board', 'goFish', 'ships', 'secretPicture'].includes(c.kind) && <p className="ca-keys">With a keyboard: {KEYS_SAY[c.kind]}</p>}
+    {keysUsed && running && !phone && (teacher || !teams) && ['board', 'goFish', 'ships', 'secretPicture'].includes(c.kind) && <p className="ca-keys">With a keyboard: {KEYS_SAY[c.kind]}</p>}
     <span className="sr-only" aria-live="polite">{liftSaid}</span>
   </section></MediaClass.Provider>;
 }
