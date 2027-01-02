@@ -1,9 +1,9 @@
-import { collection, getDocs, limit, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore';
 import { showUndo } from '../components/UndoToast';
-import { tell } from './ask';
+import { ask, tell } from './ask';
 import { updateItem, type Item } from './classes';
 import { db } from './firebase';
-import { isTest, newTest, NEW_SELF_PRACTICE } from './itemKind';
+import { examWord, isTest, newTest, NEW_SELF_PRACTICE } from './itemKind';
 import { tr } from './terms';
 
 // Test, under Checking in self-practice: one try, Start, a timer when there is a time limit, Hand in, and answers and
@@ -26,6 +26,15 @@ export async function mayStopTest(classId: string, item: Item): Promise<boolean>
   if (!(await begun(classId, item.id))) return true;
   await tell(tr(`Learners have started “${item.title}”, so it stays a test. To use its tasks another way, make a copy.`));
   return false;
+}
+/** Before a task goes into a test somebody has started: a plain question, as it isn't the same test for everyone then. */
+export async function mayAddTask(classId: string, itemId: string, known?: Item | null): Promise<boolean> {
+  try {
+    const item = known ?? ((await getDoc(doc(db, 'classes', classId, 'items', itemId))).data() as Item | undefined);
+    if (item?.type !== 'exam' || !(await begun(classId, itemId))) return true;
+    const word = examWord(item);
+    return await ask(tr(`Learners have started “${item.title}”. If you add a task, it isn’t the same ${word} for everyone: learners who have handed it in don’t get the new task. Add it anyway?`), { ok: `Add it to the ${word}`, danger: true });
+  } catch { return true; } // no connection: nothing can be added without one either
 }
 /** Off again: self-practice, as it was. */
 export async function stopTest(classId: string, item: Item): Promise<void> {

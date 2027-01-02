@@ -98,8 +98,8 @@ export function PractiseAgain({ c, item, learners, answers, early, ready }: { c:
           </div>
         </>}
       {tasks && !failed && empty.length > 0 && <LeftEmpty list={empty} />}
-      {making && <Suspense fallback={null}><LessonToolDialog classId={c.id} itemId={item.id} mode="practice" points={chosen.map(toSend)} onClose={() => setMaking(false)}
-        onApplied={() => showDone(`Added to “${item.title}”.`, 'Open the lesson', () => navigate(`/class/${c.id}/lesson/${item.id}`, { state: { from: here } }))} /></Suspense>}
+      {making && <Suspense fallback={null}><LessonToolDialog classId={c.id} itemId={item.id} mode="practice" points={chosen.map(toSend)} test={exam ? examWord(item) : undefined} onClose={() => setMaking(false)}
+        onApplied={(_, made) => showDone(made ? `“${made.title}” is a new lesson now. Learners can’t see it until you show it.` : `Added to “${item.title}”.`, 'Open the lesson', () => navigate(`/class/${c.id}/lesson/${made?.id ?? item.id}`, { state: { from: here } }))} /></Suspense>}
     </section>
   );
 }

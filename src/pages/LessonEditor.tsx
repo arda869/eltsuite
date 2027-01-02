@@ -235,6 +235,7 @@ import { finder, lessonContent } from '../editor/plainPaste';
 import { showPasteNotes } from '../components/PasteNotes';
 import { withFormatting } from '../lib/plain/html';
 import { taskRef } from '../lib/tasks';
+import { mayAddTask } from '../lib/testChoice';
 import { DOTS } from '../editor/nodes';
 import { OPEN_TASK, setLessonTask } from '../comments/LessonNotes';
 import { TaskRenderer } from '../components/TaskRenderer';
@@ -2005,6 +2006,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     return()=>window.removeEventListener('ll:add-goto',go);
   });
   const insertAt=async(before:string|null,kind:InsertKind,photo=false)=>{
+    // The place an empty task keeps for what is made is asked about when that task is added.
+    if(!isFile&&item?.type==='exam'&&kind!=='section'&&!replaceBlank.current&&!(await mayAddTask(classId,itemId,item)))return;
     try {
       void flush(true);insertBefore.current=before;setPlanOpen(false);
       if(kind==='blank'||kind==='section'){insertBefore.current=null;addHere(before,kind==='section'?'section':'task');}else if(kind==='ai'&&isFile){aiPlace.current={before,blank:replaceBlank.current};insertBefore.current=replaceBlank.current=null;window.dispatchEvent(new Event(FILE_AI_NEXT));}else if(kind==='ai')setTaskStart(true);else if(kind==='import')setMaterialImport(photo?true:'page');else if(kind==='own-ai')setOwnAi('answer');else if(kind==='hub')setHubOpen(true);else setImporting(true);
@@ -2165,6 +2168,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // A copy right under the task, at once, with Undo. Several are copied together, after the last of them.
   async function duplicate(list: Task[]) {
+    if (!isFile && item?.type === 'exam' && list.some((x) => x.kind !== 'section') && !(await mayAddTask(classId, itemId, item))) return;
     const t = list[0], one = list.length === 1, fams = list.map((x) => (x.kind === 'section' ? [x] : familyOf(tasks, x))), ids = fams.flat().map((f) => f.id);
     const next = tasks.slice(Math.max(...fams.flat().map((f) => tasks.indexOf(f))) + 1).find((x) => !isVariant(x));
     const { orders: places, others } = placesFor(tasks.filter((x) => !isVariant(x)), next?.id ?? null, fams.length);

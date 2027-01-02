@@ -22,6 +22,7 @@ import { playsAlone } from '../lib/playWays';
 import { miniName } from '../minigames/model';
 import { addName, isTool, mapOf, chartOf, NEEDS_LESSON, shownName, standsAlone, toolMissing, type Into, type ToolContent, type ToolKind } from './model';
 import { chartQuestions, lettersOn, type Way } from './nodes';
+import { mayAddTask } from '../lib/testChoice';
 import { addToLesson, CLASS_USE, type Place } from './toLesson';
 import type { ArchiveItem } from '../lib/archive';
 import '../feedback/feedback.css';
@@ -106,7 +107,8 @@ export function AddToLesson({ stand, inLesson, d: file, tool = file?.tool, media
       const now = Date.now() - 12 * 3600_000, next = (x: Item) => (when[x.id] >= now ? when[x.id] : Infinity);
       list.sort((a, b) => next(a) - next(b) || (b.order ?? 0) - (a.order ?? 0));
       setRows({ items: list, topics: Object.fromEntries((topics?.docs ?? []).map((t) => [t.id, (t.data() as Topic).name ?? ''])), units: (topics?.docs ?? []).map((t) => ({ ...(t.data() as Topic), id: t.id })).sort((a, b) => a.order - b.order), when });
-      setTo(list[0]?.id ?? 'new');
+      // A test is only chosen on purpose.
+      setTo(list.find((x) => x.type !== 'exam')?.id ?? 'new');
     }, () => { if (on) { setRows({ items: [], topics: {}, units: [], when: {} }); setTo('new'); setError('We couldn’t open this class’s lessons. You can still make a new lesson.'); } });
     return () => void (on = false);
   }, [classId]);
@@ -150,9 +152,10 @@ export function AddToLesson({ stand, inLesson, d: file, tool = file?.tool, media
   };
   const go = async () => {
     if (!picked || !to || busy) return;
+    const item = rows?.items.find((x) => x.id === to);
+    if (item && !(await mayAddTask(classId, item.id, item))) return;
     setBusy(true); setError('');
     try {
-      const item = rows?.items.find((x) => x.id === to);
       const place: Place = { classId, className: picked.name, item: item ? { id: item.id, title: item.title } : null };
       const { itemId, ready } = put ? { ...await put(place, d.title), ready: true } : await addToLesson(media ? { media, uid: user!.uid } : { ...file!, title: d.title }, media ? 'media' : kind as ToolKind | 'flash' | 'minigame' | 'survey', tool, place, way);
       if (!task) try { localStorage.setItem(LAST, classId); } catch { /* fine */ }
