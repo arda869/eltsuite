@@ -16,12 +16,13 @@ const OF: Record<Ages, string> = { under13: 'under 13s', teens: '13 to 17s', adu
 function startLine(ages: Ages, org: Limits | null | undefined, admin: boolean) {
   const start = startFor(ages, org), r = messageRules(start, org), d = discussionRules(start, org), you = admin ? 'the teacher makes' : 'you make';
   if (!r.on) return `Messages are off in ${admin ? 'your' : 'this'} organisation.${d.on && !d.starts ? ' Only teachers start discussions.' : ''}`;
-  const to = r.who === 'free' ? 'their teachers and each other' : r.who === 'groups' ? `their teachers, and in groups ${you}` : 'their teachers only', sends = (['pictures', 'gifs', 'voice'] as const).filter((k) => !r.no.includes(k)).map((k) => (k === 'gifs' ? 'GIFs' : KIND_NAMES[k].toLowerCase()));
+  const to = r.who === 'free' ? 'to their teachers and each other' : r.who === 'groups' ? `to their teachers, and in groups ${you}` : 'only to teachers', sends = (['pictures', 'gifs', 'voice'] as const).filter((k) => !r.no.includes(k)).map((k) => (k === 'gifs' ? 'GIFs' : KIND_NAMES[k].toLowerCase()));
   const only = [r.chat && r.write === 'teachers' && 'write in the class chat', d.on && !d.starts && 'start discussions'].filter(Boolean);
+  const apart = r.who === 'teacher' && d.on && !d.replies, none = `send pictures, ${r.no.includes('links') ? 'links, ' : ''}GIFs or voice notes`; // one sentence for what they can't do: the strictest start is as short as the others
   return [
-    `Learners write to ${to}${r.who === 'teacher' && d.on && !d.replies ? ', and can’t reply to each other' : ''}.`,
+    `Learners write ${to}${apart && sends.length ? ', and can’t reply to each other' : ''}.`,
     r.chat && r.write !== 'teachers' ? 'Everyone writes in the class chat.' : '',
-    sends.length ? `Learners can send ${sends.length > 1 ? sends.slice(0, -1).join(', ') + ' and ' : ''}${sends.at(-1)}.` : r.no.includes('links') ? 'Learners can’t send pictures, links, GIFs or voice notes.' : 'Learners can’t send pictures, GIFs or voice notes.',
+    sends.length ? `Learners can send ${sends.length > 1 ? sends.slice(0, -1).join(', ') + ' and ' : ''}${sends.at(-1)}.` : apart ? `They can’t reply to each other or ${none}.` : `Learners can’t ${none}.`,
     only.length ? `Only teachers ${only.join(' and ')}.` : '',
   ].filter(Boolean).join(' ');
 }
