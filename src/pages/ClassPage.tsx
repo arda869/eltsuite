@@ -149,15 +149,16 @@ export function ClassPage() {
   // The class, tried again a few times before giving up: right after signing in, or when the
   // connection drops, the first read can fail even though the class is there.
   const [why, setWhy] = useState<{ code: string; attempt: number }>({ code: '', attempt: 0 });
-  const kept = useRef(false), how = useNavigationType(), opened = useRef(visit);
+  const kept = useRef(false), how = useNavigationType(), opened = useRef(visit), [step, setStep] = useState(''), stepped = useRef('');
   // The browser's Back and Forward, on a computer: what was open at that step.
   useEffect(() => {
     if (phone || how !== 'POP' || opened.current === visit) return;
     const at = new URLSearchParams(window.location.search);
-    setTab(tabIn(at)); setPortfolio(at.get('tab') === 'portfolio'); setLearnerOpen(at.get('learner') ?? ''); setThread(at.get('thread'));
+    setStep(visit); setTab(tabIn(at)); setPortfolio(at.get('tab') === 'portfolio'); setLearnerOpen(at.get('learner') ?? ''); setThread(at.get('thread'));
   }, [visit]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { opened.current = visit; }, [visit]);
-  useEffect(() => { if (!phone) keepTab(tab === 'learners' && portfolio ? 'portfolio' : tab, { learner: learnerOpen, thread }, kept.current ? (to) => navigate(to) : undefined), kept.current = true; else if (tab !== 'notebook') keepPlace(null, true); }, [phone, tab, portfolio, learnerOpen, thread]);
+  // What Back or Forward opened is in the link already. Written again, it would undo a second press that came meanwhile.
+  useEffect(() => { if (stepped.current !== step) return void (stepped.current = step); if (!phone) keepTab(tab === 'learners' && portfolio ? 'portfolio' : tab, { learner: learnerOpen, thread }, kept.current ? (to) => navigate(to) : undefined), kept.current = true; else if (tab !== 'notebook') keepPlace(null, true); }, [phone, tab, portfolio, learnerOpen, thread, step]);
   useEffect(() => {
     let timer = 0;
     const stop = onSnapshot(

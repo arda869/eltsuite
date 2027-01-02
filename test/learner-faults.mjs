@@ -139,6 +139,11 @@ async function teacherSide(s, BASE, axe) {
   const on = (name) => p.locator('.class-tabs, main, body').first().getByRole('button', { name }).first(); await on(/^Reports/).click(); await p.waitForURL(/tab=reports/); await on(/^Learners/).click(); await p.waitForURL(/tab=learners/); await p.locator('.lr-row', { hasText: 'Mia Chan' }).waitFor();
   await p.goBack(); await p.waitForURL(/tab=reports/); await p.getByRole('tab', { name: /^To mark/ }).waitFor(); await p.goBack(); await p.waitForURL((u) => u.pathname === `/class/${d.classId}` && !/tab=(reports|learners)/.test(u.search)); await p.getByRole('button', { name: 'Add', exact: true }).waitFor();
   await p.goForward(); await p.waitForURL(/tab=reports/); await p.getByRole('tab', { name: /^To mark/ }).waitFor();
+  // Pressed quickly, one after the other, each step still counts: the page doesn't go its own way.
+  for (let i = 0; i < 6; i++) {
+    await p.goBack(); await p.waitForURL((u) => !/tab=/.test(u.search)); await p.waitForTimeout(i * 12); await p.goForward(); await p.waitForURL(/tab=reports/); await p.waitForTimeout(150);
+    assert.match(p.url(), /tab=reports/, 'Forward was undone by the page'); await p.getByRole('tab', { name: /^To mark/ }).waitFor({ timeout: 8000 });
+  }
 }
 
 // Signing in: a first name alone isn't enough; the answer says the full name is needed, never whether it is in the class, and the PIN stays typed.
