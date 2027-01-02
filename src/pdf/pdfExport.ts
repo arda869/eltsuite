@@ -5,6 +5,7 @@ import type { Art } from './Art';
 import { asLearnerBox, hasQuestion } from './learnerBox';
 import { arePictures, asPictures, notePictures, openPages, PROTECTED_COPY, ProtectedPdf } from './protected';
 import { shownPage } from './shownPage';
+import { BOX_W } from './PdfStack';
 import { tell } from '../lib/ask';
 import { latin, textLayerWords, type LayerWord } from '../lib/pdfText';
 
@@ -60,6 +61,7 @@ export async function annotatedPdf(bytes: Uint8Array, editor: Editor, opts: Expo
   // A text box's words, for the invisible text drawn over its picture.
   const boxWords: { page: ReturnType<typeof pageAt>; x: number; top: number; k: number; H: number; words: LayerWord[] }[] = [];
   const shapes: { page: ReturnType<typeof pageAt>; W: number; H: number; a: Record<string, unknown> }[] = [];
+  if (opts.answers) document.documentElement.setAttribute('data-answers-red', '');
   b.forEach((child, offset) => {
     const a = child.attrs as Record<string, unknown>;
     const page = pageAt(Number(a.page) || 0);
@@ -96,12 +98,13 @@ export async function annotatedPdf(bytes: Uint8Array, editor: Editor, opts: Expo
         // Without what only the editor draws: its marks, its cursors, and the empty picture it ends a line with.
         const put = async (box: HTMLElement, inside: Node = box) => {
           const rect = box.getBoundingClientRect();
-          const png = await toPng(box, { pixelRatio: 3, cacheBust: true, filter: (n) => !(n instanceof HTMLElement && (n.tagName === 'STYLE' || n.classList.contains('pdf-box-bar') || n.matches('.ProseMirror-gapcursor, .ProseMirror-separator, .collaboration-cursor__caret'))), style: { boxShadow: 'none', outline: 'none', transform: 'none', inset: '0px' } }); // inset: the copy must not keep its place on the page, or its words fall outside the picture
+          const png = await toPng(box, { pixelRatio: 3, cacheBust: true, filter: (n) => !(n instanceof HTMLElement && (n.tagName === 'STYLE' || n.classList.contains('pdf-box-bar') || n.matches('.ProseMirror-gapcursor, .ProseMirror-separator, .collaboration-cursor__caret'))), style: { boxShadow: 'none', outline: 'none', transform: 'none', margin: '0px', inset: '0px' } }); // inset: the copy must not keep its place on the page, or its words fall outside the picture
           const img = await pdf.embedPng(png);
-          const w = Number(a.w) * W;
+          // A box whose answer was too long for it has grown over the page, on the side where there was room.
+          const grown = (k: string) => parseFloat(box.style.getPropertyValue(k)) || 0, own = Number(a.w) * W, one = own / (Number(a.w) * BOX_W), long = grown('--ans-w') > 0 && !!box.querySelector('.long'), w = long ? grown('--ans-w') * one : own, left = Number(a.x) * W + (long ? grown('--ans-x') * one : 0);
           const h = w * (rect.height / rect.width);
-          page.drawImage(img, { x: Number(a.x) * W, y: H - Number(a.y) * H - h, width: w, height: h });
-          boxWords.push({ page, x: Number(a.x) * W, top: H - Number(a.y) * H, k: w / rect.width, H, words: textLayerWords(box, 0, inside) });
+          page.drawImage(img, { x: left, y: H - Number(a.y) * H - h, width: w, height: h });
+          boxWords.push({ page, x: left, top: H - Number(a.y) * H, k: w / rect.width, H, words: textLayerWords(box, 0, inside) });
         };
         if (!opts.answers && hasQuestion(child)) await asLearnerBox(box, child, put);
         else await put(box);
@@ -109,7 +112,7 @@ export async function annotatedPdf(bytes: Uint8Array, editor: Editor, opts: Expo
     }
     void offset;
   });
-  await Promise.all(jobs);
+  try { await Promise.all(jobs); } finally { document.documentElement.removeAttribute('data-answers-red'); }
   if (boxWords.some((b) => b.words.length)) {
     const font = await pdf.embedFont(StandardFonts.Helvetica);
     for (const { page, x, top, k, words } of boxWords)

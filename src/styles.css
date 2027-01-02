@@ -6611,6 +6611,9 @@ input.pdf-ans-in, .pdf-ans-said:not(.tall) { padding-top: .16em; }
 .pdf-box.is-answer .gap-node { position: static; }
 .pdf-box.is-answer .gap-node > .grip { display: none; }
 .pdf-box.is-answer .gap-chip.gap-chip { position: absolute; inset: 0; box-sizing: border-box; width: 100%; min-width: 0; padding: 0 10px 0 22px; border: 0; border-radius: 12px; box-shadow: none; font-size: 1em; line-height: 1.2; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; }
+.pdf-box.is-answer .gap-chip.long { white-space: normal; overflow-wrap: anywhere; }
+/* A copy with the answers has them in red (pdfExport.ts). */
+html[data-answers-red] .pdf-layer .pdf-box :is(.gap-chip, .choice-chip, .drop-chip) { color: #a6463a; }
 .pdf-box.is-answer .gap-chip .gap-in { position: static; width: 100%; max-width: none; height: 100%; padding: 0; border: 0; outline: 0; background: none; font-size: 1em; }
 .pdf-box.is-answer .gap-chip .gap-under { display: none; }
 .pdf-box.is-answer .gap-node::before { position: absolute !important; left: 5px; top: 2px; z-index: 1; }
@@ -6656,6 +6659,8 @@ input.pdf-ans-in, .pdf-ans-said:not(.tall) { padding-top: .16em; }
 /* Boxes are drawn at a set width and scaled with the page: one --u is one pixel on the screen. */
 .pdf-box { --u: calc(1px / (var(--pdf-k, 1) * var(--pdf-col, 1))); }
 /* A box is moved by any of its edges, and made wider or narrower from both sides. */
+/* A question is being put on the page: the handles round a box already there don't take the click. */
+.pdf-stack.asks :is(.pdf-edge, .pdf-size, .pdf-box-bar) { pointer-events: none; }
 .pdf-edge { position: absolute; z-index: 2; cursor: move; touch-action: none; }
 .pdf-edge.top, .pdf-edge.bottom { left: calc(var(--u) * -7); right: calc(var(--u) * -7); height: calc(var(--u) * 11); }
 .pdf-edge.left, .pdf-edge.right { top: 0; bottom: 0; width: calc(var(--u) * 11); }
