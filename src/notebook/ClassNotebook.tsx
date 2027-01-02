@@ -23,7 +23,7 @@ import { keyLabel } from '../lib/keys';
 import { pressed, useShortcutPlace } from '../lib/shortcuts';
 import { theme } from '../lib/themes';
 import type { RtdbProvider } from '../collab/provider';
-import { COLOURS, DEEPEST, addPage, addSection, colourOf, deletePage, deleteSection, lessonSection, matchLessons, movePage, renamePage, restorePage, setPage, setPageLevel, setSection, tabsOf, useNotebookAccess, useTree, withSubpages, type Lesson, type Me, type Page, type Tab } from './data';
+import { COLOURS, DEEPEST, addPage, addSection, colourOf, deletePage, deleteSection, firstPage, lessonSection, ownPage, matchLessons, movePage, renamePage, restorePage, setPage, setPageLevel, setSection, tabsOf, useNotebookAccess, useTree, withSubpages, type Lesson, type Me, type Page, type Tab } from './data';
 import { usePageDoc, usePeople, type Person } from './pageDoc';
 import { PageCanvas, type CanvasHandle } from './PageCanvas';
 import { NotebookBar, type BarTab } from './Toolbar';
@@ -121,7 +121,7 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
   useEffect(() => {
     if (!ready || !writes || !tab || tab.doc || list.length || making.current === tab.id) return;
     making.current = tab.id;
-    addPage(classId, me, tab, tree.pages, { id: `${tab.id}-1`, title: 'Class notes' }).then((pid) => setPlace((p) => (p.sid === tab.id ? { sid: tab.id, pid } : p)), (e) => { console.error('notebook', e); });
+    addPage(classId, me, tab, tree.pages, { id: firstPage(tab.id), title: 'Class notes' }).then((pid) => setPlace((p) => (p.sid === tab.id ? { sid: tab.id, pid } : p)), (e) => { console.error('notebook', e); });
   }, [ready, writes, tab, list.length, classId, me, tree.pages]);
   // A lesson renamed, hidden or shown since: its section follows.
   const matching = useRef(false);
@@ -194,12 +194,12 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
   ];
   const [gone, setGone] = useState<Page[] | null>(null);
   const removePage = async (p: Page) => {
-    const all = withSubpages(list, p.id).filter((x) => teacher || x.by === me.uid);
-    try { for (const x of all) await deletePage(classId, me, x); setGone(all); } catch (e) { fail(e); }
+    const all = withSubpages(list, p.id).filter((x) => ownPage(x, { ...me, teacher }));
+    try { for (const x of all) await deletePage(classId, { ...me, teacher }, x); setGone(all); } catch (e) { fail(e); }
   };
   useEffect(() => { if (!gone) return; const t = window.setTimeout(() => setGone(null), 8000); return () => window.clearTimeout(t); }, [gone]);
   const pageMenu = (p: Page): MenuItem[] => {
-    const i = list.indexOf(p), above = list[i - 1], own = teacher || p.by === me.uid, next = list.slice(i + 1).find((x) => x.level <= p.level), prev = [...list.slice(0, i)].reverse().find((x) => x.level <= p.level);
+    const i = list.indexOf(p), above = list[i - 1], own = ownPage(p, { ...me, teacher }), next = list.slice(i + 1).find((x) => x.level <= p.level), prev = [...list.slice(0, i)].reverse().find((x) => x.level <= p.level);
     const after = next && list.slice(list.indexOf(next) + 1).find((x) => x.level <= next.level);
     return [
       ...(own ? [{ label: 'Rename', icon: 'rename', onClick: async () => { const t = await askText('Name the page', p.title, { ok: 'Save' }); if (t != null) await renamePage(classId, p.id, t.trim()).catch(fail); } }] as MenuItem[] : []),
@@ -311,9 +311,10 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
             {!ready ? <Loader full label="Opening the notebook" /> : bin ? <Bin classId={classId} tree={binTree} tabs={tabs} writes={writes} onClose={() => setBin(false)} onOpen={(sid, pid) => { setBin(false); setPlace({ sid, pid }); }} /> : follow && meta?.id !== follow ? <NotYet /> : meta && page ? (
               <>
                 {!teacher && meta.locked && <p className="cnb-note-line"><UiIcon name="lock" size={14} /> You can read this page. Your teacher writes on it.</p>}
+                {!teacher && !meta.locked && <p className="cnb-note-line is-seen"><UiIcon name="eye" size={14} /> {writes ? 'Everyone in your class can see and change this.' : 'Everyone in your class can see this.'}</p>}
                 {teacher && !meta.shown && <p className="cnb-note-line"><UiIcon name="hide" size={14} /> Learners can’t see this page yet.</p>}
                 {teacher && meta.shown && sees && <p className="cnb-note-line is-seen"><UiIcon name="eye" size={14} /> {sees} can see this page.</p>}
-                <PageCanvas key={page.pid} ref={canvas} classId={classId} page={page} meta={meta} me={me} writes={mayWrite && (!phone || writing)} tool={tool} zoom={zoom} setZoom={setZoom} mayTitle={teacher || meta.by === me.uid}
+                <PageCanvas key={page.pid} ref={canvas} classId={classId} page={page} meta={meta} me={me} writes={mayWrite && (!phone || writing)} tool={tool} zoom={zoom} setZoom={setZoom} mayTitle={ownPage(meta, { ...me, teacher })}
                   onTitle={(t) => { if (t !== meta.title) void renamePage(classId, meta.id, t).catch((e) => console.error('notebook title', e)); }} onEditor={setEditor} onLink={onLink} onUploading={onUploading} onTool={setTool} onSound={(file) => setSound({ from: 'upload', file })} />
               </>
             ) : <Nothing tab={tab} none={!tabs.length} writes={writes} teacher={teacher} onAdd={() => void newPage()} onSection={() => void newSection()} waiting={!!meta} />}
@@ -323,7 +324,7 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
             <div className="cnb-pane" ref={paneBox} onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) setSettings(false); }}><SettingsPane label="Page settings" first="Page">{pageSettings}</SettingsPane></div>
           </>)}
         </div>
-        {gone && <div className="cnb-gone" role="status">{gone.length > 1 ? `${gone.length} pages are in the bin` : `“${gone[0].title || 'Untitled page'}” is in the bin`}{teacher && <button type="button" className="btn link" onClick={() => { const g = gone; setGone(null); void Promise.all(g.map((p) => restorePage(classId, p, !tab?.hidden))).then(() => setPlace({ sid: g[0].sid, pid: g[0].id }), fail); }}>Restore</button>}</div>}
+        {gone && <div className="cnb-gone" role="status">{gone.length > 1 ? `${gone.length} pages are in the bin` : `“${gone[0].title || 'Untitled page'}” is in the bin`}<button type="button" className="btn link" onClick={() => { const g = gone; setGone(null); void Promise.all(g.map((p) => restorePage(classId, p, !tab?.hidden))).then(() => setPlace({ sid: g[0].sid, pid: g[0].id }), fail); }}>Undo</button></div>}
         {print && <Suspense fallback={null}><PrintNotebook classId={classId} tabs={tabs} pages={tree.pages} page={meta} tab={tab} open={page} first={print} only={!!only} teacher={teacher} onClose={() => setPrint(null)} /></Suspense>}
         {history && page && meta && <Suspense fallback={null}><History classId={classId} page={page} meta={meta} me={me} onClose={() => setHistory(false)} /></Suspense>}
         {teacher && <input ref={fileInput} type="file" multiple hidden aria-label="Files for this page" onChange={(e) => { [...(e.target.files ?? [])].forEach((f) => void canvas.current?.addFile(f)); e.target.value = ''; }} />}

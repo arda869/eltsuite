@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Select } from './Select';
 import { UiIcon } from './UiIcon';
 import { tr } from '../lib/terms';
-import { CALLS, KINDS, POST_KINDS, WHO, discussionRules, hoursIn, hoursText, messageRules, myZone, timeText, type Calls, type ClassDiscussion, type ClassMessaging, type Hours, type Kind, type LessonChat, type PostKind, type Shown, type Who, type Writers } from '../lib/classRules';
+import { CALLS, KINDS, POST_KINDS, WHO, discussionRules, hoursIn, hoursText, messageRules, mostCalls, myZone, timeText, type Calls, type ClassDiscussion, type ClassMessaging, type Hours, type Kind, type LessonChat, type PostKind, type Shown, type Who, type Writers } from '../lib/classRules';
+import type { ClassDoc } from '../lib/classes';
 import './class-talk.css';
 
 // What a teacher chooses about messages and discussions in a class: the two sections in Class settings, the window in
@@ -61,12 +62,14 @@ export function HoursSelect({ value, most, label, onChange, className }: { value
 const place = (tz?: string) => (tz && /^(?!Etc\/).+\//.test(tz) ? `${tz.split('/').at(-1)!.replaceAll('_', ' ')} time. Learners elsewhere see their own time.` : 'in your own time zone.');
 const hoursAbout = (h: Hours | null | undefined, words: string) => (h ? `${tr(words)} The times are ${place(h.tz)}` : undefined);
 
-export function MessageFields({ value, org, onChange }: { value: ClassMessaging; org: Shown | null; onChange: (patch: Partial<ClassMessaging>) => void }) {
-  const r = messageRules({ messaging: value }, org), o = org?.messages, from = limitsLine(org?.name), set = `Set by ${org?.name ?? 'your organisation'}`;
-  const who = WHO.slice(0, o?.who ? WHO.indexOf(o.who) + 1 : 3), calls = CALLS.slice(0, o?.calls ? CALLS.indexOf(o.calls) + 1 : 3);
+export function MessageFields({ value, ages, org, onChange }: { value: ClassMessaging; /** How old the learners are, where the class says. */ ages?: Pick<ClassDoc, 'ages' | 'learningProfile'>; org: Shown | null; onChange: (patch: Partial<ClassMessaging>) => void }) {
+  const r = messageRules({ ...ages, messaging: value }, org), o = org?.messages, from = limitsLine(org?.name), set = `Set by ${org?.name ?? 'your organisation'}`;
+  const upTo = (v?: Calls) => (v ? CALLS.indexOf(v) + 1 : 3), who = WHO.slice(0, o?.who ? WHO.indexOf(o.who) + 1 : 3), byOrg = upTo(o?.calls), calls = CALLS.slice(0, Math.min(byOrg, upTo(mostCalls(r))));
+  // Only the class's own choice is between: learners can't call who they can't write to.
+  const why = calls.length < byOrg ? (r.chat ? 'Learners can only message their teachers, so they can only call them.' : 'The class chat is off, so learners can only call their teachers.') : undefined;
   const cannot = (k: Kind) => !!o?.no?.includes(k) || (k === 'voice' && org?.voiceNotes === false), kinds = KINDS.filter((k) => !cannot(k));
   // Said once at the top when it is so for several rows.
-  const cut = [who.length > 1 && who.length < 3, calls.length > 1 && calls.length < 3, kinds.length < KINDS.length, !!o?.hours].filter(Boolean).length, line = cut > 1 ? undefined : from;
+  const cut = [who.length > 1 && who.length < 3, byOrg > 1 && byOrg < 3, kinds.length < KINDS.length, !!o?.hours].filter(Boolean).length, line = cut > 1 ? undefined : from;
   const org1 = (left: number, all: number) => (left >= all ? undefined : left === 1 ? set : line);
   return (
     <>
@@ -82,7 +85,7 @@ export function MessageFields({ value, org, onChange }: { value: ClassMessaging;
         </>}
         <h4 className="talk-sec">{tr('Learners')}</h4>
         <Row title={tr('Learners can message')} org={org1(who.length, 3)}><Select label={tr('Learners can message')} disabled={who.length === 1} value={r.who} options={who.map((v) => ({ v, label: tr(WHO_NAMES[v]) }))} onChange={(v) => onChange({ mode: v as Who })} /></Row>
-        <Row title={tr('Learners can call')} org={org1(calls.length, 3)}><Select label={tr('Learners can call')} disabled={calls.length === 1} value={r.calls} options={calls.map((v) => ({ v, label: tr(CALL_NAMES[v]) }))} onChange={(v) => onChange({ calls: v as Calls })} /></Row>
+        <Row title={tr('Learners can call')} about={why && tr(why)} org={byOrg < 3 ? org1(calls.length, 3) : undefined}><Select label={tr('Learners can call')} disabled={calls.length === 1} value={r.calls} options={calls.map((v) => ({ v, label: tr(CALL_NAMES[v]) }))} onChange={(v) => onChange({ calls: v as Calls })} /></Row>
         <Chips title={tr('Learners can send')} about={tr('Learners can always send words and emoji.')} org={kinds.length < KINDS.length ? line : undefined} all={kinds} names={KIND_NAMES} no={r.no}
           onChange={(no) => onChange({ no: [...no.filter((k) => !cannot(k)), ...(value.no ?? []).filter(cannot)], learnerElements: cannot('questions') ? value.learnerElements !== false : !no.includes('questions') })} />
         <Row title={tr('When learners can write')} about={hoursAbout(value.hours ?? o?.hours, 'Learners can read messages at any time.')} org={o?.hours ? line : undefined}><HoursSelect label={tr('When learners can write')} value={value.hours} most={o?.hours} onChange={(hours) => onChange({ hours })} /></Row>

@@ -12,7 +12,7 @@ import { ownDocuments } from './ownDocuments';
 import { exportLesson, type ExportTask, type ImportedTask } from './textformat';
 
 // Reads a lesson with answers and notes, ready for text export.
-export async function gatherLesson(classId: string, itemId: string): Promise<{ title: string; tasks: ExportTask[]; density: Density }> {
+export async function gatherLesson(classId: string, itemId: string): Promise<{ title: string; tasks: ExportTask[]; density: Density; /** A test's time limit. */ minutes: number | null }> {
   const file = fileLessonOf(classId);
   const [item, snap] = await Promise.all([getDoc(file ? doc(db, 'sharedDocs', file) : doc(db, 'classes', classId, 'items', itemId)), getDocs(query(tasksCol(classId, itemId), orderBy('order')))]);
   const tasks = await atOnce(snap.docs, async (d): Promise<ExportTask> => {
@@ -24,7 +24,7 @@ export async function gatherLesson(classId: string, itemId: string): Promise<{ t
     if(hasUnresolvedActivities(content)) throw new Error('We couldn’t load the activity cards. Open the lesson again.');
     return { id: t.id, ...(t.fromHub ? { fromHub: true } : {}), family: t.family, variant: t.variant, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, hidden: t.hidden, locked: t.locked, layout: t.layout, kind: t.kind, exam: t.exam ?? null, notes, ...(notesDoc ? { notesDoc } : {}), content };
   });
-  return { title: (item.data()?.title as string) ?? 'Lesson', tasks, density: densityOf(item.data()) };
+  return { title: (item.data()?.title as string) ?? 'Lesson', tasks, density: densityOf(item.data()), minutes: item.data()?.type === 'exam' ? item.data()?.exam?.minutes ?? null : null };
 }
 
 export async function lessonText(classId: string, itemId: string, withNotes: boolean) {

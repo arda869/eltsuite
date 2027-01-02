@@ -45,13 +45,13 @@ function definedIn(line: JSONContent, end: number): string {
   return found;
 }
 /** The lines tagged “New word” (noteText.ts). The meaning is the word's own definition, or what is written after the word. */
-export type NewWord = { word: string; meaning: string };
+export type NewWord = { word: string; meaning: string; /** Who tagged it (tagBy.ts). Lines tagged before January 2027 don't say. */ by?: string };
 export function newWordsOf(note: JSONContent | undefined): NewWord[] {
   const out: NewWord[] = [];
   const look = (n: JSONContent) => {
     if (n.attrs?.nbTag === 'word' && (n.type === 'paragraph' || n.type === 'heading')) {
       const [, word = wordsOf(n), meaning = ''] = /^(.+?)(?:\s+[-–—=]\s*|\s*[:–—=]\s+)(.+)$/.exec(wordsOf(n)) ?? [];
-      if (word) out.push({ word: word.slice(0, 120), meaning: (definedIn(n, word.length) || meaning).slice(0, 400) });
+      if (word) out.push({ word: word.slice(0, 120), meaning: (definedIn(n, word.length) || meaning).slice(0, 400), ...(n.attrs.nbBy ? { by: String(n.attrs.nbBy) } : {}) });
     } else n.content?.forEach(look);
   };
   if (note) look(note);

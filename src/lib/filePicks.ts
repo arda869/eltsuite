@@ -35,6 +35,8 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
   const [chosen, setSel] = useState<Set<string>>(new Set());
   // One that has gone from the list (moved out, deleted) isn't chosen any more, so nothing says “1 selected” with nothing marked.
   const sel = Array.isArray(list) && [...chosen].some((k) => !list.includes(k)) ? new Set([...chosen].filter((k) => list.includes(k))) : chosen;
+  // And it is let go of for good: brought back with Undo, it comes back not chosen.
+  useEffect(() => { if (sel !== chosen) setSel(sel); });
   const anchor = useRef<string | null>(null);
   const cursor = useRef<string | null>(null);
   const finger = useRef(false);

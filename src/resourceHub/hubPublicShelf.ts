@@ -72,9 +72,9 @@ export const visitorFlagsOf = (draft: Pick<HubResourceDraft, 'openToVisitors' | 
 export function subscribePublicShelf(onValue: (cards: PublicHubCard[]) => void, onError: (error: Error) => void) {
   return onSnapshot(collection(db, 'resourceHubPublic'), (snapshot) => onValue(snapshot.docs.map((item) => item.data() as PublicHubCard)), onError);
 }
-/** The newest four ticked “Show on the homepage”, newest first. */
+/** The newest ones ticked “Show on the homepage”, newest first. */
 export async function homeCards(): Promise<PublicHubCard[]> {
-  const rows = await getDocs(query(collection(db, 'resourceHubPublic'), where('homeAt', '>', 0), orderBy('homeAt', 'desc'), limit(4)));
+  const rows = await getDocs(query(collection(db, 'resourceHubPublic'), where('homeAt', '>', 0), orderBy('homeAt', 'desc'), limit(12)));
   return rows.docs.map((item) => item.data() as PublicHubCard);
 }
 export async function getPublicCard(id: string): Promise<PublicHubCard | null> {

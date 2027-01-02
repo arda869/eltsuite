@@ -10,7 +10,7 @@ import { ask, tell as sayIt } from '../lib/ask';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDismiss } from '../lib/useDismiss';
 import { Link } from 'react-router-dom';
-import type { ClassDoc } from '../lib/classes';
+import { classIsOver, type ClassDoc } from '../lib/classes';
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { tasksCol } from '../lib/tasks';
@@ -336,7 +336,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
           <UiIcon name="discuss" size={28} />
           {threads.length ? <strong>Nothing here yet</strong> : <>
             <strong>No discussions yet</strong>
-            <span className="hint">{runs ? 'Ask a question and your learners’ answers appear here. Your question can be about a task in one of your lessons.' : canStart(c, me) ? 'Start a discussion, or wait for your teacher to start one.' : 'When your teacher starts a discussion, you’ll see it here.'}</span>
+            <span className="hint">{runs ? 'Ask a question and your learners’ answers appear here. Your question can be about a task in one of your lessons.' : canStart(c, me) ? 'Start a discussion, or wait for your teacher to start one.' : classIsOver(c) ? 'There were no discussions in this class.' : 'When your teacher starts a discussion, you’ll see it here.'}</span>
           </>}
         </div>
       ) : (

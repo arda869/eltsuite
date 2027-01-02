@@ -14,6 +14,7 @@ import { CaretKept } from '../collab/caretKept';
 import type { NoteItem, PageDoc, Person } from './pageDoc';
 import { drawCursor, drawSelection } from './cursors';
 import { useWholeRows } from './rows';
+import { TEACHER } from './tagBy';
 import { NOTE_NODES, NoteTags, noteCommands, noteSync } from './noteText';
 
 export type NoteUser = { name: string; color: string; uid: string };
@@ -35,7 +36,7 @@ export const NoteBox = memo(function NoteBox({ page, item, user, writes, mayMove
   cb.current = { onEditor, onPictures };
   const editor = useEditor({
     extensions: text ? [
-      ...NOTE_NODES, NoteTags, noteSync(text, page.undo),
+      ...NOTE_NODES, NoteTags.configure({ by: teacher ? TEACHER : user.uid }), noteSync(text, page.undo),
       Placeholder.configure({ placeholder: 'Write, or type / for more', showOnlyWhenEditable: true }),
       CaretKept.configure({ awareness: page.provider.awareness }),
       CollaborationCursor.configure({ provider: page.provider, user: { ...user, build: BUILD }, render: drawCursor, selectionRender: drawSelection }),

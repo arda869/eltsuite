@@ -113,7 +113,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
   }, [classId, itemId]);
   const isExam = item?.type === 'exam' && !learner;
   const withKey = key && (!learner || learner.key);
-  const look = () => ({ ...(which === 'teacher' ? { lesson: false, sheets: [] as string[] } : {}), lessonStyle: lessonStyleOf(cls), mono, header, key: withKey && which !== 'learners', notes: notes && !learner && which !== 'learners', qr, paper, columns, density, size, clear, exam: isExam, marks: isExam && marks, accent: theme(cls?.themeColor).accent, className: cls?.name ?? '', level: cls?.level ?? '', learner: !!learner });
+  const look = () => ({ ...(which === 'teacher' ? { lesson: false, sheets: [] as string[] } : {}), lessonStyle: lessonStyleOf(cls), mono, header, key: withKey && which !== 'learners', notes: notes && !learner && which !== 'learners', qr, paper, columns, density, size, clear, exam: isExam, minutes: item?.type === 'exam' ? item.exam?.minutes : null, marks: isExam && marks, accent: theme(cls?.themeColor).accent, className: cls?.name ?? '', level: cls?.level ?? '', learner: !!learner });
   // Every task learners can see prints: there is no list of tasks to choose from.
   const visible = (lesson?.tasks ?? []).map((t, i) => ({ t, i })).filter(({ t }) => t.kind !== 'section' && !t.hidden && t.print?.show !== 'screen');
   // Learner versions: a whole lesson for each version ticked, all of them to begin with. The A lesson holds

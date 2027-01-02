@@ -3,7 +3,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import type { Transaction } from '@tiptap/pm/state';
 import { insideCommunicativeActivity } from '../communicative/pictureContext';
 import { auth } from '../lib/firebase';
-import { addJobs, jobOf, setJob } from '../lib/fileJobs';
+import { addJobs, dropJob, jobOf, setJob } from '../lib/fileJobs';
 import { imageToData } from '../lib/flash';
 import { Stopped, uploadEach } from '../lib/uploadPlan';
 import { leaveSelection } from './fromWords';
@@ -50,8 +50,10 @@ export function uploadPictures(editor: Editor, classId: string, files: File[], a
     if (jobOf(id)?.state === 'stopped') return void left--;
     if (out.length) return setJob(id, { state: 'failed', stop: undefined, why: out[0].why.charAt(0).toUpperCase() + out[0].why.slice(1), again: () => { setJob(id, { state: 'waiting', why: undefined, again: undefined, stop: stop(id) }); inTurn(() => one(f, id)); } });
     left--;
+    // In a message it is in the box already, and the notice would lie over Send.
+    if (classId?.startsWith('chat:') && !editor.isDestroyed) dropJob(id);
     // Its task was closed before it arrived, so there was nowhere to put it.
-    setJob(id, editor.isDestroyed ? { state: 'failed', stop: undefined, why: 'You left before the picture arrived. It’s in My Files, so you can add it from there.' } : { state: 'done', part: 1, stop: undefined });
+    else setJob(id, editor.isDestroyed ? { state: 'failed', stop: undefined, why: 'You left before the picture arrived. It’s in My Files, so you can add it from there.' } : { state: 'done', part: 1, stop: undefined });
     if (!left) editor.off('transaction', follow);
   };
   const inTurn = (run: () => Promise<unknown>) => { last = last.then(run, run); };

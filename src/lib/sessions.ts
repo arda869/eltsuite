@@ -494,13 +494,17 @@ export function titleOf(o: Occurrence, items: Pick<Item, 'id' | 'type' | 'schedu
   return own && className && own.title === o.s.title && lessonOf(o, items)?.id !== own.id ? className : o.s.title;
 }
 export type Coming<T extends Dated = Item> = { key: string; at: number; end: number; classId?: string; item?: T; o?: Occurrence };
+/** A lesson taught live: when it ended. */
+export type Had = { itemId: string; ended: number };
+/** It was this time's lesson: it ended during it, or a teacher who started early ended it up to a quarter of an hour before. */
+const wasHad = (x: Coming<Dated>, had?: Had) => !!had && x.item?.id === had.itemId && had.ended >= x.at - 15 * 60_000;
 /** What comes next, soonest first: the times in the calendar with their lessons, and lessons with a time of their own (two hours each). */
-export function comingUp<T extends Dated>(sessions: Session[], items: Record<string, T[]>, now = Date.now(), ahead = 60 * DAY): Coming<T>[] {
+export function comingUp<T extends Dated>(sessions: Session[], items: Record<string, T[]>, now = Date.now(), ahead = 60 * DAY, /** For each class, the lesson it had last (hadIn in live.ts). */ had: Record<string, Had | undefined> = {}): Coming<T>[] {
   const times: Coming<T>[] = occurrences(sessions, now, now + ahead).filter((o) => o.end > now)
     .map((o) => ({ key: 's' + o.s.id + o.start, at: o.start, end: o.end, classId: o.s.classId ?? undefined, item: lessonOf(o, items[o.s.classId ?? '']), o }));
   const lone: Coming<T>[] = Object.entries(items).flatMap(([classId, list]) => loneLessons(sessions, list, classId, now - 2 * HOUR, Infinity)
     .map((item) => ({ key: 'l' + classId + item.id, at: item.schedule!.at, end: item.schedule!.at + 2 * HOUR, classId, item })));
-  return [...times, ...lone].sort((a, b) => a.at - b.at || Number(!a.item) - Number(!b.item));
+  return [...times, ...lone].filter((x) => !wasHad(x, had[x.classId ?? ''])).sort((a, b) => a.at - b.at || Number(!a.item) - Number(!b.item));
 }
 /** “Next · Today, 18:00”, or “Now · 18:00” while it is on: the same words everywhere. */
 export const whenNext = (x: Pick<Coming, 'at' | 'o'>, next = 'Next') => ((x.o ? isNow(x.o) : x.at <= Date.now()) ? `Now · ${time(x.at)}` : `${next} · ${dayAndTime(x.at)}`);

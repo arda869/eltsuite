@@ -52,7 +52,7 @@ async function sheetOf(c: ClassDoc, itemId: string, exam: boolean, media = c.id)
   const [{ gatherLesson }, { flattenWithSections }, { sheetPictures, sheetSounds }, { worksheetHtml }] = await Promise.all([
     import('./transfer'), import('./worksheet'), import('./sheetMedia'), import('./worksheetHtml'),
   ]);
-  const { title, tasks, density } = await gatherLesson(c.id, itemId);
+  const { title, tasks, density, minutes } = await gatherLesson(c.id, itemId);
   // What Print prints: every task learners can see, each with its Version A.
   const ids = new Set(tasks.flatMap((t, i) => (t.kind !== 'section' && !t.hidden && t.print?.show !== 'screen' && (!t.family || t.family === t.id) ? [i] : [])));
   const items = flattenWithSections(tasks, ids, lessonStyleOf(c));
@@ -60,7 +60,7 @@ async function sheetOf(c: ClassDoc, itemId: string, exam: boolean, media = c.id)
   const [pictures, sounds, cover] = await Promise.all([sheetPictures(media, items), sheetSounds(media, items), coverMarkup(c.cover, media).catch(() => '')]);
   const html = worksheetHtml(title, items, {
     lessonStyle: lessonStyleOf(c), mono: false, header: true, key: false, notes: false, qr: true, paper: 'A4', columns: density === 'dense' ? 2 : 1, density, size: 'standard', clear: false,
-    exam, marks: exam, accent: theme(c.themeColor).accent, className: c.name, level: c.level, learner: false, cover, origin: location.origin, media: pictures, sounds, code: null,
+    exam, minutes, marks: exam, accent: theme(c.themeColor).accent, className: c.name, level: c.level, learner: false, cover, origin: location.origin, media: pictures, sounds, code: null,
   });
   return { html, look: print(html) };
 }

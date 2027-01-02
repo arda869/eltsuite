@@ -173,10 +173,12 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
     </>
   );
   const phone = photos.phone, myFiles = { k: 'archive' as const, label: 'My Files', icon: 'folder', about: 'Pictures in your folders. The last folder you used opens first.' };
+  // Learners have no My Files: what they choose goes where they are writing, and nowhere else.
+  const learner = profile?.role === 'learner', also = learner ? '' : 'Each picture is also saved in My Files.';
   const SOURCES = [
-    ...(phone ? [] : [myFiles]),
-    { k: 'new' as const, label: phone ? 'Photos and camera' : 'Upload', icon: phone ? 'picture' : 'upload', about: phone ? 'Each picture is also saved in My Files.' : 'From your computer or phone. Each picture is also saved in My Files.' },
-    ...(phone ? [myFiles] : []),
+    ...(phone || learner ? [] : [myFiles]),
+    { k: 'new' as const, label: phone ? 'Photos and camera' : 'Upload', icon: phone ? 'picture' : 'upload', about: learner ? (phone ? 'Choose a photo or take one.' : 'Choose a picture from your computer.') : phone ? also : `From your computer or phone. ${also}` },
+    ...(phone && !learner ? [myFiles] : []),
     ...(canMake ? [{ k: 'ai' as const, label: 'Make a picture with AI', icon: 'ai', about: 'Describe the picture you want, then check what we make.' }] : []),
     { k: 'web' as const, label: 'Find a picture', icon: 'search', about: `Free photos and drawings from ${stockOn ? 'stock libraries and ' : ''}Wikimedia Commons, with the credit line added for you.` },
   ];

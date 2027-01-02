@@ -34,7 +34,7 @@ export function MySecretDialog({ classId, classCode, learnerId, onClose }: { cla
             <WinActions><button type="button" className="btn primary" onClick={onClose}>Done</button></WinActions>
           </>
         ) : (
-          <>
+          <form id="my-secret" style={{ display: 'contents' }} onSubmit={(e) => { e.preventDefault(); if (ok && !busy) void save(); }}>
             <span className="seg small-seg" role="radiogroup" aria-label="PIN or password">
               <button type="button" role="radio" aria-checked={kind === 'pin'} className={kind === 'pin' ? 'on' : ''} onClick={() => (setKind('pin'), setNext(''), setAgain(''))}>
                 New PIN
@@ -62,11 +62,11 @@ export function MySecretDialog({ classId, classCode, learnerId, onClose }: { cla
               <button type="button" className="btn" onClick={onClose}>
                 Cancel
               </button>
-              <button type="button" className="btn primary" disabled={!ok || busy} onClick={save}>
+              <button type="submit" form="my-secret" className="btn primary" disabled={!ok || busy}>
                 {busy ? 'Saving…' : 'Save'}
               </button>
             </WinActions>
-          </>
+          </form>
         )}
     </Window>
   );

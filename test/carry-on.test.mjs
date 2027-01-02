@@ -56,6 +56,14 @@ test('dominoes: the computer plays their tiles, so the line is finished, in turn
     assert.equal(s.phase, 'revealed', `${play} for ${n}`); assert.equal(Object.values(s.hands).flat().length, 0); assert.ok(waits <= 1, 'nobody waits twice');
   }
 });
+test('a learner’s own device says the same about who everyone waits for as the server, whatever is dealt', () => {
+  const same = (c, s, what) => { for (const id of ['leo', 'ana']) assert.deepEqual(m.waitsOn(m.configForLearner(c, s, id), m.stateForLearner(c, s, id)), m.waitsOn(c, s), `${what}, on ${id}’s device`); };
+  for (const c of [board(), memory(), snap(), counters('most'), write(), dominoes('hands')]) same(c, start(c, 3), c.kind);
+  for (let seed = 1; seed <= 40; seed++) {
+    const c = dominoes('team'); let s = m.transition(c, m.initialActivity(c, people(3), rng(seed)), { type: 'start' }, teacher, 1000, rng(seed * 7));
+    for (let id; s.phase === 'running';) { same(c, s, `tiles as a team, deal ${seed}`); id = ['leo', 'ana'].find(x => m.fittingTile(c, s, x)); if (!id) break; s = act(c, s, { type: 'place', ...m.fittingTile(c, s, id) }, as(id), 2000); }
+  }
+});
 test('a move on the counters board: the ones who have gone aren’t asked, and with nobody left to ask it counts', () => {
   const move = (c, s, id, now) => { const counter = m.countersOf(c, id)[0]; return act(c, s, { type: 'counterPropose', counter, to: m.counterTargets(c, s, counter)[0] }, as(id), now); };
   for (const accept of ['most', 'all']) {

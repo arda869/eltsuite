@@ -1,3 +1,4 @@
+import { PictureWords } from '../messages/pictureWords';
 import { closeHistory } from '@tiptap/pm/history';
 import { tidyMail } from './mailText';
 import { Predict } from '../predict/ghost';
@@ -168,7 +169,7 @@ function insertDropGap(e: Editor) {
   }
 }
 
-export type Cmd = { key: string; label: string; hint: string; group: 'Questions' | 'Text' | 'Blocks' | 'More' | 'Basic' | 'Media' | 'Writing' | 'Language' | 'Training'; run: (e: Editor) => void };
+export type Cmd = { key: string; label: string; hint: string; /** Its line for somebody who writes for themselves, in place of the one that tells a teacher what learners do. */ own?: string; group: 'Questions' | 'Text' | 'Blocks' | 'More' | 'Basic' | 'Media' | 'Writing' | 'Language' | 'Training'; run: (e: Editor) => void };
 
 // Adds an element and chooses it, so its settings, where it is filled in, open by themselves.
 function addChosen(e: Editor, node: { type: string; attrs: Record<string, unknown> }) {
@@ -414,7 +415,7 @@ setPdfQuestions(PDF_Q_KEYS.map((k) => COMMANDS.find((c) => c.key === k)).filter(
 const MORE: Cmd = { key: '__more', label: 'Everything you can add…', hint: 'Opens the Add window, with pictures and search', group: 'More', run: () => {} };
 // The names and lines teachers see come from the Add window's catalogue (addCatalogue.ts); the
 // command labels stay as they are, because text in the older form (oldScript.ts) reads them.
-const shownAs = (c: Cmd): Cmd => (cardOfKey(c.key) ? { ...c, label: addName(c.key, c.label), hint: addLine(c.key, c.hint) } : c);
+const shownAs = (c: Cmd): Cmd => (cardOfKey(c.key) ? { ...c, label: addName(c.key, c.label), hint: c.own ?? addLine(c.key, c.hint) } : c);
 // The order of the groups in every / menu (lessons show Questions, Text, Blocks; documents Basic to Training).
 const GROUP_RANK: Cmd['group'][] = ['Basic', 'Media', 'Writing', 'Language', 'Questions', 'Text', 'Blocks', 'Training', 'More'];
 const TEXT_ONLY = ['inline-video', 'stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow', 'heading', 'list', 'numbered', 'quote', 'table', 'textbox', ...READ_STYLES.map((s) => 'read-' + s), 'info', 'dialogue'];
@@ -925,6 +926,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       ...TABLE_NODES,
       Image,
       Picture,
+      ...(classId.startsWith('chat:') ? [PictureWords] : []),
       jsonClip(Gap, 'span', 'data-gap'),
       jsonClip(Mcq, 'div', 'data-mcq'),
       jsonClip(Choice, 'span', 'data-choice'),

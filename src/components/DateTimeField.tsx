@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { DateField } from './DateField';
+import { TimeField } from './TimeField';
 import { time as clock } from '../lib/days';
 import './date-time.css';
 
@@ -13,7 +14,7 @@ export function DateTimeField({ label, value, onChange, time = '09:00', focus, n
       <span id={id}>{label}</span>
       <span className="dt-row">
         <DateField max="2099-12-31" label={`${label}: day`} inputProps={{ 'data-autofocus': focus || undefined }} value={day} next={next} onChange={(d, ms) => onChange(d ? `${d}T${ms ? clock(ms) : at || time}` : '')} />
-        {day && <input type="time" aria-label={`${label}: time`} value={at} onChange={(e) => onChange(`${day}T${e.target.value || time}`)} />}
+        {day && <TimeField label={`${label}: time`} value={at} onChange={(v) => onChange(`${day}T${v || time}`)} />}
       </span>
     </div>
   );

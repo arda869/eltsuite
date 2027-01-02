@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { onSnapshot, query, where } from 'firebase/firestore';
 import type { Item } from './classes';
 import { useTaskBodies } from './groups';
-import { lessonWork, says, stillDone, tasksDone, type WorkUnit } from './lessonWork';
+import { lessonWork, says, stillDone, tasksDone, unitDone, type WorkUnit } from './lessonWork';
 import { isIn, type ItemResult } from './reports';
 import { allSent } from './toCorrect';
 import { tasksCol, type AnswerDoc, type Task } from './tasks';
@@ -36,4 +36,11 @@ export function lessonMark(r: Pick<ItemResult, 'status' | 'tasksDone' | 'tasksTo
   if (r.status === 'not-started') return { state: 'new', text: 'New' };
   const { done, of } = n ?? { done: r.tasksDone, of: r.tasksTotal };
   return { state: 'part', text: `${Math.min(done, of)} of ${of} done` };
+}
+
+/** The first task in a lesson this learner hasn't done yet; '' when it isn't known. */
+export function firstToDo(item: Item, answers: AnswerDoc[], learnerId: string, read?: WorkUnit[] | null): string {
+  const units = says(item) ? item.work!.units : read, closed = (item.lockedTaskOutlines ?? []).map((t) => t.id);
+  const sent = stillDone(item, allSent(answers).filter((a) => a.itemId === item.id));
+  return units?.find((u) => (!u.to || u.to.includes(learnerId)) && !u.t.some((t) => closed.includes(t)) && !unitDone(u, sent))?.t[0] ?? '';
 }

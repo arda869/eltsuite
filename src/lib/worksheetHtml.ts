@@ -52,7 +52,7 @@ import { emojiHtml } from '../emoji/pictures';
 import { Sym } from '../editor/Symbols';
 import { byTask, liftParts, linesHtml, noteParts, partBlocks, type NotePart } from './teacherNotes';
 import { blankEm } from './gapLength';
-import { codeHeading, flattenTask, hasRealAnswers, keyLines, mediaNumbers, type Block, type BoxPiece, type FormItem, type MediaNumber, type Options, type Run, type WsItem, type WsTask } from './worksheet';
+import { codeHeading, flattenTask, hasRealAnswers, keyLines, mediaNumbers, type Block, type BoxPiece, type FormItem, type MediaNumber, type Options, type Run, timeLimit, type WsItem, type WsTask } from './worksheet';
 import { layoutOf } from '../editor/diagramTree';
 
 // The printed worksheet or test, laid out like a coursebook photocopiable: a grey header band
@@ -872,6 +872,7 @@ table.puzzle td i { position: absolute; top: .2mm; left: .5mm; font: 700 5pt Kar
 .wsh { display: flex; align-items: center; gap: 2.4mm; margin: 0 0 ${L.dense ? 0.8 : 1.4}mm; font: 500 ${small || L.dense ? 7 : 7.8}pt/1.2 Karla, sans-serif; color: var(--muted); white-space: nowrap; }
 .wsh-no { flex: none; padding: ${L.dense ? '.7mm 2.2mm .8mm' : '1mm 2.6mm 1.1mm'}; border-radius: 1.2mm; background: var(--accent-strong); color: #fff; font: 800 ${small || L.dense ? 7 : 7.8}pt/1.1 Karla, sans-serif; }
 .wsh-no i { font-style: normal; font-weight: 600; }
+.wsh-time { color: #262420; font-weight: 700; font-size: ${small || L.dense ? 7.6 : 8.6}pt; }
 .ws-band .band-left { min-width: 0; }
 .ws-band .band-title { min-width: 0; padding-right: 4mm;${L.dense ? ' margin-bottom: 1.5mm;' : ''} }
 .ws-band h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: ${L.dense || small ? 1 : 2}; overflow: hidden; }
@@ -1386,7 +1387,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
     <header class="band${QR ? ' has-qr' : ''}${head ? ' ws-band' : ''}" style="--level:${collectionLevelColour(opts.level)}">
       <div class="band-left">
         ${(head ? head.name : name) ? `<div class="namebox"><span>Name</span></div>` : '<div class="namebox empty"></div>'}
-        <div class="band-title">${collectionName && !pack ? `<span class="collection-name">${esc(collectionName)}</span>` : ''}${head ? `<p class="wsh"><span class="wsh-no">${esc(head.chip)}<i></i></span>${head.letter ? versionSignHtml(head.letter) : ''}<span>${esc(head.line)}</span></p>` : ''}<h1${head && heading.length > 40 ? ' class="long"' : ''}>${esc(heading)}${letter ? ` ${versionSignHtml(letter)}` : ''}</h1></div>
+        <div class="band-title">${collectionName && !pack ? `<span class="collection-name">${esc(collectionName)}</span>` : ''}${head ? `<p class="wsh"><span class="wsh-no">${esc(head.chip)}<i></i></span>${head.letter ? versionSignHtml(head.letter) : ''}<span>${esc(head.line)}</span></p>` : name && opts.minutes ? `<p class="wsh wsh-time">${timeLimit(opts.minutes)}</p>` : ''}<h1${head && heading.length > 40 ? ' class="long"' : ''}>${esc(heading)}${letter ? ` ${versionSignHtml(letter)}` : ''}</h1></div>
       </div>${QR}
       <div class="band-right">
         <div class="band-cover">${collectionArt || plainCoverColours(opts.cover ?? '', accent)}</div>
