@@ -187,7 +187,7 @@ import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, has
 import { lessonOpened } from '../lib/lessonPages';
 import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
 import { BesideTeacher, besidePage } from '../beside/BesidePage';
-import { examWord, feedbackOf, isAlone, isMaterial, isTest, kindOfItem, opensAlone, toolOf } from '../lib/itemKind';
+import { examWord, feedbackOf, isAlone, isMaterial, isTest, kindOfItem, opensAlone, opensReady, toolOf } from '../lib/itemKind';
 import { aloneGame, gameChanged } from '../minigames/alone';
 import { miniNeeds } from '../minigames/needs';
 import { miniOf } from '../minigames/MiniTask';
@@ -1294,11 +1294,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   useHideMessages(mode === 'teach' || mode === 'present');
   // A recording goes on while the teacher moves to another task, where there is a foot to stop it from.
   useLessonSounds(itemId, mode === 'edit' || phone ? [] : tasks.map((t) => t.id));
-  // A blank lesson opens with task 1 ready to type in. Its id is fixed, so two teachers opening it at once make one task.
+  // A blank lesson or self-practice opens with task 1 ready to type in. Its id is fixed, so two teachers opening it at once make one task.
   const startMade = useRef('');
   useEffect(() => {
     const scope = `${classId}:${itemId}`;
-    if (viewer || mode !== 'edit' || !item || item.id !== itemId || item.type !== 'lesson' || loadedTaskScope !== scope || keptTasks.length || steps.length || startMade.current === scope) return;
+    if (viewer || mode !== 'edit' || !item || item.id !== itemId || !opensReady(item) || loadedTaskScope !== scope || keptTasks.length || steps.length || startMade.current === scope) return;
     startMade.current = scope;
     addTask(classId, itemId, 0, 'task', { title: '', instructions: '', content: { type: 'doc', content: [{ type: 'paragraph' }] } }, { id: 'start', starter: true })
       .then(id => setSelected(id))
@@ -2603,7 +2603,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   )}
                 </div>
                 <div className="frame-body">
-                  <LessonTaskSurface content={draft.content} classId={media} classmates={classmates} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && task.kind !== 'section' && item?.type === 'lesson' && <LessonStart
+                  <LessonTaskSurface content={draft.content} classId={media} classmates={classmates} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && task.kind !== 'section' && opensReady(item) && <LessonStart
                     lesson={(isFile ? 'file/' + itemId : `${classId}/${itemId}`) + (rawTasks.length > 1 ? '/' + task.id : '')}
                     task={rawTasks.length > 1}
                     blank={isBlankTask({ content: draft.content, kind: task.kind, identity: task.identity })}
@@ -3481,15 +3481,15 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                       </button>
                     </span>
                   </div>
-                ) : tasks.length || (!viewer && item?.type === 'lesson' && mode === 'edit') ? (
+                ) : tasks.length || (!viewer && opensReady(item) && mode === 'edit') ? (
                   cameTo ? <TaskComing /> : <div className="frame-loading">
                     <Loader after label="Opening the task" />
                   </div>
                 ) : (
                   <h2>{phone && !viewer ? 'Nothing here yet' : 'Add the first task'}</h2>
                 )}
-                {!tasks.length && phone && !viewer ? null : !tasks.length && (viewer || item?.type !== 'lesson' || mode !== 'edit') && <p>A lesson is a set of tasks. Each task has a short title and a bold instruction, then the text and questions.</p>}
-                {!tasks.length && !viewer && (item?.type !== 'lesson' || mode !== 'edit') && (
+                {!tasks.length && phone && !viewer ? null : !tasks.length && (viewer || !opensReady(item) || mode !== 'edit') && <p>A lesson is a set of tasks. Each task has a short title and a bold instruction, then the text and questions.</p>}
+                {!tasks.length && !viewer && (!opensReady(item) || mode !== 'edit') && (
                   phone ? phoneStart : <span style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
                     <button className="btn primary" onClick={newTask}>
                       + New task

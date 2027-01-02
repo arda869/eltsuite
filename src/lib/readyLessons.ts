@@ -10,7 +10,8 @@ export type Ready = { level: string; suits?: HubSuits | null; /** How learners w
 const at = (level?: string) => levelsCovered(level ?? '').map((l) => LEVELS.indexOf(l as (typeof LEVELS)[number]));
 /** Levels from the class to the lesson: 0 at its level, 1 a level higher, -1 a level lower. */
 function steps(level: string, cls?: string): number {
-  const have = at(level), want = at(cls);
+  // Pre-A1 is a level of its own, under A1.
+  const have = at(level), want = cls === 'Pre-A1' ? [-1] : at(cls);
   if (!have.length || !want.length) return 0;
   const up = Math.min(...have) - Math.max(...want), down = Math.min(...want) - Math.max(...have);
   return up > 0 ? up : down > 0 ? -down : 0;
@@ -27,6 +28,9 @@ function suits(x: Ready, cls: FitClass) {
 /** The nearest to the class's level first; at the same distance, in the order given. */
 export const pickReady = <T extends Ready>(list: T[], cls: FitClass, n = 3): T[] =>
   list.filter((x) => suits(x, cls)).sort((a, b) => Math.abs(steps(a.level, cls.level)) - Math.abs(steps(b.level, cls.level))).slice(0, n);
+
+/** Whether any of them is at the class’s own level. A class with no level, or a mixed one, has none to miss. */
+export const atItsLevel = (list: Ready[], cls: FitClass) => list.some((x) => steps(x.level, cls.level) === 0) || !steps('A1', cls.level) && !steps('C2', cls.level);
 
 /** How Resource Hub activities have their level written. */
 const WRITTEN = ['A1', 'A2', 'A2–B1', 'A2/B1', 'A2-B1', 'B1', 'B1–B2', 'B1/B2', 'B1-B2', 'B2', 'B2–C1', 'C1', 'C2'];
