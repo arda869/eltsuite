@@ -79,11 +79,11 @@ function FileAway({ to, className, children }: { to: string; className: string; 
 }
 /** Sent with “Get a copy”: opening it asks the person to make their own. */
 export const sentAsCopy = (m: Msg) => !!m.file?.copy || /\/doc\/[A-Za-z0-9_-]{8,}\?copy\b/.test(m.text ?? '');
-export function FileCard({ id, hint, copy }: { id: string; hint?: Msg['file']; copy?: boolean }) {
+export function FileCard({ id, hint, copy, names }: { /** What the people in this chat are called, by their key. */ names?: Record<string, string>; id: string; hint?: Msg['file']; copy?: boolean }) {
   const d = useSharedDoc(id);
   const kind = (d?.kind ?? hint?.kind ?? 'doc') as DocKind;
   const title = d?.title || hint?.title || 'A file';
-  const owner = d?.ownerName || hint?.ownerName || '';
+  const owner = (d && names?.[d.owner]) || d?.ownerName || hint?.ownerName || '';
   const [page, setPage] = useState<PageSize | null>(null);
   useEffect(() => {
     if (kind !== 'pdf') return;

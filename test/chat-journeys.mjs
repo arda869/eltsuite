@@ -74,7 +74,7 @@ export const chatJourneys = ({ session, BASE }) => {
       await p.goto(`${BASE}/people`);
       await p.getByRole('button', { name: 'New', exact: true }).click(); await p.getByRole('menuitem', { name: 'New group', exact: true }).click();
       const make = p.getByRole('dialog', { name: 'New group' });
-      await make.getByText('Tomás Rivera').first().click(); await make.getByText('Lena Park').first().click(); await make.getByRole('button', { name: 'Start the group' }).click();
+      await make.getByText('Tomás Rivera').first().click(); await make.getByText('Lena Park').first().click(); await make.getByRole('button', { name: 'Make the group' }).click();
       await p.waitForURL(/[?&]c=/); const id = new URL(p.url()).searchParams.get('c'), name = p.locator('.chat-head-t b');
       const called = async (words) => name.filter({ hasText: new RegExp(`^${words}$`) }).waitFor({ timeout: 5000 }).catch(async () => { throw Error(`The group is called “${await name.innerText()}”, not “${words}”.`); });
       const first = await name.innerText(); want(/Tomás/.test(first) && /Lena/.test(first), 'A new group is called ' + first);

@@ -6,6 +6,7 @@ import { copyText } from '../lib/copyText';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { isMac, keyLabel, keyHint } from '../lib/keys';
 import { comboFrom } from '../lib/shortcutTable';
+import { wasWord } from '../lib/shortcuts';
 import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
 import { useScrollEnds } from '../lib/scrollEnd';
@@ -227,16 +228,21 @@ export function MenuHost() {
     };
   }, [open]);
   // In a list that shows letters, a letter chooses. It is read before the menu's own keys, where one jumps to a row.
+  // Somebody who began to write with the cursor nowhere goes on: two letters in a row, or one that isn't in the list, are a
+  // word. Then the list goes and nothing is made, so a letter is followed a moment later.
   useEffect(() => {
     if (!open?.title) return;
+    let soon = 0;
+    const word = (e: KeyboardEvent) => { window.clearTimeout(soon); e.stopImmediatePropagation(); wasWord(e); setOpen(null); };
     const key = (e: KeyboardEvent) => {
       const combo = comboFrom(e, isMac), it = open.items.find((x) => x !== 'sep' && !!x.letter && x.letter === combo);
       if (!combo || e.repeat) return;
-      if (it && it !== 'sep' && !it.disabled) { e.preventDefault(); e.stopImmediatePropagation(); setOpen(null); it.onClick(); }
-      else if (/^(Shift\+)?[^+]$/.test(combo)) { e.preventDefault(); e.stopImmediatePropagation(); }
+      if (soon) { if (combo === 'Space' || e.key === ' ') e.preventDefault(); return word(e); }
+      if (it && it !== 'sep' && !it.disabled) { e.preventDefault(); e.stopImmediatePropagation(); soon = window.setTimeout(() => { setOpen(null); it.onClick(); }, 250); }
+      else if (/^(Shift\+)?[^+]$/.test(combo)) word(e);
     };
     window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
+    return () => { window.clearTimeout(soon); window.removeEventListener('keydown', key, true); };
   }, [open]);
   if (!open) return null;
   // A right-click menu, not the list of a button.

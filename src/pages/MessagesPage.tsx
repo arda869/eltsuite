@@ -1,4 +1,5 @@
 import { useSpokenChat } from '../messages/spoken';
+import { GroupNote } from '../messages/GroupNote';
 import { firstSaid } from '../lib/teacherName';
 import { onPhone } from '../lib/useMedia';
 import { endsFromRight } from '../lib/direction';
@@ -55,7 +56,7 @@ import { emptyBox, hearSelection, messageBox, writeAtEnd } from '../lib/chatCurs
 import { chatDraft } from '../lib/drafts';
 import { later } from '../components/later';
 import { QuestionFoot } from '../messages/ask/QuestionFoot';
-import { AnswerTally, askedIn, choicesIn, resultOf, sumUp, tallyOf } from '../messages/ask/tally';
+import { AnswerTally, answerAfter, askedIn, choicesIn, resultOf, sumUp, tallyOf } from '../messages/ask/tally';
 import type { AskDraft } from '../messages/ask/ask';
 import { handsIn } from '../lib/lessonEnd';
 import { tickOf, type Tick } from '../lib/chat';
@@ -179,14 +180,14 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
       note={busy ? <span role="status">Opening the chat…</span> : group ? (picked.length > 1 ? `${picked.length} people and you` : 'Choose at least two people') : undefined}
       actions={group ? <>
         <button type="button" className="btn" onClick={asGroup ? onClose : () => (setGroup(false), setPicked([]))}>{asGroup ? 'Cancel' : 'Back'}</button>
-        <button type="button" className="btn primary" disabled={picked.length < 2 || busy || mixed} onClick={() => void go(picked)}>Start the group</button>
+        <button type="button" className="btn primary" disabled={picked.length < 2 || busy || mixed} onClick={() => void go(picked)}>Make the group</button>
       </> : undefined}
     >
       {!group && (
         <div className="msg-starts">
           {dir.me.role === 'teacher' && <button type="button" className="msg-self-row" onClick={() => setGroup(true)}>
             <span className="msg-av self"><UiIcon name="groups" size={17} /></span>
-            <span className="sh-pt"><b>Make a group</b><span className="hint">A chat for two people or more</span></span>
+            <span className="sh-pt"><b>New group</b><span className="hint">A chat for two people or more</span></span>
           </button>}
           <button type="button" className="msg-self-row" disabled={busy} onClick={() => void go([])}>
             <span className="msg-av self"><UiIcon name="pen" size={15} /></span>
@@ -567,7 +568,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     if (days[days.length - 1]?.[0] !== d) days.push([d, []]);
     days[days.length - 1][1].push(m);
   }
-  const newer = upSince ? (msgs ?? []).filter((m) => m.by !== me.key && !m.deleted && m.at > upSince).length : 0;
+  const newer = upSince ? (msgs ?? []).filter((m) => m.by !== me.key && !m.deleted && !m.event && m.at > upSince).length : 0;
   const title = chatTitle(c, me.key);
   const ofClass = isClassChat(c), since = talk.lesson?.since ?? 0;
   const hint = isSelf(c) ? 'Write a note…' : ofClass ? 'Write to the class…' : c.kind === 'group' ? 'Write to the group…' : `Write to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}…`;
@@ -633,7 +634,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         </Head>
         {page ? (
           <span className="chat-acts">
-            {!isSelf(c) && <CallButtons c={c} me={me} />}
+            {!isSelf(c) && !stopped && <CallButtons c={c} me={me} />}
             {page.about && !phone && (
               <button type="button" className={'icon-btn chat-about' + (page.about.open ? ' on' : '')} onClick={page.about.toggle} aria-expanded={page.about.open} aria-label={page.about.label} data-tip={page.about.label}>
                 <UiIcon name="info" size={18} />
@@ -664,25 +665,25 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         {msgs === null && (phone ? <ChatWords /> : <Loader label="Opening the chat" />)}
         {msgs && hasOlder && !long && <button type="button" className="btn small-btn chat-older" onClick={showOlder}>Load earlier messages</button>}
         {msgs && msgs.length === 0 && c.shut && <span className="hint chat-start">Nobody wrote in this chat.</span>}
-        {msgs && msgs.length === 0 && !c.shut && !shut && !stopped && <span className="hint chat-start">{teacher ? 'Say hello. Use @ to tag people and + to add questions, vocabulary boxes and more.' : ofClass ? 'Say hello. Your messages go to everyone in the class.' : c.kind === 'group' ? 'Say hello. Your messages go to everyone in the group.' : isSelf(c) ? 'Write notes for yourself here.' : 'Say hello. Write your first message below.'}</span>}
+        {msgs && msgs.length === 0 && !c.shut && !shut && !stopped && <span className="hint chat-start">{teacher ? 'Use @ to tag people and + to add pictures, files and questions.' : ofClass ? 'Say hello. Your messages go to everyone in the class.' : c.kind === 'group' ? 'Say hello. Your messages go to everyone in the group.' : isSelf(c) ? 'Write notes for yourself here.' : 'Say hello. Write your first message below.'}</span>}
         {days.map(([d, list]) => (
           <div key={d} className="chat-day">
             {list[0].id !== firstOfLesson && <span className="chat-day-h">{d}</span>}
             {list.map((m, i) => (
               <Fragment key={m.id}>
               {m.id === firstOfLesson && <span className="chat-day-h chat-today">Today’s lesson</span>}
-              <Bubble
+              {m.event ? <GroupNote m={m} me={me.key} names={c.names} /> : <Bubble
                 m={m}
                 c={c}
                 me={me}
-                first={i === 0 || list[i - 1].by !== m.by || m.at - list[i - 1].at > 5 * 60000}
-                last={i === list.length - 1 || list[i + 1].by !== m.by || list[i + 1].at - m.at > 5 * 60000}
+                first={i === 0 || !!list[i - 1].event || list[i - 1].by !== m.by || m.at - list[i - 1].at > 5 * 60000}
+                last={i === list.length - 1 || !!list[i + 1].event || list[i + 1].by !== m.by || list[i + 1].at - m.at > 5 * 60000}
                 teacher={teacher}
                 folded={!!blocked[m.by]}
                 own={me.role === 'learner' && m.role === 'teacher'}
                 receipts={receipts}
                 {...bubActs}
-              />
+              />}
               </Fragment>
             ))}
           </div>
@@ -719,6 +720,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
       ) : talk.words ? <p className="chat-shut" role="status">{talk.words}</p> : <div
         className="chat-compose"
         onKeyDownCapture={(e) => {
+          // Escape stops changing a message, as Cancel does.
+          if (e.key === 'Escape' && editing && e.currentTarget.contains(e.target as Node) && !e.currentTarget.ownerDocument.querySelector('.slash-float, .mention-menu')) { e.preventDefault(); e.stopPropagation(); return void closeUnlessTyped(changed, putBack); }
           // Not in a window opened from the box (a picture to add): its keys come through here too.
           if (e.key !== 'Enter' || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
           const cmd = e.metaKey || e.ctrlKey;
@@ -856,13 +859,13 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    if (ans.mine && !checked) setResponses(ans.mine.responses as Responses), setChecked(m.key ?? {});
+    if (ans.mine && !checked) setResponses((ans.mine.again ?? ans.mine).responses as Responses), setChecked(m.key ?? {});
   }, [ans.mine]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async () => {
     const sc = scoreTask(qs, m.key ?? {}, responses);
     setSaving(true);
     try {
-      await saveAnswer(c.id, m.id, { by: me.key, name: me.name, at: Date.now(), responses: responses as Record<string, unknown>, score: sc.score, total: sc.total });
+      await saveAnswer(c.id, m.id, answerAfter(ans.mine, { by: me.key, name: me.name, at: Date.now(), responses: responses as Record<string, unknown>, score: sc.score, total: sc.total }));
       setChecked(m.key ?? {}); // the marks show once the sender has the answers, never before
       buzz(afterCheck({ score: sc.score, total: sc.total })!);
     } catch (e) {
@@ -1001,7 +1004,7 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
                 </div>
               )}
               {listing && <EachAnswer m={m} c={c} me={me.key} asked={people} answers={answers} title={people.every((k) => c.roles[k] === 'learner') && sender ? 'Each learner’s answers' : 'Everyone’s answers'} onClose={() => setListing(false)} />}
-              {fileOf(m) && !hasGame && <FileCard id={fileOf(m)!} hint={m.file} copy={!mine && sentAsCopy(m)} />}
+              {fileOf(m) && !hasGame && <FileCard id={fileOf(m)!} hint={m.file} names={c.names} copy={!mine && sentAsCopy(m)} />}
               {m.place && <PlaceCard place={m.place} />}
               {m.share && (
                 <button type="button" className="bub-share" onClick={() => onOpenShare(m.share!.id)}>
@@ -1207,7 +1210,7 @@ function MsgInfo({ m, c, me, receipts, onClose }: { m: Msg; c: Chat; me: Person;
         <PersonFace id={k} name={c.names[k] ?? ''} size={30} />
         <span className="mi-who">
           <b>{c.names[k] ?? 'Someone'}</b>
-          <span className="hint">{read ? `Read by ${when(read)}` : got ? 'Delivered, not read yet' : m.waiting ? 'Waiting to send: you’re offline' : 'Not delivered yet: they don’t have ELT Suite open'}</span>
+          <span className="hint">{read ? `Read ${when(read).replace(/^(Today|Yesterday)/, (x) => x.toLowerCase())}` : got ? 'Delivered, not read yet' : m.waiting ? 'Waiting to send: you’re offline' : 'Not delivered yet: they don’t have ELT Suite open'}</span>
         </span>
         <Ticks t={read ? 'read' : got ? 'got' : m.waiting ? 'waiting' : 'sent'} />
       </li>

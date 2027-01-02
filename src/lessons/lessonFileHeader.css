@@ -13,6 +13,8 @@
   border-bottom: 1px solid var(--hair);
   z-index: 40;
 }
+/* A learner’s own bar, over a lesson shared with them in a chat. */
+@media (min-width: 761px) { :root .dp.k-lesson > .topbar.learner-top { margin: 0; padding-inline: 12px; } }
 .dp.k-lesson > .suite-topbar::before { display: none; }
 .dp.k-lesson > .suite-topbar > .org-logo { display: none; }
 .dp.k-lesson .lf-crumbs { flex: 0 1 235px; min-width: 0; overflow: hidden; white-space: nowrap; }

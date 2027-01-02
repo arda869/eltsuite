@@ -43,4 +43,11 @@ test('answers are counted for each option, and who is asked are the learners', (
   assert.equal(a.sumUp(5, [{ score: 1, total: 1 }, { score: 0, total: 1 }]), '2 of 5 answered · 1 right');
   assert.equal(a.sumUp(5, [{ score: 2, total: 3 }]), '1 of 5 answered · 2 of 3 right');
   assert.equal(a.sumUp(5, []), 'Nobody has answered yet');
+  // The answers are shown after the first try: that one counts, and a later right one says so.
+  const first = { by: 'm', name: 'M', at: 1, responses: { q: 0 }, score: 0, total: 1 }, right = { ...first, responses: { q: 1 }, score: 1 };
+  const second = a.answerAfter(first, right), third = a.answerAfter(a.answerAfter(first, first), right);
+  assert.equal(a.sumUp(1, [second]), '1 of 1 answered · 0 right'); assert.deepEqual(second.responses, { q: 0 });
+  assert.deepEqual([a.resultOf(first), a.resultOf(second), a.resultOf(third), a.resultOf(right)], ['Not right', 'Right at the second try', 'Right after 3 tries', 'Right']);
+  assert.equal(a.answerAfter(second, first), second, 'a right one is not undone'); assert.deepEqual(a.answerAfter(null, first), first);
+  const text = { ...first, total: 0 }; assert.equal(a.answerAfter(text, { ...text, at: 9 }).at, 9, 'writing handed in again is the new one');
 });

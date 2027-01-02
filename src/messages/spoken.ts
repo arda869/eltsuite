@@ -38,7 +38,7 @@ export function useSpokenChat({ chat, msgs, typing, names, me, blocked, on }: { 
     const was = known.current;
     known.current = { chat, ids: new Map(msgs.map((m) => [m.id, m.at])) };
     if (was?.chat !== chat) return; // it has just been opened
-    const came = cameSince(msgs, was.ids);
+    const came = cameSince(msgs, was.ids).filter((m) => !m.event);
     came.forEach((m) => said.current.delete(m.by));
     if (on && came.length) say(newWords(came, me, blocked));
   }, [msgs, chat]); // eslint-disable-line react-hooks/exhaustive-deps

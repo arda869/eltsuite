@@ -3,7 +3,7 @@ import { isGuestTab, isProxyTab } from './proxy';
 import { isLearningTab } from './learningTab';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { onAuthStateChanged, signOut, updateProfile, type User } from 'firebase/auth';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { keptProfile, sameProfile } from './keptProfile';
 import { knownFor } from './lastKnown';
@@ -28,6 +28,9 @@ let leftFrom = '';
 export const leftHere = (pathname: string) => leftFrom !== '' && leftFrom === pathname;
 export const leftDone = () => { leftFrom = ''; };
 
+const OUT = 'll.takenOut';
+/** Kept for this tab only; a browser that keeps nothing says nothing. */
+const tabSays = (key: string, now?: string) => { try { if (now === undefined) return sessionStorage.getItem(key); if (now) sessionStorage.setItem(key, now); else sessionStorage.removeItem(key); } catch { /* fine */ } return null; };
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [own, setProfile] = useState<Profile | null>(null);
@@ -45,6 +48,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [temporaryConnectionError, setTemporaryConnectionError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const retryGeneration = useRef(0);
+  // A learner whose teacher takes them out of the class has no profile any more. An open page hears of it at once.
+  // Their sign-in is gone too, so this tab remembers why until they go to the sign-in page.
+  const [takenOut, setTakenOut] = useState(() => tabSays(OUT) === '1'), learning = own?.role === 'learner' && !isGuestTab() ? user?.uid : undefined;
+  useEffect(() => {
+    if (learning) return onSnapshot(doc(db, 'users', learning), (s) => { if (!s.metadata.fromCache) { setTakenOut(!s.exists()); tabSays(OUT, s.exists() ? '' : '1'); } }, () => {});
+  }, [learning]);
   const signOutNow = async () => {
     const uid = auth.currentUser?.uid;
     await Promise.all([
@@ -164,6 +173,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       <button type="button" className="btn" onClick={() => setTemporaryConnectionError(!openTemporaryFirestore())}>Continue online</button>
     </>}
     <button type="button" className="btn" onClick={() => void signOutNow()}>Sign out</button>
+  </section></main>;
+  if (takenOut && ready && (!user || own?.role === 'learner')) return <main className="signin"><section className="card" aria-labelledby="taken-out-title">
+    <Wordmark />
+    <h1 id="taken-out-title">You’re no longer in this class</h1>
+    <p role="alert">Your teacher took you out of the class. You can’t open its lessons or messages any more. If this is a mistake, talk to your teacher.</p>
+    <button type="button" className="btn primary" onClick={() => { tabSays(OUT, ''); void signOutNow().finally(() => window.location.assign('/signin')); }}>Go to the sign-in page</button>
   </section></main>;
   return <MySupport.Provider value={support}><Ctx.Provider value={{ user, profile, ready, notInvited, notInvitedWhy, signOutNow, setTextSize, setReading, setOnboardingLocal: (goal: string) => setProfile(p => p ? { ...p, onboarding: 'done', teacherGoal: goal } : p), setAvatarLocal: (k: string) => setProfile((p) => (p ? { ...p, avatar: k } : p)), setNameLocal: (name: string) => setProfile((p) => (p ? { ...p, displayName: name } : p)) }}>{children}</Ctx.Provider></MySupport.Provider>;
 }

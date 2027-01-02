@@ -102,6 +102,8 @@ function snippet(v: string, words: string[], list: boolean) {
 // A short line for who is around: online, in class, on a call, away, do not disturb.
 export type Around = ReturnType<typeof statusOf>['dot'];
 export const AROUND_ORDER: Around[] = ['online', 'class', 'call', 'busy', 'away'];
+/** Here now: somebody away is around, not online. */
+export const isOnline = (st?: Status) => isAround(st) && statusOf(st).dot !== 'away';
 export const isAround = (st?: Status) => statusOf(st).dot !== 'off';
 export function shortStatus(st?: Status) {
   const s = statusOf(st);

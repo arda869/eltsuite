@@ -1,6 +1,3 @@
-import { rightSay } from '../lib/rightSay';
-import { PictureCredits } from '../components/PictureCredits';
-import { creditedIn } from '../lib/pictureCredits';
 import { CantOpen } from '../components/CantOpen';
 import { PageFrame } from '../components/PageFrame';
 import { classLine } from '../components/ClassPick';
@@ -26,14 +23,11 @@ import { PhoneFoot, usePhone } from '../components/phone';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 import { Avatar } from '../components/avatars';
-import { InstrView } from '../editor/InstrEditor';
+import { PlayTask, TaskPicks } from '../lessons/TryTasks';
 import './shared-page.css';
-import { TaskRenderer } from '../components/TaskRenderer';
 import { CollabDoc } from '../collab/CollabDoc';
 import { MediaPlayer } from '../media/Player';
 import { useImageSrc } from '../lib/imageSrc';
-import { questionIds, scoreTask, type AnswerKey } from '../lib/questions';
-import type { Responses } from '../lib/tasks';
 
 // A lesson, task, shared document or piece of media a colleague shared: read-only, with
 // "Make my own copy". Opening a link signs you in first, then comes back here.
@@ -41,7 +35,6 @@ import type { Responses } from '../lib/tasks';
 import { AFTER_SIGN_IN } from '../lib/afterSignIn';
 import { useSignUpOpen } from '../lib/signup';
 import { AskForInvitation } from '../public/AskInvitation';
-import { afterCheck, buzz } from '../lib/buzz';
 export { AFTER_SIGN_IN };
 
 function SignInFirst({ what, from }: { what: string; /** An invitation from a colleague: their name, or '' when the link doesn’t say. */ from?: string }) {
@@ -170,20 +163,7 @@ function SharedContent({ sh, tasks, cur, setCur, side }: { sh: Share; tasks: Sha
   return (
     <div className="lesson-layout shv-page">
       {sh.kind === 'lesson' && (
-        <nav className="task-list" aria-label="Tasks">
-          {tasks.map((x) => {
-            if (x.data.kind === 'section') return <span key={x.id} className="section-label">{String(x.data.title || '')}</span>;
-            const i = shown.indexOf(x);
-            return (
-              <div key={x.id} className={'task-row' + (i === cur ? ' on' : '')}>
-                <button type="button" className="task-pick" aria-current={i === cur ? 'step' : undefined} onClick={() => setCur(i)}>
-                  <span className="n">{i + 1}</span>
-                  <span>{String(x.data.title || 'Untitled task')}</span>
-                </button>
-              </div>
-            );
-          })}
-        </nav>
+        <TaskPicks tasks={tasks} cur={cur} setCur={setCur} />
       )}
       <div className="center-col">
         <main className="task-frame" data-activity-number={cur + 1}>
@@ -200,45 +180,6 @@ function SharedContent({ sh, tasks, cur, setCur, side }: { sh: Share; tasks: Sha
             </section>
           )}
         </aside>
-      )}
-    </div>
-  );
-}
-
-// One task to try: answer it like a learner, check, try again. Nothing is saved.
-// all: on the last task, every task shared, for the credits of their pictures.
-function PlayTask({ t, space, all }: { t: SharedTask; space: string; all?: SharedTask[] }) {
-  const [responses, setResponses] = useState<Responses>({});
-  const [checked, setChecked] = useState<AnswerKey | null>(null);
-  const qs = questionIds(t.data.content ?? null);
-  const key = (t.key ?? {}) as AnswerKey;
-  const score = checked ? scoreTask(qs, key, responses) : null;
-  return (
-    <div className="frame-inner">
-      <div className="frame-head">
-        <h1 className="task-title">{String(t.data.title || 'Untitled task')}</h1>
-        <InstrView classId={space} doc={t.data.instrDoc} text={String(t.data.instructions ?? '')} />
-      </div>
-      <div className="frame-body">
-        <div className="doc">
-          <TaskRenderer content={t.data.content ?? null} responses={responses} onChange={(id, r) => !checked && setResponses((x) => ({ ...x, [id]: r }))} results={checked} classId={space} />
-        </div>
-        {all && <PictureCredits contents={creditedIn(all.map((x) => x.data))} />}
-      </div>
-      {qs.length > 0 && (
-        <div className="shv-foot">
-          {checked ? (
-            <>
-              <strong>{score!.total ? rightSay(score!.score, score!.total) : 'Done'}</strong>
-              <button type="button" className="btn" onClick={() => (setChecked(null), setResponses({}))}>Try again</button>
-            </>
-          ) : (
-            <>
-              <span>{Object.keys(responses).length ? 'Only you see your answers.' : 'Answer as a learner. Only you see your answers.'}</span>
-              <button type="button" className="btn" disabled={!Object.keys(responses).length} onClick={() => { const got = scoreTask(qs, key, responses); buzz(afterCheck(got)!); setChecked(key); }}>Check answers</button>
-            </>
-          )}
-        </div>
       )}
     </div>
   );

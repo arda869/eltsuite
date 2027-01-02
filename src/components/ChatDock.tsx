@@ -1,5 +1,6 @@
 import { plural } from '../lib/count';
 import { listLine } from '../lib/chatLine';
+import { ReportLine } from './ReportNews';
 import { pinItem, usePins } from '../messages/pins';
 import { lineOf } from '../lib/chatLast';
 import { leaveHere, useLeaving } from '../lib/leaving';
@@ -547,11 +548,12 @@ function DockList({ me, chats, onOpen, onNew }: { me: string; chats: Chat[]; onO
           }} />
         </label>
         {dir && onNew && (
-          <button type="button" className="pp-plus" aria-label="New" data-tip={dir.me.role === 'teacher' ? 'New chat or group' : 'New chat'} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'New chat', icon: 'message', onClick: () => onNew() }, ...(dir.me.role === 'teacher' ? [{ label: 'New group', icon: 'groups', onClick: () => onNew(true) }] : [])])}>
+          <button type="button" className="pp-plus" aria-label={dir.me.role === 'teacher' ? 'New' : 'New chat'} data-tip={dir.me.role === 'teacher' ? 'New chat or group' : 'New chat'} aria-haspopup={dir.me.role === 'teacher' ? 'menu' : undefined} onClick={(e) => (dir.me.role !== 'teacher' ? onNew() : openMenuAt(e.currentTarget, [{ label: 'New chat', icon: 'message', onClick: () => onNew() }, { label: 'New group', icon: 'groups', onClick: () => onNew(true) }]))}>
             <UiIcon name="plus" size={18} />
           </button>
         )}
       </div>
+      {teacher && !words && <ReportLine me={me} />}
       {error && <p className="error pp-none" role="alert">{error}</p>}
       {sections.length ? <PeopleList sections={sections} q={q} label="Chats" id="dk" /> : <p className="pp-none">{words ? (dir?.loading ? 'Looking…' : 'Nothing found. Try part of a name.') : 'No chats yet. Start one with +.'}</p>}
     </div>

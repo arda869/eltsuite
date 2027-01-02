@@ -904,6 +904,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       if(profile&&(profile.role!=='learner'||profile.classId!==d.classId||profile.learnerId!==d.learnerId))throw Error('This sign-in account belongs to someone else.');
       const authUsers=JSON.parse(localStorage.getItem('mockauth')||'{}');delete authUsers[learner.authUid];localStorage.setItem('mockauth',JSON.stringify(authUsers));
     }
+    // Our server's own triggers, a moment after the class's page has taken the learner out.
+    setTimeout(() => void Promise.all([import('../../functions/messaging/class-chat.js'), import('../../functions/messaging/class-shut.js'), import('./quiz-admin'), import('./firestore')]).then(async ([chat, shut, { adminDb }, { deleteField }]) => {
+      await chat.classChatFor(adminDb as never, d.classId as never);
+      await shut.learnerLeft(adminDb as never, d.classId as never, d.learnerId as never, deleteField() as never);
+    }).catch((e) => console.error(e)), 800);
     return {data:{deleted:true}};
   }
   if(name==='deleteClass'){

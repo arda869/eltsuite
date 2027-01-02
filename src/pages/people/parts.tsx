@@ -7,6 +7,7 @@ import { FileIcon, FolderIcon } from '../../components/FileIcon';
 import { UiIcon } from '../../components/UiIcon';
 import { ask, tell } from '../../lib/ask';
 import { chatTitle, isSelf, openChat, type Chat, type Person } from '../../lib/chat';
+import { isClassChat } from '../../lib/classRules';
 import { callFailed } from '../../lib/callFailed';
 import type { ClassDoc } from '../../lib/classes';
 import { useFace } from '../../lib/faces';
@@ -32,7 +33,8 @@ export function Face({ m, size, st }: { m: Pick<Mate, 'id' | 'name'> & { pic?: s
 const initials = (t: string) => t.split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w)).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '?';
 /** A group's tile. A class's own is its level in its colour, the same for teachers and learners. */
 export function GroupFace({ c, cls: known, me, size }: { c: Chat; cls?: ClassDoc; me: string; size: number }) {
-  const mine = useMyClass(), cls = known ?? (mine && mine.id === c.classId ? mine : undefined);
+  // The class's colour and level are for the class's own chat: a group a teacher made has its first letters.
+  const mine = useMyClass(), cls = !isClassChat(c) ? undefined : known ?? (mine && mine.id === c.classId ? mine : undefined);
   return (
     <span className="pp-group-face" aria-hidden="true" style={{ width: size, height: size, fontSize: Math.round(size * 0.34), ...(cls ? { background: strongAccent(theme(cls.themeColor).accent) } : {}) }}>
       {isSelf(c) ? <UiIcon name="pen" size={Math.round(size * 0.44)} /> : cls?.level && cls.level.length <= 3 ? cls.level : initials(chatTitle(c, me))}

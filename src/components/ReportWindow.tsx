@@ -3,6 +3,7 @@ import { ask, tell } from '../lib/ask';
 import { sendReport, setBlocked, whoReads, type Reason, type ReportOf } from '../lib/safety';
 import { showToast, Window } from './Window';
 import { UiIcon } from './UiIcon';
+import { lessMotion } from '../lib/motion';
 import type { MenuItem } from './ContextMenu';
 import './report.css';
 
@@ -63,6 +64,9 @@ function ReportWindow({ a, onClose }: { a: Asked; onClose: () => void }) {
     }
   };
   const serious = a.learner && !!reason && SERIOUS.includes(reason);
+  // The advice takes its place above the buttons. Where the window is too short for everything, the box comes up clear of it.
+  const box = useRef<HTMLLabelElement>(null);
+  useEffect(() => { if (serious) box.current?.scrollIntoView({ block: 'nearest', behavior: lessMotion() ? 'auto' : 'smooth' }); }, [serious]);
   const help = (
     <div className="rpw-help" role={sent ? undefined : 'status'}>
       <UiIcon name="info" size={18} />
@@ -91,16 +95,17 @@ function ReportWindow({ a, onClose }: { a: Asked; onClose: () => void }) {
       )}
       <fieldset className="rpw-set">
         <legend>What’s wrong?</legend>
-        {REASONS.map(([k, icon, learner, teacher]) => <label key={k} className={'rpw-row' + (a.learner ? ' rpw-tile' : '')}><input type="radio" name="rpw-why" checked={reason === k} onChange={() => setReason(k)} /> {a.learner && <UiIcon name={icon} size={22} />} <span>{a.learner ? learner : teacher}</span></label>)}
+        <div className={a.learner ? 'rpw-tiles' : undefined}>{REASONS.map(([k, icon, learner, teacher]) => <label key={k} className={'rpw-row' + (a.learner ? ' rpw-tile' : '')}><input type="radio" name="rpw-why" checked={reason === k} onChange={() => setReason(k)} /> {a.learner && <UiIcon name={icon} size={22} />} <span>{a.learner ? learner : teacher}</span></label>)}</div>
       </fieldset>
-      {serious && help}
-      <label className="field rpw-note">
+      <label ref={box} className="field rpw-note">
         <span>{reason === 'worried' ? (a.learner ? 'Who are you worried about? What happened?' : 'Who are you worried about? (you don’t have to say)') : a.learner ? 'Say more, if you want' : 'Anything to add? (you don’t have to)'}</span>
         <textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       {canBlock && <label className="rpw-row rpw-block"><input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} /> <span>Block {first(canBlock.name)} too</span></label>}
       <p className="hint rpw-who" role="status">{to ? `Your report goes to ${to}. ` : ''}{name ? `${first(name)} doesn’t see it.` : 'The person you report doesn’t see it.'}</p>
       {error && <p className="error" role="alert">{error}</p>}
+      {/* Last, and always in sight above the buttons: the box and the rest stay where they are when a reason is chosen. */}
+      {serious && <div className="rpw-foot">{help}</div>}
     </Window>
   );
 }

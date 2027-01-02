@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentWritten, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { chatsFollowClass, coversInChat, teachersIn } from './class-shut.js';
+import { chatsFollowClass, coversInChat, learnerLeft, teachersIn } from './class-shut.js';
 import { coveringNow, teachesNow } from '../learning/cover-rules.js';
 import { hasTeacher } from '../orgs/no-teacher.js';
 import { CLASS_CHAT, messageRules, isClassChat, shutState } from './class-rules.js';
@@ -125,6 +125,7 @@ export const classChatPeople = onDocumentWritten({ document: 'classes/{classId}/
   const before = event.data?.before.data(), after = event.data?.after.data();
   if (before && after && before.displayName === after.displayName) return;
   await classChatLearner(getFirestore(), event.params.classId, event.params.learnerId);
+  if (!after) await learnerLeft(getFirestore(), event.params.classId, event.params.learnerId, FieldValue.delete());
 });
 /** An organisation turned its class chats on or off: those there already follow. */
 export async function classChatsOfOrg(db, org) {

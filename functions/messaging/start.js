@@ -4,7 +4,7 @@ import { shutState } from './class-rules.js';
 import { usualGroupName } from './group-name.js';
 import { OWNER } from './owner.js';
 import { coversNow, inChatNow } from '../learning/cover-rules.js';
-import { coversInChat } from './class-shut.js';
+import { coversInChat, groupNote } from './class-shut.js';
 
 // Who a teacher may write to: the learners of any class they teach or look in on, and their colleagues: the teachers
 // in their list, in their organisation, or in one of their classes. firestore.rules lets a page start a chat with one
@@ -105,7 +105,8 @@ export async function startChatFor(db, auth, data, now = Date.now()) {
       if (!inChatNow(g, uid, now)) refuse('permission-denied', 'Only the teacher who started a group can add people to it.');
       const members = [...new Set([...g.members, ...others.map((p) => p.key)])];
       if (members.length > MOST) refuse('failed-precondition', `A group holds up to ${MOST} people.`);
-      const added = new Map(others.map((p) => [p.key, p]));
+      const added = new Map(others.map((p) => [p.key, p])), fresh = others.filter((p) => !g.members.includes(p.key)).map((p) => p.name || 'Someone');
+      if (fresh.length) tx.set(ref.collection('msgs').doc(), groupNote(uid, g.names?.[uid] ?? '', 'teacher', now, { what: 'added', names: fresh }));
       tx.update(ref, {
         members,
         names: Object.fromEntries(members.map((k) => [k, (added.get(k)?.name || g.names?.[k]) ?? ''])),

@@ -4,7 +4,7 @@ import type { Org } from '../../lib/admin';
 import { chatTitle, type Chat, type Person } from '../../lib/chat';
 import type { ClassDoc } from '../../lib/classes';
 import { statusOf, type Status } from '../../lib/status';
-import { AROUND_ORDER, isAround, when, type Mate, type Thing } from './book';
+import { AROUND_ORDER, isOnline, when, type Mate, type Thing } from './book';
 import { inWords } from './lists';
 import { Face, GroupFace, Reach, ThingIcon } from './parts';
 
@@ -18,19 +18,20 @@ export function groupLine(c: Chat, me: string) {
 }
 
 // People with nobody chosen: who is waiting, who is around, what colleagues shared lately and your groups.
-export function PeopleHome({ first, waiting, mates, st, me, chatOf, lately, groups, classOf, org, nudge, canInvite, onOpen, onWrite, onChat, onInvite, onBack }: {
-  first: string; waiting: number; mates: Mate[] | null; st: Record<string, Status>; me: Person; chatOf: (id: string) => Chat | undefined;
+export function PeopleHome({ reports, first, waiting, mates, st, me, chatOf, lately, groups, classOf, org, nudge, canInvite, onOpen, onWrite, onChat, onInvite, onBack }: {
+  /** Reports about their learners that nobody has answered. */ reports: number; first: string; waiting: number; mates: Mate[] | null; st: Record<string, Status>; me: Person; chatOf: (id: string) => Chat | undefined;
   lately: Thing[]; groups: Chat[]; classOf: (id?: string | null) => ClassDoc | undefined; org: Org | null; nudge: boolean; canInvite: boolean;
   onOpen: (id: string) => void; onWrite?: (p: Person) => void; // no onWrite: Messages is off, so nobody is written to or called here
   onChat: (id: string) => void; onInvite: () => void; onBack: () => void;
 }) {
-  const around = (mates ?? []).filter((m) => isAround(st[m.id])).sort((a, b) => AROUND_ORDER.indexOf(statusOf(st[a.id]).dot) - AROUND_ORDER.indexOf(statusOf(st[b.id]).dot) || a.name.localeCompare(b.name));
+  const around = (mates ?? []).filter((m) => isOnline(st[m.id])).sort((a, b) => AROUND_ORDER.indexOf(statusOf(st[a.id]).dot) - AROUND_ORDER.indexOf(statusOf(st[b.id]).dot) || a.name.localeCompare(b.name));
   const names = new Map((mates ?? []).map((m) => [m.id, m.name]));
   const h = new Date().getHours();
   const n = around.length;
   const wait = waiting === 1 ? 'One person is waiting to hear from you' : waiting ? `${inWords(waiting)} people are waiting to hear from you` : '';
   const here = n ? `${inWords(n)} ${n === 1 ? 'colleague is' : 'colleagues are'} online` : '';
-  const line = wait && here ? `${wait}, and ${here[0].toLowerCase()}${here.slice(1)}.` : wait ? `${wait}.` : here ? `You’re up to date, and ${here[0].toLowerCase()}${here.slice(1)}.` : 'Your colleagues, your learners and your chats are here.';
+  const toRead = reports ? `There ${reports === 1 ? 'is a report' : `are ${reports} reports`} for you to read` : '';
+  const line = toRead ? `${toRead}${wait ? `, and ${wait[0].toLowerCase()}${wait.slice(1)}` : ''}.` : wait && here ? `${wait}, and ${here[0].toLowerCase()}${here.slice(1)}.` : wait ? `${wait}.` : here ? `You’re up to date, and ${here[0].toLowerCase()}${here.slice(1)}.` : 'Your colleagues, your learners and your chats are here.';
   return (
     <article className="pp-home" aria-labelledby="pp-hello">
       <button type="button" className="pp-back" onClick={onBack}><UiIcon name="prev" size={18} /> People</button>

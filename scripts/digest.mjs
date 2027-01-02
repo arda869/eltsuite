@@ -47,7 +47,7 @@ for (const u of users.docs) {
     const d = c.data();
     const since = d.seen?.[uid] ?? 0;
     const msgs = await c.ref.collection('msgs').where('at', '>', since).orderBy('at', 'desc').limit(5).get();
-    const list = msgs.docs.map((m) => m.data()).filter((m) => m.by !== uid && !m.deleted && !blocked.has(m.by)).reverse();
+    const list = msgs.docs.map((m) => m.data()).filter((m) => m.by !== uid && !m.deleted && !m.event && !blocked.has(m.by)).reverse();
     total += list.length;
     const title = d.kind === 'group' ? groupName(d) : d.names?.[d.members.find((k) => k !== uid)] ?? 'A chat';
     parts.push({ title, said: list.map((m) => [(m.name || '').split(' ')[0], (m.text || (m.share ? 'Shared “' + m.share.title + '”' : 'Sent a task element')).slice(0, 200)]), href: `${learner ? LEARN : SITE}/messages?c=${c.id}` });

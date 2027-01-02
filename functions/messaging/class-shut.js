@@ -5,7 +5,8 @@ import { coveringNow } from '../learning/cover-rules.js';
 
 // The chats that belong to a class: its class chat, the groups with its learners, and the chats of one teacher and one
 // learner. They follow the class. `shut` on a chat says that people can only read it, and why:
-//   { why: 'archived' | 'deleted' | 'gone' | 'left', name (the class), until (when a deleted class goes for good), who (the teacher who left) }
+//   { why: 'archived' | 'deleted' | 'gone' | 'left' | 'removed', name (the class), until (when a deleted class goes for good), who (the teacher who left, or
+//   the learner who was removed from the class: learnerLeft, below) }
 // `was` lists the teachers who no longer teach the class. They aren't in the chat any more, so nothing of it is theirs to
 // read. A teacher who is added again is back in it. Colleagues' own chats have nothing to do with a class.
 export const KEPT_DAYS = 30; // DELETE_AFTER_DAYS in src/lib/deletion.ts
@@ -45,6 +46,7 @@ export async function chatsFollowClass(db, classId, none, stopped = [], now = Da
   const next = await classNow(db, root, classId, [...new Set(loses.flatMap(learnersIn))]);
   const todo = [];
   for (const d of chats) {
+    if (d.get('kind') === 'dm' && d.get('shut')?.why === 'removed') continue; // the learner's account is gone, whatever the class does
     if (d.get('kind') === 'dm' && learnersIn(d).some((k) => next.teachers.has(k))) continue; // colleagues: one took a course
     let { went, members } = people(d), cls = c, id = classId, why = state;
     const other = d.get('kind') === 'dm' ? next.of.get(learnersIn(d)[0]) : undefined, theirs = [...past(d), ...d.get('members')].filter((k) => d.get('roles')?.[k] === 'teacher');
@@ -64,6 +66,34 @@ export async function chatsFollowClass(db, classId, none, stopped = [], now = Da
   return todo.length;
 }
 const sorted = (o) => (o ? Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)) : null);
+
+/** What a group says when somebody joins or leaves it (`event` on a message, GroupNote in MessagesPage.tsx). It isn't news: the chat's
+ *  last message and who has read it stay as they are. */
+export const groupNote = (by, name, role, at, event) => ({ by, name, role, at, text: '', event });
+
+/** A learner was removed from a class, and their account with it. They go out of every group, which says so, and a chat
+ *  between them and one other person can only be read. Nobody's messages are deleted. One who moved to another class keeps
+ *  their chats (functions/learners/change.js). Doing it twice comes to the same. Says how many chats changed. */
+export async function learnerLeft(db, classId, learnerId, none, now = Date.now()) {
+  if (!validId(classId) || !validId(learnerId)) return 0;
+  const root = db.doc(`classes/${classId}`), [c, l, account] = await Promise.all([root.get(), root.collection('learners').doc(learnerId).get(), db.collection('users').where('learnerId', '==', learnerId).limit(1).get()]);
+  if (!c.exists || l.exists || account.size) return 0;
+  const chats = (await db.collection('chats').where('members', 'array-contains', learnerId).get()).docs.filter((d) => !isClassChat(d.data()) && d.get('members').length > 1);
+  let n = 0;
+  for (const { ref } of chats) n += await db.runTransaction(async (tx) => {
+    const g = (await tx.get(ref)).data(), who = String(g?.names?.[learnerId] ?? '');
+    if (!g?.members?.includes(learnerId)) return 0;
+    if (g.kind === 'dm') {
+      if (g.shut?.why === 'removed') return 0;
+      tx.update(ref, { shut: { why: 'removed', name: String(c.get('name') ?? ''), who } });
+      return 1;
+    }
+    tx.set(ref.collection('msgs').doc(`left_${learnerId}`), groupNote(learnerId, who, 'learner', now, { what: 'class' }));
+    tx.update(ref, { members: g.members.filter((k) => k !== learnerId), [`names.${learnerId}`]: none, [`roles.${learnerId}`]: none });
+    return 1;
+  });
+  return n;
+}
 
 /** Which of these learners have a teacher's account, and the other class of those who moved. */
 async function classNow(db, root, classId, keys) {

@@ -45,5 +45,12 @@ export function sumUp(asked: number, answers: Pick<ChatAnswer, 'score' | 'total'
   const total = answers.reduce((n, a) => n + a.total, 0), got = Math.round(answers.reduce((n, a) => n + a.score, 0) * 10) / 10;
   return `${answers.length} of ${asked} answered` + (!total ? '' : answers.every((a) => a.total <= 1) ? ` · ${got} right` : ` · ${got} of ${total} right`);
 }
+/** What is saved when somebody answers. After a marked try the answers are on the screen, so the first one stays the one that counts. */
+export const answerAfter = (was: ChatAnswer | null | undefined, now: ChatAnswer): ChatAnswer => {
+  if (!was?.total) return now;
+  if (rightLater(was)) return was;
+  return { ...was, again: { n: (was.again?.n ?? 0) + 1, responses: now.responses, score: now.score, total: now.total } };
+};
+const rightLater = (a: Pick<ChatAnswer, 'score' | 'total' | 'again'>) => a.score < a.total && !!a.again && a.again.score >= a.again.total;
 /** One person’s result, in words. */
-export const resultOf = (a: Pick<ChatAnswer, 'score' | 'total'>) => (!a.total ? 'Answered' : a.total === 1 ? (a.score >= 1 ? 'Right' : 'Not right') : `${Math.round(a.score * 10) / 10} of ${a.total}`);
+export const resultOf = (a: Pick<ChatAnswer, 'score' | 'total' | 'again'>) => (!a.total ? 'Answered' : rightLater(a) && a.total === 1 ? (a.again!.n === 1 ? 'Right at the second try' : `Right after ${a.again!.n + 1} tries`) : a.total === 1 ? (a.score >= 1 ? 'Right' : 'Not right') : `${Math.round(a.score * 10) / 10} of ${a.total}`);

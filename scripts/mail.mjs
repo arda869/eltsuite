@@ -124,7 +124,7 @@ for (const c of threads.docs) {
   const email = lu?.data().contactEmail;
   if (!email) continue;
   const msgs = await c.ref.collection('msgs').where('at', '>', since).orderBy('at').limit(10).get();
-  const list = msgs.docs.map((m) => m.data()).filter((m) => m.by === teacher && !m.deleted);
+  const list = msgs.docs.map((m) => m.data()).filter((m) => m.by === teacher && !m.deleted && !m.event);
   if (!list.length) continue;
   const token = await thread({ classId: d.classId, teacher, teacherName: d.names?.[teacher] ?? 'Your teacher', learnerId: learner, learnerName: d.names?.[learner] ?? '', learnerUid: lu.id, subject: 'Your teacher replied' });
   await mail.sendMail({

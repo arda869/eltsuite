@@ -48,7 +48,7 @@ export function ShareFiles({ c, me, from, onClose }: { c: Chat; me: Person; /** 
     const plays = d.kind === 'minigame' && gameReady(d);
     const away = !plays || !learners ? await shareToRead(d, people) : 0;
     if (plays) return sendMsg(c, me, await gameMessage(d, me, c.id, '', !learners));
-    await sendMsg(c, me, fileCard(d, me, `I shared ${sharedWhat(d)} with you: ${d.title}.`));
+    await sendMsg(c, me, fileCard(d, me, `Shared ${sharedWhat(d)}: ${d.title}`));
     if (away) showToast(away === 1 ? 'Shared. One learner hasn’t joined the class yet, so they can’t open it.' : `Shared. ${away} learners haven’t joined the class yet, so they can’t open it.`);
   };
   const share = async (s: Parameters<typeof createShare>[0]) => {

@@ -24,6 +24,7 @@
   .shv-side { display: contents; }
   .shv-from { order: -1; }
   .shv-from p { display: none; }
+  .shv-from.shv-says p { display: block; }
   .shv-notes { padding: 16px 0 24px; }
   .shv-page > .task-list { flex: none; }
   .shell.shv .shv-page > .task-list > .task-row, .shell.shv .shv-page .task-pick { flex: none; width: auto; min-width: 0; white-space: nowrap; }

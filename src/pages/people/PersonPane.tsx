@@ -171,7 +171,7 @@ export function GroupPane({ c, me, dir, cls, st, onPerson, onLeft, onClose }: { 
   const remove = async (k: string) => {
     const name = c.names[k] ?? 'this person';
     if (!(await ask(`Remove ${name} from “${chatTitle(c, me)}”? They won’t get any new messages. What they wrote stays.`, { ok: 'Remove' }))) return;
-    await removeFromGroup(c, k).catch(() => tell(`We couldn’t remove ${name}. Check your connection and try again.`));
+    await removeFromGroup(c, me, k).catch(() => tell(`We couldn’t remove ${name}. Check your connection and try again.`));
   };
   const rename = <button type="button" className="pp-who-edit" aria-label="Rename the group" data-tip="Rename the group" onClick={() => void renameTheGroup(c)}><UiIcon name="edit" size={15} /></button>;
   return (
