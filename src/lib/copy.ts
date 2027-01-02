@@ -118,7 +118,8 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
   const [item, all, tasks, plan] = await Promise.all([getDoc(doc(db, 'classes', fromClass, 'items', itemId)), getDocs(collection(db, 'classes', toClass, 'items')), getDocs(query(tasksCol(fromClass, itemId), orderBy('order'))), loadPlan(fromClass, itemId)]);
   if (!item.exists()) throw new Error('missing');
   const order = all.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
-  const data = item.data() as DocumentData;
+  // When it was worked on, and its words for Search, are its own: the copy gets new ones.
+  const { searchAt: _s, worked: _w, ...data } = item.data() as DocumentData; // eslint-disable-line @typescript-eslint/no-unused-vars
   const asked = opts.type ?? (data.type === 'exam' ? 'exam' : undefined);
   // An older exam's copy is self-practice, and a test's is a test.
   const as = asked === 'exam' ? copiedExam(data) : asked ? { type: asked } : null;

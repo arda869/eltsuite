@@ -34,6 +34,8 @@ const RECENT: Group[] = ['Files', 'Lessons', 'Chats', 'Class notebooks', 'Discus
 const ICONS_OF: Record<string, string[]> = { collab: ['collab'], pdf: ['pdf'], media: ['recordings', 'video'], minigames: ['minigames'], surveys: ['surveys'], feedback: ['feedback'] };
 const GROUPS_OF: Record<string, Group[]> = { lessons: ['Lessons'], classes: ['Classes', 'Lessons', 'Class notebooks', 'Learners'], files: ['Files'], people: ['Chats', 'Messages', 'Colleagues', 'Learners'], messages: ['Chats', 'Messages'], resourcehub: ['Resource Hub'], settings: ['Settings'], superadmin: ['Admin'], orgadmin: ['Admin'] };
 const inApp = (k: string | undefined, h: Hit) => !!k && ((h.e.group === 'Files' && !!ICONS_OF[k]?.includes(h.e.icon)) || !!GROUPS_OF[k]?.includes(h.e.group));
+// A lesson file is a lesson too, wherever it is kept.
+const inFilter = (e: Hit['e'], k: Group | 'all') => e.group === k || (k === 'Messages' && (e.group === 'Chats' || e.group === 'Discussions')) || (k === 'Lessons' && e.file?.kind === 'lesson');
 const when = (t?: number) => {
   if (!t) return '';
   const d = new Date(t), now = new Date();
@@ -71,10 +73,10 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
   useBackCloses(true, onClose);
   useEffect(() => { setSel(0); setMore(null); }, [dq, filter]);
 
-  const hits = useMemo(() => search(filter === 'all' ? entries : entries.filter((e) => e.group === filter || (filter === 'Messages' && (e.group === 'Chats' || e.group === 'Discussions'))), dq), [entries, dq, filter]);
+  const hits = useMemo(() => search(filter === 'all' ? entries : entries.filter((e) => inFilter(e, filter)), dq), [entries, dq, filter]);
   // Before anything is typed: what changed last, of the files, lessons and chats, to go back to.
   const recent = useMemo<Hit[]>(() => (dq.trim() ? [] : entries
-    .filter((e) => e.at && RECENT.includes(e.group) && (filter === 'all' || e.group === filter || (filter === 'Messages' && e.group === 'Chats')))
+    .filter((e) => e.at && RECENT.includes(e.group) && (filter === 'all' || inFilter(e, filter)))
     .sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 8).map((e) => ({ e, score: 0 }))), [entries, dq, filter]);
   const groups = useMemo(() => {
     if (recent.length) return [{ g: 'Recent' as string, all: recent, shown: recent }];
@@ -94,14 +96,15 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
     searchOpened();
     if (h.e.run) { onClose(); return void window.setTimeout(h.e.run, 0); }
     if (h.e.external) { onClose(); return void window.open(h.e.to, '_blank', 'noopener'); }
-    if (newTab(e)) return void window.open(h.e.to, '_blank');
+    const to = h.task ? `${h.e.to}?task=${encodeURIComponent(h.task)}` : h.e.to; // a lesson opens at the task the words are in
+    if (newTab(e)) return void window.open(to, '_blank');
     onClose();
     // A picture opens over the page, with the other pictures found either side.
     if (h.e.picture) return void openPictures(flat.flatMap((x) => x.e.picture ?? []), h.e.picture.key);
     // Coming back, with the mark on the file or the browser's Back, finds the search as it was.
     const here = placeOf(at), state = { ...(at.state as object | null), search: q };
     navigate(here.to, { replace: true, state });
-    navigate(h.e.to, { state: { from: { label: 'Search', to: here.to, state } } });
+    navigate(to, { state: { from: { label: 'Search', to: here.to, state } } });
   };
   useEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [sel]);
   const key = (e: React.KeyboardEvent) => {

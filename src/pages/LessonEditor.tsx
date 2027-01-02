@@ -14,6 +14,7 @@ import { asHow, dateRow, lessonRows, type LessonCan } from '../lib/lessonMenu';
 import { setHidden, setSeen } from '../lib/lessonSeen';
 import { LessonSeen } from '../components/LessonSeen';
 import { useWorkedAt } from '../lib/workedAt';
+import { useLessonWords } from '../search/lessonIndex';
 import { byTouch, PageSwipe, useBackCloses } from '../lib/touch';
 import { E, T, lessMotion } from '../lib/motion';
 import { useLeaving } from '../lib/leaving';
@@ -411,7 +412,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [keptTasks, setTasks] = useState<Task[]>([]);
   const { steps, run } = useAhead<TaskStep>('.task-row');
   // What is done to a task that is itself still on its way goes after it.
-  const worked = useWorkedAt(classId, itemId, useAuth().user?.uid);
+  const noteWork = useWorkedAt(classId, itemId, useAuth().user?.uid), newWords = useRef(() => {}), worked = useCallback(() => { noteWork(); newWords.current(); }, [noteWork]);
   const keep = useCallback<Keep>((step, work, now) => { const done = run(step, work, now && ![...Object.keys(step.change ?? {}), ...(step.gone ?? [])].some((id) => making.current.has(id))); done.then(worked, () => {}); return done; }, [run, worked]);
   const rawTasks = useMemo(() => tasksAhead(keptTasks, steps), [keptTasks, steps]);
   useEffect(() => flagsShownBy((c, i, id, patch, write) => (c === classId && i === itemId ? keep({ change: { [id]: patch } }, write, true) : write())), [classId, itemId, keep]);
@@ -537,6 +538,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // Versions sit under their main task; restricted tasks get their content from private/body.
   const withBodies = useTaskBodies(classId, itemId, rawTasks, () => true);
+  // Its words, for Search everything.
+  newWords.current = useLessonWords({ classId, itemId }, withBodies, loadedTaskScope === `${classId}:${itemId}`, canEdit && !viewer && profile?.role === 'teacher', file ? file.searchAt ?? 0 : classItem?.id === itemId ? classItem.searchAt ?? 0 : undefined);
   const withBodiesRef = useRef(withBodies);
   withBodiesRef.current = withBodies;
   const tasks = useMemo(() => {

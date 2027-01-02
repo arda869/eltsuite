@@ -68,6 +68,19 @@ try {
   await assertSucceeds(updateDoc(sheet(other), { size: 4, updatedAt: serverTimestamp() }));
   await assertFails(updateDoc(sheet(other), { file: { name: 'Other.exe', type: '', bytes: 1, parts: 1 } })); await assertFails(updateDoc(sheet(other), { uploadStatus: 'uploading' })); await assertFails(updateDoc(sheet(other), { owner: 'other' }));
   await assertFails(deleteDoc(sheet(other))); await assertFails(updateDoc(sheet(looks), { size: 9 })); await assertSucceeds(getDoc(part(looks)));
+  // A lesson's words for Search everything hold its answers and its hidden tasks: a learner who has the lesson never opens them.
+  await env.withSecurityRulesDisabled(async c => {
+    const db = c.firestore(), put = (path, data) => setDoc(doc(db, ...path.split('/')), data), words = { tasks: [{ id: 'a', text: 'the answer' }], at: 1 };
+    await put('users/mia', { role: 'learner' }); await put('classes/c1', { teacherId: 'teacher', name: 'B1' }); await put('classes/c1/members/mia', { learnerId: 'l1' });
+    await put('classes/c1/items/i1', { title: 'Lesson', type: 'lesson', hidden: false, locked: false }); await put('classes/c1/items/i1/private/words', words);
+    await put('sharedDocs/given', { kind: 'lesson', owner: 'teacher', title: 'Lesson', memberIds: ['mia', 'other', 'looks'], members: { mia: { role: 'view', kind: 'learner' }, other: { role: 'edit' }, looks: { role: 'view' } } }); await put('sharedDocs/given/private/words', words);
+  });
+  const mia = env.authenticatedContext('mia', { email: 'mia@example.com' }).firestore(), inClass = (db) => doc(db, 'classes/c1/items/i1/private/words'), inFile = (db) => doc(db, 'sharedDocs/given/private/words');
+  await assertSucceeds(getDoc(doc(mia, 'classes/c1/items/i1'))); await assertSucceeds(getDoc(doc(mia, 'sharedDocs/given')));
+  for (const at of [inClass, inFile]) { await assertFails(getDoc(at(mia))); await assertFails(setDoc(at(mia), { tasks: [], at: 2 })); await assertSucceeds(setDoc(at(teacher), { tasks: [], at: 2 })); await assertSucceeds(getDoc(at(teacher))); }
+  for (const path of ['classes/c1/items/i1/private', 'sharedDocs/given/private']) await assertFails(getDocs(collection(mia, path)));
+  await assertFails(getDoc(inClass(other))); await assertSucceeds(setDoc(inFile(other), { tasks: [], at: 3 })); await assertSucceeds(updateDoc(doc(other, 'sharedDocs/given'), { searchAt: 3 }));
+  await assertSucceeds(getDoc(inFile(looks))); await assertFails(setDoc(inFile(looks), { tasks: [], at: 4 }));
   console.log('File rules passed: an editor puts a file in an organisation’s folder, a viewer can’t. Many files moved in one step, concurrent names unique, private namespace protected, folder editor allowed, purge cannot be restored or forged.');
 } finally {
   delete globalThis.fileTestDb; delete globalThis.fileTestUid;

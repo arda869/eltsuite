@@ -17,6 +17,9 @@ import { libName, useAppOn, useOrgs, useSuper, useTeachers } from '../lib/admin'
 import { useColleagues } from '../lib/sharing';
 import { usePublishedHubResources } from '../resourceHub/usePublishedHubResources';
 import { kvGet, kvSet } from './kv';
+import { fillSome, wordsOfLesson, type Lesson } from './lessonIndex';
+import { asText } from './lessonWords';
+import { FILE_LESSON } from '../lib/tasks';
 import { letIn, pageWords } from '../notebook/words';
 import { keptEdits } from '../pdf/edit/records';
 import { scanEdits, textNow } from '../pdf/edit/scan';
@@ -176,6 +179,32 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     return () => { live = false; if (!found) lastDocs.current = ''; work('documents', false); };
   }, [active, docKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Words inside lessons: the ones in classes, and lesson files. Teachers only, as where the words are kept.
+  const [classLessons, setClassLessons] = useState<Lesson[] | null>(null);
+  const [lessonText, setLessonText] = useState<Record<string, { text: string; places: string[] }>>({});
+  const lessons = useMemo(() => {
+    const files = allDocs.filter((d) => d.kind === 'lesson').map((d): Lesson => ({ key: 'doc:' + d.id, classId: FILE_LESSON + d.id, itemId: d.id, said: d.searchAt ?? 0, at: ms(d.updatedAt) || ms(d.createdAt) }));
+    return teacher && uid && docs.mine && classLessons ? [...classLessons, ...files] : null;
+  }, [teacher, uid, !!docs.mine, allDocs, classLessons]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lessonKey = lessons?.map((l) => `${l.key}:${l.said || l.at}`).join();
+  const lastLessons = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!active || !lessons || !uid || lastLessons.current === lessonKey) return;
+    lastLessons.current = lessonKey;
+    let live = true, found = false;
+    work('lessons', true);
+    const next: typeof lessonText = {}, none: Lesson[] = [];
+    void each(lessons, 6, async (l) => { const w = await wordsOfLesson(l).catch(() => []); if (w) next[l.key] = asText(w); else none.push(l); }).then(() => {
+      if (!live) return;
+      found = true;
+      setLessonText(next);
+      work('lessons', false);
+      // Lessons from before their words were kept: a few at a time, after everything else, and nobody waits for them.
+      void fillSome(uid, none, (l, w) => { if (live) setLessonText((t) => ({ ...t, [l.key]: asText(w) })); }, () => live);
+    });
+    return () => { live = false; if (!found) lastLessons.current = undefined; work('lessons', false); };
+  }, [active, lessonKey, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Scripts kept with a class's sound or video (mediaScripts), and the words in video projects.
   const [scriptOf, setScriptOf] = useState<Record<string, string>>({});
   const [videoEntries, setVideoEntries] = useState<Entry[]>([]);
@@ -207,7 +236,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     if (!active || !classes) return;
     let live = true;
     work('classes', true);
-    const out: Entry[] = [];
+    const out: Entry[] = [], inClasses: Lesson[] = [];
     void each(classes, 4, async (c) => {
       const cls = c as unknown as { id: string; name: string; level?: string; code?: string; status?: string };
       out.push({ key: 'class:' + c.id, group: 'Classes', title: cls.name || 'Class', sub: [cls.level, cls.status === 'archived' ? 'Archived' : ''].filter(Boolean).join(' · '), text: cls.code ? `Class code ${cls.code}` : '', to: `/class/${c.id}`, icon: 'classes' });
@@ -222,13 +251,14 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         const x = it.data();
         if (x.deletedAt || x.kind === 'topic') continue;
         const outline = Array.isArray(x.lockedTaskOutlines) ? x.lockedTaskOutlines.map((o: { title?: string }) => o.title ?? '').join(' · ') : '';
+        if (x.type !== 'material' && x.type !== 'flashcards') inClasses.push({ key: `lesson:${c.id}:${it.id}`, classId: c.id, itemId: it.id, said: Number(x.searchAt) || 0, at: Math.max(x.worked?.at ?? 0, ms(x.updatedAt)) || ms(x.createdAt) });
         out.push({ key: `lesson:${c.id}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: [cls.name, topicName.get(x.topicId) ?? '', groupOf(x) === 'lesson' && !isAlone(x) ? '' : kindLabel(x)].filter(Boolean).join(' · '), text: outline, to: `/class/${c.id}/lesson/${it.id}`, at: Math.max(x.worked?.at ?? 0, ms(x.updatedAt)) || ms(x.createdAt) || undefined, icon: lessonIcon(x, 'lesson'), file: { kind: 'lesson', sub: modeOfItem(x) ?? String(x.type ?? '') }, keys: modeKeys(lessonIcon(x, 'lesson')) });
       }
       for (const l of learners?.docs ?? []) {
         const x = l.data();
         out.push({ key: `learner:${c.id}:${l.id}`, group: 'Learners', title: String(x.displayName || 'Learner'), sub: cls.name, keys: ['learner student pupil', x.email, x.realName].filter(Boolean).join(' '), to: `/class/${c.id}?learner=${encodeURIComponent(l.id)}`, icon: 'person' });
       }
-    }).then(() => { if (live) { setClassEntries(out); work('classes', false); } });
+    }).then(() => { if (live) { setClassEntries(out); setClassLessons(inClasses); work('classes', false); } });
     return () => { live = false; work('classes', false); };
   }, [active, classKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -296,7 +326,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         for (const [t, tab, about] of ORG_PAGES) out.push({ key: `oa:${o.id}:${tab}`, group: 'Admin', title: tab === 'library' ? libName(o) : t, sub: `${o.name} · Organisation admin`, keys: tab === 'library' ? `Library ${about}` : about, to: `/org-admin?org=${encodeURIComponent(o.id)}&tab=${tab}`, icon: 'groups' });
         for (const [tuid, t] of Object.entries(o.teachers)) out.push({ key: `oat:${o.id}:${tuid}`, group: 'Admin', title: t.name || t.email, sub: `Teacher at ${o.name}`, keys: [t.email, t.title].filter(Boolean).join(' '), to: `/org-admin?org=${encodeURIComponent(o.id)}&tab=teachers&q=${encodeURIComponent(t.email || t.name)}`, icon: 'person' });
       }
-      for (const d of allDocs) if (has('files', appOfKind(d.kind))) out.push({ key: 'doc:' + d.id, group: 'Files', title: d.title || 'Untitled', sub: [KIND_LABEL[d.kind] ?? 'File', d.owner !== uid ? `from ${d.ownerName}` : '', d.path || d.folder || ''].filter(Boolean).join(' · '), text: [textOf[d.id], d.file?.name].filter(Boolean).join('\n'), to: `/doc/${d.id}`, at: ms(d.updatedAt) || ms(d.createdAt), icon: d.kind === 'lesson' ? lessonIcon(d, DOC_ICON.lesson) : DOC_ICON[d.kind] ?? 'archive', file: { kind: d.kind as FileKind, sub: d.kind === 'lesson' ? modeOfItem(d) ?? d.ltype : undefined }, keys: d.kind === 'lesson' ? modeKeys(lessonIcon(d, '')) : undefined, picture: isImageFile(d) ? pictureOfDoc(d) : undefined });
+      for (const d of allDocs) if (has('files', appOfKind(d.kind))) out.push({ key: 'doc:' + d.id, group: 'Files', title: d.title || 'Untitled', sub: [KIND_LABEL[d.kind] ?? 'File', d.owner !== uid ? `from ${d.ownerName}` : '', d.path || d.folder || ''].filter(Boolean).join(' · '), text: [textOf[d.id], lessonText['doc:' + d.id]?.text, d.file?.name].filter(Boolean).join('\n'), places: lessonText['doc:' + d.id]?.places, to: `/doc/${d.id}`, at: ms(d.updatedAt) || ms(d.createdAt), icon: d.kind === 'lesson' ? lessonIcon(d, DOC_ICON.lesson) : DOC_ICON[d.kind] ?? 'archive', file: { kind: d.kind as FileKind, sub: d.kind === 'lesson' ? modeOfItem(d) ?? d.ltype : undefined }, keys: d.kind === 'lesson' ? modeKeys(lessonIcon(d, '')) : undefined, picture: isImageFile(d) ? pictureOfDoc(d) : undefined });
       for (const a of archive ?? []) if (!a.deletedAt && has('files', a.kind === 'image' ? 'files' : 'media')) out.push({ key: 'arc:' + a.id, group: 'Files', title: a.name, sub: [...(a.kind === 'audio' ? ['Media Editor', 'Recording'] : a.kind === 'video' ? ['Media Editor', 'Video'] : ['My Files', 'Picture']), a.folder].filter(Boolean).join(' · '), text: [a.tags.join(' '), (a.script ?? []).map((l) => l.text).join(' '), scriptOf[a.id]].filter(Boolean).join('\n'), to: a.kind === 'audio' && a.home && !a.link ? `/media/recording/${a.id}` : a.kind === 'video' && a.home && !a.link ? `/media/video/file-${a.id}` : `/my-files?show=files&q=${encodeURIComponent(a.name)}`, at: a.updatedAt || a.createdAt, icon: a.kind === 'audio' ? 'recordings' : a.kind === 'video' ? 'video' : 'archive', file: { kind: a.kind as FileKind }, picture: a.kind === 'image' ? pictureOfItem(a) : undefined });
       const hubList = has('resourcehub') ? (hub.items ?? []).filter((a) => a.status === 'ready') : [];
       const seen = new Set<string>();
@@ -306,7 +336,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         out.push({ key: 'hub:' + a.id, group: 'Resource Hub', title: a.title, sub: [a.level, `${a.minutes} min`, a.interaction].filter(Boolean).join(' · '), text: [a.summary, a.focus, a.tags.join(' '), a.worksheet.join(' ')].join('\n'), to: `/resource-hub?activity=${encodeURIComponent(a.id)}`, at: a.publishedAt, icon: 'resourcehub' });
       }
       if (has('classes')) out.push(...learningEntries);
-      out.push(...(has('classes') ? classEntries : []).map((e) => (switched[e.key] && e.icon !== 'lesson' ? { ...e, icon: MODE_ICON[switched[e.key]], file: { kind: 'lesson' as const, sub: switched[e.key] }, keys: modeKeys(MODE_ICON[switched[e.key]]) } : e)), ...(has('files', 'media') ? videoEntries : []));
+      out.push(...(has('classes') ? classEntries : []).map((e) => (lessonText[e.key] ? { ...e, text: [lessonText[e.key].text, e.text].filter(Boolean).join('\n'), places: lessonText[e.key].places } : e)).map((e) => (switched[e.key] && e.icon !== 'lesson' ? { ...e, icon: MODE_ICON[switched[e.key]], file: { kind: 'lesson' as const, sub: switched[e.key] }, keys: modeKeys(MODE_ICON[switched[e.key]]) } : e)), ...(has('files', 'media') ? videoEntries : []));
     } else {
       out.push(...classEntries);
       for (const t of threads) if (t.approved && !t.hidden) out.push({ key: 'thread:' + t.id, group: 'Discussions', title: t.title, text: t.body, to: `/discuss/${t.id}`, at: t.lastAt, icon: 'discussion' });
@@ -317,7 +347,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     }
     out.push(...(has('classes') ? nbEntries : []), ...(has('messages') ? msgEntries : []));
     return out.map(indexed);
-  }, [teacher, allDocs, textOf, archive, scriptOf, videoEntries, hub.items, classEntries, learningEntries, nbEntries, switched, chats, msgEntries, me, uid, colleagues, isSuper, adminOrgs, allTeachers, threads, appOn]);
+  }, [teacher, allDocs, textOf, lessonText, archive, scriptOf, videoEntries, hub.items, classEntries, learningEntries, nbEntries, switched, chats, msgEntries, me, uid, colleagues, isSuper, adminOrgs, allTeachers, threads, appOn]);
 
   const status = busy.length ? `Still looking through your ${busy.join(', ')}…` : '';
   return { entries, status };
