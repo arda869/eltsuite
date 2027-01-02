@@ -6,7 +6,7 @@ import { isLive, liveRef, type LiveState } from '../../lib/live';
 import type { ClassDoc } from '../../lib/classes';
 import type { Chat } from '../../lib/chat';
 import { shutWords } from './shut';
-import { isClassChat, mayCall, messageRules, useOrgShown, useWhyNot, type Kind, type MessageRules } from '../../lib/classRules';
+import { isClassChat, mayCall, mayJoin, messageRules, useOrgShown, useWhyNot, type Kind, type MessageRules } from '../../lib/classRules';
 
 /** A learner's own class, as it is now. Null for a teacher, and until it is known. */
 export function useMyClass(): ClassDoc | null {
@@ -44,4 +44,9 @@ export function useTalk(c: Chat): Talk {
 export function useMayCall(c: Chat) {
   const rules = useMyMessageRules(), { profile } = useAuth();
   return !c.shut && (profile?.role !== 'learner' || (!!rules && mayCall(rules, c)));
+}
+/** Whether I can join a call that is on here: in a class of under 13s, only one with a teacher. */
+export function useMayJoin() {
+  const rules = useMyMessageRules();
+  return (c: Chat) => !rules || mayJoin(rules, c);
 }

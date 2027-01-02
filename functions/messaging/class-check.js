@@ -1,5 +1,5 @@
 import { FieldValue } from 'firebase-admin/firestore';
-import { kindsIn, messageRules } from './class-rules.js';
+import { kindsIn, messageRules, young } from './class-rules.js';
 import { keepBefore } from './kept.js';
 
 // What the rules can't see: firestore.rules reads what a page says is in a message, and this looks inside. A learner's
@@ -13,6 +13,14 @@ export async function rulesOfLearner(db, learnerId, classId) {
   if (!c) return null;
   const org = typeof c.org === 'string' && c.org ? (await db.doc(`orgs/${c.org}`).get()).data()?.policy : null;
   return messageRules(c, org);
+}
+
+/** Whether anybody a call in this chat would bring together is in a class of under 13s: the class the chat belongs to, and
+ *  the class each of its learners is in today. A chat can have learners of several classes, and a learner can move. */
+export async function youngInChat(db, chat) {
+  const keys = (chat.members ?? []).filter((k) => chat.roles?.[k] !== 'teacher'), classes = new Set([chat.classId]);
+  for (let i = 0; i < keys.length; i += 30) for (const u of (await db.collection('users').where('learnerId', 'in', keys.slice(i, i + 30)).get()).docs) classes.add(u.get('classId'));
+  return (await Promise.all([...classes].filter((id) => typeof id === 'string' && id && !id.includes('/')).map((id) => db.doc(`classes/${id}`).get()))).some((c) => young(c.data()));
 }
 
 export async function checkMessage(db, chatId, msgId, m) {

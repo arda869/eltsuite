@@ -10,17 +10,17 @@ export type ClassDiscussion = { on?: boolean; learnersStart?: boolean; approval?
 /** What an organisation lets its teachers choose. */
 export type MessagePolicy = { on?: boolean; chats?: boolean; who?: Who; calls?: Calls; no?: Kind[]; hours?: Hours | null };
 export type Limits = { messages?: MessagePolicy; discussions?: { on?: boolean }; voiceNotes?: boolean };
-export type MessageRules = { on: boolean; chat: boolean; shown: boolean; write: Writers; lesson: LessonChat; who: Who; calls: Calls; no: Kind[]; hours: Hours[] };
+export type MessageRules = { on: boolean; chat: boolean; shown: boolean; /** A class of under 13s. */ young: boolean; write: Writers; lesson: LessonChat; who: Who; calls: Calls; no: Kind[]; hours: Hours[] };
 export type DiscussionRules = { on: boolean; starts: boolean; approval: boolean; replies: boolean; no: PostKind[]; hours: Hours[] };
 type WithRules = { ages?: Ages; learningProfile?: { ageGroup?: string } | null; messaging?: ClassMessaging; discussion?: ClassDiscussion } | null | undefined;
-type InChat = { members: string[]; kind: string; roles?: Record<string, string>; createdBy?: string };
+type InChat = { members: string[]; kind: string; roles?: Record<string, string>; createdBy?: string; call?: { by?: string } | null };
 export type WhyNot = '' | 'off' | 'who' | 'teachers' | 'lesson' | 'hours';
 export const KINDS: Kind[];
 export const POST_KINDS: PostKind[];
 export const WHO: Who[];
 export const CALLS: Calls[];
 export const CLASS_CHAT: 'class';
-export function mostCalls(r: Pick<MessageRules, 'chat' | 'who'>): Calls;
+export function mostCalls(r: Pick<MessageRules, 'young' | 'chat' | 'who'>): Calls;
 export function messageRules(c: WithRules, org?: Limits | null): MessageRules;
 export function discussionRules(c: WithRules, org?: Limits | null): DiscussionRules;
 export type Ages = 'under13' | 'teens' | 'adults';
@@ -41,3 +41,6 @@ export function teacherAndLearner(chat?: { roles?: Record<string, string> } | nu
 export function bothKeep(chat?: { kind?: string; roles?: Record<string, string> } | null, asked?: boolean): boolean;
 export function whyNot(r: MessageRules, chat: InChat, at: { now: number; live?: LessonChat | null }): WhyNot;
 export function mayCall(r: MessageRules, chat: InChat): boolean;
+export function mayJoin(r: MessageRules, chat: InChat): boolean;
+export function young(c: WithRules): boolean;
+export function withTeacher(chat: InChat): boolean;

@@ -14,6 +14,7 @@
 //   ownCallUse/{yyyy-mm}     what a month used, for organisations' limits and the owner's costs
 
 import { keepGroupCounts } from './use-core.js';
+import { young } from '../messaging/class-rules.js';
 
 /** A no with a reason for the person. Not HttpsError: the scheduled job uses this file without firebase-functions. */
 export class CallRefused extends Error {
@@ -91,6 +92,9 @@ export async function joinOwnCall({ db, rtdb, turn, daily, uid, data, now = Date
   if (c.state === 'moved') return { moved: c.movedTo };
   if (c.state !== 'on' || now - c.at > CALL_MS) refuse('failed-precondition', ENDED);
   const me = uid ? await caller(db, uid).catch(() => null) : null;
+  // A learner in a class of under 13s joins only a call a teacher is one of: also by its link, and where their class changed since it started.
+  if (me?.user.role === 'learner' && !Object.values(c.people ?? {}).some((p) => p.role === 'teacher') && okId(me.user.classId) && young(await read(db, `classes/${me.user.classId}`)))
+    refuse('permission-denied', 'Only calls with your teacher are open to you.');
   if (!me || !c.members.includes(me.key)) {
     const link = okId(data?.code) ? await read(db, `callLinks/${data.code}`) : null;
     if (link?.url === OWN + id) return { moved: await toDaily({ db, rtdb, daily, id, code: data.code, now }) };

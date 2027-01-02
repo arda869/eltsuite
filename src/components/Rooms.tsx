@@ -2,7 +2,7 @@ import { useStaysAwake } from '../lib/stayAwake';
 import { teacherSaid } from '../lib/teacherName';
 import { usePhone } from '../lib/useMedia';
 import { useBlocked, useMyStop } from '../lib/safety';
-import { useMayCall } from '../messages/classChat/useTalk';
+import { useMayCall, useMayJoin } from '../messages/classChat/useTalk';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
@@ -70,7 +70,8 @@ function Calls() {
     const t = window.setInterval(() => tick((n) => n + 1), 5000);
     return () => window.clearInterval(t);
   }, []);
-  const incoming = me ? (chats ?? []).filter((c) => ringing(c, me) && open?.chatId !== c.id) : [];
+  const mayJoin = useMayJoin();
+  const incoming = me ? (chats ?? []).filter((c) => ringing(c, me) && open?.chatId !== c.id && mayJoin(c)) : [];
   // Meetings in the timetable: when someone starts one, the others invited are called.
   const sessions = useTeacherSessions(profile?.role === 'teacher' ? user?.uid : undefined);
   const [waved, setWaved] = useState<string[]>([]);
@@ -246,7 +247,7 @@ export function callRows(c: Chat | undefined, me: Person, open: string | undefin
 export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
   const open = useOpenCall(), blocked = useBlocked(me.key);
-  const on = callOn(c), may = useMayCall(c), stopped = useMyStop(me.key);
+  const on = callOn(c), may = useMayCall(c), mayJoin = useMayJoin(), stopped = useMyStop(me.key);
   const go = async (kind: CallKind) => {
     if (busy) return;
     setBusy(true);
@@ -258,7 +259,7 @@ export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?:
   };
   // Two people who can't write to each other can't ring each other either.
   if (c.kind === 'dm' && c.members.some((k) => blocked[k])) return null;
-  if (on && open?.chatId !== c.id)
+  if (on && open?.chatId !== c.id && mayJoin(c))
     return (
       <button type="button" className={'btn small-btn call-join' + (compact ? ' compact' : '')} onClick={() => joinCall(c, me)} data-tip={`${on.byName} started a call`}>
         <span className="vc-live" aria-hidden="true" /> Join

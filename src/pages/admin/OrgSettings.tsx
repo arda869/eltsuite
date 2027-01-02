@@ -121,7 +121,7 @@ export function OrgRules({ d }: { d: OrgData }) {
           <Setting title="Learners can message" about="The most teachers can choose for a class.">
             <Select value={talk.who ?? 'free'} options={WHO.map((v) => ({ v, label: v === 'groups' ? 'Teachers, and groups teachers make' : WHO_NAMES[v] }))} onChange={(who) => setTalk({ who }, `Learners can message: ${WHO_NAMES[who].toLowerCase()}`)} label="Learners can message" />
           </Setting>
-          <Setting title="Learners can call" about="The most teachers can choose for a class.">
+          <Setting title="Learners can call" about="The most teachers can choose for a class. In a class of under 13s, learners can only call their teachers.">
             <Select value={talk.calls ?? 'free'} options={CALLS.map((v) => ({ v, label: CALL_NAMES[v] }))} onChange={(calls) => setTalk({ calls }, `Learners can call: ${CALL_NAMES[calls].toLowerCase()}`)} label="Learners can call" />
           </Setting>
           <Setting title="Learners can send" about="Choose what teachers can allow. Learners can always send words and emoji.">
