@@ -13,12 +13,13 @@ import { ReopenExam } from './ReopenExam';
 import { ReleaseResults } from './ReleaseResults';
 import { examsOf, useExamsSettled } from '../lib/examMarks';
 import { EXAM_MARKER, heldCount, itemNeeds } from '../lib/needs';
-import { addAttendance, averageOf, correctAttendance, FIRST_COUNTS, fromPieces, isIn, itemAverage, itemResult, minutesOf, nowPct, removeAttendance, restoreAttendance, scoreSays, STATUS_LABEL, statusText, timeInClass, triesSay, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
+import { addAttendance, averageOf, correctAttendance, FIRST_COUNTS, fromPieces, isIn, isMarking, itemAverage, itemResult, minutesOf, nowPct, removeAttendance, restoreAttendance, scoreSays, STATUS_LABEL, statusText, timeInClass, triesSay, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
 import { mistakeName, useMistakes } from '../lib/mistakes';
 import { discussionSettings, participation } from '../lib/discussion';
 import { useEffect } from 'react';
 import { UiIcon } from './UiIcon';
 import { PhoneSheet, SheetRow } from './phone/PhoneSheet';
+import { MARKING_AGAIN, markingAgain } from '../lib/markingAgain';
 import { ReportDownload } from './ReportDownload';
 import type { Report } from '../lib/reportFiles';
 import { examWord, GROUP_LABEL, GROUP_ONE, groupOf, GROUPS, isWork, kindLabel, toolOf, type Group } from '../lib/itemKind';
@@ -77,18 +78,22 @@ function Pct({ v }: { v: number | null }) {
   return v === null ? <span className="hint">–</span> : <span className={'rp-pct' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%</span>;
 }
 
+/** In place of a number that is an old one. */
+const Again = () => <span className="hint">{MARKING_AGAIN}</span>;
+
 /** A score in words, or the first and the latest when a learner did the work again. */
-const Score = ({ r }: { r: ItemResult }) => (r.first ? <>{triesSay(r)}</> : <>{r.score} / {r.total} · <Pct v={r.pct} /></>);
+const Score = ({ r }: { r: ItemResult }) => (r.marking ? <Again /> : r.first ? <>{triesSay(r)}</> : <>{r.score} / {r.total} · <Pct v={r.pct} /></>);
 
 /** A column of Attendance: a lesson taught live, or one written down for a time in the calendar (`reg`). */
 type Taught = { id: string; title: string; reg?: Register };
 
 /** A learner's average, and what it is from. */
-const Avg = ({ pct, n }: { pct: number | null; n: number }) => <><Pct v={pct} />{pct !== null && <small className="rp-from">{fromPieces(n)}</small>}</>;
+const Avg = ({ pct, n, marking }: { pct: number | null; n: number; marking: boolean }) => marking ? <Again /> : <><Pct v={pct} />{pct !== null && <small className="rp-from">{fromPieces(n)}</small>}</>;
 
 // A result as a tinted cell: the number says it, the tint only helps the eye along a row.
-function Cell({ v, now, late, status, toMark, game }: { /** What a minigame's score says, where there is no mark. */ game?: string; v: number | null; /** The latest try, when it is another score. */ now?: number | null; late?: boolean; status: Status; toMark?: number }) {
+function Cell({ v, now, late, status, toMark, game, marking }: { marking?: boolean; /** What a minigame's score says, where there is no mark. */ game?: string; v: number | null; /** The latest try, when it is another score. */ now?: number | null; late?: boolean; status: Status; toMark?: number }) {
   if (v === null) return <span className={'rp-cell none s-' + status}>{status === 'not-started' ? <><span aria-hidden="true">–</span><span className="sr-only">Not started</span></> : toMark ? `${toMark} to mark` : isIn(status) && game ? game : STATUS_LABEL[status]}</span>;
+  if (marking) return <span className="rp-cell none">{MARKING_AGAIN}</span>;
   return <span className={'rp-cell' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%{now != null && <small>now {now}%</small>}{late && <small>late</small>}</span>;
 }
 
@@ -136,7 +141,7 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
   const answersIn = (item: Item, learner: Learner): Piece[] => (canMark ? answersToRead(kept, item, learner) : []);
   const result = (item: Item, learner: Learner, r: ItemResult, words: ReactNode, game = '') => {
     const pieces = answersIn(item, learner);
-    return pieces.length ? <button type="button" className="rp-open" aria-label={`${learner.displayName}’s answers in “${item.title}”: ${r.pct === null ? [statusText(r, item), isIn(r.status) && !r.toMark && game].filter(Boolean).join(', ') : `${r.pct}%`}`} onClick={() => setReading(pieces)}>{words}</button> : words;
+    return pieces.length ? <button type="button" className="rp-open" aria-label={`${learner.displayName}’s answers in “${item.title}”: ${r.pct === null ? [statusText(r, item), isIn(r.status) && !r.toMark && game].filter(Boolean).join(', ') : r.marking ? MARKING_AGAIN : `${r.pct}%`}`} onClick={() => setReading(pieces)}>{words}</button> : words;
   };
   const firstNote = (of: Item[], uid = '') => of.some((i) => roster.some((l) => (!uid || l.authUid === uid) && itemResult(i, byLearner(l.authUid), l.id).first)) && <p className="hint rp-first">{FIRST_COUNTS}</p>;
   const inClass = (uid: string) => timeInClass(attendance, uid);
@@ -259,6 +264,8 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
   const markedFor = useCallback((uid: string) => { const it = all.find((i) => i.id === itemId); if (it?.type !== 'exam') return true; const r = itemResult(it, kept.filter((x) => x.learnerUid === uid)); return isIn(r.status) && !r.toMark && !r.again; }, [all, itemId, kept]);
   const oneItem = items.find((i) => i.id === itemId) ?? all.find((i) => i.id === itemId);
   const download = view === 'class' ? (roster.length && list.length ? classReport : null) : view === 'item' ? (oneItem ? () => itemReport(oneItem) : null) : view === 'learner' ? (learnerId ? () => learnerReport(learnerId) : null) : view === 'attendance' ? (liveItems.length ? attendanceReport : null) : view === 'mistakes' && mistakes.some((m) => !m.done) ? mistakesReport : null;
+  // A file would keep the old scores for good, so it waits for the new ones.
+  const old = (view === 'class' || view === 'learner' ? list : view === 'item' && oneItem ? [oneItem] : []).some((i) => markingAgain(i));
   // On a phone: everybody in a list, and the other parts under it. What opens from it has the bar's arrow.
   const phone = usePhone(), over = phone && !!onInside, [saving, setSaving] = useState(false);
   const { byLearner: faces } = useLearnerAvatars(phone ? c.id : '');
@@ -286,7 +293,7 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
         <h2>Reports</h2>
         <span className="lr-tools">
           {types}
-          {download && <ReportDownload make={download} />}
+          {download && <ReportDownload make={download} marking={old} />}
         </span>
       </div>}
       {!(over && !['class', 'mark', 'attendance'].includes(view)) && <span className="seg rp-views" role="tablist" aria-label="Reports">
@@ -313,8 +320,8 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
           <p className="rp-sum">{classLine}{month_}{paper_}</p>
           <div className="pc-line"><span className="seg pc-by" role="radiogroup" aria-label="Show">{([['learners', tr('Learners')], ['lessons', 'Lessons']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={by === k} className={by === k ? 'on' : ''} onClick={() => setBy(k)}>{l}</button>)}</span>{types}</div>
           {by === 'lessons' ? <PhoneLessons onOpen={openItem} rows={list.map((i) => { const rs = roster.map((l) => itemResult(i, byLearner(l.authUid), l.id)), n = rs.filter((r) => isIn(r.status)).length, on = rs.filter((r) => r.status !== 'not-started').length;
-            return { id: i.id, title: i.title, type: typeName(i), line: on ? `${n} of ${roster.length} ${toolOf(i) === 'minigame' ? 'played' : 'handed in'}` : 'Nobody has started yet', avg: itemAverage(rs), toMark: pieces.filter((p) => p.item.id === i.id).length }; })} />
-          : <PhoneResults rows={[...roster, ...gone].map((l) => ({ learner: l, moved: gone.includes(l), avg: mean(l.authUid).pct, from: mean(l.authUid).n, last: lastOf(l) }))} faces={faces} onOpen={(l) => openLearner(l.authUid)} />}
+            return { id: i.id, title: i.title, type: typeName(i), line: on ? `${n} of ${roster.length} ${toolOf(i) === 'minigame' ? 'played' : 'handed in'}` : 'Nobody has started yet', avg: itemAverage(rs), marking: isMarking(rs), toMark: pieces.filter((p) => p.item.id === i.id).length }; })} />
+          : <PhoneResults rows={[...roster, ...gone].map((l) => ({ learner: l, moved: gone.includes(l), avg: mean(l.authUid).pct, marking: mean(l.authUid).marking, from: mean(l.authUid).n, last: lastOf(l) }))} faces={faces} onOpen={(l) => openLearner(l.authUid)} />}
           {firstNote(list)}
         </>
       )}
@@ -348,7 +355,7 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
                       <td><Avg {...mean(l.authUid)} /></td>
                       {shown.map((i) => {
                         const r = itemResult(i, byLearner(l.authUid), l.id);
-                        return <td key={i.id} className="rp-col">{result(i, l, r, <Cell v={r.pct} now={r.first && nowPct(r)} late={r.late} status={r.status} toMark={r.toMark} game={gameScore(i.id, l.authUid)} />, gameScore(i.id, l.authUid))}</td>;
+                        return <td key={i.id} className="rp-col">{result(i, l, r, <Cell marking={r.marking} v={r.pct} now={r.first && nowPct(r)} late={r.late} status={r.status} toMark={r.toMark} game={gameScore(i.id, l.authUid)} />, gameScore(i.id, l.authUid))}</td>;
                       })}
                       <td className="rp-rest" aria-hidden="true" />
                     </tr>
@@ -463,7 +470,7 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
                       </span>
                     )}
                     {toolOf(item) !== 'minigame' && <span>
-                      Class average <strong>{mean === null ? '–' : `${mean}%`}</strong>
+                      Class average <strong role="status">{isMarking(rs.map((x) => x.r)) ? MARKING_AGAIN : mean === null ? '–' : `${mean}%`}</strong>
                     </span>}
                     {canMark && item.type === 'exam' && release(item, ready.includes(item))}
                     {canMark && !c.session && canRemind(item) && <RemindLearners key={item.id} classId={c.id} about={aboutItem(item.id)} closed={whyShut(item, topics)}
@@ -474,8 +481,8 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
                   {/* A game's own table, with the scores, is under this one. */}
                   {toolOf(item) === 'minigame' && canMark ? null : phone ? <PhonePeople label={tr('Learners')} rows={[...rs, ...gone.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid), l.id) })).filter((x) => x.r.tasksDone > 0 || isIn(x.r.status))].map(({ l, r }) => {
                     const work = answersIn(item, l);
-                    return { id: l.id, name: l.displayName, face: faces[l.id], line: [statusText(r, item) + (r.late ? ', late' : ''), r.status !== 'not-started' && `${r.tasksDone} of ${r.tasksTotal} tasks`, triesSay(r), handedIn(r) !== '–' && handedIn(r), gone.includes(l) && 'moved'].filter(Boolean).join(' · '),
-                      end: r.pct === null ? (r.toMark ? <span className="pc-chip is-mark">{r.toMark} to mark</span> : null) : <><b>{r.pct}%</b><small>{r.first ? 'first try' : `${r.score} of ${r.total}`}</small></>, onOpen: () => (work.length ? setReading(work) : openLearner(l.authUid)),
+                    return { id: l.id, name: l.displayName, face: faces[l.id], line: [statusText(r, item) + (r.late ? ', late' : ''), r.status !== 'not-started' && `${r.tasksDone} of ${r.tasksTotal} tasks`, !r.marking && triesSay(r), handedIn(r) !== '–' && handedIn(r), gone.includes(l) && 'moved'].filter(Boolean).join(' · '),
+                      end: r.pct === null ? (r.toMark ? <span className="pc-chip is-mark">{r.toMark} to mark</span> : null) : r.marking ? <Again /> : <><b>{r.pct}%</b><small>{r.first ? 'first try' : `${r.score} of ${r.total}`}</small></>, onOpen: () => (work.length ? setReading(work) : openLearner(l.authUid)),
                       under: item.type === 'exam' && canMark && isIn(r.status) && l.authUid ? <div className="pc-under"><ReopenExam small classId={c.id} scope={examScope(item, undefined)!} itemId={item.id} uid={l.authUid} name={l.displayName.split(' ')[0]} /></div> : undefined };
                   })} /> : <table className="rp-table">
                     <thead>
@@ -574,7 +581,7 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
       {who.window}
       {phone && (view === 'class' || download) && <PhoneMore rows={[
         ...(view === 'class' && !c.session ? [{ label: 'Common mistakes', onClick: () => setView('mistakes') }, ...(discussionSettings(c).track ? [{ label: 'Discussion', onClick: () => setView('discussion') }] : [])] : []),
-        ...(download ? [{ label: 'Download the report', onClick: () => setSaving(true) }] : []),
+        ...(download && !old ? [{ label: 'Download the report', onClick: () => setSaving(true) }] : []),
       ]} />}
       {phone && saving && download && <ReportSheet make={download} accent={theme(c.themeColor).accent} onClose={() => setSaving(false)} />}
     </div>

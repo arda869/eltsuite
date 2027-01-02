@@ -8,6 +8,7 @@ import { download } from './fileJobs';
 import { CantDownload } from './uploadPlan';
 import { isWork } from './itemKind';
 import { classLessonFiles, sharedDocFiles, type OutFile } from './folderExport';
+import { markingAgain } from './markingAgain';
 import { asAnswers, FIRST_COUNTS, itemResult, nowPct, statusText } from './reports';
 import { xlsxOf, type Report } from './reportFiles';
 import type { SharedDoc } from './sharedDocs';
@@ -23,6 +24,12 @@ const dirName = (s: string) => s.replace(/\//g, '-').trim() || 'Class';
 
 /** Each learner's result in each lesson, as in Reports. Null when nobody has done anything. */
 async function marksOf(c: ClassDoc, items: Item[]): Promise<Report | null> {
+  // Work that is being marked again has an old score until that is done: most often a few seconds.
+  for (let n = 0; n < 20 && items.some((i) => markingAgain(i)); n++) {
+    await new Promise((go) => setTimeout(go, 1500));
+    items = (await getDocs(collection(db, 'classes', c.id, 'items'))).docs.map((d) => ({ id: d.id, ...d.data() }) as Item);
+  }
+  if (items.some((i) => markingAgain(i))) throw Error('The work is still being marked again');
   const all = <T,>(name: string) => getDocs(collection(db, 'classes', c.id, name)).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }) as T));
   const [learners, answers, marks, surveys] = await Promise.all([all<{ authUid: string; id: string; displayName: string }>('learners'), all<AnswerDoc>('answers'), all<ExamMarks>('examMarks'), all<Parameters<typeof withSurveyWork>[1][number]>('surveyResponses').catch(() => [])]);
   const done = withSurveyWork(withExamMarks(asAnswers(answers), marks), surveys);

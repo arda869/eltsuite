@@ -1,3 +1,4 @@
+import { MARKING_AGAIN } from '../lib/markingAgain';
 import { plural } from '../lib/count';
 import './portfolio.css';
 import { Link } from 'react-router-dom';
@@ -65,6 +66,7 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
     .map((i) => ({ i, r: itemResult(i, answers) }))
     .filter((x) => x.r.pct !== null)
     .sort((a, b) => (a.r.submittedAt ?? 0) - (b.r.submittedAt ?? 0));
+  const old = results.some((x) => x.r.marking); // being marked again
   const done = items.filter((i) => ['submitted', 'marked'].includes(itemResult(i, answers).status)).length;
   // Long answers the teacher marked, with the comment.
   const marked = answers.flatMap((a) =>
@@ -108,7 +110,7 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
       <div className="pfo-work">
         <header>
           <h2>{first}’s work</h2>
-          <button type="button" className="btn" disabled={!!busy} onClick={() => void makePdf()}><UiIcon name="import" size={16} />{busy || 'Download as a PDF'}</button>
+          <button type="button" className="btn" disabled={!!busy || old} onClick={() => void makePdf()}><UiIcon name="import" size={16} />{busy || (old && MARKING_AGAIN) || 'Download as a PDF'}</button>
           <button type="button" className="btn primary" onClick={() => setAdding(true)}><UiIcon name="plus" size={16} />Add a piece of work</button>
         </header>
         {timeline.length ? <ul>
@@ -140,8 +142,8 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
           <textarea aria-label={`How ${first} is doing, what has improved and what to work on next.`} defaultValue={profile?.summary ?? ''} placeholder={`How is ${first} doing? What has improved? What should they practise next?`} onBlur={(e) => e.target.value !== (profile?.summary ?? '') && saveProfile({ summary: e.target.value })} />
         </section>
         <section>
-          <h2>Results{avg !== null && <span>{avg}% on average</span>}</h2>
-          {results.length ? results.slice(-6).map(({ i, r }) => <div key={i.id} className="pfo-result"><span>{i.title}</span><i aria-hidden="true"><s style={{ width: `${nowPct(r)}%` }} /></i><b>{r.pct}%{r.first && `, now ${nowPct(r)}%`}</b></div>)
+          <h2>Results{old ? <span>{MARKING_AGAIN}</span> : avg !== null && <span>{avg}% on average</span>}</h2>
+          {results.length ? results.slice(-6).map(({ i, r }) => <div key={i.id} className="pfo-result"><span>{i.title}</span>{r.marking ? <b>{MARKING_AGAIN}</b> : <><i aria-hidden="true"><s style={{ width: `${nowPct(r)}%` }} /></i><b>{r.pct}%{r.first && `, now ${nowPct(r)}%`}</b></>}</div>)
             : <p>Nothing marked yet. Results will appear here as {first} finishes lessons.</p>}
           {results.length > 0 && <small>{done} of {items.length} lessons finished</small>}
         </section>
@@ -168,7 +170,7 @@ function AddPiece({ first, works, onClose, onSave }: { first: string; works: { i
       {works.length > 0 && <div role="radiogroup" aria-label={`${first}’s work`} className="pfo-pick">
         {works.map(({ i, r }) => <button type="button" key={i.id} role="radio" aria-checked={from?.id === i.id} onClick={() => { setFrom(i); setOther(false); setTitle(i.title); }}>
           <span><b>{i.title}</b><small>{r.submittedAt ? `Handed in ${when(r.submittedAt)}` : `${plural(r.tasksDone, 'task')} done`}</small></span>
-          {r.pct !== null && <em>{nowPct(r)}%</em>}
+          {r.pct !== null && !r.marking && <em>{nowPct(r)}%</em>}
         </button>)}
         <button type="button" role="radio" aria-checked={other} onClick={() => { setFrom(null); setOther(true); setTitle(''); }}><span><b>Something else</b><small>A talk, a project, or work on paper</small></span></button>
       </div>}

@@ -1,10 +1,11 @@
+import { MARKING_AGAIN } from '../lib/markingAgain';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { ClassDoc, Item } from '../lib/classes';
 import { isOnline, type Presence } from '../lib/presence';
-import { itemAverage, itemResult, useItemAnswers } from '../lib/reports';
+import { isMarking, itemAverage, itemResult, useItemAnswers } from '../lib/reports';
 import { theme } from '../lib/themes';
 import { ago, useRecentWork } from '../lib/activity';
 import { Avatar } from './avatars';
@@ -28,8 +29,8 @@ function usePresenceAll(ids: string[]) {
 // Worked out as Reports does it, where the line leads: each learner's result on the whole lesson, then their average.
 function Average({ classId, item }: { classId: string; item: Item }) {
   const answers = useItemAnswers(classId, item.id, item.type === 'exam');
-  const v = itemAverage([...new Set(answers.map((a) => a.learnerUid))].map((uid) => itemResult(item, answers.filter((a) => a.learnerUid === uid))));
-  return v === null ? null : <span className="ch-pct" title="Average so far">{v}%</span>;
+  const rs = [...new Set(answers.map((a) => a.learnerUid))].map((uid) => itemResult(item, answers.filter((a) => a.learnerUid === uid))), v = itemAverage(rs);
+  return isMarking(rs) ? <span className="ch-pct">{MARKING_AGAIN}</span> : v === null ? null : <span className="ch-pct" title="Average so far">{v}%</span>;
 }
 
 export function LearnerActivity({ classes, items }: { classes: ClassDoc[]; items: Record<string, Item[]> }) {

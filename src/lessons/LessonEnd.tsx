@@ -1,3 +1,4 @@
+import { MARKING_AGAIN, markingAgain } from '../lib/markingAgain';
 import { rightSay } from '../lib/rightSay';
 import { isGuestTab } from '../lib/proxy';
 import { useEffect, useMemo, useState } from 'react';
@@ -67,10 +68,10 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
       // Changed since the lesson sent it: there is something to hand in.
       if (at) return sentAsItIs(at) ? 'Sent to your teacher' : endLabel(end);
       const a = mine.find((x) => x.taskId === t.id && x.checked), p = a && t.showScore !== false && (!t.exam || t.examReleased) ? pointsOf([a]) : null;
-      return p && p.total + p.blank > 0 ? (p.byHand ? `${tidy(p.score)} of ${tidy(p.total + p.blank)} points` : rightSay(p.score, Math.round((p.total + p.blank) * 10) / 10)) : end.handIn ? 'Handed in' : 'Done';
+      return p && p.total + p.blank > 0 && markingAgain(item, t.id) ? MARKING_AGAIN : p && p.total + p.blank > 0 ? (p.byHand ? `${tidy(p.score)} of ${tidy(p.total + p.blank)} points` : rightSay(p.score, Math.round((p.total + p.blank) * 10) / 10)) : end.handIn ? 'Handed in' : 'Done';
     };
     return { back, count: tasksDone(units, finished, learnerId), todo: rows.filter((r) => !r.done).sort((a, b) => Number(back.has(b.t.id)) - Number(back.has(a.t.id))), did: rows.filter((r) => r.done).map((r) => ({ t: r.t, says: got(r.t, r.end) })), answered: rows.some((r) => r.end.answered > 0), sent: sent.length > 0 && sent.every(sentAsItIs) };
-  }, [ids, tasks, list, runs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ids, tasks, list, runs, item.remarking]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = saved === 'yes' && loaded && !error && runs !== null;
   const { done, of } = count;
   const all = !todo.length, corrections = todo.some((r) => back.has(r.t.id));
