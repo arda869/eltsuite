@@ -72,6 +72,10 @@ try {
   const two = await own('teens', 'tia'), with1 = await own('teacher', 'ana'); await yes('13 to 17 rings on our own tool', put('tia', 'teens', { name: two, url: 'own:' + two })); await yes('and joins', join('ted', two)); await yes('under 13 joins the teacher', join('una', with1));
   await yes('its link', link('tia', 'own', { url: 'own:' + two, chatId: 'teens' })); await refused('under 13 comes by the link of a call between learners', join('una', two, 'own'));
   await db.doc('users/u-ted').update({ classId: 'kids' }); await refused('moved to a class of under 13s while the call is on', join('ted', two)); await db.doc('users/u-ted').update({ classId: 'teens' });
+  // ---- a teacher who chose nobody: not even the teacher is rung, and the teacher still rings
+  await db.recursiveDelete(db.collection('callActiveReservations')); await db.doc('admin/calls').delete(); await db.doc('classes/kids').update({ 'messaging.calls': 'off' });
+  await refused('nobody, the teacher: the server', room('una', 'teacher')); await no('nobody, the teacher: the rules', forge('una', 'teacher')); await refused('nobody, a classmate: the server', room('una', 'mates')); await no('nobody, a classmate: the rules', forge('una', 'mates'));
+  await yes('nobody: the teacher still rings the learner', ring('ana', 'teacher')); await db.doc('classes/kids').update({ 'messaging.calls': 'free' }); await yes('teachers again', ring('una', 'teacher'));
   // ---- another age: what was saved is back, and nothing was changed in between
   assert.deepEqual((await db.doc('classes/kids').get()).get('messaging'), MORE); await db.doc('classes/kids').update({ ages: 'teens' }); await db.doc('admin/calls').delete(); await db.recursiveDelete(db.collection('callActiveReservations'));
   await yes('13 to 17 now: a classmate', ring('una', 'mates')); await yes('and the group', ring('max', 'group')); await db.recursiveDelete(db.collection('callActiveReservations')); await db.doc('classes/kids').update({ ages: 'under13' }); await refused('under 13 again', room('una', 'mates'));

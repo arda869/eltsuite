@@ -17,7 +17,7 @@ const least = (order, a, b) => order[Math.min(...[a, b].map((x) => { const i = o
 const some = (...lists) => KINDS.filter((k) => lists.some((l) => Array.isArray(l) && l.includes(k)));
 
 /** Whom learners can call at most: never somebody they can't write to, so without a class chat, or with messages to teachers
- *  only, it is their teachers. In a class of under 13s it is always their teachers, whatever the teacher or the school chose. */
+ *  only, it is their teachers. In a class of under 13s it is never more than their teachers, whatever the teacher or the school chose. Their teacher can also choose nobody. */
 export const mostCalls = (r) => (!r.young && r.chat && r.who !== 'teacher' ? 'free' : 'teachers');
 /** A class of under 13s: its teacher's answer, or the class's profile where there is none. */
 export const young = (c) => c?.ages === 'under13' || (!c?.ages && c?.learningProfile?.ageGroup === 'Young learners');

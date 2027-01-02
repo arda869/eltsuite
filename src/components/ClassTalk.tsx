@@ -64,11 +64,11 @@ const hoursAbout = (h: Hours | null | undefined, words: string) => (h ? `${tr(wo
 
 export function MessageFields({ value, ages, org, onChange }: { value: ClassMessaging; /** How old the learners are, where the class says. */ ages?: Pick<ClassDoc, 'ages' | 'learningProfile'>; org: Shown | null; onChange: (patch: Partial<ClassMessaging>) => void }) {
   const r = messageRules({ ...ages, messaging: value }, org), o = org?.messages, from = limitsLine(org?.name), set = `Set by ${org?.name ?? 'your organisation'}`;
-  const upTo = (v?: Calls) => (v ? CALLS.indexOf(v) + 1 : 3), who = WHO.slice(0, o?.who ? WHO.indexOf(o.who) + 1 : 3), byOrg = upTo(o?.calls), most = CALLS.slice(0, Math.min(byOrg, upTo(mostCalls(r))));
-  // Under 13s call their teachers only, so there is nothing to choose. A class that already said “Nobody” keeps that, and can change it.
-  const kids = r.young && byOrg > 1, calls: Calls[] = kids && r.calls !== 'off' ? ['teachers'] : most;
+  const upTo = (v?: Calls) => (v ? CALLS.indexOf(v) + 1 : 3), who = WHO.slice(0, o?.who ? WHO.indexOf(o.who) + 1 : 3), byOrg = upTo(o?.calls), calls = CALLS.slice(0, Math.min(byOrg, upTo(mostCalls(r))));
+  // Under 13s call their teachers or nobody, whatever is saved.
+  const kids = r.young && byOrg > 1;
   // Only the class's own choice is between: learners can't call who they can't write to.
-  const why = kids ? 'This class is for under 13s, so learners can only call their teachers.' : calls.length < byOrg ? (r.chat ? 'Learners can only message their teachers, so they can only call them.' : 'The class chat is off, so learners can only call their teachers.') : undefined;
+  const why = kids ? 'This class is for under 13s, so learners can never call each other.' : calls.length < byOrg ? (r.chat ? 'Learners can only message their teachers, so they can only call them.' : 'The class chat is off, so learners can only call their teachers.') : undefined;
   const cannot = (k: Kind) => !!o?.no?.includes(k) || (k === 'voice' && org?.voiceNotes === false), kinds = KINDS.filter((k) => !cannot(k));
   // Said once at the top when it is so for several rows.
   const cut = [who.length > 1 && who.length < 3, !kids && byOrg > 1 && byOrg < 3, kinds.length < KINDS.length, !!o?.hours].filter(Boolean).length, line = cut > 1 ? undefined : from;
