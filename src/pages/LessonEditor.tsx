@@ -2742,6 +2742,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const copyHere = file ? () => void flush().then((ok) => { if (!ok) throw new Error('unsaved'); return copyBeside(file, { uid: user!.uid, name: user!.displayName || 'Teacher' }); }).then(() => showToast('The copy is in My Files.')).catch(() => setCopyMsg('We couldn’t make the copy. Try again. Your lesson is still here.'))
     : () => void copyLesson(classId, itemId, classId, { title: `${item!.title} (copy)` }).then(() => setCopyMsg('The copy is in this class. Learners can’t see it until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy. Try again. Your lesson is still here.'));
   // The lesson's rows in every menu of this page: File, ••• and a phone's sheet (lib/lessonMenu.ts has their names and order).
+  const binHere = keeps && canEdit && !viewer && !session;
   const lessonCan: LessonCan = !item ? {} : {
     recap: recapHere && (() => setRecapOpen(true)),
     print: prints && (() => void whenSaved(() => { setWorksheet(true); })),
@@ -2757,15 +2758,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       type: canEdit && !isAlone(item) && !session && (() => openMenuAt(exportRef.current?.querySelector('button') ?? document.body, kindChoices(kindOfItem(item), pickType, !isFile))),
       copy: canEdit && !session && copyHere, toClass: isFile && profile?.role === 'teacher' && withClasses && (() => void whenSaved(() => setAddingFile(true))), toOtherClass: inClassHere && (() => void whenSaved(() => setCopyingLesson(true))),
       plan: planOffered && (() => void whenSaved(() => { flushNotes(); setPlanPrint(true); })), slides: (phone || mode === 'edit') && (() => void whenSaved(() => { setSlides(true); })),
+      bin: binHere && (() => setBinOpen(true)),
       remove: inClassHere && keeps && (() => void askDelete(classId, item, user?.uid).then((ok) => { if (ok) void deleteWithUndo(classId, item).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson. Check your connection and try again.')); })),
     }),
   };
-  const binHere = keeps && canEdit && !viewer && !session;
   const moreRows = (role?: 'menuitem') => (
     <>
       {phone && !teachScreen && canEdit && !viewer && <>
         {taskUndo && <button role={role} onClick={() => (setExportOpen(false), void taskUndo.back())}>{ic('undo')}Undo<span className="hint" style={{ display: 'block' }}>{taskUndo.label}</span></button>}
-        {binHere && <button role={role} onClick={() => (setExportOpen(false), setBinOpen(true))}>{ic('trash')}Recently deleted…</button>}
       </>}
       {phone && !viewer && !teachingHere && user && canTryAsLearner(lessonMode) && <button role={role} onClick={() => (setExportOpen(false), setAsOpen(true))}>{ic('eye')}As a learner</button>}
       {/* Teaching from a phone: what the task list has on a computer. */}
@@ -3069,7 +3069,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     teachLive={!isFile && item.type === 'lesson' && canTeachLive(lessonMode) ? () => void changeMode('teach') : undefined}
     groups={!isFile ? () => setGroupsOpen(true) : undefined}
     insights={!isFile && hasReports(lessonMode) ? () => setInsightsOpen(true) : undefined}
-    deletedTasks={binHere ? () => setBinOpen(true) : undefined}
     versionHistory={task && draft ? () => void whenSaved(() => { setVersionsOpen(true); }) : undefined}
     taskUndo={taskUndo}
     taskRedo={taskRedo}
