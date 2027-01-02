@@ -34,12 +34,16 @@ export function takeFromFolder(members: Members | undefined, folderId: string, o
   }
   return out;
 }
+/** Everyone in a folder: the people it is shared with, and whose folder it is. A file in it may be somebody else's. An
+ *  organisation's folder names its people itself. */
+type Folder = { id: string; owner?: string; ownerName?: string; org?: string; members?: Members };
+export const folderPeople = (f: Folder): Members => ({ ...(f.members ?? {}), ...(f.owner && !f.org ? { [f.owner]: { role: 'edit' as const, name: f.ownerName ?? 'A colleague', kind: 'teacher' as const } } : {}) });
 export const lostNames = (members: Members | undefined, was: Members | undefined) => Object.keys(was ?? {}).filter((id) => !members?.[id]).map((id) => was![id].name);
 
 /** The file moved into a folder, or out of the one it is in. */
-export function movedMembers(d: Held, to: { id: string; members?: Members } | null): Members {
+export function movedMembers(d: Held, to: Folder | null): Members {
   const left = d.folder ? takeFromFolder(d.members, d.folder) : { ...(d.members ?? {}) };
-  return to ? giveByFolder({ ...d, members: left }, to.members ?? {}, to.id) : left;
+  return to ? giveByFolder({ ...d, members: left }, folderPeople(to), to.id) : left;
 }
 /** A person's new role in the folder, on one of its files. null: the file is from before folders were noted, so it is left alone. */
 export function folderRole(d: Held, folderId: string, uid: string, role: DocRole): Members | null {
@@ -62,12 +66,33 @@ export function giveByName(was: Member | undefined, m: Member): Member {
   return was?.viaFolder ? { ...m, viaFolder: was.viaFolder, byName: m.role } : m;
 }
 
+/** Who made a file, when it isn't the one whose file it is: a colleague's, made in a folder before those stayed their own. */
+export const madeByOther = (d: { owner: string; createdBy?: string; members?: Members }) => (d.createdBy && d.createdBy !== d.owner ? { uid: d.createdBy, name: d.members?.[d.createdBy]?.name ?? '' } : null);
+/** Out of a folder, whoever made a file there keeps it: they can still open and change it. */
+export function keepMaker(d: { owner: string; createdBy?: string; members?: Members }, left: Members): Members {
+  const by = madeByOther(d), was = by && d.members?.[by.uid];
+  return by && was && was.kind === 'teacher' ? { ...left, [by.uid]: { role: 'edit', name: was.name, kind: 'teacher' } } : left;
+}
+
+/** Said before files go into a folder: who will be able to open them. `me` is never named. */
+export function whoWillSee(f: Folder, kinds: DocKind[], me: string): string {
+  const people = Object.entries(folderPeople(f)).filter(([uid]) => uid !== me).map(([, m]) => m), it = kinds.length === 1 ? 'it' : 'them';
+  if (!people.length) return `Nobody else is in this folder yet. When you share the folder, they’ll be able to open ${it}.`;
+  const teachers = people.filter((m) => m.kind === 'teacher'), learners = people.filter((m) => m.kind === 'learner'), some = kinds.some(learnersGet), all = kinds.every(learnersGet);
+  const edit = [...teachers, ...(some ? learners : [])].filter((m) => m.role === 'edit'), look = [...teachers, ...(some ? learners : [])].filter((m) => m.role !== 'edit');
+  return [
+    edit.length ? `${list(edit.map((m) => m.name))} will be able to open and change ${it}.` : '',
+    look.length ? `${list(look.map((m) => m.name))} will be able to open ${it}.` : '',
+    learners.length && !all ? 'Learners in a shared folder get its Collab documents only.' : '',
+  ].filter(Boolean).join(' ');
+}
+
 const list = (names: string[]) => names.length < 3 ? names.join(' and ') : names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]}` : `${names[0]}, ${names[1]} and ${names.length - 2} others`;
 /** What moving a file did, for the teacher who moved it. */
-export function movedWords(d: Held & { title: string }, from: { name: string } | null, to: { id: string; name: string; members?: Members } | null): string {
+export function movedWords(d: Held & { title: string }, from: { name: string } | null, to: (Folder & { name: string }) | null): string {
   const now = movedMembers(d, to), lost = lostNames(now, d.members), kept = Object.keys(now).length;
   const out = lost.length ? ` ${list(lost)} can’t open it any more.` : '';
   if (!to) return `Moved “${d.title}” out of ${from ? `“${from.name}”` : 'the folder'}.${out}${kept ? ` ${kept === 1 ? 'One person' : `${kept} people`} can still open it. To change that, open it and choose Share.` : ''}`;
   const learners = Object.values(to.members ?? {}).some((m) => m.kind === 'learner');
-  return `Moved “${d.title}” to “${to.name}”.${learners && !learnersGet(d.kind) ? ' Only the teachers in the folder can open it. Learners in a shared folder get its Collab documents only.' : Object.keys(to.members ?? {}).length ? ' Everyone in the folder can open it now.' : ''}${out}`;
+  return `Moved “${d.title}” to “${to.name}”.${learners && !learnersGet(d.kind) ? ' Only the teachers in the folder can open it. Learners in a shared folder get its Collab documents only.' : Object.keys(to.members ?? {}).length || (to.owner && to.owner !== d.owner) ? ' Everyone in the folder can open it now.' : ''}${out}`;
 }

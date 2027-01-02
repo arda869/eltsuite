@@ -25,10 +25,12 @@ export const nameFailed = (e: unknown) => (e instanceof NameTaken ? e.message : 
 type Names = { version: number; used: (but?: string) => Set<string> };
 async function readNames(lock: DocumentReference, scope: FileScope): Promise<Names> {
   const version = Number((await getDoc(lock)).data()?.version ?? 0); // before the lists
-  const sharedBy = scope.owner === auth.currentUser?.uid ? where('owner', '==', scope.owner) : where('memberIds', 'array-contains', auth.currentUser?.uid || '');
-  const [docs, media] = await Promise.all([getDocs(query(collection(db, 'sharedDocs'), sharedBy)), scope.folder ? null : getDocs(collection(db, 'users', scope.owner, 'archive'))]);
+  const me = auth.currentUser?.uid || '', own = where('owner', '==', me), given = where('memberIds', 'array-contains', me), col = collection(db, 'sharedDocs');
+  // A shared folder has the files of everyone in it. Anywhere else the files are its owner's.
+  const lists = scope.folder ? [own, given].map((mine) => query(col, mine, where('folder', '==', scope.folder))) : [query(col, scope.owner === me ? own : given)];
+  const [docs, media] = await Promise.all([Promise.all(lists.map((l) => getDocs(l))).then((all) => all.flatMap((s) => s.docs)), scope.folder ? null : getDocs(collection(db, 'users', scope.owner, 'archive'))]);
   const rows = ([] as [string, string][]).concat(
-    docs.docs.filter((d) => !d.data().deletedAt && d.data().owner === scope.owner && (d.data().folder || '') === (scope.folder || '') && (scope.folder || (d.data().path || '') === (scope.path || ''))).map((d: QueryDocumentSnapshot) => [d.ref.path, normalFileName(String(d.data().title || 'Untitled'))]),
+    docs.filter((d) => !d.data().deletedAt && (scope.folder || d.data().owner === scope.owner) && (d.data().folder || '') === (scope.folder || '') && (scope.folder || (d.data().path || '') === (scope.path || ''))).map((d: QueryDocumentSnapshot) => [d.ref.path, normalFileName(String(d.data().title || 'Untitled'))]),
     (media?.docs ?? []).filter((d) => !d.data().deletedAt && (d.data().folder || '') === (scope.path || '')).map((d) => [d.ref.path, normalFileName(String(d.data().name || 'Untitled'))]),
   );
   return { version, used: (but) => new Set(rows.filter(([path]) => path !== but).map(([, name]) => name)) };

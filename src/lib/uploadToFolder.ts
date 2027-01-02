@@ -15,7 +15,7 @@ export async function uploadToFolder(files: File[], f: SharedFolder, me: { uid: 
     let made = '';
     const at = (part: number) => { if (jobOf(id)?.state === 'stopped') throw new Stopped(); setJob(id, { part }); };
     const [left] = await uploadEach([file], async (x) => {
-      made = (await saveUpload(x, uploadKind(x) === 'pdf' ? 'pdf' : 'other', { me, folder: '', picture: 'standard', sound: 'standard', at, turn, make, create: (kind, title, more) => newDocInFolder(f, me, kind, { title, more }), whose: f.name })) || '';
+      made = (await saveUpload(x, uploadKind(x) === 'pdf' ? 'pdf' : 'other', { me, folder: '', picture: 'standard', sound: 'standard', at, turn, make, create: (kind, title, more) => newDocInFolder(f, me, kind, { title, more }), whose: f.org ? f.name : undefined })) || '';
     });
     if (left) return setJob(id, { state: 'failed', why: left.why.charAt(0).toUpperCase() + left.why.slice(1), again: () => void one(file, id) });
     // Nobody has opened it yet, and people who can only read what is in this folder can’t put its pages in place.

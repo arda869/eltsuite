@@ -2,7 +2,7 @@ import { readFileSync, unlinkSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, collection, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, collection, deleteField, serverTimestamp } from 'firebase/firestore';
 const projectId = 'demo-ai-access';
 const env = await initializeTestEnvironment({ projectId, firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
 const output = 'test/.file-names-built.mjs';
@@ -68,6 +68,18 @@ try {
   await assertSucceeds(updateDoc(sheet(other), { size: 4, updatedAt: serverTimestamp() }));
   await assertFails(updateDoc(sheet(other), { file: { name: 'Other.exe', type: '', bytes: 1, parts: 1 } })); await assertFails(updateDoc(sheet(other), { uploadStatus: 'uploading' })); await assertFails(updateDoc(sheet(other), { owner: 'other' }));
   await assertFails(deleteDoc(sheet(other))); await assertFails(updateDoc(sheet(looks), { size: 9 })); await assertSucceeds(getDoc(part(looks)));
+  // A file in a folder shared between teachers is its maker's: they name it, take it out and delete it. Whose folder it is can
+  // let people in and take the file out again, and nothing more.
+  const own = (by, more = {}) => ({ owner: by, ownerName: by, createdBy: by, folder: 'library', folderNoted: 'library', title: 'Plan', kind: 'doc', docKey: 'kp', members: { teacher: { role: 'edit', viaFolder: 'library' } }, memberIds: ['teacher'], createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...more });
+  const plan = (db) => doc(db, 'sharedDocs', 'plan'), out = { members: {}, memberIds: [], folder: deleteField(), folderNoted: deleteField() };
+  await assertFails(setDoc(plan(looks), own('looks')), 'who is not in the folder adds nothing'); await assertSucceeds(setDoc(plan(other), own('other')));
+  await assertFails(updateDoc(plan(teacher), { deletedAt: Date.now() })); await assertFails(updateDoc(plan(teacher), { owner: 'teacher' })); await assertFails(updateDoc(plan(teacher), { folder: 'school' })); await assertFails(updateDoc(plan(teacher), { ...out, deletedAt: 1 }));
+  await assertSucceeds(updateDoc(plan(teacher), { members: { ...own('other').members, looks: { role: 'view', viaFolder: 'library' } }, memberIds: ['teacher', 'looks'] })); await assertFails(updateDoc(plan(looks), out), 'nobody else takes it out');
+  await assertSucceeds(updateDoc(plan(teacher), out)); await assertFails(getDoc(plan(teacher))); await assertSucceeds(updateDoc(plan(other), { title: 'My plan' }));
+  await assertSucceeds(updateDoc(plan(other), { folder: 'library', folderNoted: 'library', members: own('other').members, memberIds: ['teacher'] }), 'a file already there goes in'); await assertSucceeds(updateDoc(plan(other), { deletedAt: Date.now() }));
+  // One made before this is its folder owner's. Its maker can still name it, and not delete it.
+  await env.withSecurityRulesDisabled(async c => setDoc(doc(c.firestore(), 'sharedDocs', 'older'), own('teacher', { createdBy: 'other', members: { other: { role: 'edit' } }, memberIds: ['other'] })));
+  await assertSucceeds(updateDoc(doc(other, 'sharedDocs', 'older'), { title: 'Older plan' })); await assertFails(updateDoc(doc(other, 'sharedDocs', 'older'), { deletedAt: 1 }));
   // A lesson's words for Search everything hold its answers and its hidden tasks: a learner who has the lesson never opens them.
   await env.withSecurityRulesDisabled(async c => {
     const db = c.firestore(), put = (path, data) => setDoc(doc(db, ...path.split('/')), data), words = { tasks: [{ id: 'a', text: 'the answer' }], at: 1 };

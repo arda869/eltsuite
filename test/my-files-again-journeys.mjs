@@ -54,7 +54,40 @@ async function pdfWords(s, BASE) {
   await p.goto(`${BASE}/my-files`); await p.locator('.sp-pill').first().waitFor(); await look(p, 'saw the lighthouse'); await p.locator('.sp-row').filter({ hasText: 'story' }).locator('.sp-snip mark').filter({ hasText: 'saw the lighthouse' }).waitFor({ timeout: 20000 }); await pic(p, 'search-pdf-words'); await p.keyboard.press('Escape');
 }
 
+/** Files already there go into a shared folder, and a colleague's document in it stays the colleague's. */
+async function sharedFolder(s, BASE, axe) {
+  const { p } = s; await files(s, `file('plan', 'doc', 'Term plan'); file('quiz', 'lesson', 'Quiz night', { standaloneLesson: true }); file('extra', 'doc', 'Extra reading');
+    fs['users/t-tomas'] = { ...fs['users/t-tomas'], role: 'teacher', displayName: 'Tomás Silva' };
+    fs['sharedFolders/F'] = { owner: 'teacher1', ownerName: 'Arda', name: 'Year 9 team', members: { 't-tomas': { role: 'edit', name: 'Tomás Silva', kind: 'teacher' } }, memberIds: ['t-tomas'] };
+    fs['sharedDocs/old'] = { ...fs['sharedDocs/extra'], title: 'Made before', docKey: 'kold', createdBy: 't-tomas', folder: 'F', folderNoted: 'F', members: { 't-tomas': { role: 'edit', name: 'Tomás Silva', kind: 'teacher', viaFolder: 'F' } }, memberIds: ['t-tomas'] };`);
+  const at = async (id) => (await stored(p))['sharedDocs/' + id], tile = (name) => p.locator('[data-sel]').filter({ hasText: name }).first(), row = (name) => p.getByRole('menuitem', { name, exact: true }), box = p.getByRole('dialog');
+  await p.goto(`${BASE}/my-files?show=files`); await tile('Term plan').click({ button: 'right' }); await row('Move to…').click();
+  await box.getByRole('button', { name: /Year 9 team/ }).click(); await box.getByText('Tomás Silva will be able to open and change it.').waitFor(); await axe(p, 'Move to a shared folder'); await pic(p, 'move-to-shared'); await box.getByRole('button', { name: 'Move here' }).click();
+  await until(p, 'it is in the folder, and still this teacher’s', async () => { const d = await at('plan'); return d.folder === 'F' && d.owner === 'teacher1' && d.memberIds.join() === 't-tomas' || d; });
+  await p.getByRole('button', { name: 'Undo' }).click(); await until(p, 'Undo takes it out', async () => { const d = await at('plan'); return !d.folder && !d.memberIds.length || d; });
+  // Cut, then pasted in the folder: it says who will see it first.
+  await tile('Quiz night').click(); await p.keyboard.press('ControlOrMeta+x'); await p.getByText('1 item is ready to move.').waitFor();
+  const shared = p.getByRole('button', { name: 'Shared', exact: true }).first(); await shared.click(); await p.getByRole('tab', { name: 'By me' }).click(); await p.locator('.fd-panel [data-sel]').filter({ hasText: 'Year 9 team' }).dblclick(); await p.locator('.fd-people').waitFor();
+  await p.keyboard.press('ControlOrMeta+v'); await box.getByText('Tomás Silva will be able to open and change it.', { exact: false }).waitFor(); await pic(p, 'paste-in-shared'); await box.getByRole('button', { name: 'Move here' }).click();
+  await until(p, 'pasted', async () => (await at('quiz')).folder === 'F'); await tile('Quiz night').waitFor(); await pic(p, 'shared-folder');
+  // Shared on the left goes to Shared. The folder's menu has Rename.
+  await p.getByRole('button', { name: 'Folder actions' }).click(); await row('Rename').click(); await until(p, 'the name is ready to change', () => p.evaluate(() => document.activeElement?.classList.contains('fd-rename') || document.activeElement?.className)); await p.keyboard.press('Escape');
+  await shared.click(); await p.getByRole('tab', { name: 'By me' }).waitFor();
+  // The colleague makes a document in it: theirs, to name, take out and delete.
+  await p.evaluate(() => { const all = JSON.parse(localStorage.mockauth); all['t-tomas'] = { ...all.teacher1, uid: 't-tomas', email: 'tomas@example.com', displayName: 'Tomás Silva' }; localStorage.mockauth = JSON.stringify(all); sessionStorage.setItem('mockuid', 't-tomas'); }); await p.goto(`${BASE}/my-files?show=shared&folder=F`); await p.locator('.fd-people').waitFor();
+  await tile('Made before').getByText('You made it', { exact: false }).waitFor(); await tile('Quiz night').getByText('Made by', { exact: false }).waitFor();
+  await p.getByRole('button', { name: '+ New' }).click(); await row('Upload files…').waitFor(); await row('Collab document').click(); await p.waitForURL(/\/doc\//);
+  let id = ''; await until(p, 'the new document is its maker’s', async () => { const all = await stored(p); id = (Object.keys(all).find((k) => /^sharedDocs\/[^/]+$/.test(k) && all[k].createdBy === 't-tomas' && k !== 'sharedDocs/old') ?? '').split('/')[1] ?? ''; const d = all['sharedDocs/' + id]; return d?.owner === 't-tomas' && d.folder === 'F' && d.members.teacher1?.role === 'edit' || d; });
+  await p.goto(`${BASE}/my-files?show=shared&folder=F`); await tile('Untitled').click({ button: 'right' }); for (const x of ['Rename', 'Move out of the folder', 'Delete']) await row(x).waitFor(); await pic(p, 'colleague-document'); await row('Rename').click(); await box.getByRole('textbox').fill('Trip letter'); await box.getByRole('button', { name: 'Rename' }).click(); await tile('Trip letter').waitFor();
+  // Its folder's owner sees who made it, and taking it out gives it back.
+  await p.evaluate(() => sessionStorage.setItem('mockuid', 'teacher1')); await p.goto(`${BASE}/my-files?show=shared&folder=F`); await tile('Trip letter').getByText('Made by', { exact: false }).waitFor(); await tile('Made before').getByText('Made by Tomás Silva', { exact: false }).waitFor();
+  await tile('Trip letter').click({ button: 'right' }); await row('Take out of the folder…').click(); await box.getByText('Only', { exact: false }).first().waitFor(); await pic(p, 'take-out'); await box.getByRole('button', { name: 'Take it out' }).click();
+  await until(p, 'it is back with its maker', async () => { const d = await at(id); return d.owner === 't-tomas' && !d.folder && !d.memberIds.length || d; }); await tile('Trip letter').waitFor({ state: 'detached' });
+  await tile('Made before').click({ button: 'right' }); await row('Move out of the folder').click(); await until(p, 'its maker keeps one from before', async () => { const d = await at('old'); return !d.folder && d.members['t-tomas']?.role === 'edit' || d; }); assert.equal(await p.getByText('1 selected').count(), 0);
+}
+
 export const myFilesAgainJourneys = {
+  'My Files again: files go into a shared folder, and a colleague’s document there stays theirs': sharedFolder,
   'My Files again: Search finds a sentence in a lesson, in a class and in a file, and opens at its task': lessonWords,
   'My Files again: the words in an uploaded PDF are found': pdfWords,
 };

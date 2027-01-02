@@ -20,7 +20,8 @@ import { FileBin } from './FileBin';
 import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useAppOn, useDrive, libName, type DriveFolder } from '../lib/admin';
 import { copyBeside, copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
-import { newSharedDoc, removeSharedDoc, renameDoc, useMyDocs, KIND_LABEL, ROLES, type DocKind, type SharedDoc } from '../lib/sharedDocs';
+import { moveBack, moveToFolder, newSharedDoc, removeSharedDoc, renameDoc, useMyDocs, KIND_LABEL, ROLES, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
+import { movedWords, whoWillSee } from '../lib/folderAccess';
 import { MyFilesRow } from '../startPages/MyFilesRow';
 import { SharePeople } from '../components/SharePeople';
 import { copiesOfLesson } from '../lib/emailCopies';
@@ -646,8 +647,30 @@ export function MediaArchive() {
   };
   const moveTo = (list: Entry[], to: string) => relocate(list.map((e) => e.key), to);
   const beginCut=(ids:string[])=>setCut(ids.filter(id=>id.startsWith('f:')?!inClasses(id.slice(2)):entries.some(e=>e.key===id&&!fixed(e))));
+  const cutGone = () => cutIds.some((id) => (id.startsWith('f:') ? !allFolders.includes(id.slice(2)) : !entries.some((e) => e.key === id)));
+  const goneWords = () => (setCut([]), void tell('Something you cut has been moved or deleted since. Choose the files again.'));
+  // Into a folder shared with colleagues. They stay this teacher's files, and one Undo takes them all out again.
+  const intoShared = async (list: Entry[], f: SharedFolder): Promise<boolean> => {
+    const docs = list.flatMap((e) => (e.doc ? [e.doc] : [])), done: SharedDoc[] = [];
+    try {
+      for (const d of docs) { await moveToFolder(d, f); done.push(d); }
+    } catch (e) { console.error(e); }
+    const back = async () => { for (const d of done) await moveBack(d); };
+    if (done.length) showUndo(docs.length === 1 ? movedWords(docs[0], null, f) : `Moved ${nItems(done.length)} to “${f.name}”.`, back);
+    const left = docs.slice(done.length);
+    if (left.length) void tell(`We couldn’t move ${left.length === 1 ? `“${left[0].title}”` : nItems(left.length)}. ${left.length === 1 ? 'It’s' : 'They’re'} still where ${left.length === 1 ? 'it was' : 'they were'}. Check your connection and try again.`);
+    return !left.length;
+  };
+  // Pasted there, it is asked first: the folder's people are not in sight. Move to… says the same in its window.
+  const pasteShared = async (f: SharedFolder) => {
+    if (cutGone()) return goneWords();
+    const list = entries.filter((e) => cutIds.includes(e.key));
+    if (list.length !== cutIds.length || list.some((e) => !e.doc)) return void tell('Pictures, sounds, videos and folders can’t move to a shared folder. Upload them here with + New, and your own stay in My Files.');
+    const kinds = list.map((e) => e.doc!.kind), what = list.length === 1 ? `“${list[0].name}”` : nItems(list.length);
+    if (await ask(`Move ${what} to “${f.name}”? ${whoWillSee(f, kinds, uid!)}`, { ok: 'Move here' }) && await intoShared(list, f)) setCut([]);
+  };
   const pasteCut = async (to = folder) => {
-    if (cutIds.some((id) => (id.startsWith('f:') ? !allFolders.includes(id.slice(2)) : !entries.some((e) => e.key === id)))) return setCut([]), void tell('Something you cut has been moved or deleted since. Choose the files again.');
+    if (cutGone()) return goneWords();
     if (await relocate(cutIds, to)) setCut([]);
   };
   // Every way of moving comes here: dropped on a folder, cut and pasted, Move to…. What moves shows in its new place
@@ -1098,7 +1121,7 @@ export function MediaArchive() {
   const PLACES: { k: string; label: string; icon: string; on: boolean; count?: number | string | null; go: () => void; drop?: ReturnType<typeof folderDrop> }[] = [
     { k: 'home', label: 'Start', icon: 'home', on: section === 'home', go: () => pick('home') },
     { k: 'files', label: 'My Files', icon: 'archive', on: section === 'media' && folder === '' && !recent && !starredView, count: libraryReady ? entries.length : '…', go: () => setFolder(''), drop: folderDrop('') },
-    { k: 'shared', label: 'Shared', icon: 'groups', on: section === 'shared' || section === 'folders', go: () => pick('shared') },
+    { k: 'shared', label: 'Shared', icon: 'groups', on: section === 'shared' || section === 'folders', go: () => (new URLSearchParams(address).has('folder') ? navigate('/my-files?show=shared') : pick('shared')) },
     { k: 'recent', label: 'Recent', icon: 'timer', on: section === 'media' && recent, go: () => goTo({ section: 'media', folder: '', recent: true, starred: false }) },
     { k: 'starred', label: 'Starred', icon: 'star', on: section === 'media' && starredView, count: starred.length || null, go: () => goTo({ section: 'media', folder: '', recent: false, starred: true }) },
     { k: 'bin', label: 'Recently deleted', icon: 'trash', on: section === 'bin', go: () => pick('bin') },
@@ -1291,7 +1314,7 @@ export function MediaArchive() {
         )}
         {(section === 'shared' || section === 'folders') && uid && (
           <main className="ma-main">
-            <SharedPlace uid={uid} lessons={classLessons.withMe} onOpenLesson={(l, e) => open(`/class/${l.classId}/lesson/${l.itemId}`, e)} />
+            <SharedPlace uid={uid} cut={cutIds.length ? { n: cutIds.length, paste: (f) => void pasteShared(f), cancel: () => setCut([]) } : undefined} lessons={classLessons.withMe} onOpenLesson={(l, e) => open(`/class/${l.classId}/lesson/${l.itemId}`, e)} />
           </main>
         )}
         {section === 'colleagues' && <Navigate to="/people?show=colleagues" replace />}
@@ -1463,6 +1486,7 @@ export function MediaArchive() {
         {pdf && <PdfPreview bytes={pdf.bytes} name={pdf.name} onClose={() => setPdf(null)} />}
         {toOrg && <ToOrgDialog school={libName(myOrg)} d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
         {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f) && !moving.folders.some((x) => inTree(f, x)))} names={[...moving.folders.map(leafOf), ...moving.list.map((entry) => entry.name)]} count={moving.list.length + moving.folders.length} from={moving.list.length + moving.folders.length === 1 ? moving.list[0]?.folder ?? parentOf(moving.folders[0]) : null} onClose={() => setMoving(null)}
+          kinds={moving.folders.length || moving.list.some((e) => !e.doc) ? null : moving.list.map((e) => e.doc!.kind)} onShare={(f) => (void intoShared(moving.list, f), setMoving(null))}
           onMove={(to) => (void (moving.folders.length ? relocate([...moving.list.map((x) => x.key), ...moving.folders.map((f) => 'f:' + f)], to) : moveTo(moving.list, to)), setMoving(null))} />}
         {placing && <Suspense fallback={null}><AddFile {...placing} onClose={() => setPlacing(null)} /></Suspense>}
         {copyingLesson && <CopyDialog kind="lesson" fromClass={copyingLesson.classId} itemId={copyingLesson.itemId} title={copyingLesson.title} onClose={() => setCopyingLesson(null)} />}
