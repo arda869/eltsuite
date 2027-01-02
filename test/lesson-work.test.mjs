@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
 const stub = { name: 'stub', setup(b) { b.onLoad({ filter: /[\\/]src[\\/]lib[\\/]firebase\.ts$/ }, () => ({ contents: 'export const db={},app={},rtdb={},auth={},storage={};' })); } };
-const out = await build({ stdin: { contents: "export { itemResult, itemProgress, timeInClass, statusText, learnerStatusText } from './src/lib/reports.ts'; export * from './src/lib/lessonWork.ts'; export { answerNeeds } from './src/lib/needs.ts'; export { learnerCount, lessonMark } from './src/lib/learnerCount.ts'; export { examSays, partLabel, partResult } from './src/lib/lessonEnd.ts'; export { parentLinkSays } from './src/lib/recap.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], logLevel: 'error', banner: { js: "import { createRequire } from 'module'; const require = createRequire('" + import.meta.url + "');" } });
-const { itemResult, itemProgress, timeInClass, statusText, learnerStatusText, parentLinkSays, lessonWork, sameWork, tasksDone, tasksSay, examSays, partLabel, partResult, learnerCount, lessonMark, answerNeeds } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const out = await build({ stdin: { contents: "export { itemResult, itemProgress, timeInClass, statusText, learnerStatusText } from './src/lib/reports.ts'; export * from './src/lib/lessonWork.ts'; export { shownItems } from './src/lib/lessonOpen.ts'; export { answerNeeds } from './src/lib/needs.ts'; export { learnerCount, lessonMark } from './src/lib/learnerCount.ts'; export { examSays, partLabel, partResult } from './src/lib/lessonEnd.ts'; export { parentLinkSays } from './src/lib/recap.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], logLevel: 'error', banner: { js: "import { createRequire } from 'module'; const require = createRequire('" + import.meta.url + "');" } });
+const { itemResult, itemProgress, timeInClass, statusText, learnerStatusText, parentLinkSays, lessonWork, sameWork, forOthers, shownItems, tasksDone, tasksSay, examSays, partLabel, partResult, learnerCount, lessonMark, answerNeeds } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 
 const doc = (...content) => ({ type: 'doc', content: [{ type: 'paragraph', content }] });
 const read = doc({ type: 'text', text: 'Read this.' }), gap = (id) => doc({ type: 'gap', attrs: { id, answers: ['a'] } }), reflect = (id) => ({ type: 'doc', content: [{ type: 'reflect', attrs: { id } }] });
@@ -112,4 +112,20 @@ test('a PDF each learner writes on is handed in only with Hand in, not when ever
   assert.equal(itemResult({ ...pdf, givenPdf: undefined }, [full], 'M').status, 'submitted');
   assert.equal(itemResult(pdf, [full], 'M').status, 'in-progress'); assert.equal(answerNeeds(full, pdf).mark, false, 'nothing waits for the teacher yet');
   const sent = { ...full, checked: true }; assert.equal(itemResult(pdf, [sent], 'M').status, 'submitted'); assert.equal(answerNeeds(sent, pdf).mark, true);
+});
+
+test('a lesson set for some learners only is not offered to the others', () => {
+  const some = (id, allowed, content = gap(id), o = {}) => ({ id, content, restricted: true, allowed, ...o }), theirs = (i) => ['M', 'L'].filter((l) => !forOthers(i, l)), test_ = (i) => ({ ...i, type: 'exam' });
+  const one = lesson(some('a', ['L']), some('b', ['L']));
+  assert.deepEqual(one.work.only, ['L']); assert.deepEqual([theirs(one), theirs(test_(one)), theirs({ ...one, type: 'lesson' })], [['L'], ['L'], ['L']]);
+  assert.deepEqual(theirs(lesson(some('a', ['L']), { id: 't', content: read })), ['M', 'L'], 'a text for everyone is theirs to read');
+  assert.deepEqual(theirs(lesson(some('a', ['L']), some('t', ['M'], read))), ['M', 'L'], 'a text for this learner too');
+  assert.deepEqual(theirs(lesson(some('a', ['L']), { id: 'h', content: gap('h'), hidden: true }, { id: 'p', content: gap('p'), print: { show: 'paper' } }, { id: 's', kind: 'section' })), ['L'], 'what isn’t on a learner’s screen doesn’t count');
+  assert.deepEqual(theirs(lesson(some('a', []))), [], 'nobody is chosen yet'); assert.equal(forOthers(one, undefined), false); assert.equal(forOthers({ ...one, taskCount: 9 }, 'M'), false, 'the lesson has changed since: nobody is left out');
+  // A test kept before the lesson said this.
+  const { only: _, ...work } = one.work; void _; assert.deepEqual([theirs({ ...test_(one), work }), theirs({ ...one, work })], [['L'], ['M', 'L']]);
+  assert.equal(sameWork({ ...one.work, only: ['L', 'M'] }, one.work), false, 'choosing somebody else is a change');
+  const row = { ...test_(one), title: 'Unit 1', topicId: null };
+  assert.equal(shownItems([row], [], 'M').length, 0); assert.equal(shownItems([row], [], 'L').length, 1); assert.equal(shownItems([row], [], 'M', [{ itemId: 'i' }]).length, 1, 'work they have begun stays'); assert.equal(shownItems([row], []).length, 1);
+  assert.deepEqual(itemProgress(one, new Map(), ['M', 'L']), { done: 0, started: 0, of: 1 }); assert.equal(statusText(itemResult(one, [], 'M'), one), 'For other learners'); assert.equal(itemResult(one, [], 'L').other, undefined);
 });

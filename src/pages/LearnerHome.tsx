@@ -149,7 +149,9 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const t = theme(c?.themeColor);
   // An archived class: nothing to do, practise or come to any more. What they did, and what was written on it, stays to read.
   const classOver = classIsOver(c);
-  const visible = shownItems(items, topics);
+  const learnerId = profile?.role === 'learner' ? profile.learnerId : undefined;
+  const { list: answers, loaded: answersLoaded, error: answersError } = useMyAnswersState(classId, user?.uid, false, '', true);
+  const visible = shownItems(items, topics, learnerId, answers);
   // A lesson with printouts is done on paper in class: it shows its name and date, and doesn't open. A
   // learner who answered it on screen before can still open their answers.
   const onPaper = (i: Item) => !learnersOpenIt(modeOfItem(i)) && !answers.some((a) => a.itemId === i.id) && !(isLive(live) && live!.itemId === i.id);
@@ -160,8 +162,6 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const asks = useClassAsks(classId, visible.flatMap((i) => (i.tool === 'survey' && i.survey?.survey ? [i.survey.survey] : [])), profile?.role === 'learner');
   const tagged = useTaggedWords(classId, profile?.role === 'learner' ? user?.uid ?? '' : '');
   const [practising, setPractising] = useState<'cards' | 'review' | null>(null);
-  const learnerId = profile?.role === 'learner' ? profile.learnerId : undefined;
-  const { list: answers, loaded: answersLoaded, error: answersError } = useMyAnswersState(classId, user?.uid, false, '', true);
   const recaps = useMyRecaps(classId, user?.uid);
   useMyClassChats(learnerId, c && !isProxyTab() && !c.session && messageRules(c).chat ? classId : undefined);
   const talks = discussionIsOn(c, useOrgShown(c?.org));

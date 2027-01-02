@@ -10,8 +10,9 @@ import type { AnswerDoc, Task } from './tasks';
 /** `t`: the task, with its versions. `to`: the learners who have it, when it isn't for everyone. `own`: a task with no
  *  Check, done when its answers are saved, and how many it has. */
 export type WorkUnit = { t: string[]; to?: string[]; own?: number };
-/** `of`: the lesson it was worked out for, so a copy never uses the first one's. `n`: the lesson's `taskCount` then. */
-export type LessonWork = { of: string; n: number; units: WorkUnit[] };
+/** `of`: the lesson it was worked out for, so a copy never uses the first one's. `n`: the lesson's `taskCount` then.
+ *  `only`: every task is for some learners, and these are all who have one. Nobody else has anything in the lesson. */
+export type LessonWork = { of: string; n: number; units: WorkUnit[]; only?: string[] };
 
 const hasNamedSurvey = (n: JSONContent): boolean => (n.type === 'survey' && !n.attrs?.anonymous) || !!n.content?.some(hasNamedSurvey);
 
@@ -30,7 +31,9 @@ export function lessonWork(itemId: string, n: number, tasks: Task[]): LessonWork
       ...(!survey && savesItself(t, questions) ? { own: questions.length } : {}),
     });
   }
-  return { of: itemId, n, units: [...units.values()] };
+  const shown = tasks.filter((t) => t.kind !== 'section' && !t.hidden && t.print?.show !== 'paper');
+  const only = shown.length && shown.every((t) => t.restricted) ? [...new Set(shown.flatMap((t) => t.allowed ?? []))].sort() : null;
+  return { of: itemId, n, units: [...units.values()], ...(only ? { only } : {}) };
 }
 
 /** A task is done when it is checked, handed in, taken in by the end of a live lesson or, with no Check, when every answer is saved. */
@@ -49,6 +52,13 @@ export const tasksSay = ({ done, of, all = 0 }: { done: number; of: number; /** 
 
 /** The lesson says what there is to do in it as it is now. */
 export const says = (item: { id: string; taskCount?: number; work?: LessonWork | null }) => !!item.work && item.work.of === item.id && item.work.n === item.taskCount;
+/** Nothing in this lesson is for this learner: their teacher set it for others, so it isn't on their pages, and nobody
+ *  waits for them. A test that doesn't say `only` yet is theirs when one of its tasks with answers is. */
+export function forOthers(item: { id: string; type?: string; taskCount?: number; work?: LessonWork | null }, learnerId?: string): boolean {
+  if (!learnerId || !says(item)) return false;
+  const { only, units } = item.work!;
+  return only ? !only.includes(learnerId) : item.type === 'exam' && units.length > 0 && units.every((u) => !!u.to && !u.to.includes(learnerId));
+}
 /** The tasks this learner has to do and how many of them are done; null when the lesson doesn't say. */
 export function workDone(item: { id: string; type?: string; taskCount?: number; work?: LessonWork | null; givenPdf?: unknown }, answers: AnswerDoc[], learnerId?: string): { done: number; of: number } | null {
   const w = item.work;
@@ -57,6 +67,6 @@ export function workDone(item: { id: string; type?: string; taskCount?: number; 
   return tasksDone(item.givenPdf ? w.units.map(({ own: _, ...u }) => u) : w.units, stillDone(item, answers), learnerId);
 }
 
-const plain = (w?: LessonWork | null) => JSON.stringify(w ? [w.of, w.n, w.units.map((u) => [u.t, u.to ?? null, u.own ?? 0])] : null);
+const plain = (w?: LessonWork | null) => JSON.stringify(w ? [w.of, w.n, w.units.map((u) => [u.t, u.to ?? null, u.own ?? 0]), w.only ?? null] : null);
 /** The database gives the fields back in an order of its own. */
 export const sameWork = (a?: LessonWork | null, b?: LessonWork | null) => plain(a) === plain(b);

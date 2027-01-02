@@ -68,6 +68,22 @@ export const resultsJourneys = ({ session, BASE, axe = async () => {}, A11Y_FOUN
       await p.reload(); await p.getByRole('tab', { name: /^To mark/ }).waitFor({ timeout: 60000 }); await until(p, 'the row has the old total', async () => /100%/.test(await says(p, '.rp-results')) && !/50%/.test(await says(p, '.rp-results')));
       return s;
     },
+    'Tests: a test set for one learner is on that learner’s Home and on nobody else’s': async (b) => {
+      const s = await session(b), { p, demo: d } = s, due = Date.now() + 30 * 3600e3, [mia, ken] = await clear(p, d, [{ id: 'unit', title: 'Unit 4 test', tasks: [GAPS, LETTER], due, ...asTest() }, { id: 'all', title: 'For everyone', tasks: [GAPS] }]), I = `classes/${d.classId}/items/unit`;
+      const set = (to) => p.evaluate(({ I, to }) => { const fs = JSON.parse(localStorage.mockfs); for (const n of [0, 1]) { const k = `${I}/tasks/unit-${n}`, body = fs[k].content ?? fs[`${k}/private/body`].content; if (to) { fs[`${k}/private/body`] = { content: body }; fs[k] = { ...fs[k], content: null, restricted: true, allowed: to }; } else fs[k] = { ...fs[k], content: body, restricted: false, allowed: null }; } localStorage.mockfs = JSON.stringify(fs); }, { I, to });
+      await set([ken.id]); await p.goto(`${BASE}/class/${d.classId}/lesson/unit`); await until(p, 'the lesson doesn’t say who it is for', async () => JSON.stringify((await store(p, I)).work?.only) === JSON.stringify([ken.id]));
+      // The teacher: nobody waits for the others.
+      await reports(p, d); await until(p, 'no results page', async () => /For everyone|No results yet|Nobody/.test(await says(p))); await p.goto(`${BASE}/class/${d.classId}`); await until(p, 'it counts the whole class', async () => /Unit 4 test.{0,80}0 of 1 done/.test(await says(p)));
+      const home = async (name, yes) => {
+        const M = await learner(s, name); await M.goto(`${BASE}/`); await M.getByText('For everyone').first().waitFor({ timeout: 60000 }).catch(() => {}); await M.getByRole('tab', { name: 'Self-practice' }).or(M.getByRole('button', { name: 'Self-practice', exact: true })).first().click().catch(() => {}); await M.waitForTimeout(800);
+        const t = await says(M); assert.ok(t.includes('For everyone'), `${name} has no self-practice at all`); assert.equal(t.includes('Unit 4 test'), yes, `${name}: ${t.slice(0, 600)}`); await shot(M, `test-for-one-${yes ? 'theirs' : 'others'}`); return M;
+      };
+      await (await home(ken.first, true)).close(); const M = await home('Mia', false);
+      // Opened by its address, it says so.
+      await M.goto(`${BASE}/learn/unit`); await M.getByText('There is nothing for you to do here.').waitFor({ timeout: 60000 }); assert.equal(await M.getByText('hasn’t added tasks').count(), 0); await M.close();
+      // Set for everyone again: it is there.
+      await set(null); await p.goto(`${BASE}/class/${d.classId}/lesson/unit`); await until(p, 'it still says it is for one', async () => !(await store(p, I)).work?.only); await (await home('Mia', true)).close(); return s;
+    },
     'Writing a task: the arrow keys go out of a gap and on into the sentence': async (b) => {
       const s = await session(b), { p, demo: d } = s; await clear(p, d, [{ id: 'typed', title: 'Typed', tasks: [{ title: 'A gap', content: [para(text('Have you '))] }] }]);
       await p.goto(`${BASE}/class/${d.classId}/lesson/typed`); const body = p.locator('.frame-body .task-editor .ProseMirror').first(); await body.waitFor({ timeout: 60000 }); await body.click(); await p.keyboard.press('End');

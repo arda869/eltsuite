@@ -91,8 +91,8 @@ type Taught = { id: string; title: string; reg?: Register };
 const Avg = ({ pct, n, marking }: { pct: number | null; n: number; marking: boolean }) => marking ? <Again /> : <><Pct v={pct} />{pct !== null && <small className="rp-from">{fromPieces(n)}</small>}</>;
 
 // A result as a tinted cell: the number says it, the tint only helps the eye along a row.
-function Cell({ v, now, late, status, toMark, game, marking }: { marking?: boolean; /** What a minigame's score says, where there is no mark. */ game?: string; v: number | null; /** The latest try, when it is another score. */ now?: number | null; late?: boolean; status: Status; toMark?: number }) {
-  if (v === null) return <span className={'rp-cell none s-' + status}>{status === 'not-started' ? <><span aria-hidden="true">–</span><span className="sr-only">Not started</span></> : toMark ? `${toMark} to mark` : isIn(status) && game ? game : STATUS_LABEL[status]}</span>;
+function Cell({ v, now, late, status, toMark, game, marking, other }: { /** It was set for other learners. */ other?: boolean; marking?: boolean; /** What a minigame's score says, where there is no mark. */ game?: string; v: number | null; /** The latest try, when it is another score. */ now?: number | null; late?: boolean; status: Status; toMark?: number }) {
+  if (v === null) return <span className={'rp-cell none s-' + status}>{status === 'not-started' ? <><span aria-hidden="true">–</span><span className="sr-only">{other ? tr('For other learners') : 'Not started'}</span></> : toMark ? `${toMark} to mark` : isIn(status) && game ? game : STATUS_LABEL[status]}</span>;
   if (marking) return <span className="rp-cell none">{MARKING_AGAIN}</span>;
   return <span className={'rp-cell' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%{now != null && <small>now {now}%</small>}{late && <small>late</small>}</span>;
 }
@@ -200,13 +200,13 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
     };
   };
   const itemReport = (item: Item): Report => {
-    const rs = roster.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid), l.id) }));
+    const rs = roster.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid), l.id) })).filter((x) => !x.r.other);
     const mean = itemAverage(rs.map((x) => x.r));
     return {
       title: item.title,
       context: `${c.name} · ${typeName(item)}`,
       summary: [
-        ['submitted', `${rs.filter((x) => x.r.status === 'submitted' || x.r.status === 'marked').length} of ${roster.length}`],
+        ['submitted', `${rs.filter((x) => x.r.status === 'submitted' || x.r.status === 'marked').length} of ${rs.length}`],
         ['class average', mean === null ? '–' : `${mean}%`],
         ...(item.due ? ([['late', String(rs.filter((x) => x.r.late).length)]] as [string, string][]) : []),
       ],
@@ -320,7 +320,7 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
           <p className="rp-sum">{classLine}{month_}{paper_}</p>
           <div className="pc-line"><span className="seg pc-by" role="radiogroup" aria-label="Show">{([['learners', tr('Learners')], ['lessons', 'Lessons']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={by === k} className={by === k ? 'on' : ''} onClick={() => setBy(k)}>{l}</button>)}</span>{types}</div>
           {by === 'lessons' ? <PhoneLessons onOpen={openItem} rows={list.map((i) => { const rs = roster.map((l) => itemResult(i, byLearner(l.authUid), l.id)), n = rs.filter((r) => isIn(r.status)).length, on = rs.filter((r) => r.status !== 'not-started').length;
-            return { id: i.id, title: i.title, type: typeName(i), line: on ? `${n} of ${roster.length} ${toolOf(i) === 'minigame' ? 'played' : 'handed in'}` : 'Nobody has started yet', avg: itemAverage(rs), marking: isMarking(rs), toMark: pieces.filter((p) => p.item.id === i.id).length }; })} />
+            return { id: i.id, title: i.title, type: typeName(i), line: on ? `${n} of ${rs.filter((r) => !r.other).length} ${toolOf(i) === 'minigame' ? 'played' : 'handed in'}` : 'Nobody has started yet', avg: itemAverage(rs), marking: isMarking(rs), toMark: pieces.filter((p) => p.item.id === i.id).length }; })} />
           : <PhoneResults rows={[...roster, ...gone].map((l) => ({ learner: l, moved: gone.includes(l), avg: mean(l.authUid).pct, marking: mean(l.authUid).marking, from: mean(l.authUid).n, last: lastOf(l) }))} faces={faces} onOpen={(l) => openLearner(l.authUid)} />}
           {firstNote(list)}
         </>
@@ -355,7 +355,7 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
                       <td><Avg {...mean(l.authUid)} /></td>
                       {shown.map((i) => {
                         const r = itemResult(i, byLearner(l.authUid), l.id);
-                        return <td key={i.id} className="rp-col">{result(i, l, r, <Cell marking={r.marking} v={r.pct} now={r.first && nowPct(r)} late={r.late} status={r.status} toMark={r.toMark} game={gameScore(i.id, l.authUid)} />, gameScore(i.id, l.authUid))}</td>;
+                        return <td key={i.id} className="rp-col">{result(i, l, r, <Cell marking={r.marking} v={r.pct} now={r.first && nowPct(r)} late={r.late} status={r.status} other={r.other} toMark={r.toMark} game={gameScore(i.id, l.authUid)} />, gameScore(i.id, l.authUid))}</td>;
                       })}
                       <td className="rp-rest" aria-hidden="true" />
                     </tr>
@@ -454,7 +454,7 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
           {itemId &&
             (() => {
               const item = items.find((i) => i.id === itemId) ?? all.find((i) => i.id === itemId)!;
-              const rs = roster.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid), l.id) }));
+              const rs = roster.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid), l.id) })).filter((x) => !x.r.other);
               const done = rs.filter((x) => x.r.status === 'submitted' || x.r.status === 'marked').length;
               const withPct = rs.filter((x) => x.r.pct !== null);
               const mean = withPct.length ? Math.round(withPct.reduce((s, x) => s + (x.r.pct ?? 0), 0) / withPct.length) : null;
@@ -462,7 +462,7 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
                 <>
                   <span className="rp-summary">
                     <span>
-                      <strong>{done}</strong> of {roster.length} {toolOf(item) === 'minigame' ? 'played' : `handed in ${item.type === 'exam' ? `the ${examWord(item)}` : 'every task'}`}
+                      <strong>{done}</strong> of {rs.length} {toolOf(item) === 'minigame' ? 'played' : `handed in ${item.type === 'exam' ? `the ${examWord(item)}` : 'every task'}`}
                     </span>
                     {item.due && (
                       <span>

@@ -126,7 +126,7 @@ export function LearnerPane({ p, cls, safety, onClose }: { safety: MenuItem[]; p
     const list = (items ?? []).filter((i) => isWork(i) && !i.hidden && !(i as { deletedAt?: unknown }).deletedAt && i.type !== 'flashcards' && hasReports(modeOfItem(i))).map((i) => ({ i, r: itemResult(i, answers.list, answers.list[0]?.learnerId) }));
     const last = (id: string) => Math.max(0, ...answers.list.filter((a) => a.itemId === id).map((a) => (a.updatedAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0));
     const done = list.filter((x) => x.r.status !== 'not-started').map((x) => ({ ...x, at: x.r.submittedAt || last(x.i.id) })).sort((a, b) => b.at - a.at);
-    const due = list.filter((x) => x.r.status === 'not-started' && x.i.due && x.i.due > Date.now() - 7 * 864e5).sort((a, b) => a.i.due! - b.i.due!).map((x) => ({ ...x, at: 0 }));
+    const due = list.filter((x) => x.r.status === 'not-started' && !x.r.other && x.i.due && x.i.due > Date.now() - 7 * 864e5).sort((a, b) => a.i.due! - b.i.due!).map((x) => ({ ...x, at: 0 }));
     return [...done.slice(0, due.length ? 3 : 4), ...due].slice(0, 4);
   }, [items, answers.list]);
   const loading = !!p.authUid && !!classId && (items === null || !answers.loaded);

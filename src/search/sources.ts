@@ -1,3 +1,4 @@
+import { forOthers } from '../lib/lessonWork';
 import { plural } from '../lib/count';
 import { PHONE } from '../lib/useMedia';
 import { MINI_ENTRIES } from './miniEntries';
@@ -243,7 +244,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
       const topic = new Map(topics.docs.map((t) => [t.id, t.data()]));
       const out = items.docs.flatMap((it): Entry[] => {
         const x = it.data(), under = x.topicId ? topic.get(x.topicId) : undefined;
-        if (x.deletedAt || (x.topicId && !under)) return [];
+        if (x.deletedAt || (x.topicId && !under) || forOthers({ ...x, id: it.id }, profile?.learnerId)) return [];
         // A lesson on paper, or one that is locked, doesn't open: Home says so beside it.
         const opens = !x.locked && !under?.locked && learnersOpenIt(modeOfItem(x));
         const icon = lessonIcon(x, 'lesson');
@@ -252,7 +253,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
       if (live) setClassEntries(out);
     }).catch(() => {}).finally(() => { if (live) work('lessons', false); });
     return () => { live = false; work('lessons', false); };
-  }, [learnerClass]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [learnerClass, profile?.learnerId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The pages of class notebooks: a teacher's classes, or the learner's own class and what its teachers show.
   const [nbEntries, setNbEntries] = useState<Entry[]>([]);
