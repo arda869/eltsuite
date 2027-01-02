@@ -17,7 +17,9 @@ export const MOST = 6;
 const NAMES: Record<Kind, string> = { laptop: 'Laptop', tablet: 'Tablet', phone: 'Phone' };
 const KINDS: Kind[] = ['laptop', 'tablet', 'phone'];
 /** The room the buttons need, and the row they have when there is none beside the names. */
-const TOOLS = 240, SLIM = 34;
+const TOOLS = 240, SHUT = 250, SLIM = 34;
+/** A learner can't open this yet; the devices do. */
+const shutLine = ({ lesson, task }: Desk['shut']) => (!lesson && !task ? '' : lesson && task && lesson !== task ? `Learners can’t open this lesson or this task yet.` : `${lesson && task ? 'This lesson and this task are' : lesson ? 'This lesson is' : 'This task is'} ${(lesson ?? task) === 'hidden' ? 'hidden from learners' : 'locked for learners'}.`);
 const newId = () => Math.random().toString(36).slice(2, 8);
 
 const keyOf = (l: Lesson) => 'll.desk:' + (l.file ? 'file' : l.classId);
@@ -60,7 +62,7 @@ export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0,
     void (async () => {
       try {
         await start.current.ready?.();
-        await next.open();
+        await next.open(first.current);
         if (!on) return;
         const now = roles ? seatsNow.current : !next.people.length && next.versions.length > seatsNow.current.length && !kept(start.current.lesson).length ? [...seatsNow.current, ...madeUps(next.versions.length).slice(seatsNow.current.length)] : withSomebody(seatsNow.current, next.people);
         await next.join(now.map((s) => s.person));
@@ -90,9 +92,9 @@ export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0,
   // Start again and Add a device stand at the right of the names when the devices leave room there, or in a slim row.
   const { places, wide, slim } = useMemo(() => {
     const shapes = alone ? [alone] : seats, all = layOut(shapes, size.w, size.h);
-    if (shapes.length === 1 || !all.places.some((p) => p.y < HEAD && p.x + p.w > size.w - TOOLS)) return { ...all, slim: false };
+    if (shapes.length === 1 || !all.places.some((p) => p.y < HEAD && p.x + p.w > size.w - TOOLS - (desk?.shut.lesson || desk?.shut.task ? SHUT : 0))) return { ...all, slim: false };
     return { ...layOut(shapes, size.w, size.h - SLIM), slim: true };
-  }, [seats, alone, size.w, size.h]);
+  }, [seats, alone, size.w, size.h, desk]);
   useEffect(() => {
     if (!alone) return;
     const back = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role=menu], [role=listbox], [role=dialog]')) { e.preventDefault(); setLarge(''); } };
@@ -118,7 +120,8 @@ export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0,
   ];
   const words = (v: string) => (v.length > 1 ? v : `Version ${v}`);
   // With one device in view, everything is in its row, and the device has the height.
-  const single = seats.length === 1 || !!alone, tools = <>
+  const single = seats.length === 1 || !!alone, shut = desk ? shutLine(desk.shut) : '', tools = <>
+    {shut && <span className="hint dv-practice" role="status">{shut}</span>}
     {seats.length >= MOST && !single && <span className="hint" role="status">Six devices is the most at once.</span>}
     <button type="button" className="btn small-btn" disabled={!desk} onClick={again}>Start again</button>
     {!alone && <button type="button" className="btn small-btn" disabled={!desk || seats.length >= MOST} onClick={add}>Add a device</button>}
