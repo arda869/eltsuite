@@ -1,3 +1,4 @@
+import { TimeField } from '../../components/TimeField';
 import { useMemo, type ReactNode } from 'react';
 import { DateField } from '../../components/DateField';
 import { tell } from '../../lib/ask';
@@ -30,10 +31,10 @@ export function ClassTimesFields({ value: t, onChange, uid, from, until, setFrom
       {on && <>
         {t.each ? <div className="field clt-each">{inWeek(t.days).map((d) => { const s = slotOf(t, d); return [
           <b key={`${d}b`}>{DAY_NAMES[d]}</b>,
-          <input key={`${d}t`} type="time" step={300} aria-label={`${DAY_NAMES[d]} starts`} value={s.time} onChange={(e) => setSlot(d, { time: e.target.value })} />,
+          <TimeField key={`${d}t`} step={300} label={`${DAY_NAMES[d]} starts`} value={s.time} onChange={(time) => setSlot(d, { time })} />,
           <LengthSelect key={`${d}m`} label={`How long on ${DAY_NAMES[d]}`} mins={s.mins} onChange={(mins) => setSlot(d, { mins })} />,
         ]; })}</div> : <div className="clt-slots">
-          <label className="field"><span>Starts</span><input type="time" step={300} value={t.time} onChange={(e) => set({ time: e.target.value })} /></label>
+          <label className="field"><span>Starts</span><TimeField label="Starts" step={300} value={t.time} onChange={(time) => set({ time })} /></label>
           <div className="field"><span>How long</span><LengthSelect mins={t.mins} onChange={(mins) => set({ mins })} /></div>
         </div>}
         {t.days.length > 1 && <button type="button" className="btn link small clt-split" onClick={() => onChange(split(t))}>{t.each ? 'The same time every day' : 'Different times'}</button>}

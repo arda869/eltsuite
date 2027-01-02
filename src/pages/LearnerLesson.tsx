@@ -117,7 +117,7 @@ import { PhoneSheet, SheetRow, usePhone } from '../components/phone';
 import './learner-lesson-phone.css';
 import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
-import { changedAnswers } from '../lib/copies';
+import { changedAnswers, groupCopy, groupsFor } from '../lib/copies';
 import { isLive, isSynced, joinTo, liveRef, revealedCount, revealedSingles, revealedSubset, type LiveState } from '../lib/live';
 import { keepOwnPlace, keepPlace, keptPlace } from '../lib/livePlace';
 import { LearnerBar } from '../components/LearnerBar';
@@ -165,7 +165,7 @@ import { liveLearner, useOfflineWords } from '../lib/offlineWords';
 import { useOffline } from '../lib/useOffline';
 import { useCloseGuard } from '../components/SaveState';
 import { CopyCursors, TaughtNote, Faces, facesIn } from '../components/Copies';
-import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
+import { useGroupIn, useKeepShared, useLearnCopies } from '../lib/learnCopies';
 import { MiniFlow, useLessonGames } from '../minigames/phone/flow';
 import { MiniFace, MiniFinals, type MiniFinalsNow, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 import { calledName } from '../lib/shortNames';
@@ -545,7 +545,9 @@ export function LearnerLesson() {
   const responses = copies.shared ? copies.responses : ownResponses;
   // For a learner whose own words made room for a shared copy.
   const others = copies.group ? Object.entries(copies.people).filter(([id, p]) => id !== user?.uid && !p.teacher).map(([, p]) => p.n) : [], names = others.map((n) => calledName(n, others));
-  const withWhom = !copies.group ? 'the whole class' : names.length ? [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' and ') : 'your group';
+  const group = copies.group && task ? [groupsFor({ task, tasks, sets: groupSets, liveSet: live?.groupSetId }), ...groupSets].flatMap((s) => s?.groups ?? []).find((g) => groupCopy(g.id) === copies.place) : undefined, there = Object.values(copies.people).map((p) => p.l);
+  const allIn = useGroupIn(copies.group ? copies.place ?? '' : '', !group || group.members.some((id) => id !== learnerId && !there.includes(id)));
+  const withWhom = !copies.group ? 'the whole class' : names.length && allIn ? [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' and ') : 'your group';
   // Who plays a minigame with them. Alone, a teacher who looks in is not a player.
   // One who plays with them (lib/playWith.tsx) is, in their own copy too.
   const teacherPlays = Object.values(copies.people).some((p) => p.teacher && p.plays);

@@ -136,6 +136,11 @@ export async function lessonSeveral(s, base) {
   await undo(); await begun; await marking(false); await is(all); await same('the tasks, their answer keys, notes and versions, and the learner’s answer, are exactly as they were');
   // Refused: they come back, and it says so.
   await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'batch', path: '', count: 1, delay: 300, code: 'unavailable' }]))); await row(ids[0]).locator('.ma-pick').click(); await row(ids[5]).locator('.ma-pick').click(); await bar.getByRole('button', { name: 'Delete' }).click(); await is('2 3 Version B 4 After reading 5'); await p.getByText('We couldn’t delete 2 tasks.').waitFor(); await is(all); await p.getByRole('button', { name: 'Got it' }).click(); await same('refused, nothing changed');
+  // Nor does a refused delete have a learner's work marked again: an answer without its score yet still has none when the marking would be over.
+  await p.evaluate(async ([classId, id]) => { const f = await import('/test/mock/firestore.ts'); await f.updateDoc(f.doc({}, 'classes', classId, 'answers', id + '_u9'), { score: f.deleteField(), total: f.deleteField() }); }, [classId, ids[1]]); const unscored = await kept();
+  await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'batch', path: '', count: 1, delay: 300, code: 'unavailable' }]))); await row(ids[1]).locator('.ma-pick').click(); await row(ids[5]).locator('.ma-pick').click(); await bar.getByRole('button', { name: 'Delete' }).click(); await p.getByText('We couldn’t delete 2 tasks.').waitFor(); await is(all); await p.getByRole('button', { name: 'Got it' }).click();
+  await p.waitForTimeout(3000); assert.equal(await kept(), unscored, 'a refused delete changes nothing in a learner’s answer');
+  await p.evaluate(async ([classId, id]) => { const f = await import('/test/mock/firestore.ts'); await f.updateDoc(f.doc({}, 'classes', classId, 'answers', id + '_u9'), { score: 1, total: 1 }); }, [classId, ids[1]]);
 
   // Only while the lesson is being built.
   await row(ids[0]).locator('.ma-pick').click(); await p.getByRole('button', { name: 'As a learner' }).first().click(); await p.locator('.task-picks, .task-row .ma-pick').first().waitFor({ state: 'detached' });

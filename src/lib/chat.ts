@@ -291,16 +291,18 @@ export const markRead = (c: Chat, me: string, receipts = true) => {
   }
   if ((c.seen?.[me] ?? 0) < c.lastAt) p[`seen.${me}`] = now;
   if (receipts && (c.read?.[me] ?? 0) < c.lastAt) p[`read.${me}`] = now;
-  if (!isClassChat(c) && (c.got?.[me] ?? 0) < c.lastAt) p[`got.${me}`] = now;
+  if (!isClassChat(c) && (c.got?.[me] ?? 0) < c.lastAt) p[`got.${me}`] = gotAt(c);
   return Object.keys(p).length > 0 && updateDoc(doc(col, c.id), p).catch(() => {});
 };
 /** Someone else's last message can be marked unread again, to come back to. What the others see of it stays. */
 export const canMarkUnread = (c: Chat, me: string) => !!c.last && c.last.by !== me && !unreadIn(c, me);
 export const markUnread = (c: Chat, me: string) => (seenHere.delete(c.id), updateDoc(doc(col, c.id), { [`seen.${me}`]: c.lastAt - 1 }).catch(() => {}));
+// A message from a device whose clock is ahead has a time that hasn't come yet. It has still arrived: said as “now”, it
+// would never be enough, and the app would say it again after each of its own writes.
+const gotAt = (c: Chat) => Math.max(serverNow(), c.lastAt);
 // The app has the new messages (it is open somewhere): "delivered", as two grey ticks.
 export function markGot(list: Chat[], me: string) {
-  const now = serverNow();
-  for (const c of list) if (!isClassChat(c) && c.last && c.last.by !== me && (c.got?.[me] ?? 0) < c.lastAt) void updateDoc(doc(col, c.id), { [`got.${me}`]: now }).catch(() => {});
+  for (const c of list) if (!isClassChat(c) && c.last && c.last.by !== me && (c.got?.[me] ?? 0) < c.lastAt) void updateDoc(doc(col, c.id), { [`got.${me}`]: gotAt(c) }).catch(() => {});
 }
 // Where a message of mine has got to with each of the others: sent, delivered, read.
 export type Tick = 'waiting' | 'sent' | 'got' | 'read';

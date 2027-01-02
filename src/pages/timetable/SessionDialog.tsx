@@ -1,3 +1,4 @@
+import { TimeField } from '../../components/TimeField';
 import { usePhone } from '../../lib/useMedia';
 import { Chevron } from '../../components/Chevron';
 import { DateField } from '../../components/DateField';
@@ -250,7 +251,7 @@ export function SessionDialog({ init, called, of, startFor, onlineFor, clash, cl
           </label>
           <label className="field">
             <span>Starts</span>
-            <input type="time" step={300} value={time} onChange={(e) => (setTimed(true), setTime(e.target.value))} required />
+            <TimeField label="Starts" step={300} value={time} onChange={(v) => (setTimed(true), setTime(v))} required />
           </label>
           <div className="field">
             <span>How long</span>

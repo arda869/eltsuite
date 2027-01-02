@@ -9083,7 +9083,7 @@ const J = {
     await s.p.locator('.ttb-srow', { hasText: 'Every week' }).nth(1).click();
     await s.p.locator('.ttb-card').getByRole('button', { name: 'Edit', exact: true }).click();
     const ask = s.p.locator('.ttb-scope'); await ask.getByRole('radio', { name: /Only this one/ }).waitFor(); await ask.getByRole('button', { name: 'Change', exact: true }).click();
-    await s.p.locator('.ttb-dialog input[type=time]').fill('22:00'); await s.p.locator('.ttb-dialog').getByRole('button', { name: 'Save', exact: true }).click();
+    await s.p.locator('.ttb-dialog input.time-field').fill('22:00'); await s.p.locator('.ttb-dialog').getByRole('button', { name: 'Save', exact: true }).click();
     await s.p.locator('.ttb-dialog').waitFor({ state: 'detached' });
     const weekly = (await s.p.locator('.ttb-srow', { hasText: 'Every week' }).allInnerTexts()).map((x) => x.match(/\d\d:\d\d/)?.[0]).join();
     if (weekly !== '23:00,22:00,23:00') throw Error('Only the second time should have moved: ' + weekly);
@@ -9146,12 +9146,12 @@ const J = {
     const day = (n) => s.p.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); }, n);
     const offers = async (date, time, why) => {
       const form = s.p.locator('.ttb-dialog'); await s.p.locator('.ttb-new').click(); await form.waitFor();
-      const got = [await form.getByRole('combobox', { name: 'Day' }).getAttribute('data-day'), await form.locator('input[type=time]').inputValue()].join(' ');
+      const got = [await form.getByRole('combobox', { name: 'Day' }).getAttribute('data-day'), await form.locator('input.time-field').inputValue()].join(' ');
       if (got !== `${date} ${time}`) throw Error(`New should offer ${why}: ${got}, not ${date} ${time}`);
       return form;
     };
     let form = await offers(await day(1), '09:00', 'tomorrow morning');
-    await form.locator('input[type=time]').fill('17:45');
+    await form.locator('input.time-field').fill('17:45');
     // Two clicks on Add: one session, and nothing opens on the hours behind.
     await form.getByRole('button', { name: 'Add', exact: true }).dblclick();
     await form.waitFor({ state: 'detached' }); await s.p.waitForTimeout(300);

@@ -66,11 +66,24 @@ export function useLearnCopies(o: Input) {
     return () => { on = false; window.clearTimeout(timer); };
   }, [done, of, changed, o.classId, o.itemId, version]);
   return {
-    shared, group: shared && !!place && place.startsWith('g-'), ready: !o.on || (place !== undefined && (!shared || ready)),
+    shared, place: shared ? place : null, group: shared && !!place && place.startsWith('g-'), ready: !o.on || (place !== undefined && (!shared || ready)),
     responses: typing.responses, write: typing.write, settled: typing.settled, done, key: done && key?.of === of ? key.key : null,
     /** What the teacher has just changed in this learner's own copy. */ taught: shared ? null : taught,
     people: data?.p ?? {}, boards: data?.board, finals: data?.final, move, point, pointers, visiting: !shared && isLearnerCopy(copyId) && Object.values(data?.p ?? {}).some((p) => p.teacher),
   };
+}
+
+/** Whether everybody of a group is in its copy, or has had a moment to get there. The screens of a group change one after
+ *  another, so who is there first isn't yet who somebody is working with. `place`: the group's copy; '' without one. */
+export function useGroupIn(place: string, missing: boolean) {
+  const [waited, setWaited] = useState('');
+  useEffect(() => {
+    setWaited('');
+    if (!place) return;
+    const t = window.setTimeout(() => setWaited(place), 3000);
+    return () => window.clearTimeout(t);
+  }, [place]);
+  return !missing || waited === place;
 }
 
 /** After the lesson, what a learner wrote with their group or class becomes theirs to go back to, unless
