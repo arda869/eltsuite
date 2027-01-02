@@ -134,7 +134,7 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
         onChange({ files: [...latest.current, sent] });
         latest.current = [...latest.current, sent];
       } catch (e) {
-        say(e instanceof NotHere ? `${f.name} is a program. You can’t send programs. Choose another file.` : `${f.name} couldn’t be sent. Check your connection and try again.`);
+        say(e instanceof NotHere ? `${f.name} is a program. A program can harm someone’s computer, so you can’t send it. Choose another file.` : `${f.name} couldn’t be sent. Check your connection and try again.`);
       }
       setBusy((b) => b.filter((x) => x.name !== f.name));
     }
