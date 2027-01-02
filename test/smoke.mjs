@@ -10121,8 +10121,9 @@ const J = {
     if (await s.p.locator('.pp-chips, .pp-pan, .chat-about, .pp-home').count()) throw Error('A learner sees the teacher’s parts');
     if (/colleague/i.test(await s.p.locator('.pp-shell').innerText())) throw Error('A learner reads about colleagues');
     await axe(s.p, 'Messages for a learner', A11Y_FOUND);
-    await s.p.getByRole('button', { name: 'New', exact: true }).click();
-    if (await s.p.getByRole('menuitem', { name: /Invite/ }).count()) throw Error('A learner can invite a colleague');
+    // + has only New chat for a learner, so it opens at once, with no menu and no way to invite a colleague.
+    await s.p.locator('.pp-plus').click(); await s.p.getByRole('dialog', { name: 'New chat' }).waitFor();
+    if (await s.p.getByRole('menu').count() || await s.p.getByText(/Invite/).count()) throw Error('A learner can invite a colleague');
     return s;
   },
   'People: on a phone': async (b) => {

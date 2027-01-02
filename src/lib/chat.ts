@@ -129,7 +129,7 @@ export function useEveryChat(me?: string) {
   return useMemo(() => (key && me && all ? all.map((c) => (takenBack(c, me) && !news[backKey(c, me)] ? { ...c, nothingNew: true } : c)) : all), [all, key, news, me]);
 }
 /** Somebody opened a chat with this person and hasn't written in it: it comes with the first message, or when this person opens it too. */
-const onlyOpened = (c: Chat & { call?: unknown }, me: string) => c.kind === 'dm' && !c.last && !c.call && c.createdBy !== me && !c.seen?.[me];
+const onlyOpened = (c: Chat & { call?: unknown }, me: string) => c.kind === 'dm' && !c.last && !c.call && c.createdBy !== me && !c.seen?.[me] && new URLSearchParams(location.search).get('c') !== c.id; // its own address still opens it
 function useChatList(me?: string) {
   const [list, setList] = useState<Chat[] | null>(() => lastKnown(`chats ${me}`) ?? null);
   useEffect(() => {
