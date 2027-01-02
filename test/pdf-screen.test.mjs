@@ -197,3 +197,53 @@ test('a phone: a box is moved in on until its words are 16 px, and one as wide a
   assert.ok(Math.abs(36 * 390 * gap.zoom / 1280 - 16) < .01 && !gap.grow); assert.ok(.84 * 390 * page.zoom <= 366.01 && page.zoom >= 1 && page.grow);
   assert.equal(closeUp(36, .17, 390, 3).zoom, 3, 'larger already'); assert.equal(closeUp(60, .1, 390, 1).zoom, 1);
 });
+test('Show in class: a page whose words run sideways is shown whole, never a strip of it', () => {
+  const sideways = (id, text, x, y, o = {}) => { const b = block(id, text, x, y, o); return { ...b, view: { ...b.view, turn: 90 } }; };
+  const page = { page: 1, blocks: [sideways('h', 'Green Lane', 0.9, 0.05, { bold: true, marker: '1' }), sideways('a', 'Our summer courses', 0.5, 0.05), sideways('b', 'Please bring', 0.4, 0.05)] };
+  const [one, ...more] = X.toShowOf(X.exercisesOf(page));
+  assert.equal(more.length, 0); assert.deepEqual([one.view.x, one.view.y, one.view.w, one.view.h], [0, 0, 1, 1]); assert.equal(one.whole, true); assert.equal(one.name, 'Page 2');
+  const upright = X.exercisesOf({ page: 2, blocks: [block('a', 'Just a text', 0.1, 0.1), sideways('s', 'Copyright', 0.97, 0.5)] });
+  assert.deepEqual(X.toShowOf(upright), upright, 'a page that reads the right way is as it was');
+});
+const Hp = await bundle('src/pdf/hitPlaces.ts'), Mv = await bundle('src/pdf/edit/moveMarks.ts');
+test('search: a word read from a scan with no place of its own has its line, and the others keep theirs', () => {
+  const hit = (before, h, after) => ({ line: { before, hit: h, after } }), q = 'the';
+  assert.deepEqual(Hp.placesOf([hit('Use ', 'the', ' past.')], 'use the past.', q), [{ at: 4, near: null }]);
+  const text = '1 i (go) last week. 2 she (not like) the film.';
+  const at = Hp.placesOf([hit('1 I (go) to', 'the', 'beach last week. 2 She'), hit('(not like) ', 'the', ' film.')], text, q);
+  assert.equal(at[0].at, null); assert.equal(text.slice(at[0].near).startsWith('last week'), true); assert.equal(at[1].at, text.indexOf('the film'));
+});
+test('a highlight stays on its words when the words before them change', () => {
+  const words = (l) => l.map(([t, x, y]) => ({ t, views: [{ x, y, w: 0.08, h: 0.02, turn: 0 }] })), mark = { x: 0.3, y: 0.2, w: 0.18, h: 0.02 };
+  const before = words([['at', 0.1, 0.1], ['seven', 0.2, 0.1], ['She', 0.2, 0.2], ['never', 0.3, 0.2], ['drives', 0.4, 0.2]]);
+  const after = words([['at', 0.1, 0.1], ['six', 0.2, 0.1], ['She', 0.3, 0.1], ['never', 0.1, 0.2], ['drives', 0.2, 0.2]]);
+  const [row, ...more] = Mv.followWords(before, after, [mark]);
+  assert.equal(more.length, 0); assert.ok(Math.abs(row.x - 0.1) < 0.01 && Math.abs(row.x + row.w - 0.28) < 0.01 && Math.abs(row.y - 0.2) < 0.01);
+  assert.equal(Mv.followWords(before, after, [{ x: 0.3, y: 0.7, w: 0.2, h: 0.02 }]), null, 'a highlight somewhere else is left alone');
+  assert.equal(Mv.followWords(before, before, [mark]), null, 'nothing moved');
+  assert.deepEqual(Mv.followWords(before, words([['at', 0.1, 0.1], ['seven', 0.2, 0.1], ['She', 0.2, 0.2]]), [mark]), [], 'its words were deleted');
+});
+const Pl = await bundle('src/lib/pdfPlace.ts');
+test('Follow me: the place is the page at the middle of the view, and a small move is no move', () => {
+  const pages = [{ top: -900, bottom: 100 }, { top: 120, bottom: 1120 }];
+  assert.deepEqual(Pl.placeIn(pages, 320), { page: 1, y: 0.2 }); assert.deepEqual(Pl.placeIn(pages, 110), { page: 1, y: 0 }, 'between two pages is the next one'); assert.equal(Pl.placeIn(pages, 1300), null);
+  const at = { taskId: 't', n: 0, page: 1, y: 0.2 };
+  assert.equal(Pl.samePlace(at, { ...at, y: 0.25 }), true); assert.equal(Pl.samePlace(at, { ...at, page: 0 }), false); assert.equal(Pl.samePlace(undefined, at), false);
+});
+const Of = await bundle('src/pdf/offerUndo.ts');
+test('Undo in a notice: it goes when something newer was done, and when the change was undone another way', async () => {
+  const Y = await import('yjs');
+  for (const then of ['newer', 'undone']) {
+    const doc = new Y.Doc(), m = doc.getMap('m'), um = new Y.UndoManager(m); let gone = 0;
+    m.set('a', 1); Of.whileNewest(um, () => { gone++; });
+    assert.equal(gone, 0);
+    if (then === 'newer') { m.set('b', 2); assert.equal(gone, 1); um.undo(); assert.equal(m.get('a'), 1); } else um.undo();
+    assert.equal(gone, 1, then); um.destroy();
+  }
+});
+const Bx = await bundle('src/pdf/answerBox.ts');
+test('a new answer box clicked just under one that is there stands clear of it', () => {
+  const old = { page: 0, x: .6, y: .3, w: .2, h: .03 }, put = (y) => ({ page: 0, x: .6, y: y - .015, w: .2, h: .03 });
+  assert.ok(Bx.clearOf(put(.335), .335, [old]).y >= .33); assert.ok(Bx.clearOf(put(.295), .295, [old]).y + .03 <= .3);
+  assert.deepEqual(Bx.clearOf(put(.5), .5, [old]), put(.5)); assert.deepEqual(Bx.clearOf({ ...put(.335), page: 1 }, .335, [old]), { ...put(.335), page: 1 });
+});

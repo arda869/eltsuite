@@ -64,6 +64,7 @@ import { changeWhatIsMade, halfUpload, pagesByKeyboard, pagesShown, takenOutStay
 import { firstClickStays, keysKeepPages, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
 import { layoutAndSignature } from './pdf-layout-journey.mjs';
 import { givenToClass } from './pdf-class-journey.mjs';
+import { followInPdf, teachersPages } from './pdf-fixes-journey.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import { answersHidden, longerParagraph, questionSettings, searchMovesPages } from './pdf-questions.mjs';
 import { boxDrawn } from './pdf-box-drawn.mjs';
@@ -2243,6 +2244,8 @@ const J = {
   'PDF answers: a click on a printed gap makes a box that fits it, and a drag makes one to write in': async b => { const s = await session(b); return boxesOnGaps(s, BASE); },
   'PDF answers: two learners answer their own copies, hand in, and the teacher sees who wrote what': async b => { const s = await session(b); return learnersOnPdf(s, BASE); },
   'PDF: tools and settings at the right, pages at the left, and a signature with the date': async b => { const s = await session(b); return layoutAndSignature(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: an Undo undoes what it says, a turned page is whole on the board, and long answers, highlights and new questions keep their places': async b => { const s = await session(b); return teachersPages(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: with Follow me a learner goes to the teacher’s page, and stays while they write': async b => { const s = await session(b); return followInPdf(s, BASE); },
   'PDF: given to a class, each learner answers a copy, and the red pen is given back': async b => { const s = await session(b); return givenToClass(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF answers: gaps made in a PDF are boxes to write in once it is in a lesson': async b => { const s = await session(b); return gapsToLesson(s, BASE); },
   'PDF: no key or paste takes the pages out, and a file that lost them finds them again': async b => { const s = await session(b); return keysKeepPages(s, BASE); },

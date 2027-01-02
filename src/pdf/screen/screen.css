@@ -55,6 +55,9 @@
 .task-side.pds-side.in-tabs { box-sizing: border-box; flex: 0 0 var(--rw); width: var(--rw); min-height: 0; background: var(--paper); }
 .in-tabs .el-tabs { align-items: center; gap: 0; padding-right: 8px; }
 .in-tabs .el-tabs > .pds-ib { margin-left: auto; }
+/* Four tabs at most: a name is never cut, and the last ones go to a second row when the pane is narrow. */
+.in-tabs .el-tabs-list { flex-wrap: wrap; } .in-tabs .el-tabs-list button { flex: none; max-width: none; padding: 0 9px; }
+.qb-copy b { padding: 0 8px; font: 600 14px/20px var(--sans); white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
 .in-tabs .el-tabs > .pds-ib { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; color: var(--ink); }
 .in-tabs :is(.pds-panel, .pte-panel) { border-radius: 0; box-shadow: none; background: none; }
 .in-tabs .pds-panel-b { padding: 16px; }
