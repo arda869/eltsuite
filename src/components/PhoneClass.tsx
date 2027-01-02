@@ -1,3 +1,4 @@
+import { MARKING_AGAIN } from '../lib/markingAgain';
 import { said } from '../lib/said';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -42,23 +43,23 @@ function Row({ onClick, to, state, under, children }: { under?: ReactNode; onCli
   return <li>{to ? <Link className="pc-row" to={to} state={state}>{children}<Go /></Link> : onClick ? <button type="button" className="pc-row" onClick={onClick}>{children}<Go /></button> : <span className="pc-row">{children}</span>}{under}</li>;
 }
 
-export type ResultRow = { learner: Learner; moved?: boolean; avg: number | null; /** How many pieces of work the average is from. */ from: number; last: string };
+export type ResultRow = { learner: Learner; moved?: boolean; marking?: boolean; avg: number | null; /** How many pieces of work the average is from. */ from: number; last: string };
 /** Everybody, with their average and the last thing they did. */
 export function PhoneResults({ rows, faces, onOpen }: { rows: ResultRow[]; faces: Record<string, string | undefined>; onOpen: (l: Learner) => void }) {
   return (
     <ul className="cw-topic pc-list" aria-label={tr('Learners')}>
-      {rows.map(({ learner: l, moved, avg, from, last }) => (
+      {rows.map(({ learner: l, moved, marking, avg, from, last }) => (
         <Row key={l.id} onClick={() => onOpen(l)}>
           <span className="pc-face"><Avatar k={faces[l.id]} name={l.displayName} size={40} /></span>
-          <span className="pc-what"><span className="pc-name"><b>{l.displayName}</b>{avg !== null && avg < LOW && from >= ENOUGH && <Help />}</span><small>{moved ? 'Moved to another class' : last}</small></span>
-          <span className="pc-n">{avg === null ? <><b className="none" aria-hidden="true">–</b><span className="sr-only">No average yet</span></> : <><b>{avg}%</b><small>average</small><small>{fromPieces(from)}</small></>}</span>
+          <span className="pc-what"><span className="pc-name"><b>{l.displayName}</b>{!marking && avg !== null && avg < LOW && from >= ENOUGH && <Help />}</span><small>{moved ? 'Moved to another class' : last}</small></span>
+          <span className="pc-n">{marking ? <small>{MARKING_AGAIN}</small> : avg === null ? <><b className="none" aria-hidden="true">–</b><span className="sr-only">No average yet</span></> : <><b>{avg}%</b><small>average</small><small>{fromPieces(from)}</small></>}</span>
         </Row>
       ))}
     </ul>
   );
 }
 
-export type LessonRow = { id: string; title: string; type: string; line: string; avg: number | null; toMark: number };
+export type LessonRow = { id: string; title: string; type: string; line: string; marking?: boolean; avg: number | null; toMark: number };
 /** Every lesson, with how many have done it and the class's average. */
 export function PhoneLessons({ rows, onOpen }: { rows: LessonRow[]; onOpen: (id: string) => void }) {
   return (
@@ -66,7 +67,7 @@ export function PhoneLessons({ rows, onOpen }: { rows: LessonRow[]; onOpen: (id:
       {rows.map((r) => (
         <Row key={r.id} onClick={() => onOpen(r.id)}>
           <span className="pc-what"><b>{r.title}</b><small>{r.type} · {r.line}</small></span>
-          {r.toMark ? <span className="pc-chip is-mark">{r.toMark} to mark</span> : <span className="pc-n">{r.avg === null ? <><b className="none" aria-hidden="true">–</b><span className="sr-only">No average yet</span></> : <><b>{r.avg}%</b><small>average</small></>}</span>}
+          {r.toMark ? <span className="pc-chip is-mark">{r.toMark} to mark</span> : <span className="pc-n">{r.marking ? <small>{MARKING_AGAIN}</small> : r.avg === null ? <><b className="none" aria-hidden="true">–</b><span className="sr-only">No average yet</span></> : <><b>{r.avg}%</b><small>average</small></>}</span>}
         </Row>
       ))}
     </ul>
@@ -94,7 +95,7 @@ export function PhoneMore({ rows }: { rows: { label: string; onClick: () => void
   return <ul className="cw-topic pc-list is-more">{rows.map((r) => <Row key={r.label} onClick={r.onClick}><span className="pc-what"><b>{r.label}</b></span></Row>)}</ul>;
 }
 
-export type WorkRow = { id: string; title: string; type: string; tasks: string; pct: number | null; toMark: number; started: boolean; status: string; to: string; onOpen?: () => void };
+export type WorkRow = { id: string; title: string; type: string; tasks: string; marking?: boolean; pct: number | null; toMark: number; started: boolean; status: string; to: string; onOpen?: () => void };
 /** One learner: six numbers, every lesson, and what they did. */
 export function PhoneLearner({ note, now, stats, work, activity: all, empty, lost, classId, filters, kindOf }: { /** The kinds of activity it can show alone. */ filters: string[]; kindOf: (a: Activity) => string; /** Said once, under their work. */ note?: string; now?: ReactNode; stats: [string, string][]; work: WorkRow[]; activity: Activity[] | null; /** Said when there is no activity. */ empty: string; lost?: ReactNode; classId: string }) {
   const [only, setOnly] = useState(filters[0]), activity = only === filters[0] ? all : all && all.filter((a) => kindOf(a) === only);
@@ -116,7 +117,7 @@ export function PhoneLearner({ note, now, stats, work, activity: all, empty, los
         {rows.map((w) => (
           <Row key={w.id} onClick={w.onOpen} to={w.onOpen ? undefined : w.to}>
             <span className="pc-what"><b>{w.title}</b><small>{w.type} · {w.tasks}</small></span>
-            {w.toMark ? <span className="pc-chip is-mark">{w.toMark} to mark</span> : <span className="pc-n">{w.pct === null ? <><b className="none" aria-hidden="true">–</b><span className="sr-only">{w.status}</span></> : <b>{w.pct}%</b>}</span>}
+            {w.toMark ? <span className="pc-chip is-mark">{w.toMark} to mark</span> : <span className="pc-n">{w.pct === null ? <><b className="none" aria-hidden="true">–</b><span className="sr-only">{w.status}</span></> : w.marking ? <small>{MARKING_AGAIN}</small> : <b>{w.pct}%</b>}</span>}
           </Row>
         ))}
       </ul> : <p className="cw-topic rp-empty">Nothing in this class yet.</p>}

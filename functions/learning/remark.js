@@ -73,6 +73,46 @@ export async function noteRemarked(db, { classId, itemId, taskId }, { changed, e
 }
 
 const pause = ms => new Promise(done => setTimeout(done, ms));
+/** Pressing Accept this answer (or its Undo) is one change, not a teacher typing, so it is marked sooner. */
+export const ASKED_MS = 1000;
+const LEFT_MS = 60_000;
+const placesOf = (db, { classId, itemId, taskId }) => { const item = db.doc(`classes/${classId}/items/${itemId}`); return { item, key: item.collection('tasks').doc(taskId).collection('private').doc('key') }; };
+// The same words whatever order its fields are read in.
+const inOrder = v => (Array.isArray(v) ? v.map(inOrder) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, inOrder(v[k])])) : v);
+const sameKey = (a, b) => JSON.stringify(inOrder(a ?? null)) === JSON.stringify(inOrder(b ?? null));
+
+/** Says on the lesson that the scores are old ones until they are worked out again (src/lib/markingAgain.ts). A page that
+ *  changed the key may have said so in the same write. Gives back how long the key has to stay as it is, or null when it
+ *  has changed again already: that change has a turn of its own. */
+export function markingStarts(db, at, key) {
+  const places = placesOf(db, at);
+  return db.runTransaction(async tx => {
+    const [now, item] = [await tx.get(places.key), await tx.get(places.item)];
+    if (!now.exists || !item.exists || !sameKey(now.data(), key)) return null;
+    const said = item.get('remarking')?.[at.taskId];
+    if (!said || !(Date.now() - (said.at?.toMillis?.() ?? 0) < LEFT_MS)) tx.update(places.item, { [`remarking.${at.taskId}`]: { at: FieldValue.serverTimestamp() } });
+    return said?.asked ? ASKED_MS : SETTLED_MS;
+  });
+}
+
+/** Marks with the key as it is now, and says it is done only while that is still the key: one that changes in the
+ *  meantime is marked with too, whichever of the two turns ends last. */
+export async function markAgain(db, at) {
+  const places = placesOf(db, at);
+  for (let n = 0; n < 5; n++) {
+    const used = await places.key.get();
+    if (used.exists) await noteRemarked(db, at, await remarkTask(db, at));
+    const done = await db.runTransaction(async tx => {
+      const [now, item] = [await tx.get(places.key), await tx.get(places.item)];
+      if (now.exists !== used.exists || !sameKey(now.data(), used.data())) return false;
+      if (item.exists && item.get('remarking')?.[at.taskId]) tx.update(places.item, { [`remarking.${at.taskId}`]: FieldValue.delete() });
+      return true;
+    });
+    if (done) return;
+  }
+  throw Error('The answer key kept changing'); // tried again later (retry)
+}
+
 export async function keyChanged(db, event, wait = pause) {
   const after = event.data?.after;
   if (!after?.exists || Date.now() - Date.parse(event.time ?? '') > TOO_OLD_MS) return;
@@ -82,10 +122,12 @@ export async function keyChanged(db, event, wait = pause) {
     const item = await root.collection('items').doc(itemId).get();
     if (item.get('type') !== 'exam' && !(await after.ref.parent.parent.get()).get('exam')) return;
   }
-  await wait(SETTLED_MS);
+  const ms = await markingStarts(db, at, after.data());
+  if (ms === null) return;
+  await wait(ms);
   const now = await after.ref.get();
-  if (!now.exists || !now.updateTime.isEqual(after.updateTime)) return; // changed again since: that change has a turn of its own
-  await noteRemarked(db, at, await remarkTask(db, at));
+  if (now.exists && !now.updateTime.isEqual(after.updateTime)) return; // changed again since: that change has a turn of its own
+  await markAgain(db, at);
 }
 
 export const answerKeyChanged = onDocumentWritten({

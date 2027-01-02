@@ -14,7 +14,7 @@ export function AcceptAnswer({ classId, itemId, places, text, onDone }: { classI
       const { added, learners, undo } = await acceptAnswer(classId, itemId, places, text);
       onDone?.(true);
       if (!added) showToast(`“${text}” is already one of the right answers.`);
-      else showUndo(`“${text}” is a right answer now. ${tr(learners === 1 ? '1 learner wrote it, and their work is marked again.' : `${learners} learners wrote it, and their work is marked again.`)}`, () => undo().then(() => onDone?.(false), fail));
+      else showUndo(`“${text}” is a right answer now. ${tr(learners === 1 ? 'The learner who wrote it gets the point.' : `The ${learners} learners who wrote it get the point.`)}`, () => undo().then(() => onDone?.(false), fail));
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
   return <button type="button" className="btn small-btn" disabled={busy} aria-label={`Accept “${text}” as a right answer`} onClick={() => void accept()}>{busy ? 'Saving…' : 'Accept this answer'}</button>;

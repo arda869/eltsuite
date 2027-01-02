@@ -3,6 +3,7 @@ import { usePhone } from '../lib/useMedia';
 import { PhoneSheet, SheetRow } from './phone/PhoneSheet';
 import { useDismiss } from '../lib/useDismiss';
 import { saveCsv, saveDocx, savePdf, saveXlsx, type Report } from '../lib/reportFiles';
+import { MARKING_AGAIN } from '../lib/markingAgain';
 import { UiIcon } from './UiIcon';
 
 const WAYS: [label: string, hint: string, icon: string, save: (r: Report, accent: string) => unknown][] = [
@@ -17,7 +18,7 @@ export function ReportSheet({ make, accent, onClose, pages }: { make: () => Repo
 }
 
 // One Download button for every report: Excel, PDF, Word or CSV, in the class colour.
-export function ReportDownload({ make, disabled, label = 'Download', small, pages }: { make: () => Report; disabled?: boolean; label?: string; small?: boolean; /** Only the files with pages: PDF and Word. */ pages?: boolean }) {
+export function ReportDownload({ make, disabled, marking, label = 'Download', small, pages }: { /** Its scores are being worked out again, so it waits. */ marking?: boolean; make: () => Report; disabled?: boolean; label?: string; small?: boolean; /** Only the files with pages: PDF and Word. */ pages?: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false), phone = usePhone();
   const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
@@ -40,8 +41,8 @@ export function ReportDownload({ make, disabled, label = 'Download', small, page
   };
   return (
     <span className="cd-dl rp-dl" ref={ref}>
-      <button ref={here} type="button" className={small ? 'btn small-btn' : 'btn'} disabled={disabled || busy} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <UiIcon name="import" size={14} /> {busy ? 'Preparing…' : label}
+      <button ref={here} type="button" className={small ? 'btn small-btn' : 'btn'} disabled={disabled || busy || marking} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <UiIcon name="import" size={14} /> {busy ? 'Preparing…' : marking ? MARKING_AGAIN : label}
       </button>
       {open && phone && <ReportSheet make={make} pages={pages} accent={accent()} onClose={() => setOpen(false)} />}
       {open && !phone && (

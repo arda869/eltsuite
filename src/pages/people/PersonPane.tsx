@@ -1,3 +1,4 @@
+import { MARKING_AGAIN } from '../../lib/markingAgain';
 import { PhoneHead, SheetRow, usePhone } from '../../components/phone';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -144,7 +145,7 @@ export function LearnerPane({ p, cls, safety, onClose }: { safety: MenuItem[]; p
                 <li key={i.id} className="pp-thing">
                   <Link to={`/class/${classId}/lesson/${i.id}`} className="pp-thing-main">
                     <span className="pp-thing-ic"><FileIcon kind="lesson" sub={i.type} size={26} /></span>
-                    <span className="pp-thing-t"><b>{i.title}</b><span className="pp-thing-meta">{r.status === 'not-started' ? dueLine(i.due!) : [statusText(r, i), r.total && !r.toMark ? `${r.score} of ${r.total}` : '', r.late ? 'late' : ''].filter(Boolean).join(' · ')}</span></span>
+                    <span className="pp-thing-t"><b>{i.title}</b><span className="pp-thing-meta">{r.status === 'not-started' ? dueLine(i.due!) : [statusText(r, i), r.marking ? MARKING_AGAIN : r.total && !r.toMark ? `${r.score} of ${r.total}` : '', r.late ? 'late' : ''].filter(Boolean).join(' · ')}</span></span>
                   </Link>
                 </li>
               ))}

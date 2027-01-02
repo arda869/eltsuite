@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { assessTaskForLearner, runExamForLearner, settleExam } from '../functions/learning/assessment.js';
-import { keyChanged, remarkTask, SETTLED_MS } from '../functions/learning/remark.js';
+import { ASKED_MS, keyChanged, markAgain, markingStarts, remarkTask, SETTLED_MS } from '../functions/learning/remark.js';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
 const need = createRequire(new URL('../functions/index.js', import.meta.url));
@@ -64,6 +64,20 @@ try {
   // A question with no right answer any more counts for nobody.
   await correct('l', 't', { a: { ...right('went'), ungraded: true }, b: right('saw'), w: key.w });
   assert.deepEqual([(await answer('t', 'mia')).score, (await answer('t', 'mia')).total, (await answer('t', 'mia')).ungradedIds], [1, 1, ['a']]);
+  // The lesson says its scores are old ones from the change until they are right (src/lib/markingAgain.ts), and only then.
+  const said = async () => (await db.doc('classes/c/items/l').get()).get('remarking')?.t, K = db.doc('classes/c/items/l/tasks/t/private/key'), at = { classId: 'c', itemId: 'l', taskId: 't' };
+  let meanwhile; await correct('l', 't', { ...key, a: right('gone') }, async () => { meanwhile = await said(); });
+  assert.ok(meanwhile.at); assert.equal(await said(), undefined, 'marked: the scores show again'); assert.equal((await answer('t', 'mia')).score, 1);
+  // Accept this answer: said in the same write as the key, and marked sooner. Undone in the meantime: the first turn leaves it said, the second ends it.
+  const accept = () => db.doc('classes/c/items/l').update({ 'remarking.t': { at: new Date(), asked: true } });
+  await accept();
+  const sooner = await correct('l', 't', { ...key, a: right('gone', 'went') }, async (ref) => { await accept(); await ref.set({ ...key, a: right('gone') }); });
+  assert.equal(sooner, ASKED_MS); assert.ok(await said(), 'the scores are old ones until the last change is marked');
+  assert.equal(await markingStarts(db, at, { ...key, a: right('gone', 'went') }), null, 'a change heard of late has no turn');
+  await correct('l', 't', { ...key, a: right('gone') }); assert.deepEqual([await said(), (await answer('t', 'mia')).score], [undefined, 1]);
+  // Changed while the work is being marked: marked with the last key, and not called done before.
+  await accept(); await K.set({ ...key, a: right('went') }); const turn = markAgain(db, at); await K.set({ ...key, a: right('gone', 'went') }); await turn;
+  assert.deepEqual([(await answer('t', 'mia')).score, await said()], [2, undefined]);
   // Nobody has answered: it doesn't even wait. A change heard of long after isn't acted on.
   await put('l', 'new', key);
   assert.equal(await correct('l', 'new', better), 0);

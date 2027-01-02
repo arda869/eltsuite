@@ -1,3 +1,4 @@
+import { markingAgain } from '../lib/markingAgain';
 import { plural } from '../lib/count';
 import { notice } from '../schwa/store';
 import './work-windows.css';
@@ -95,7 +96,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
     rosterWithUids(c.id).then(setRoster);
   }, [c.id, item.id]);
   const drafts = useMemo(
-    () => (tasks && roster && me ? buildRecaps({ classId: c.id, className: c.name, item, tasks, roster, answers, entries, attendance, items, teacherName: me.name, surveys }, existing) : null),
+    () => (tasks && roster && me && !markingAgain(item) ? buildRecaps({ classId: c.id, className: c.name, item, tasks, roster, answers, entries, attendance, items, teacherName: me.name, surveys }, existing) : null),
     [tasks, roster, me, c.id, c.name, item, answers, entries, attendance, items, surveys, existing],
   );
   const list = drafts ?? [];

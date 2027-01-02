@@ -1,3 +1,4 @@
+import { markingAgain } from '../lib/markingAgain';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { assessTask } from '../lib/assessment';
@@ -30,7 +31,7 @@ export function ExamEnd({ classId, uid, name, item, tasks, shared, young, late, 
   }, [missing, asked, classId, item.id]);
   const parts = work.flatMap((t, i) => { const r = shared && loaded ? partResult(t, mine(t.id), pointsOf) : null; return r ? [{ t, i, r }] : []; });
   const { score, total, text } = examSays(parts.map((p) => p.r));
-  const first = name.trim().split(' ')[0], view = !shared ? 'in' : error ? 'stuck' : !loaded || (missing && asked !== missing) ? 'wait' : 'ready';
+  const first = name.trim().split(' ')[0], view = !shared ? 'in' : error ? 'stuck' : !loaded || markingAgain(item) || (missing && asked !== missing) ? 'wait' : 'ready';
   const back = <Link className={'btn' + (view === 'stuck' ? '' : ' primary')} to="/">Back to my class</Link>;
   return (
     <div className="frame-inner"><div className="frame-body">

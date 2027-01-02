@@ -350,3 +350,5 @@ export type DocumentData = Data;
 export type DocumentReference = DocRef;
 /** Everything here is written at once. */
 export const waitForPendingWrites = async () => {};
+// Work that was being marked again when the last page closed (remark.ts).
+if (typeof window !== 'undefined' && /"remarking":\{"/.test(localStorage.getItem('mockfs') ?? '')) { const remark = '/test/mock/remark.ts'; window.setTimeout(() => void import(/* @vite-ignore */ remark).then((m) => m.goOn(), () => {}), 0); }
