@@ -101,6 +101,12 @@ async function making(s, BASE) {
   await p.waitForFunction(() => document.activeElement?.matches('.ca-sq-edit'), null, { timeout: 5000 });
   await p.keyboard.press('Control+a'); await p.keyboard.type('A good trip'); await p.keyboard.press('Enter');
   await until(p, 'the next square has its words', async () => (await board())?.content[3].attrs.title === 'A good trip');
+  // Words still being typed stay when the lesson is opened as a learner straight from the pane.
+  await p.keyboard.press('Escape'); await middle(2); await p.waitForFunction(() => document.activeElement?.matches('.ca-sq-edit'), null, { timeout: 5000 });
+  await p.keyboard.press('Control+a'); await p.keyboard.type('Typed just before');
+  await p.getByRole('button', { name: 'As a learner', exact: true }).last().click(); await p.locator('.dv-desk').waitFor({ timeout: 30000 });
+  await p.locator('.as-learner-btn').click(); await p.locator('.dv-desk').waitFor({ state: 'detached' }); await square(2).waitFor({ timeout: 30000 });
+  await until(p, 'the words typed just before are kept', async () => (await board())?.content[2].attrs.title === 'Typed just before');
 
   // A picture uploaded for an activity is in My Files too, and Upload there opens the chooser at once.
   const kept = () => p.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => /^users\/teacher1\/archive\//.test(k) && v.kind === 'image').map(([, v]) => v.name));

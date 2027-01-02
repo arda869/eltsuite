@@ -1414,6 +1414,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (viewer && m === 'edit') return; // they look at the lesson as learners see it
     // Full screen while teaching fills the whole screen, like F11. It must be asked for straight away, inside the click.
     if (m === 'present' && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    // Words still being typed in a field of their own (a square of a board, a title) are kept when the field is left, and a
+    // button in the pane or a shortcut doesn't leave it: leave it here, before the lesson is saved and the editor goes.
+    if (m !== 'edit' && document.activeElement instanceof HTMLElement) document.activeElement.blur();
     // Learners read what is saved, so teaching waits for it. As a learner and Edit show what is on this screen.
     if (m === 'edit' || m === 'preview') void flush(true);
     else if (!(await flush())) return notSavedYet();
