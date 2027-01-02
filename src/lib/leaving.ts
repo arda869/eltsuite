@@ -20,23 +20,24 @@ const SHEETS = '.pho-over, .wn-back, .ctx-sheet, .ctx-scrim';
 const sheetAt = (e: Event) => (e.target as Element).closest?.(SHEETS) ?? null;
 let first: { x: number; y: number; sheet: Element } | null = null; // the last press, when it was on a sheet
 let gone: number | undefined, second = false;
+let onSheet: Element | null = null; // the press itself can come just before the sheet is gone, and its click after
 /** What was open when the sheet closed. Anything newer takes taps at once. */
 const under = new WeakSet<Element>();
 const over = (e: Event) => { const top = sheetAt(e); return !!top && !under.has(top); };
 if (typeof window !== 'undefined') {
-  // The press itself can come just before the sheet is gone, and its click after.
-  let on: Element | null = null;
   window.addEventListener('pointerdown', (e) => {
     const sheet = sheetAt(e), same = !!first && Math.hypot(e.clientX - first.x, e.clientY - first.y) < SAME;
-    second = same && gone !== undefined && !first!.sheet.isConnected; on = same ? sheet : null;
+    second = same && gone !== undefined && !first!.sheet.isConnected; onSheet = same ? sheet : null;
     first = sheet && { x: e.clientX, y: e.clientY, sheet };
   }, true);
   for (const type of ['mousedown', 'click'] as const) window.addEventListener(type, (e) => {
-    if (!(second || (on && !on.isConnected && onPhone())) || !e.isTrusted || over(e)) return;
+    if (!(second || (onSheet && !onSheet.isConnected && onPhone())) || !e.isTrusted || over(e)) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (type === 'click') { second = false; on = null; }
+    if (type === 'click') { second = false; onSheet = null; }
   }, true);
 }
+/** The phone's Back was pressed (backStep.ts): no double tap has that in the middle, so the next tap is a new one wherever it lands. */
+export function tapIsOver() { first = null; onSheet = null; second = false; }
 export const sheetsOpen = () => [...document.querySelectorAll('.pho-over, .wn-back')];
 export function noTapThrough(below = sheetsOpen()) {
   for (const el of below) under.add(el);

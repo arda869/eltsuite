@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { tapIsOver } from './leaving';
 import { byTouch } from './touch';
 
 // The phone's Back closes what is on top (a window, a sheet, a menu), never the page under it. One way for the whole
@@ -45,6 +46,7 @@ if (put) {
   // A page that only changes its address stays on the step it is on.
   history.replaceState = (data, unused, url) => { const { win, before } = (history.state ?? {}) as NonNullable<State>; put.replace(data && typeof data === 'object' ? { ...(win ? { win } : {}), ...(before ? { before } : {}), ...data } : data, unused, url); note(); };
   window.addEventListener('popstate', (e) => {
+    tapIsOver();
     const was = now, to = e.state as State;
     if (!to || !was.state || to.idx !== was.state.idx || depthOf(to) === depthOf(was.state)) return note(); // another page, or not our step
     const { close, on } = moved(depthOf(was.state), depthOf(to), layers.length);
