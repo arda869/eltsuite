@@ -764,8 +764,8 @@ const J = {
     // Text size and reading, from your menu.
     await s.p.locator('.suite-topbar .avatar').click();
     await s.p.getByRole('menuitem', { name: 'Text size and reading' }).click();
-    await s.p.getByRole('radio', { name: 'Large', exact: true }).click();
-    await s.p.waitForFunction(() => document.querySelector('[role="radio"][aria-label="Large"]')?.getAttribute('aria-checked') === 'true');
+    await s.p.getByRole('menuitemradio', { name: 'Large', exact: true }).click();
+    await s.p.waitForFunction(() => document.querySelector('[role="menuitemradio"][aria-label="Large"]')?.getAttribute('aria-checked') === 'true');
     await s.p.keyboard.press('Escape');
     // F.09: a lesson file's bar fits on one line at 1440 and at 1024, labels giving way to icons.
     await s.p.evaluate(async () => {
@@ -5411,7 +5411,8 @@ const J = {
     same(await plans.locator('.pr-state').allTextContents(),['Open today','Not open yet','Not open yet','Coming soon'],'What is open');
     same(await plans.getByText('a month, VAT included').count(),3,'Prices with VAT');
     same(await p.locator('.pr-table thead th').evaluateAll(l=>l.map(h=>h.firstChild.textContent)),['Free','Teacher','Teacher with AI','Teacher with video','Schools'],'The comparison');
-    for(const words of ['Only the free plan is open today.','Until the other plans open, teachers can go on using everything they have now, including AI and video.','AI every week: enough for about 7 tasks, 4 lesson plans or 22 pictures','One-to-one lessons are unlimited','Group lessons: 5 hours every week','A group lesson of an hour uses one hour, whatever the size of the class.','What happens when I’ve used my group hours?','for up to 5 hours a week','After 12 paid months, your 13th month is free. We add it automatically.'])await p.getByText(words).first().waitFor();
+    for(const words of ['The paid plans below haven’t started yet. Until they do, teachers can use everything for free, including AI and video.','We’ll show you the price and what’s included again before you pay for anything.','AI every week: enough for about 11 tasks, 4 lesson plans or 22 pictures','One-to-one lessons are unlimited','Group lessons: 5 hours every week','A group lesson of an hour uses one hour, whatever the size of the class.','What happens when I’ve used my group hours?','for up to 5 hours a week','After 12 paid months, your 13th month is free. We add it automatically.'])await p.getByText(words).first().waitFor();
+    await p.getByRole('button',{name:'Can I choose a paid plan now?'}).click();await p.getByText('Only the free plan is open today.').waitFor();
     if(/£10|\$|credit|learner hour/i.test(await p.locator('main').innerText()))throw Error('Pricing still has an old price or credits');
     // The plans line up: names, prices, buttons and lists start at the same height.
     for(const part of ['h2','.pr-price','a, .pub-main-button','.pr-gives'])same(new Set(await plans.evaluateAll((l,q)=>l.map(x=>Math.round(x.querySelector(q).getBoundingClientRect().top)),part)).size,1,'Rows across the plans, '+part);
@@ -5430,7 +5431,7 @@ const J = {
     const pick=p.getByRole('group',{name:'Plan to show'}),seen=()=>p.locator('.pr-table tbody tr').nth(6).locator('td:visible').allTextContents();
     same(await seen(),'Not included','AI in the free plan');
     await pick.getByRole('button',{name:'£8, Teacher with AI'}).press('Enter');
-    same(await seen(),'Every week, enough for about 7 tasks, 4 lesson plans or 22 pictures','AI in Teacher with AI');await p.locator('.pr-shown',{hasText:'Teacher with AI'}).waitFor();
+    same(await seen(),'Every week, enough for about 11 tasks, 4 lesson plans or 22 pictures','AI in Teacher with AI');await p.locator('.pr-shown',{hasText:'Teacher with AI'}).waitFor();
     if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Pricing is wider than a phone');
     await axe(p,'Public pricing phone, four plans',A11Y_FOUND);
     for(const width of [320,820,1100]){await p.setViewportSize({width,height:900});if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Pricing is wider than a window of '+width);}

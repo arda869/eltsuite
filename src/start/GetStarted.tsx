@@ -8,8 +8,8 @@ import './start.css';
 
 // The Get started list on Home. `auto` are the steps Home can already see are done (a class, a
 // lesson…); the rest tick themselves as they happen. `classAt` is the address of the class the steps are for.
-// Finished or closed, it is gone for good.
-export function GetStarted({ auto, classAt }: { auto: Partial<Record<StepId, boolean>>; classAt?: string }) {
+// Finished or closed, it is gone for good. With learners in the demo class, adding one says that they don't count.
+export function GetStarted({ auto, classAt, demoLearners }: { auto: Partial<Record<StepId, boolean>>; classAt?: string; demoLearners?: boolean }) {
   const { user } = useAuth();
   const s = useStart(user?.uid);
   const navigate = useNavigate();
@@ -22,7 +22,7 @@ export function GetStarted({ auto, classAt }: { auto: Partial<Record<StepId, boo
   const done = (id: StepId) => !!s?.done[id] || !!auto[id];
   const next = STEPS.find((x) => !done(x.id));
   if (!show || !next) return null;
-  const n = STEPS.filter((x) => done(x.id)).length;
+  const n = STEPS.filter((x) => done(x.id)).length, note = demoLearners && next.id === 'learners' ? ' The demo class doesn’t count.' : '';
   const go = (x: Step) => { setGuide(x.id); navigate(classAt && x.at !== undefined ? classAt + x.at : '/classes'); };
   const hide = async () => {
     if (!(await ask('Hide the Get started list? You can show it again in Settings, under Home.', { ok: 'Hide the list' }))) return;
@@ -32,7 +32,7 @@ export function GetStarted({ auto, classAt }: { auto: Partial<Record<StepId, boo
   // One line at the top of Home, until it is finished or closed. All the steps come when the teacher asks for them.
   if (!steps) return (
     <section className="gs-line" aria-label="Get started">
-      <span><b>New here?</b> {n} of {STEPS.length} steps done. Next: {next.title[0].toLowerCase() + next.title.slice(1)}.</span>
+      <span><b>New here?</b> {n} of {STEPS.length} steps done. Next: {next.title[0].toLowerCase() + next.title.slice(1)}.{note}</span>
       <button type="button" className="btn" onClick={() => go(next)}>Show me</button>
       <button type="button" className="btn quiet" aria-expanded={false} onClick={() => setSteps(true)}>All steps</button>
       <button type="button" className="btn gs-line-x" disabled={busy} aria-label="Hide Get started" data-tip="Hide Get started" onClick={() => void hide()}><UiIcon name="close" size={16} /></button>
@@ -60,7 +60,7 @@ export function GetStarted({ auto, classAt }: { auto: Partial<Record<StepId, boo
             <li key={x.id}>
               <button type="button" className={'gs-step' + (ok ? ' done' : '') + (next.id === x.id ? ' next' : '')} onClick={() => go(x)}>
                 <span className="gs-tick" aria-hidden="true">{ok ? <UiIcon name="check" size={14} /> : i + 1}</span>
-                <span className="gs-text"><b>{x.title}</b><span>{x.about}</span></span>
+                <span className="gs-text"><b>{x.title}</b><span>{x.about}{next.id === x.id && note}</span></span>
                 <span className="gs-go" aria-hidden="true">›</span>
                 <span className="sr-only">{ok ? ' (done)' : ''}</span>
               </button>
