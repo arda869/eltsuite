@@ -4,7 +4,7 @@ import type { NotePiece } from '../../functions/cantonese/usual.js';
 import { UiIcon } from '../components/UiIcon';
 import { change, sorry, type Phrase } from './data';
 import { soundOf } from './rowSounds';
-import { usePlayer } from './sound';
+import { NOT_PLAYED, usePlayer } from './sound';
 
 // Notes about a phrase: the AI's, which says so, and the owner's own. Any Cantonese in them has its Jyutping and can be heard.
 
@@ -36,7 +36,7 @@ export function Heard({ uid, p, text, jyutping, voice }: { uid: string; p: Phras
     catch (e) { if (asked.current === mine) setProblem(sorry(e, 'We couldn’t play that just now. Check your connection and try again.')); }
     if (asked.current === mine) setWaiting(false);
   };
-  return <><button type="button" className={'cy-heard' + (on ? ' on' : '')} aria-label={`${on ? 'Stop' : 'Play'} ${jyutping}`} onClick={() => void press()}><UiIcon name={on ? 'pause' : 'play'} size={16} /><b lang="yue-Hant-HK">{text}</b><span>{jyutping}</span></button>{problem && <span role="alert">{problem}</span>}</>;
+  return <><button type="button" className={'cy-heard' + (on ? ' on' : '')} aria-label={`${on ? 'Stop' : 'Play'} ${jyutping}`} onClick={() => void press()}><UiIcon name={on ? 'pause' : 'play'} size={16} /><b lang="yue-Hant-HK">{text}</b><span>{jyutping}</span></button>{(problem || player.failed) && <span role="alert">{problem || NOT_PLAYED}</span>}</>;
 }
 export function NoteText({ uid, p, note, phrases, voice }: { uid: string; p: Phrase; note: string; phrases: Phrase[]; voice?: string }) {
   const m = useUsual(hasHan(note)), pieces = useMemo((): NotePiece[] => (m ? m.notePieces(note, readIn(phrases)) : [{ text: note }]), [m, note, phrases]);

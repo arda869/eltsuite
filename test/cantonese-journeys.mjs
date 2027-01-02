@@ -297,6 +297,29 @@ async function used(s, BASE, axe, phone) {
 }
 
 /** Another super admin and another teacher find nothing: the page is the ordinary one for a place that isn't there. */
+/** A phone lets a sound start only within a moment of a press, or from a player that has played before. A new phrase's sound
+ *  takes longer than that to make: it is still heard with one press, and is kept, so the next press makes nothing. */
+async function slowVoice(s, BASE) {
+  await open(s, BASE, true);
+  const d = await s.ctx.browser().newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: await s.ctx.storageState() }), p = await d.newPage();
+  await p.addInitScript(() => {
+    sessionStorage.setItem('mockVoiceWait', '2500');
+    let pressed = -1e9; const may = new WeakSet(), play = HTMLMediaElement.prototype.play; window.__heard = []; window.__refused = 0;
+    for (const e of ['click', 'keydown']) window.addEventListener(e, () => { pressed = performance.now(); }, true);
+    HTMLMediaElement.prototype.play = function () {
+      if (!may.has(this) && (window.__never || performance.now() - pressed > 1000)) { window.__refused++; return Promise.reject(new DOMException('Not allowed', 'NotAllowedError')); }
+      may.add(this); this.addEventListener('playing', () => window.__heard.push(this.duration), { once: true }); return play.call(this);
+    };
+  });
+  await p.goto(`${BASE}/dev.html?cantonese`); await p.waitForURL('**/cantonese'); await p.locator('.cy-list').waitFor();
+  const add = async (words) => { await p.getByLabel('New phrases').fill(words); await p.getByRole('button', { name: /^Add/ }).first().tap(); }, heard = () => p.evaluate(() => window.__heard.filter((x) => x > 0.2).length);
+  await add('聽日見'); const row = p.locator('.cy-line', { hasText: 'See you tomorrow' }).first(), button = row.locator('.cy-play'); await row.getByText('ting1 jat6 gin3').waitFor();
+  await button.tap(); await until(p, 'a sound that took its time isn’t heard', async () => (await heard()) === 1);
+  const made = (await kept(p, 'sounds')).filter((x) => x.text === '聽日見'); assert.equal(made.length, 1, 'kept once');
+  await until(p, 'still playing', async () => (await button.getAttribute('aria-label')).startsWith('Play'));
+  await button.tap(); await until(p, 'not heard again', async () => (await heard()) === 2, 2000); assert.equal((await kept(p, 'sounds')).find((x) => x.text === '聽日見').made, made[0].made, 'the kept sound is used');
+  await d.close();
+}
 async function nobodyElse(s, BASE) {
   const { p } = s, menu = p.getByRole('menu', { name: 'All apps' });
   /** The apps, and what searching for the name finds. */
@@ -336,5 +359,6 @@ export const cantoneseJourneys = {
   'Cantonese, on a phone: a phrase was used with someone': (s, BASE, axe) => used(s, BASE, axe, true),
   'Cantonese, on a computer: only a part of a phrase is said': (s, BASE, axe) => saidPart(s, BASE, axe, false),
   'Cantonese, on a phone: only a part of a phrase is said': (s, BASE, axe) => saidPart(s, BASE, axe, true),
+  'Cantonese, on a phone: a voice that takes its time is heard with one press, and kept': (s, BASE) => slowVoice(s, BASE),
   'Cantonese: nobody but the owner can find it': (s, BASE) => nobodyElse(s, BASE),
 };

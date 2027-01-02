@@ -98,6 +98,7 @@ export async function answer(name: string, d: any): Promise<unknown> {
     return { done: d.phrases, failed: [] };
   }
   if (name === 'cantoneseSpeak') {
+    await wait(Number(sessionStorage.getItem('mockVoiceWait')) || 0); // a voice that takes its time
     if (d.second) { const home = doc(db as never, 'cantonese', u), s = ((await getDoc(home)).data() ?? {}) as any, main = s.voice ?? VOICES[0].id; d = { ...d, second: false, voice: s.voice2 && s.voice2 !== main ? s.voice2 : otherVoice(VOICES, main) }; await setDoc(home, { voice2: d.voice }, { merge: true }); return { ...((await answer(name, d)) as object), voice: d.voice }; }
     if (d.phrases) { const sounds: Record<string, string> = {}; for (const id of d.phrases) sounds[id] = ((await answer(name, { phrase: id, voice: d.voice })) as any).sound; return { sounds, made: d.phrases.length, failed: [] }; }
     const p = d.number ?? d.other ?? (await getDoc(at(u, 'phrases', d.phrase))).data() as any, voice = d.voice || 'google:yue-HK-made-up', id = `${d.number ? 'number-' + d.number.jyutping.replace(/ /g, '') : d.phrase}~${voice}${d.other ? '~' + d.other.jyutping.replace(/ /g, '') : ''}`;

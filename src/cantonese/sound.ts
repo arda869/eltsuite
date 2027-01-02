@@ -39,6 +39,16 @@ export function voiceFrom(key: string, url: string, syllables: string[], spans?:
   return made;
 }
 
+// A phone plays a sound only when it starts with a press. A phrase that is made first starts some seconds after it, so every
+// press keeps a few players ready: one that has played once, even silence, may start by itself later.
+const ready: HTMLAudioElement[] = [], READY = 3;
+const quiet = () => URL.createObjectURL(new Blob([wavOf(new Float32Array(160), 8000)], { type: 'audio/wav' }));
+let silence = '';
+function keepReady() {
+  while (ready.length < READY) { const a = new Audio((silence ||= quiet())); ready.push(a); a.play().catch(() => { const i = ready.indexOf(a); if (i >= 0) ready.splice(i, 1); }); }
+}
+if (typeof window !== 'undefined' && navigator.maxTouchPoints > 0) for (const e of ['click', 'keydown']) window.addEventListener(e, keepReady, { capture: true, passive: true });
+
 let playersOn = 0;
 /** Whether a phrase is being played anywhere on the page (the log counts it as time in use). */
 export const soundOn = () => playersOn > 0;
@@ -58,7 +68,7 @@ export function usePlayer() {
   const stop = () => { audio.current?.pause(); done(); };
   useEffect(() => () => { audio.current?.pause(); run.current++; if (link.current) URL.revokeObjectURL(link.current); releaseSound(who); }, [who]);
   const play = async (turns: Turn[], { slow = false, loop = false } = {}) => {
-    const a = (audio.current ??= new Audio()), mine = ++run.current, speed = slow ? SLOW : 1;
+    const a = (audio.current ??= ready.shift() ?? new Audio()), mine = ++run.current, speed = slow ? SLOW : 1;
     a.pause(); setFailed(false);
     claimSound(who, stop);
     // One sound repeats by itself. Two take turns until it is stopped.
@@ -96,4 +106,6 @@ export function usePlayer() {
   latest.current = { play, stop, now };
   return useMemo(() => ({ playing, failed, play: (t: Turn[], o?: { slow?: boolean; loop?: boolean }) => void latest.current.play(t, o), stop: () => latest.current.stop(), now: () => latest.current.now() }), [playing, failed]);
 }
+/** What to say when a sound was there and the device didn’t play it. */
+export const NOT_PLAYED = 'The sound didn’t play. Press Play again.';
 export type Player = ReturnType<typeof usePlayer>;

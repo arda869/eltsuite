@@ -3,7 +3,7 @@ import { syllablesOf } from '../../functions/cantonese/jyutping.js';
 import { lessMotion } from '../lib/motion';
 import { keptSound, soundDocOf, sorry, speak as speakNow, type Phrase, type Words } from './data';
 import { useStudies, type Doing } from './log';
-import { usePlayer, voiceFrom, type Sound } from './sound';
+import { NOT_PLAYED, usePlayer, voiceFrom, type Sound } from './sound';
 import { levelOf } from '../../functions/cantonese/levels.js';
 
 // Hearing a phrase from the list, without opening it. The sounds of the rows on the screen are fetched ahead, one at a
@@ -82,5 +82,5 @@ export function useRowSounds(uid: string, phrases: Phrase[], voice: string | und
     return () => { cancelAnimationFrame(frame); row.removeAttribute('data-plays'); marks.forEach((m) => { m.style.strokeDasharray = ''; m.style.opacity = ''; }); };
   }, [on, player.playing, player]);
   const row = (id: string) => (el: HTMLElement | null) => { const old = rows.current.get(id); if (old && old !== el) eye.current?.unobserve(old); if (el) { rows.current.set(id, el); eye.current?.observe(el); } else { rows.current.delete(id); seen.current.delete(id); } };
-  return { row, press, on, problem };
+  return { row, press, on, problem: problem || (player.failed ? NOT_PLAYED : '') };
 }

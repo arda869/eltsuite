@@ -121,6 +121,11 @@ test('voices from every service that is set up, and plain words for the others',
   const off = await listVoices({ readKey: without('elevenlabs', 'azureSpeech'), token: async () => 't', fetchImpl: async () => no(403, { error: { details: [{ reason: 'SERVICE_DISABLED' }] } }) });
   assert.deepEqual(off.voices, []); assert.equal(off.problems.length, 1); assert.match(off.problems[0], /Text-to-Speech API/);
 });
+test('with no voice at all, the reason is said', async () => {
+  const db = memoryDb({ 'cantonese/o': {}, [at('a')]: phrase({ text: '唔該', jyutping: 'm4 goi1' }) }), none = { readKey: without('elevenlabs', 'azureSpeech'), token: async () => 't' };
+  await assert.rejects(speakPhrase(db, 'o', { phrase: 'a' }, { ...none, fetchImpl: async () => no(403, { error: { details: [{ reason: 'SERVICE_DISABLED' }] } }) }), /Switch on the Cloud Text-to-Speech API/);
+  await assert.rejects(speakPhrase(db, 'o', { phrase: 'a' }, { ...none, fetchImpl: async () => ok({ voices: [] }) }), /Super Admin, AI keys/);
+});
 test('a sound is made once, and again only when the phrase or the voice changes', async () => {
   const db = memoryDb({ 'cantonese/o': { voice: 'elevenlabs:madeupvoice1' }, [at('a')]: phrase({ text: '唔該', jyutping: 'm4 goi1' }) }), log = [], deps = { fetchImpl: services({ log }), readKey: keys };
   const id = 'a~elevenlabs:madeupvoice1';

@@ -8,7 +8,7 @@ import { EditWords } from './EditWords';
 import { useStudies } from './log';
 import { LevelMark, Marked } from './parts';
 import { soundOf } from './rowSounds';
-import { usePlayer } from './sound';
+import { NOT_PLAYED, usePlayer } from './sound';
 
 // What people say back to a phrase: suggested by AI the first time the phrase is opened or practised, and then the owner's to
 // correct, delete or add to. What the owner wrote or changed is never written over (functions/cantonese/replies-core.js).
@@ -65,7 +65,7 @@ function OneReply({ uid, p, r, phrases, settings }: Props & { r: Reply }) {
         <span>{r.english}</span>
         {r.when && <small>{r.when}</small>}
         {back && <small>You could then say <b>{back.jyutping}</b> ({meaningsOf(back.english).first}).</small>}
-        {problem && <small role="alert">{problem}</small>}
+        {(problem || player.failed) && <small role="alert">{problem || NOT_PLAYED}</small>}
       </div>
     </>
   );

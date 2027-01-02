@@ -62,8 +62,11 @@ export async function speakPhrase(db, uid, data, deps = {}) {
   let voice = data.voice ?? (await home.get()).get('voice');
   // A reply is said by somebody else. Which voice that is stays, once it is chosen.
   if (data.second === true) voice = await secondVoice(home, voice, deps);
-  if (!voice) voice = (await listVoices(deps)).voices[0]?.id;
-  if (!voice) throw say('failed-precondition', 'No Cantonese voice is set up yet.', 'not-set-up');
+  if (!voice) {
+    const { voices, problems } = await listVoices(deps);
+    voice = voices[0]?.id;
+    if (!voice) throw say('failed-precondition', problems[0] ?? 'No Cantonese voice is set up yet. Add a key for one in Super Admin, AI keys.', 'not-set-up');
+  }
   if (!voiceOf(voice)) throw say('invalid-argument', 'We don’t know this voice. Choose another one.');
   const id = `${number ? 'number' : data.phrase}~${voice}${number || data.other ? '~' + createHash('sha256').update(`${p.text}|${p.jyutping}`).digest('hex').slice(0, 12) : ''}`, ref = home.collection('sounds').doc(id);
   const who = data.second === true ? { voice } : {};

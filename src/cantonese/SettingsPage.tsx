@@ -6,7 +6,7 @@ import { dayAndTime } from '../lib/days';
 import { secondOf, setSettings, sheetWork, soundDocOf, sorry, voicesNow, type Book } from './data';
 import { Choice } from './parts';
 import type { Sheet } from './sheet';
-import { usePlayer, voiceFrom } from './sound';
+import { NOT_PLAYED, usePlayer, voiceFrom } from './sound';
 import './cantonese.css';
 
 // The Cantonese app's settings: the voice, whether new phrases come with their characters, and the owner's Google sheet.
@@ -47,6 +47,7 @@ function Voices({ uid, book }: { uid: string; book: Book }) {
       <h2>The voice</h2>
       <p className="cy-note">{p ? <>Hear “{p.jyutping}” in each, and keep the one you like best.</> : 'Add a phrase first, to hear it in each voice.'}</p>
       {!voices && !failed && <p className="cy-quiet">One moment…</p>}
+      {!failed && player.failed && <p className="cy-says is-off is-left" role="alert">{NOT_PLAYED}</p>}
       {failed && <p className="cy-says is-off is-left" role="alert">{failed} {!voices && <button type="button" className="cy-link" onClick={load}>Try again</button>}</p>}
       <ul className="cy-voices">{voices?.map((v) => { const mine = (settings.voice ?? voices[0].id) === v.id, it = on?.id === v.id ? on : null; return (
         <li key={v.id} className={mine ? 'on' : ''}>
