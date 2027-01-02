@@ -139,7 +139,11 @@ async function writes(s, BASE) {
   const id = await inBook(s);
   for (const [w, h] of [[390, 844], [360, 640]]) {
     const at = `at ${w} px`, d = await phone(s, w, h), wideNow = () => d.locator('.pdf-stack').evaluate((e) => e.getBoundingClientRect().width), kb = 280;
-    await d.goto(`${BASE}/doc/${id}`); await drawn(d); await d.waitForTimeout(500); const open = await wideNow();
+    await d.goto(`${BASE}/doc/${id}`); await drawn(d);
+    // One size for the whole PDF: a page further down with wider words makes it smaller when it is drawn, so every page is drawn first.
+    const pages = d.locator('.pdf-pagewrap');
+    for (let n = 0, all = await pages.count(); n < all; n++) { await pages.nth(n).evaluate((e) => e.scrollIntoView()); await until(d, `page ${n + 1} isn’t drawn ${at}`, async () => pages.nth(n).evaluate((e) => e.querySelector('canvas.pdf-page')?.dataset.drawn === '1')); }
+    await pages.first().evaluate((e) => e.scrollIntoView()); await d.waitForTimeout(700); const open = await wideNow();
     await d.getByRole('button', { name: 'Edit', exact: true }).tap(); await d.locator('.pds-quick').waitFor(); await d.waitForTimeout(400);
     await d.locator('.pds-quick').getByRole('radio', { name: /^Text/ }).tap(); await d.waitForTimeout(300); await d.touchscreen.tap(w * .3, h * .45);
     const box = d.locator('.pdf-box'); await box.first().waitFor(); await keyboard(d, kb); await d.keyboard.type('Bring two euros');
