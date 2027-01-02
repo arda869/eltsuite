@@ -103,6 +103,9 @@ try {
 
   // Opened again for one learner: that one can write, for the minutes chosen, whatever extra time they have. Their results are hidden again.
   await reopenExam(db, teacher, { ...call, learnerUid: 'mia-u', submittedMs: (await run('mia-u')).submittedMs, minutes: 10 });
+  // The minutes start when she presses Start, not when the teacher does (and nobody can write before that).
+  assert.equal((await run('mia-u')).waits, 10); await assertFails(mine());
+  await runExamForLearner(db, mia, { ...call, action: 'start' });
   const back = await run('mia-u'); // 57 minutes from a start 47 minutes ago
   assert.ok(Math.abs(back.startMs + 57 * MIN - (Date.now() + 10 * MIN)) < 20_000, 'ten minutes from now');
   await assertSucceeds(mine()); await assertFails(his());
