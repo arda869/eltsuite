@@ -155,7 +155,7 @@ const CASES = {
     await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); assert.doesNotMatch(await focused(p), /Search|^BODY/);
     await p.keyboard.press('End'); assert.match(await focused(p), /Sign out/); await p.keyboard.press('ArrowDown'); assert.match(await focused(p), /Search/); await p.keyboard.press('ArrowUp'); assert.match(await focused(p), /Sign out/);
     const read = p.getByRole('menuitem', { name: 'Text size and reading' }); await read.focus(); await p.keyboard.press('Enter'); await p.keyboard.press('ArrowDown'); assert.equal(await focused(p), 'BUTTON|Medium');
-    await p.keyboard.press('ArrowRight'); await until(p, 'the text size', async () => (await p.getByRole('radio', { name: 'Large', exact: true }).getAttribute('aria-checked')) === 'true');
+    await p.keyboard.press('ArrowRight'); await until(p, 'the text size', async () => (await p.getByRole('menuitemradio', { name: 'Large', exact: true }).getAttribute('aria-checked')) === 'true');
     await p.keyboard.press('Escape'); await until(p, 'back to the picture', async () => (await focused(p)) === 'BUTTON|Account' || focused(p));
     await end();
   },

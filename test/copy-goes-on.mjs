@@ -52,7 +52,8 @@ export async function copyGoesOn(s, base) {
     const w = p.getByRole('dialog', { name: 'From another lesson' }); await w.waitFor(); await w.getByRole('button', { name: 'Lesson', exact: false }).last().click();
     await p.getByRole('option', { name: /Ten tasks/ }).click(); await w.getByText('Part 2', { exact: true }).waitFor(); for (const n of ['Part 2', 'Part 5']) await w.locator('.it-row').filter({ hasText: n }).getByRole('checkbox').check(); return w;
   };
-  await slow(0); await p.goto(`${base}/class/${c}/lesson/mine`); await p.getByRole('button', { name: 'From another lesson', exact: true }).click(); win = await fromTen(); await slow(SLOW);
+  // Self-practice opens with its first task ready, and this is one of the ways to start it.
+  await slow(0); await p.goto(`${base}/class/${c}/lesson/mine`); await p.getByRole('group', { name: /^Ways to start this/ }).getByRole('button', { name: /^From another lesson/ }).click(); win = await fromTen(); await slow(SLOW);
   await closesFast(win, () => win.getByRole('button', { name: 'Copy 2 tasks' }).click()); assert.ok(!(await inClass(c)).includes('My lesson: 2'), 'the window waited for the tasks');
   await row('done').getByText('In “My lesson”').waitFor(); await p.waitForFunction(() => document.querySelector('.frame-head input.task-title')?.value === 'Part 2');
   assert.deepEqual(await p.locator('.task-row').evaluateAll((l) => l.map((x) => x.textContent.match(/Part \d/)?.[0])), ['Part 2', 'Part 5']);

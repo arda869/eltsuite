@@ -25,14 +25,17 @@ export function TextSizeControl() {
   );
 }
 
+/** A set of choices, and one of them. A menu may hold only its own kinds of rows, so there they are announced as its rows. */
+const set = (inMenu: boolean) => (inMenu ? 'group' : 'radiogroup'), one = (inMenu: boolean) => (inMenu ? 'menuitemradio' : 'radio');
+
 // The four sizes: the same everywhere they are offered.
-export function TextSizes() {
+export function TextSizes({ inMenu = false }: { inMenu?: boolean }) {
   const { profile, setTextSize } = useAuth();
   const cur = profile?.textSize ?? 'M';
   return (
-    <span className="ts-sizes" role="radiogroup" aria-label="Text size" onKeyDown={radioKeys}>
+    <span className="ts-sizes" role={set(inMenu)} aria-label="Text size" onKeyDown={radioKeys}>
       {(['S', 'M', 'L', 'XL'] as TextSize[]).map((t, i) => (
-        <button key={t} type="button" role="radio" aria-checked={cur === t} tabIndex={cur === t ? 0 : -1} aria-label={{ S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra large' }[t]} className={cur === t ? 'on' : ''} onClick={() => setTextSize(t)} style={{ fontSize: 12 + i * 3 }}>
+        <button key={t} type="button" role={one(inMenu)} aria-checked={cur === t} tabIndex={cur === t ? 0 : -1} aria-label={{ S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra large' }[t]} className={cur === t ? 'on' : ''} onClick={() => setTextSize(t)} style={{ fontSize: 12 + i * 3 }}>
           Aa
         </button>
       ))}
@@ -53,27 +56,27 @@ export function TextSizePanel({ inline = false, more }: { inline?: boolean; more
   return (
         <span className={'ts-pop' + (inline ? ' ts-inline' : '')} role={inline ? 'group' : 'dialog'} aria-label="Text size and reading">
           <span className="rd-title">{profile?.role === 'learner' ? 'Text size' : 'Text size in lessons'}</span>
-          <TextSizes />
+          <TextSizes inMenu={inline} />
           {profile?.role !== 'learner' && <TextSizeSays />}
           {more ?? <span className="rd-opts">
             <span className="rd-title">Reading comfort</span>
             <label className="pop-check">
-              <input type="checkbox" className={phone ? 'switch' : undefined} checked={r.font === 'clear'} onChange={() => setReading({ font: r.font === 'clear' ? 'default' : 'clear' })} />
+              <input type="checkbox" role={inline ? 'menuitemcheckbox' : undefined} className={phone ? 'switch' : undefined} checked={r.font === 'clear'} onChange={() => setReading({ font: r.font === 'clear' ? 'default' : 'clear' })} />
               Clearer font (dyslexia-friendly)
             </label>
             <label className="pop-check">
-              <input type="checkbox" className={phone ? 'switch' : undefined} checked={!!r.focus} onChange={() => setReading({ focus: !r.focus })} />
+              <input type="checkbox" role={inline ? 'menuitemcheckbox' : undefined} className={phone ? 'switch' : undefined} checked={!!r.focus} onChange={() => setReading({ focus: !r.focus })} />
               Line focus ({byTouch() ? 'marks the paragraph you tap' : 'dims everything but the paragraph you point at or type in'})
             </label>
             <label className="pop-check">
-              <input type="checkbox" className={phone ? 'switch' : undefined} checked={!!r.contrast} onChange={() => setReading({ contrast: !r.contrast })} />
+              <input type="checkbox" role={inline ? 'menuitemcheckbox' : undefined} className={phone ? 'switch' : undefined} checked={!!r.contrast} onChange={() => setReading({ contrast: !r.contrast })} />
               High contrast
             </label>
             <span className="rd-row">
               Letter spacing
-              <span className="seg small-seg" role="radiogroup" aria-label="Letter spacing" onKeyDown={radioKeys}>
+              <span className="seg small-seg" role={set(inline)} aria-label="Letter spacing" onKeyDown={radioKeys}>
                 {(['Normal', 'Wide', 'Wider'] as const).map((l, i) => (
-                  <button key={l} type="button" role="radio" aria-checked={(r.letter ?? 0) === i} tabIndex={(r.letter ?? 0) === i ? 0 : -1} className={(r.letter ?? 0) === i ? 'on' : ''} onClick={() => setReading({ letter: i as 0 | 1 | 2 })}>
+                  <button key={l} type="button" role={one(inline)} aria-checked={(r.letter ?? 0) === i} tabIndex={(r.letter ?? 0) === i ? 0 : -1} className={(r.letter ?? 0) === i ? 'on' : ''} onClick={() => setReading({ letter: i as 0 | 1 | 2 })}>
                     {l}
                   </button>
                 ))}
@@ -81,9 +84,9 @@ export function TextSizePanel({ inline = false, more }: { inline?: boolean; more
             </span>
             <span className="rd-row">
               Line spacing
-              <span className="seg small-seg" role="radiogroup" aria-label="Line spacing" onKeyDown={radioKeys}>
+              <span className="seg small-seg" role={set(inline)} aria-label="Line spacing" onKeyDown={radioKeys}>
                 {(['Normal', 'Open', 'Wide'] as const).map((l, i) => (
-                  <button key={l} type="button" role="radio" aria-checked={(r.line ?? 0) === i} tabIndex={(r.line ?? 0) === i ? 0 : -1} className={(r.line ?? 0) === i ? 'on' : ''} onClick={() => setReading({ line: i as 0 | 1 | 2 })}>
+                  <button key={l} type="button" role={one(inline)} aria-checked={(r.line ?? 0) === i} tabIndex={(r.line ?? 0) === i ? 0 : -1} className={(r.line ?? 0) === i ? 'on' : ''} onClick={() => setReading({ line: i as 0 | 1 | 2 })}>
                     {l}
                   </button>
                 ))}

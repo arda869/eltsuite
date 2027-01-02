@@ -332,10 +332,9 @@ export function HomePage() {
         {/* The first Home already says the first step: the rest of them follow the first class. The demo class ticks nothing. */}
         {ready && !first && withClasses && <GetStarted classAt={addTo && `/class/${addTo.id}`} auto={{
           class: !!classes?.some((c) => !isDemo(c)),
-          // Learners are learners, in the demo class too: nobody is asked for one when there are some.
-          learners: active.some((c) => (c.learnerCount ?? 0) > 0),
+          learners: active.some((c) => !isDemo(c) && (c.learnerCount ?? 0) > 0),
           lesson: active.some((c) => !isDemo(c) && !!items[c.id]?.some((i) => i.type === 'lesson')),
-        }} />}
+        }} demoLearners={active.some((c) => isDemo(c) && (c.learnerCount ?? 0) > 0)} />}
 
         {/* On a phone the class cards are far down: what waits to be marked is said first, and opens the writing itself. */}
         {phone && cards.map(({ c }) => ({ c, n: classNeeds(waiting[c.id] ?? [], items[c.id] ?? []).mark })).filter((x) => x.n).slice(0, 3).map(({ c, n }) => (

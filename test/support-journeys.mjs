@@ -123,7 +123,7 @@ async function demoTicksNothing(s, BASE) {
   await p.getByRole('button', { name: 'All steps' }).click(); for (const step of ['Make a class', 'Add a learner', 'Choose a ready lesson']) assert.equal(await p.locator('.gs-step.done', { hasText: step }).count(), 0, step);
   // A class of their own does.
   await p.evaluate(async () => { const { createClass } = await import('/src/lib/classes.ts'); await createClass('teacher1', { name: 'B1 Evening', level: 'B1', ages: 'adults', themeColor: 'flame' }); });
-  await p.goto(`${BASE}/`); await line.filter({ hasText: 'Next: add a learner.' }).waitFor({ timeout: 60000 });
+  await p.goto(`${BASE}/`); await line.filter({ hasText: 'Next: add a learner. The demo class doesn’t count.' }).waitFor({ timeout: 60000 }); // its six learners are on the same page
   calm(s);
 }
 

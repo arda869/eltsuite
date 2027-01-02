@@ -16,7 +16,7 @@ export function AccountPanel({ box, className = '', onClose, children }: { box: 
 
 // ↑ ↓ Home and End go through the rows, and through the choices for reading when they are open. Tab still goes on, as
 // those choices are in the same panel. Sets of choices with keys of their own (radioKeys) keep ← and →.
-const stops = (menu: HTMLElement | null) => [...(menu?.querySelectorAll<HTMLElement>('[role=menuitem], [role=menuitemradio], [role=radio][tabindex="0"], input, a[href]') ?? [])].filter((x) => !x.matches(':disabled') && x.getClientRects().length > 0);
+const stops = (menu: HTMLElement | null) => [...(menu?.querySelectorAll<HTMLElement>('[role=menuitem], [role=menuitemradio]:not([tabindex="-1"]), input, a[href]') ?? [])].filter((x) => !x.matches(':disabled') && x.getClientRects().length > 0);
 function menuKeys(e: KeyboardEvent<HTMLDivElement>) {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
   const now = document.activeElement as HTMLElement, theme = now.closest('.theme-choice');

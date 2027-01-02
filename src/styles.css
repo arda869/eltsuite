@@ -3351,6 +3351,8 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 .ts-sizes.ts-sizes button { justify-content: center; text-align: center; padding: 0; width: auto; height: 40px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font-family: var(--serif); font-weight: 500; line-height: 1; }
 .ts-sizes.ts-sizes button:hover { color: var(--ink); background: var(--paper); }
 .ts-sizes.ts-sizes button.on { background: var(--paper); color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: 0 1px 3px rgba(51, 48, 44, 0.08); }
+/* The chosen one with the keyboard on it stays on white, where its colour is easy to read: the grey of a menu row is not for it. */
+html:root .menu .ts-pop.ts-inline :is(.ts-sizes, .seg) button.on:focus-visible { background: var(--paper); }
 .ts-pop .rd-opts { border-top: 1px solid var(--hair); padding-top: 10px; margin-top: 2px; }
 .ts-pop .rd-row .seg button.on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: none; color: var(--accent-text); }
 

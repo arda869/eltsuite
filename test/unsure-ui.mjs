@@ -91,7 +91,9 @@ async function largest(s, BASE, axe) {
     for (const width of [1300, 1024, 900]) { await p.setViewportSize({ width, height: 900 }); await p.waitForTimeout(500); const [wide, inside] = await title.evaluate((e) => [e.scrollWidth, e.clientWidth]); assert.ok(wide <= inside + 1, `${mode}, ${width}: the title needs ${wide}, and has ${inside}`); const [a, b] = [await title.boundingBox(), await p.locator('.task-title-row .aid-add').boundingBox()]; assert.ok(b.x >= a.x + a.width - 1 || b.y >= a.y + a.height - 1, `${mode}, ${width}: Add a tag is over the title`); if (width === 1024) await pic(p, `6-title-${mode}`); }
     await p.setViewportSize({ width: 1300, height: 900 });
   }
-  await axe(p, 'The largest text'); await p.getByRole('button', { name: /^Account/ }).first().click(); await p.getByRole('menuitem', { name: 'Text size and reading' }).click(); await p.getByText('This changes the tasks in lessons.').waitFor(); await pic(p, '6-text-size');
+  await axe(p, 'The largest text'); await p.getByRole('button', { name: /^Account/ }).first().click(); await p.getByRole('menuitem', { name: 'Text size and reading' }).click(); await p.getByText('This changes the tasks in lessons.').waitFor(); await axe(p, 'Your menu, with the text sizes');
+  // The arrow keys go from size to size and choose, in a menu too.
+  await p.getByRole('menuitemradio', { name: 'Extra large' }).press('ArrowLeft'); await p.getByRole('menuitemradio', { name: 'Large', exact: true, checked: true }).waitFor(); await pic(p, '6-text-size');
 }
 
 async function email(s, BASE) {
