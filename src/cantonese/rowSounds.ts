@@ -13,7 +13,7 @@ const have = new Map<string, Promise<Sound>>();
 export function soundOf(uid: string, p: Words, voice?: string) {
   const key = [uid, p.id, voice ?? '', p.text, p.jyutping].join('|'), was = have.get(key);
   if (was) return was;
-  const made = soundDocOf(uid, p, voice).then((d) => voiceFrom(`${p.id}|${d.voice}|${d.text}|${d.jyutping}|${d.made}`, d.audio, syllablesOf(d.jyutping), d.spans));
+  const made = soundDocOf(uid, p, voice).then((d) => voiceFrom(`${p.id}|${d.voice}|${d.text}|${d.jyutping}|${d.made}|${d.timed ?? ''}`, d.audio, syllablesOf(d.jyutping), d.spans, d.joined));
   have.set(key, made);
   made.catch(() => have.delete(key));
   if (have.size > 60) have.delete(have.keys().next().value!);

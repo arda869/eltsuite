@@ -26,6 +26,9 @@ export function open(canvas: HTMLCanvasElement, inner: number, height: number) {
 }
 export const xOf = (cols: Column[], t: number) => { const c = cols.find((k) => t < k.to) ?? cols.at(-1)!; return c.left + Math.max(0, Math.min(1, (t - c.from) / (c.to - c.from))) * c.width; };
 
+/** What is drawn from `a` to `b` goes pale. */
+export function fadeOut(c: CanvasRenderingContext2D, a: number, b: number, height: number) { c.save(); c.globalCompositeOperation = 'destination-out'; c.globalAlpha = 0.72; c.fillRect(a, 0, b - a, height); c.restore(); }
+
 /** Faint lines where a high, a middle and a low tone lie. */
 export function stave(c: CanvasRenderingContext2D, colours: Colours, width: number, top: number, height: number) {
   c.strokeStyle = colours.line; c.lineWidth = 1; c.setLineDash([1, 5]); c.lineCap = 'round';

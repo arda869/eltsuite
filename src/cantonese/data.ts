@@ -24,7 +24,7 @@ export type Phrase = {
 };
 export type SheetLink = { id: string; tab: number; title: string; tabTitle: string; columns: Record<string, number>; editor: boolean; progress: boolean; readAt?: number; wroteAt?: number; problem?: string };
 export type Settings = { voice?: string; learn?: boolean; range?: Range; sheet?: SheetLink | null };
-export type SoundDoc = { phrase: string; voice: string; text: string; jyutping: string; audio: string; seconds: number; spans: Span[] | null; made: number };
+export type SoundDoc = { phrase: string; voice: string; text: string; jyutping: string; audio: string; seconds: number; /** When each syllable is said, from the service or from listening to it. */ spans: Span[] | null; /** Syllables that begin inside a word that was heard as one: where isn't known. */ joined?: number[]; /** It was listened to for its syllables, so it isn't asked again. */ timed?: number; made: number };
 export type TakeDoc = { phrase: string; at: number; audio: string; seconds: number; jyutping: string; heard: HeardSyllable[] | null; text: string };
 export type Hard = { i: number; syllable: string; what: 'tone' | 'sound' | 'missing' | 'stop'; tone?: number; /** The tone it was nearer to, or for a sound the syllable that was heard. */ as?: number | string; sign?: Sign; part?: Part; missing?: boolean };
 export type LogEvent = { id: string; at: number; zone: string; session: string; phrase: string; text: string; jyutping: string; english: string; did: Did; result: string; hard: Hard[]; seconds: number; /** How well the phrase is known afterwards. None for a line without a phrase. */ level?: number; /** What that is about: saying it, following it by ear, or reading it. Older lines have none, or read. */ side?: Side; read?: boolean; times?: number; from?: 'list'; /** Syllables whose tone we couldn't tell. */ unsure?: number[]; logged?: string };
@@ -94,7 +94,7 @@ export async function splitStudy(uid: string) {
 
 type Voices = { voices: { id: string; name: string; service: string; about?: string }[]; problems: string[] };
 export const fill = aiCallable<{ phrases: string[] }, { done: string[]; failed: string[] }>('cantoneseFill', { timeout: 120000 });
-export const speak = aiCallable<{ phrase?: string; phrases?: string[]; voice?: string; again?: true; other?: { text: string; jyutping: string } }, { sound?: string; sounds?: Record<string, string>; failed?: string[] }>('cantoneseSpeak', { timeout: 90000 });
+export const speak = aiCallable<{ phrase?: string; phrases?: string[]; voice?: string; again?: true; timing?: true; other?: { text: string; jyutping: string } }, { sound?: string; timed?: boolean; sounds?: Record<string, string>; failed?: string[] }>('cantoneseSpeak', { timeout: 90000 });
 export const voicesNow = aiCallable<object, Voices>('cantoneseVoices');
 export const hear = aiCallable<{ phrase: string; audio: string }, { text: string; heard: HeardSyllable[]; second?: unknown }>('cantoneseHear', { timeout: 60000 });
 export const sheetWork = aiCallable<Record<string, unknown>, Record<string, unknown>>('cantoneseSheet', { timeout: 90000 });

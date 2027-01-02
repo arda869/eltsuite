@@ -21,7 +21,12 @@ const clearOfBar = async (p, what, last) => {
   const end = await p.locator(last).last().boundingBox(), bar = await p.locator('.cy-bar').boundingBox(); assert.ok(!bar || end.y + end.height <= bar.y + 1, `${what}: ${JSON.stringify([end, bar])}`);
   await p.evaluate(() => { for (const el of [document.querySelector('.cy-scroll'), document.querySelector('.page-frame')]) el?.scrollTo(0, 0); });
 };
-const pic = async (p, name) => { if (process.env.SMOKE_SHOT) writeFileSync(`${process.env.SMOKE_SHOT}${name}.png`, await p.screenshot()); };
+const pic = async (p, name) => {
+  if (!process.env.SMOKE_SHOT) return;
+  // As sharp as the screen it is for: three times on a phone, twice on a computer.
+  const { width, height } = p.viewportSize(), cdp = (p.sharper ??= await p.context().newCDPSession(p)), sharp = (deviceScaleFactor) => cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: false });
+  await sharp(width < 600 ? 3 : 2); await p.waitForTimeout(700); const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(`${process.env.SMOKE_SHOT}${name}.png`, Buffer.from(data, 'base64')); await sharp(0);
+};
 const open = async (s, BASE, phone, weeks = false) => {
   const { p } = s;
   await p.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
@@ -121,6 +126,59 @@ async function practice(s, BASE, axe, phone) {
   await until(p, 'rows come in', async () => (await kept(p, 'phrases')).some((x) => x.text === '飲茶') || 'not yet'); await pic(p, `cantonese-settings-${at}`); await fits(p, 'Settings', phone); await axe(p, `cantonese settings, ${at}`);
 }
 
+/** A part of a phrase: one syllable pressed, several dragged across or added, each playing only that part, before and after saying
+ *  it, with the keyboard, and a voice whose syllables nobody knows. What plays is read from the sounds the page makes. */
+async function parts(s, BASE, axe, phone) {
+  const p = await open(s, BASE, phone, true), at = phone ? 'phone' : 'computer', tea = p.locator('.cy-line', { hasText: 'iced lemon tea' }), said = { voice: 0.25 * 1, mine: 0.29 };
+  await p.evaluate(() => { const make = URL.createObjectURL.bind(URL); window.__played = []; URL.createObjectURL = (b) => { if (b.type === 'audio/wav') void b.arrayBuffer().then((x) => window.__played.push((x.byteLength - 44) / 2 / new DataView(x).getUint32(24, true))); return make(b); }; });
+  const played = async () => { await p.waitForTimeout(250); return p.evaluate(() => window.__played.splice(0)); }, near = (got, want, what, by = 0.09) => assert.ok(got.length === want.length && got.every((x, i) => Math.abs(x - want[i]) < by), `${what}: ${JSON.stringify(got)} for ${JSON.stringify(want)}`);
+  await tea.locator('.cy-item').click(); const page = p.locator('.cy-page'), cell = (n) => page.locator('.cy-cell').nth(n), bar = (name) => page.getByRole('button', { name, exact: true }); await bar('Listen').and(p.locator(':enabled')).waitFor(); await p.waitForTimeout(400);
+  const chosen = () => page.locator('.cy-cell[aria-pressed="true"] .cy-jyut').allInnerTexts().then((x) => x.map((t) => t.replace(/\s/g, ''))), is = (what, ...want) => until(p, what, async () => { const x = await chosen(); return x.join() === want.join() || x; }), quiet = async () => (await page.getByRole('button', { name: /^Stop/ }).count()) + (await page.locator('.cy-acts [aria-pressed="true"]:not([aria-label^="Slow"])').count()) === 0, hint = page.getByText('Press a syllable to hear it, or drag across a few.'), stopped = () => until(p, 'it stops', async () => (await quiet()) && (await p.waitForTimeout(400), await quiet()) || 'playing');
+  const part = page.locator('.cy-part b'), middle = async (n) => { const b = await cell(n).boundingBox(); return [b.x + b.width / 2, b.y + b.height * 0.7]; };
+  await hint.waitFor(); await played();
+  // One press: it is chosen, it plays, and the hint is gone. The next press inside lets go.
+  await cell(2).click(); await is('one', 'jiu3'); near(await played(), [said.voice], 'one syllable'); assert.equal(await hint.count(), 0); await cell(2).click(); await is('let go');
+  // A second press takes everything between.
+  await cell(3).click(); await is('the first', 'bui1'); await played(); await cell(5).click(); await is('between', 'bui1', 'dung3', 'ning2'); near(await played(), [3 * said.voice], 'once'); await stopped(); await p.waitForTimeout(500); assert.equal(await page.getByRole('button', { name: /^Stop/ }).count(), 0, 'it isn’t said again by itself');
+  // Repeat is a choice, until it is pressed again.
+  const repeat = bar('Repeat bui1 dung3 ning2'); await repeat.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(3000 * said.voice * 1.6); assert.equal(await bar('Stop bui1 dung3 ning2').count(), 1, 'over and over'); assert.equal(await repeat.getAttribute('aria-pressed'), 'true'); await pic(p, `part-repeat-${at}`); await repeat.click(); await stopped(); assert.equal(await repeat.getAttribute('aria-pressed'), 'false'); await played();
+  await bar('Listen to bui1 dung3 ning2').click(); near(await played(), [3 * said.voice], 'three of seven'); await stopped();
+  await bar('Slower, bui1 dung3 ning2').click(); near(await played(), [3 * said.voice / 0.68], 'slower'); await stopped(); await bar('Slow: on, bui1 dung3 ning2').click(); await played(); await stopped();
+  assert.equal((await part.innerText()).trim(), 'bui1 dung3 ning2'); await fits(p, 'A part', phone); await axe(p, `cantonese part, ${at}`); await pic(p, `part-${at}`); await p.emulateMedia({ colorScheme: 'dark' }); await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await axe(p, `cantonese part, ${at}, dark`); await pic(p, `part-${at}-dark`); await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await p.keyboard.press('Escape'); await is('Escape'); await bar('Listen').click(); near(await played(), [7 * said.voice + 0.6], 'all of it', 0.2); await bar('Stop').or(bar('Listen')).first().click(); await stopped(); await played();
+  // Dragged, from one line to the next on a phone. A finger that goes down the page chooses nothing.
+  const [a, b] = [await middle(1), await middle(phone ? 5 : 4)];
+  if (phone) {
+    const cdp = await p.context().newCDPSession(p), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    const swipe = async ([x, y], [x2, y2]) => { await touch('touchStart', x, y); for (let k = 1; k <= 10; k++) { await touch('touchMove', x + (x2 - x) * Math.min(1, k / 5), y + (y2 - y) * Math.max(0, (k - 5) / 5)); await p.waitForTimeout(16); } await touch('touchEnd'); };
+    await swipe(a, b); await is('dragged across two lines', 'soeng2', 'jiu3', 'bui1', 'dung3', 'ning2'); near(await played(), [5 * said.voice], 'five', 0.12);
+    await p.keyboard.press('Escape'); await is('let go'); const scroll = () => p.evaluate(() => Math.max(...[...document.querySelectorAll('*')].map((e) => e.scrollTop))), was = await scroll();
+    await touch('touchStart', ...a); for (let k = 1; k <= 12; k++) { await touch('touchMove', a[0] + 2, a[1] - k * 14); await p.waitForTimeout(16); } await touch('touchEnd'); await p.waitForTimeout(300); await is('a swipe up the page'); void was; await cdp.detach();
+  } else {
+    await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move((a[0] + b[0]) / 2, a[1]); await p.mouse.move(...b); await p.mouse.up(); await is('dragged', 'soeng2', 'jiu3', 'bui1', 'dung3'); near(await played(), [4 * said.voice], 'four', 0.12);
+    await page.locator('h1').first().click(); await is('a press elsewhere');
+    // The keyboard: one stop for Tab, arrows, Shift and the arrows, Enter.
+    assert.equal(await page.locator('.cy-cell[tabindex="0"]').count(), 1); await page.locator('.cy-cell[tabindex="0"]').focus(); await p.keyboard.press('Home'); while (await p.evaluate(() => +document.activeElement.dataset.i) > 0) await p.keyboard.press('ArrowLeft');
+    await p.keyboard.press('ArrowRight'); await is('moving chooses nothing'); await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowRight'); await is('Shift', 'soeng2', 'jiu3', 'bui1'); await p.keyboard.press('Shift+ArrowLeft'); await is('and back', 'soeng2', 'jiu3'); assert.deepEqual(await played(), [], 'choosing makes no sound'); await p.keyboard.press('Enter'); near(await played(), [2 * said.voice], 'Enter'); await p.keyboard.press('Escape'); await is('let go'); await stopped();
+  }
+  // After saying it, the same part of the recording.
+  const secs = await p.evaluate(() => window.__cantoneseSays({ jyutping: 'ngo5 soeng2 jiu3 bui1 dung3 ning2 caa4', text: '我想要杯凍檸茶' }));
+  await page.getByRole('button', { name: /^Say it/ }).click(); await p.waitForTimeout(secs * 1000 + 900); await bar('Stop').click(); await page.locator('.cy-sum').getByText('came through', { exact: false }).or(page.locator('.cy-sum').getByText('clear', { exact: false })).first().waitFor({ timeout: 20000 }); await played();
+  await cell(3).click(); await until(p, 'the voice, then the recording', async () => { const x = await p.evaluate(() => window.__played.length); return x === 2 || x; }); near(await played(), [said.voice, said.mine], 'one, then one’s own', 0.12);
+  await cell(5).click(); await is('three', 'bui1', 'dung3', 'ning2'); await until(p, 'three, then one’s own', async () => (await p.evaluate(() => window.__played.length)) === 2 || 'one'); await stopped(); await played(); await bar('Listen to you, only bui1 dung3 ning2').click(); near(await played(), [3 * said.mine], 'mine', 0.15); await stopped();
+  await bar('Listen to the voice, then to you, only bui1 dung3 ning2').click(); await until(p, 'both', async () => (await p.evaluate(() => window.__played.length)) === 2 || 'one'); near(await played(), [3 * said.voice, 3 * said.mine], 'both', 0.15); await stopped(); await fits(p, 'A part after a try', phone); await axe(p, `cantonese part said, ${at}`); await pic(p, `part-said-${at}`);
+  // In real timing the same part is chosen, above and below.
+  await bar('Real timing').click(); await until(p, 'the part in real timing', async () => (await p.locator('.cy-tcell[aria-pressed="true"]').count()) === 6 || 'other'); await pic(p, `part-timing-${at}`); await p.keyboard.press('Escape'); await until(p, 'let go in real timing', async () => (await p.locator('.cy-tcell[aria-pressed="true"]').count()) === 0 || 'chosen');
+  // A voice that doesn't say where its syllables are is listened to once. If that finds nothing, no wrong piece is played.
+  for (const times of ['later', 'lost']) {
+    await p.evaluate((t) => { sessionStorage.setItem('mockTimes', t); const fs = JSON.parse(localStorage.mockfs); for (const k of Object.keys(fs)) if (k.includes('/sounds/')) delete fs[k]; localStorage.mockfs = JSON.stringify(fs); }, times); await p.goto(`${BASE}/cantonese?p=p1`); await cell(2).waitFor(); await bar('Listen').and(p.locator(':enabled')).waitFor();
+    await cell(2).click(); if (times === 'later') await is('known now', 'jiu3'); else { await page.getByText('We don’t know where each syllable is in this voice, so only the whole phrase can play.').waitFor(); await is('nothing'); const note = await page.locator('.cy-part').boundingBox(), edge = (await page.locator('.cy-bar').or(p.locator('.cy-bar')).first().boundingBox()).y; assert.ok(note.y + note.height <= edge + 1, 'it is seen'); await fits(p, 'A voice we can’t divide', phone); await pic(p, `part-unknown-${at}`); }
+    assert.equal(await p.evaluate(() => window.__cantonese.filter((x) => x.timing).length), 1, 'asked once');
+  }
+  await p.evaluate(() => sessionStorage.removeItem('mockTimes'));
+}
+
 /** Another super admin and another teacher find nothing: the page is the ordinary one for a place that isn't there. */
 async function nobodyElse(s, BASE) {
   const { p } = s, menu = p.getByRole('menu', { name: 'All apps' });
@@ -148,5 +206,7 @@ export const cantoneseJourneys = {
   'Cantonese, on a phone: phrases are added, heard, said, corrected and deleted': (s, BASE, axe) => phrases(s, BASE, axe, true),
   'Cantonese, on a computer: a practice, the progress and the sheet': (s, BASE, axe) => practice(s, BASE, axe, false),
   'Cantonese, on a phone: a practice, the progress and the sheet': (s, BASE, axe) => practice(s, BASE, axe, true),
+  'Cantonese, on a computer: a part of a phrase is chosen and heard by itself': (s, BASE, axe) => parts(s, BASE, axe, false),
+  'Cantonese, on a phone: a part of a phrase is chosen and heard by itself': (s, BASE, axe) => parts(s, BASE, axe, true),
   'Cantonese: nobody but the owner can find it': (s, BASE) => nobodyElse(s, BASE),
 };

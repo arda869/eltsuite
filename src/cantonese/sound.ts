@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { RATE, readWav, toRate, wavOf } from '../../functions/pronunciation/measure.js';
 import { claimSound, releaseSound } from '../lib/oneSound';
 import { stretch } from '../lib/stretch';
+import { cutOut, ends } from './piece';
 import { HOP } from './pitch';
-import { drawVoice, type Drawn, type Span } from './melody';
+import { drawVoice, splitUp, type Drawn, type Span } from './melody';
 
 // A phrase as sound: what is needed to play it and to draw it, and one player for the voice and the owner's own recording.
 
 /** samples: as it is played. heard: the same at the rate everything is measured at. loud: 0 to 1, every HOP seconds. */
-export type Sound = Drawn & { samples: Float32Array; rate: number; heard: Float32Array; secs: number; loud: Float32Array };
+export type Sound = Drawn & { samples: Float32Array; rate: number; heard: Float32Array; secs: number; loud: Float32Array; /** For a voice: whether it is known where its syllables are, and which of them begin where nobody can tell. Without it the spans are only good enough to draw. */ known?: boolean; joined?: number[] };
 
 const bytesOf = (url: string) => { const b = atob(url.slice(url.indexOf(',') + 1)), out = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i); return out; };
 export const unpack = (url: string) => { const { samples, rate } = readWav(bytesOf(url)); return { samples, rate, heard: rate === RATE ? samples : toRate(samples, rate, RATE) }; };
@@ -26,10 +27,13 @@ export const soundFrom = (got: { samples: Float32Array; rate: number; heard: Flo
 
 const kept = new Map<string, Sound>();
 /** The voice's sound, measured once. key: what it was made from, so a new one is measured again. */
-export function voiceFrom(key: string, url: string, syllables: string[], spans?: Span[] | null): Sound {
+export function voiceFrom(key: string, url: string, syllables: string[], spans?: Span[] | null, joined: number[] = []): Sound {
   const was = kept.get(key);
   if (was) return was;
-  const got = unpack(url), made = soundFrom(got, drawVoice(got.heard, RATE, syllables, spans ?? undefined));
+  const got = unpack(url), known = spans?.length === syllables.length, at = known ? spans!.map((s) => ({ ...s })) : undefined;
+  // Inside a word with one time for all of it, the syllables are drawn where the sound changes.
+  if (at) for (const i of joined) { if (joined.includes(i - 1)) continue; let n = 2; while (joined.includes(i + n - 1)) n++; const a = at[i - 1].start, x = got.heard.slice(Math.round(a * RATE), Math.round(at[i + n - 2].end * RATE)); splitUp(x, RATE, n).forEach((s, k, all) => { at[i - 1 + k] = { start: k ? a + s.start : a, end: k < n - 1 ? a + all[k + 1].start : at[i - 1 + k].end }; }); }
+  const made = { ...soundFrom(got, drawVoice(got.heard, RATE, syllables, at)), known, joined };
   if (kept.size > 40) kept.delete(kept.keys().next().value!);
   kept.set(key, made);
   return made;
@@ -57,23 +61,25 @@ export function usePlayer() {
     const a = (audio.current ??= new Audio()), mine = ++run.current, speed = slow ? SLOW : 1;
     a.pause(); setFailed(false);
     claimSound(who, stop);
-    for (const turn of turns) {
+    // One sound repeats by itself. Two take turns until it is stopped.
+    do for (const turn of turns) {
       const { sound } = turn, from = Math.max(0, turn.from), to = Math.min(sound.secs, turn.to);
+      // A part is cut out first and slowed down by itself, so that nothing beside it comes along.
+      const part = from > 0 || to < sound.secs;
       let x = sound.samples;
-      if (slow) { let s = slowed.get(sound); if (!s) slowed.set(sound, (s = stretch(sound.samples, sound.rate, SLOW))); x = await s; if (run.current !== mine) return; }
-      const cut = x.slice(Math.round((from / speed) * sound.rate), Math.round((to / speed) * sound.rate)), fade = Math.min(cut.length / 2, Math.round(sound.rate * 0.008));
-      for (let i = 0; i < fade; i++) { cut[i] *= i / fade; cut[cut.length - 1 - i] *= i / fade; }
-      const was = link.current;
+      if (part) { x = cutOut(x, sound.rate, from, to); if (slow) { x = ends(await stretch(x, sound.rate, SLOW), sound.rate); if (run.current !== mine) return; } }
+      else if (slow) { let s = slowed.get(sound); if (!s) slowed.set(sound, (s = stretch(sound.samples, sound.rate, SLOW))); x = await s; if (run.current !== mine) return; }
+      const cut = part ? x : ends(x.slice(), sound.rate), was = link.current;
       link.current = URL.createObjectURL(new Blob([wavOf(cut, sound.rate)], { type: 'audio/wav' }));
-      a.src = link.current; a.loop = loop;
+      a.src = link.current; a.loop = loop && turns.length === 1;
       if (was) URL.revokeObjectURL(was);
       clock.current = { who: turn.who, from, to, speed, media: -1, seen: 0 };
       setPlaying({ who: turn.who, from, to, loop });
       try { await a.play(); } catch { if (run.current === mine) { setFailed(true); done(); } return; }
       await new Promise<void>((r) => { const end = () => { a.removeEventListener('ended', end); a.removeEventListener('pause', end); r(); }; a.addEventListener('ended', end); a.addEventListener('pause', end); });
       if (run.current !== mine) return;
-      if (turn !== turns.at(-1)) { await new Promise((r) => setTimeout(r, 320)); if (run.current !== mine) return; }
-    }
+      if (turn !== turns.at(-1) || (loop && turns.length > 1)) { await new Promise((r) => setTimeout(r, 320)); if (run.current !== mine) return; }
+    } while (loop && turns.length > 1);
     done();
   };
   /** Where the sound is now, from the sound's own clock. Between two of its ticks, time goes on as usual. */

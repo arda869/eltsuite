@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LONGEST, RATE, quality, toRate } from '../../functions/pronunciation/measure.js';
 import { syllablesOf } from '../../functions/cantonese/jyutping.js';
 import type { HeardSyllable } from '../../functions/cantonese/heard.js';
-import { settle, type Part } from '../../functions/cantonese/sounds.js';
+import { settle, type Part as SoundPart } from '../../functions/cantonese/sounds.js';
 import { POOR, useRecorder } from '../pronunciation/record';
 import { quietSounds } from '../lib/oneSound';
 import { hear, sorry, type Hard, type Phrase, type Settings, type TakeDoc } from './data';
 import { likenessOf } from './likeness';
 import { melodyOf, type Melody, type Sign } from './melody';
+import { pieceIn, type Part } from './piece';
 import { pitchOf } from './pitch';
 import { pack, soundFrom, unpack, type Sound, type Turn } from './sound';
 
@@ -19,7 +20,7 @@ export type Said = { at: number; sound: Sound; melody: Melody; heard: HeardSylla
 export type Live = { points: { t: number; hz: number; loud: number }[]; began: number | null };
 
 /** What is said about one syllable: its tone, from the melody, and its sounds, from what was heard. The two are never mixed. */
-export type Verdict = { missing: boolean; tone: { kind: 'clear' | 'off' | 'unsure'; sign?: Sign; as?: number; begin?: 'high' | 'low'; by?: number }; sound: { kind: 'clear' | 'off' | 'unsure'; as?: string; part?: Part; missing?: boolean; also?: boolean } };
+export type Verdict = { missing: boolean; tone: { kind: 'clear' | 'off' | 'unsure'; sign?: Sign; as?: number; begin?: 'high' | 'low'; by?: number }; sound: { kind: 'clear' | 'off' | 'unsure'; as?: string; part?: SoundPart; missing?: boolean; also?: boolean } };
 export function verdictOf(said: Said, i: number): Verdict {
   const h = said.heard?.[i], t = said.melody.tones[i], s = h?.sound;
   if (h?.state === 'missing') return { missing: true, tone: { kind: 'unsure' }, sound: { kind: 'unsure' } };
@@ -40,13 +41,15 @@ export function hardIn(said: Said): Hard[] {
 }
 /** Which syllables have a tone we couldn't tell, so that the figures never count them as right. */
 export const unsureIn = (said: Said) => said.melody.tones.flatMap((_, i) => { const v = verdictOf(said, i); return v.missing || v.tone.kind === 'unsure' ? [i] : []; });
-/** Where syllable i is in the voice and in the recording, to play the one and then the other. */
+/** Syllables a to b in the voice and in the recording, to play the one and then the other. What isn't known isn't there. */
 export function partTurns(voice: Sound | null, said: Said | null, a: number, b = a): Turn[] {
   const turns: Turn[] = [], v = voice?.spans, m = said?.melody.mine.spans;
-  if (voice && v?.[a]) turns.push({ who: 'voice', sound: voice, from: v[a].start, to: b < v.length - 1 ? v[b + 1].start : v[b].end });
-  if (said && m?.[a] && a === b) turns.push({ who: 'me', sound: said.sound, from: m[a].start, to: b < m.length - 1 ? Math.max(m[a].start + 0.03, Math.min(m[b + 1].start, m[b].end + 0.12)) : m[b].end });
+  if (voice?.known && v?.[b]) turns.push({ who: 'voice', sound: voice, ...pieceIn(voice, [a, b]) });
+  if (said && m?.[b] && foundIn(said, [a, b])) turns.push({ who: 'me', sound: said.sound, ...pieceIn(said.sound, [a, b]) });
   return turns;
 }
+/** Whether we know where these syllables are in the recording. */
+export const foundIn = (said: Said, [a, b]: Part) => said.melody.found.slice(a, b + 1).every(Boolean) && !(said.heard ?? []).slice(a, b + 1).some((h) => h?.state === 'missing');
 
 const compare = (voice: Sound, mine: Float32Array, syllables: string[], heard: HeardSyllable[] | null, own?: Settings['range']) =>
   melodyOf({ voice: voice.heard, mine, rate: RATE, syllables, voiceSpans: voice.spans, own, mineSpans: heard?.map((h) => (h.start !== undefined && h.end !== undefined ? { start: h.start, end: h.end } : null)) });

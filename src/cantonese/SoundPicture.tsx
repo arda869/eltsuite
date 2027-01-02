@@ -1,15 +1,17 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { pairUp, partsOf, splitOf, syllablesOf, toneOf } from '../../functions/cantonese/jyutping.js';
 import { UiIcon } from '../components/UiIcon';
 import { lessMotion } from '../lib/motion';
 import { HOP } from './pitch';
 import { shapeAt, type Sign } from './melody';
-import { coloursOf, inside, line, liveAt, open, ribbon, stave, wave, xOf, yOf, SIDE, type Column } from './draw';
+import { coloursOf, fadeOut, inside, line, liveAt, open, ribbon, stave, wave, xOf, yOf, SIDE, type Column } from './draw';
 import { chunksOf, splitRows } from './chunks';
-import { partTurns, verdictOf, type Live, type Said, type Verdict } from './say';
+import { verdictOf, type Live, type Said, type Verdict } from './say';
 import { signArrow, signWords, soundSign, soundWords } from './words';
-import type { Player, Sound, Turn } from './sound';
+import { inPart, type Part } from './piece';
+import type { Player, Sound } from './sound';
 import { isShort, ToneMark, TONE_WORDS } from './ToneMark';
+import { usePieces, type OnPart } from './usePieces';
 import './cantonese.css';
 
 // The sound picture: a phrase as it sounds, one column for each syllable, as wide as the syllable lasts. From the top: the
@@ -69,10 +71,10 @@ export const spoken = (syllable: string, v: Verdict) => (v.missing ? 'Not heard.
 export type PictureProps = {
   text: string; jyutping: string; /** The characters are being learned: they lead. If not, the Jyutping does. */ learn: boolean;
   voice: Sound | null; said?: Said | null; live?: RefObject<Live | null>; recording?: boolean;
-  player: Player; /** A syllable was pressed, or several to hear over and over: what to play. */ onPart: (turns: Turn[], loop: boolean, i: number) => void; picked?: number | null;
+  player: Player; /** The part that is chosen, and what chooses it. */ part: Part | null; onPart: OnPart;
 };
 
-export function SoundPicture({ text, jyutping, learn, voice, said = null, live, recording = false, player, onPart, picked = null }: PictureProps) {
+export function SoundPicture({ text, jyutping, learn, voice, said = null, live, recording = false, player, part, onPart }: PictureProps) {
   const box = useRef<HTMLDivElement>(null), [room, setRoom] = useState(0), { cells, fits } = useMemo(() => cellsOf(text, jyutping), [text, jyutping]);
   useLayoutEffect(() => {
     const el = box.current!, see = () => { const c = getComputedStyle(el); setRoom(el.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)); };
@@ -83,6 +85,8 @@ export function SoundPicture({ text, jyutping, learn, voice, said = null, live, 
   const least = (learn ? 54 : 62) + (room > 620 ? 18 : 0), rows = useMemo(() => (room ? rowsOf(cells, fits ? chunksOf(text) : null, voice, room, least) : []), [cells, fits, text, voice, room, least]);
   const both = !!said || recording, wide = room > 620, high = wide ? 168 : rows.length > 2 ? 72 : rows.length > 1 ? 86 : 128, low = (wide ? 56 : 40) + (both ? 4 : 0), top = wide ? 14 : 12, gap = wide ? 10 : 4, tall = top + high + gap + low + (wide ? 8 : 5);
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]), cellRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const pieces = usePieces(box, cells.length, part, onPart, recording), chosen = pieces.shown;
 
   // ------------------------------------------------------------ drawing
   const mineAt = useMemo(() => said?.melody.mine.spans.map((s, i, a) => ({ from: s.start, to: Math.max(s.start + 0.03, i < a.length - 1 ? Math.min(a[i + 1].start, s.end + 0.05) : s.end) })) ?? null, [said]);
@@ -118,6 +122,8 @@ export function SoundPicture({ text, jyutping, learn, voice, said = null, live, 
           const curve = now.who === 'me' ? said!.melody.mine.curve : voice.curve, v = curve[Math.round(now.t / HOP)] ?? curve[Math.round(now.t / HOP) - 2];
           if (v !== null && v !== undefined) { c.beginPath(); c.arc(x, yOf(v, top, high), 7, 0, 7); c.fillStyle = colours.paper; c.fill(); c.beginPath(); c.arc(x, yOf(v, top, high), 4.2, 0, 7); c.fillStyle = now.who === 'me' ? colours.ink : colours.low; c.fill(); }
         }
+        // The rest of the phrase steps back from the part that is chosen.
+        if (chosen) r.cols.forEach((q, i) => { if (!inPart(chosen, r.from + i)) fadeOut(c, i ? q.left : -SIDE, i < r.cols.length - 1 ? q.left + q.width : r.width + SIDE, tall); });
       });
     };
     const loop = () => { paint(); frame = requestAnimationFrame(loop); };
@@ -125,34 +131,20 @@ export function SoundPicture({ text, jyutping, learn, voice, said = null, live, 
     const look = new MutationObserver(() => { colours = coloursOf(el); paint(); });
     look.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
     return () => { cancelAnimationFrame(frame); look.disconnect(); light(-1); };
-  }, [rows, cells, voice, said, mineAt, recording, live, player, player.playing, tall, top, high, low, gap]);
+  }, [rows, cells, voice, said, mineAt, recording, live, player, player.playing, tall, top, high, low, gap, chosen?.[0], chosen?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ------------------------------------------------------------ pressing
-  const from = useRef<{ i: number; to: number } | null>(null), [chosen, setChosen] = useState<[number, number] | null>(null);
-  useEffect(() => { if (!player.playing && !from.current) setChosen(null); }, [player.playing]);
-  const at = (e: PointerEvent) => { const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-i]'); return el && box.current?.contains(el) ? Number(el.dataset.i) : null; };
-  const playPart = (a: number, b: number) => {
-    // After saying it, a press gives the voice and then the same part of the recording.
-    const turns = partTurns(voice, said, a, b);
-    if (turns.length) onPart(turns, a !== b, a);
-  };
-  const press = (i: number) => { if (recording) return; setChosen([i, i]); playPart(i, i); };
   const names = cells.map((c, i) => { const v = said && !said.checking ? verdictOf(said, i) : null; return `${c.syllable}${c.char ? `, ${c.char}` : ''}, tone ${c.tone}, ${TONE_WORDS[c.tone] ?? ''}${v ? `. ${spoken(c.syllable, v)}` : ''}`; });
 
   return (
-    <div ref={box} className={'cy-pic' + (learn ? '' : ' by-sound')} role="group" aria-label="How the phrase sounds, syllable by syllable. Press a syllable to hear it.">
+    <div ref={box} className={'cy-pic' + (learn ? '' : ' by-sound')} role="group" aria-label="How the phrase sounds, syllable by syllable. Press a syllable to hear it, or choose several with Shift and the arrows." {...pieces.hold}>
       {!fits && text && <p className="cy-whole" lang="yue-Hant-HK">{text}</p>}
       {rows.map((r, k) => (
-        <div key={k} className="cy-row" style={{ width: r.width }}
-          onPointerDown={(e) => { const i = at(e); if (i === null || e.button || recording) return; from.current = { i, to: i }; setChosen([i, i]); }}
-          onPointerMove={(e) => { const f = from.current, i = f && at(e); if (!f || i === null || i === f.to) return; f.to = i; setChosen([Math.min(f.i, i), Math.max(f.i, i)]); }}
-          onPointerUp={() => { const f = from.current; from.current = null; if (!f) return; if (f.i === f.to) press(f.i); else playPart(Math.min(f.i, f.to), Math.max(f.i, f.to)); }}
-          onPointerCancel={() => { from.current = null; setChosen(null); }}>
+        <div key={k} className="cy-row" style={{ width: r.width }}>
           <canvas ref={(el) => { canvases.current[k] = el; }} className="cy-canvas" style={{ width: r.width + SIDE * 2, height: tall }} aria-hidden="true" />
           {r.cols.map((q, j) => {
-            const i = r.from + j, c = cells[i], v = said && !said.checking ? verdictOf(said, i) : null, on = chosen && i >= chosen[0] && i <= chosen[1];
+            const i = r.from + j, c = cells[i], v = said && !said.checking ? verdictOf(said, i) : null, on = inPart(chosen, i);
             return (
-              <button key={i} ref={(el) => { cellRefs.current[i] = el; }} type="button" data-i={i} className={'cy-cell' + (on ? ' is-chosen' : '') + (picked === i && said ? ' is-picked' : '')} style={{ width: q.width, paddingTop: tall }} aria-label={names[i]} onClick={(e) => { if (!e.detail) press(i); }}>
+              <button key={i} ref={(el) => { cellRefs.current[i] = el; }} type="button" {...pieces.cell(i)} className={'cy-cell' + (on ? ' is-chosen' + (i === chosen![0] || !j ? ' is-first' : '') + (i === chosen![1] || j === r.cols.length - 1 ? ' is-last' : '') : '')} style={{ width: q.width, paddingTop: tall }} aria-label={names[i]}>
                 <ToneMark tone={c.tone} size={30} short={isShort(c.syllable)} />
                 {c.char && <span className="cy-char" lang="yue-Hant-HK">{c.before && <i className="cy-by is-before">{c.before}</i>}{c.char}{c.after.trim() && <i className="cy-by">{c.after.trim()}</i>}</span>}
                 <Jyut syllable={c.syllable} v={v} />

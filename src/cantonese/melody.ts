@@ -19,7 +19,7 @@ export type Range = { mid: number; wide: number };
 /** A whole recording to draw: a height every HOP seconds, in semitones from the speaker's middle, null where there is no pitch. */
 export type Drawn = { spans: Span[]; curve: (number | null)[] };
 /** stops: after which syllables there was a silence that the voice doesn't have. */
-export type Melody = { mine: Drawn; voice: Drawn; tones: ToneResult[]; stops: number[]; range: Range | null };
+export type Melody = { mine: Drawn; voice: Drawn; tones: ToneResult[]; stops: number[]; range: Range | null; /** Whether each syllable is where the line-up put it: speech to text, if it gave times, agrees. */ found: boolean[] };
 
 /** The six tones as people in Hong Kong say them, in semitones from the middle of a voice with an ordinary range: where each
  *  begins, its halfway point and where it ends. */
@@ -227,5 +227,5 @@ export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, 
     return most * HOP;
   };
   const middle = (s: Span) => (s.start + s.end) / 2, stops = spans.slice(0, -1).flatMap((s, i) => (quiet(tm, middle(found[i]), middle(found[i + 1])) > quiet(tv, middle(s), middle(spans[i + 1])) + 0.16 ? [i] : []));
-  return { mine: { spans: found, curve: drawn(tm, fair) }, voice: { spans, curve: drawn(tv, rv) }, tones: results, stops, range: fair.mid === null || fair.from < 3 ? null : { mid: fair.mid, wide: fair.wide } };
+  return { mine: { spans: found, curve: drawn(tm, fair) }, voice: { spans, curve: drawn(tv, rv) }, tones: results, stops, found: astray.map((x) => !x), range: fair.mid === null || fair.from < 3 ? null : { mid: fair.mid, wide: fair.wide } };
 }

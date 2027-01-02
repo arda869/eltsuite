@@ -39,7 +39,7 @@ function Voices({ uid, book }: { uid: string; book: Book }) {
     player.stop(); setFailed('');
     if (!p || on?.id === v.id) return setOn(null);
     setOn({ id: v.id, waiting: true });
-    try { const d = await soundDocOf(uid, p, v.id), sound = voiceFrom(`${p.id}|${d.voice}|${d.text}|${d.jyutping}|${d.made}`, d.audio, syllablesOf(d.jyutping), d.spans); if (run.current !== mine) return; player.play([{ who: 'voice', sound, from: 0, to: sound.secs }]); setOn({ id: v.id, waiting: false }); }
+    try { const d = await soundDocOf(uid, p, v.id), sound = voiceFrom(`${p.id}|${d.voice}|${d.text}|${d.jyutping}|${d.made}|${d.timed ?? ''}`, d.audio, syllablesOf(d.jyutping), d.spans, d.joined); if (run.current !== mine) return; player.play([{ who: 'voice', sound, from: 0, to: sound.secs }]); setOn({ id: v.id, waiting: false }); }
     catch (e) { if (run.current === mine) { setOn(null); setFailed(sorry(e, 'We couldn’t make the sound just now. Check your connection and try again.')); } }
   };
   return (

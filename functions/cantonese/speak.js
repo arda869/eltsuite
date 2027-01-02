@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readWav, wavOf } from '../pronunciation/measure.js';
 import { hasHan, isJyutping, pairUp, tidyJyutping } from './jyutping.js';
 import { okId, say, useOne } from './owner.js';
+import { timeSound } from './timing.js';
 import { listVoices, speakWith, voiceOf } from './voices.js';
 
 const LONGEST = 20, FINE = 10; // seconds: with less than FINE it is kept at 24 kHz
@@ -32,6 +33,7 @@ function soundIn({ bytes, pcm, rate }) {
 }
 
 const going = new Map(); // the same sound asked for twice at once is made once
+const once = (key, work) => { if (!going.has(key)) going.set(key, work().finally(() => going.delete(key))); return going.get(key); };
 export const AHEAD = 12;
 /** Fetched ahead for the rows of a list, a few at a time. One that fails is left for when it is asked for; being too busy stops the rest. */
 async function speakMany(db, uid, data, deps) {
@@ -59,13 +61,14 @@ export async function speakPhrase(db, uid, data, deps = {}) {
   if (!voice) throw say('failed-precondition', 'No Cantonese voice is set up yet.', 'not-set-up');
   if (!voiceOf(voice)) throw say('invalid-argument', 'We don’t know this voice. Choose another one.');
   const id = `${data.phrase}~${voice}${data.other ? '~' + createHash('sha256').update(`${p.text}|${p.jyutping}`).digest('hex').slice(0, 12) : ''}`, ref = home.collection('sounds').doc(id);
+  // Where its syllables are, for a voice that doesn't say: asked for when a part of it is wanted.
+  if (data.timing === true) return { sound: id, timed: await once(`${uid}|${id}|timing`, () => timeSound(db, uid, ref, deps)) };
   if (data.again !== true) {
     const kept = (await ref.get()).data();
     if (kept && kept.text === p.text && kept.jyutping === p.jyutping) return { sound: id, made: false };
   }
   const key = `${uid}|${id}|${p.text}|${p.jyutping}`;
-  if (!going.has(key)) going.set(key, make(db, uid, ref, voice, data.phrase, p, deps, data.again === true).finally(() => going.delete(key)));
-  return { sound: id, made: await going.get(key) };
+  return { sound: id, made: await once(key, () => make(db, uid, ref, voice, data.phrase, p, deps, data.again === true)) };
 }
 /** Cantonese beside a phrase: in its note, or a more usual way to say it. Its sound is kept with the phrase and goes with it. */
 function besideOf(other) {

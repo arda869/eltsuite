@@ -7,6 +7,7 @@ import { checkNote, notePieces } from '../../functions/cantonese/usual.js';
 import { ownerOf, useOne, A_DAY } from '../../functions/cantonese/owner.js';
 import { hearPhrase, marksFrom } from '../../functions/cantonese/hear.js';
 import { slower, speakPhrase } from '../../functions/cantonese/speak.js';
+import { timesFrom } from '../../functions/cantonese/timing.js';
 import { azureSsml, googleSsml, listVoices, spansOf, voiceOf } from '../../functions/cantonese/voices.js';
 import { OWNER } from '../../functions/messaging/owner.js';
 import { readWav, wavOf } from '../../functions/pronunciation/measure.js';
@@ -188,4 +189,18 @@ test('Microsoft’s marks count only when they are for these words', () => {
   assert.equal(marksFrom(body({ Word: '你', AccuracyScore: 90 }), '唔該'), null);
   assert.deepEqual(marksFrom(body({ Word: '唔', AccuracyScore: 90 }, { Word: '呀', AccuracyScore: 9, ErrorType: 'Insertion' }, { Word: '該', ErrorType: 'Omission' }), '唔該').map(x => x.score), [90, 0]);
   assert.equal(marksFrom({ RecognitionStatus: 'NoMatch' }, '唔該'), null);
+});
+
+test('where the syllables are in a voice that doesn’t say: heard once, never guessed', async () => {
+  const text = '我想要杯凍檸茶', jyutping = 'ngo5 soeng2 jiu3 bui1 dung3 ning2 caa4', chars = [...text].map((c, i) => word(c, 0.2 + i * 0.2, 0.38 + i * 0.2)), p = { text, jyutping };
+  assert.deepEqual(timesFrom(chars, p, 2).joined, []); assert.deepEqual(timesFrom(chars, p, 2).spans[2], { start: 0.6, end: 0.78 });
+  // 凍檸茶 heard as one word: where the middle of it is isn't known.
+  const some = timesFrom([...chars.slice(0, 4), word('凍檸茶', 1, 1.6)], p, 2); assert.deepEqual(some.joined, [5, 6]); assert.equal(some.spans.length, 7);
+  for (const odd of [chars.slice(1), [...chars, word('呀', 1.7, 1.8)], chars.map((c, i) => (i < 3 ? word('食', c.start, c.end) : c)), chars.map(c => ({ ...c, start: undefined })), [chars[1], chars[0], ...chars.slice(2)], [], null]) assert.equal(timesFrom(odd, p, 2), null);
+  const id = 'a~azure:zh-HK-MadeUpNeural', db = memoryDb({ [at('a')]: phrase(p), ['cantonese/o/sounds/' + id]: { phrase: 'a', voice: 'azure:zh-HK-MadeUpNeural', text, jyutping, audio: `data:audio/wav;base64,${wav(2).toString('base64')}`, seconds: 2, spans: null } });
+  let asks = 0; const deps = { readKey: keys, now: () => 5, fetchImpl: async (url, o) => { asks++; assert.match(String(url), /speech-to-text/); assert.equal(o.body.get('language_code'), 'yue'); return ok({ words: chars, language_code: 'yue' }); } }, ask = () => speakPhrase(db, 'o', { phrase: 'a', voice: 'azure:zh-HK-MadeUpNeural', timing: true }, deps);
+  assert.deepEqual(await Promise.all([ask(), ask()]), [{ sound: id, timed: true }, { sound: id, timed: true }]); assert.deepEqual(await ask(), { sound: id, timed: true }); assert.equal(asks, 1);
+  const kept = db.all.get('cantonese/o/sounds/' + id); assert.equal(kept.spans.length, 7); assert.equal(kept.timed, 5); assert.equal(kept.text, text);
+  const lost = memoryDb({ [at('a')]: phrase(p), ['cantonese/o/sounds/' + id]: { ...kept, spans: null, timed: null } }), go = (words) => speakPhrase(lost, 'o', { phrase: 'a', voice: 'azure:zh-HK-MadeUpNeural', timing: true }, { ...deps, fetchImpl: async () => { asks++; return words ? ok({ words, language_code: 'yue' }) : no(500); } });
+  await assert.rejects(go(null)); assert.equal(lost.all.get('cantonese/o/sounds/' + id).timed, null, 'it is asked once more'); assert.equal((await go(chars.slice(2))).timed, false); const n = asks; assert.equal((await go(chars)).timed, false); assert.equal(asks, n, 'and then no more');
 });

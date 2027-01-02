@@ -68,8 +68,10 @@ export async function answer(name: string, d: any): Promise<unknown> {
   if (name === 'cantoneseSpeak') {
     if (d.phrases) { const sounds: Record<string, string> = {}; for (const id of d.phrases) sounds[id] = ((await answer(name, { phrase: id, voice: d.voice })) as any).sound; return { sounds, made: d.phrases.length, failed: [] }; }
     const p = d.other ?? (await getDoc(at(u, 'phrases', d.phrase))).data() as any, voice = d.voice || 'google:yue-HK-made-up', id = `${d.phrase}~${voice}${d.other ? '~' + d.other.jyutping.replace(/ /g, '') : ''}`;
-    const made = say(p.jyutping, { middle: voice.includes('low') ? 118 : 205, throat: 1.12, pace: 0.25, rate: 24000 });
-    await setDoc(at(u, 'sounds', id), { phrase: d.phrase, voice, text: p.text, jyutping: p.jyutping, audio: url(made.samples, 24000), seconds: made.samples.length / 24000, spans: made.spans, read: 'jyutping', made: Date.now() });
+    // A voice that doesn't say where its syllables are, until its sound is listened to (sessionStorage.mockTimes: 'later', or 'lost' when that finds nothing).
+    const times = sessionStorage.getItem('mockTimes'), made = say(p.jyutping, { middle: voice.includes('low') ? 118 : 205, throat: 1.12, pace: 0.25, rate: 24000 });
+    if (d.timing) { await wait(400); await updateDoc(at(u, 'sounds', id), sure({ spans: times === 'lost' ? null : made.spans, joined: [], timed: Date.now() })); return { sound: id, timed: times !== 'lost' }; }
+    await setDoc(at(u, 'sounds', id), { phrase: d.phrase, voice, text: p.text, jyutping: p.jyutping, audio: url(made.samples, 24000), seconds: made.samples.length / 24000, spans: times ? null : made.spans, read: 'jyutping', made: Date.now() });
     return { sound: id, made: true };
   }
   if (name === 'cantoneseVoices') return { voices: [{ id: 'google:yue-HK-made-up', name: 'Mei', service: 'Google', about: 'A woman, clear and calm' }, { id: 'google:yue-HK-made-up-low', name: 'Lok', service: 'Google', about: 'A man, lower' }], problems: [] };

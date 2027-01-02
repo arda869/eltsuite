@@ -6,11 +6,13 @@ import { UiIcon } from '../components/UiIcon';
 import { Choice } from './parts';
 import { change, keepTake, setSettings, sorry, speak, useSoundDoc, useTakes, type Hard, type Phrase, type Settings } from './data';
 import { useStudies, type Doing } from './log';
-import { hardIn, partTurns, saidFrom, unsureIn, useSaying, verdictOf, type Said } from './say';
+import { foundIn, hardIn, partTurns, saidFrom, unsureIn, useSaying, verdictOf, type Said } from './say';
 import { Jyut, SoundPicture } from './SoundPicture';
 import { saidWell } from './spacing';
 import { TimingPicture } from './TimingPicture';
-import { usePlayer, voiceFrom, type Turn } from './sound';
+import { widened, type Part } from './piece';
+import { usePlayer, voiceFrom, type Turn, type Who } from './sound';
+import type { OnPart } from './usePieces';
 import { nextStep, soundWords, toneWords, whichOne } from './words';
 
 // Listening to a phrase and saying it: the sound picture with its buttons. The phrase's page and practice both use it.
@@ -20,8 +22,8 @@ export function useVoice(uid: string, p: Phrase | undefined, voiceId: string | u
   const doc = useSoundDoc(uid, p, voiceId), [problem, setProblem] = useState(''), asked = useRef(''), ready = !!p?.text && !!p.jyutping && p.state !== 'waiting', key = p ? `${p.id}|${voiceId ?? ''}|${p.text}|${p.jyutping}` : '';
   const ask = () => { if (!p) return; asked.current = key; setProblem(''); void speak({ phrase: p.id, ...(voiceId ? { voice: voiceId } : {}) }).catch((e) => setProblem(sorry(e, 'We couldn’t make the sound just now. Check your connection and try again.'))); };
   useEffect(() => { if (doc === null && ready && asked.current !== key) ask(); });
-  const sound = useMemo(() => { if (!doc || !p) return null; try { return voiceFrom(`${p.id}|${doc.voice}|${doc.text}|${doc.jyutping}|${doc.made}`, doc.audio, syllablesOf(doc.jyutping), doc.spans); } catch (e) { console.error(e); return null; } }, [doc, p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { sound, problem, waiting: !sound && !problem, again: ask };
+  const sound = useMemo(() => { if (!doc || !p) return null; try { return voiceFrom(`${p.id}|${doc.voice}|${doc.text}|${doc.jyutping}|${doc.made}|${doc.timed ?? ''}`, doc.audio, syllablesOf(doc.jyutping), doc.spans, doc.joined); } catch (e) { console.error(e); return null; } }, [doc, p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { sound, problem, waiting: !sound && !problem, again: ask, /** Which voice it is, and when it was listened to for its syllables. */ voice: doc?.voice, timed: doc?.timed };
 }
 
 const SlowMark = () => <svg className="ui-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4.5 17.500a8.500 8.500 0 1 1 15 0M12 15.500 8 10.500" /><circle cx="12" cy="15.500" r="1.500" /></svg>;
@@ -42,6 +44,8 @@ export function Summary({ said, syllables, picked, onPick }: { said: Said; sylla
     </div>
   );
 }
+/** Choosing a part is said until it was done once. */
+const PARTS = 'cantonese-parts', usedParts = () => { try { return !!localStorage.getItem(PARTS); } catch { return false; } };
 /** That it is no mark is said the first few times, and then it is known. */
 const TOLD = 'cantonese-told', told = () => { try { return Number(localStorage.getItem(TOLD)) || 0; } catch { return 0; } };
 
@@ -55,7 +59,7 @@ type Props = {
 };
 /** Listen, say it, and see one over the other. */
 export function SayIt({ uid, p, settings, learn = p.learn, auto, front = null, onShow, foot, practising = false, bar, onSaid }: Props) {
-  const { sound, problem, waiting, again } = useVoice(uid, p, settings.voice), player = usePlayer(), [slow, setSlow] = useState(false), [view, setView] = useState<'lined' | 'time'>('lined'), [picked, setPicked] = useState<number | null>(null), [takes, setTakes] = useTakes(uid, p.id), [old, setOld] = useState(false), [fresh] = useState(() => told() < 3), sum = useRef<HTMLDivElement>(null);
+  const { sound, problem, waiting, again, voice: voiceId, timed } = useVoice(uid, p, settings.voice), voiceKey = `${p.id}|${voiceId ?? ''}|${p.jyutping}`, player = usePlayer(), [slow, setSlow] = useState(false), [view, setView] = useState<'lined' | 'time'>('lined'), [part, setPart] = useState<Part | null>(null), picked = part && part[0] === part[1] ? part[0] : null, [repeat, setRepeat] = useState(false), [takes, setTakes] = useTakes(uid, p.id), [old, setOld] = useState(false), [fresh] = useState(() => told() < 3), sum = useRef<HTMLDivElement>(null);
   const studies = useStudies(), { log } = studies, lines = useRef<Partial<Record<Did, Doing>>>({}), syllables = useMemo(() => syllablesOf(p.jyutping), [p.jyutping]);
   /** A line for each kind of thing done here: done again, it is counted in the same one. */
   const mark = (did: Did, wait = false) => { const was = lines.current[did]; if (was && !was.ended && !wait) was.again(); else lines.current[did] = log.begin(p, did, {}, { wait }); return lines.current[did]!; };
@@ -82,25 +86,57 @@ export function SayIt({ uid, p, settings, learn = p.learn, auto, front = null, o
   useEffect(() => { if (saying.error) lines.current.said?.drop(); }, [saying.error]);
   // The latest recording is there when the phrase is opened again, in its picture.
   useEffect(() => { if (practising || !sound || said || !takes?.last || state !== 'idle') return; const s = saidFrom(takes.last, p, sound, settings.range); if (s) { setSaid(s); setOld(true); } }, [sound, takes]); // eslint-disable-line react-hooks/exhaustive-deps
-  const voiceTurn = (): Turn[] => (sound ? [{ who: 'voice', sound, from: 0, to: sound.secs }] : []), myTurn = (s = said): Turn[] => (s ? [{ who: 'me', sound: s.sound, from: Math.max(0, s.melody.mine.spans[0].start - 0.15), to: s.sound.secs }] : []);
-  const play = (t: Turn[], how: { loop?: boolean } = {}) => {
+  const turnsOf = (p: Part, who: Who) => partTurns(sound, said, ...p).filter((t) => t.who === who);
+  const voiceTurn = (): Turn[] => (!sound ? [] : part ? turnsOf(part, 'voice') : [{ who: 'voice', sound, from: 0, to: sound.secs }]), myTurn = (s = said): Turn[] => (part && s === said ? turnsOf(part, 'me') : s ? [{ who: 'me', sound: s.sound, from: Math.max(0, s.melody.mine.spans[0].start - 0.15), to: s.sound.secs }] : []);
+  const play = (t: Turn[], how: { loop?: boolean; slow?: boolean } = {}) => {
     if (!t.length) return;
-    player.play(t, { slow, ...how });
+    player.play(t, { slow, loop: !!part && repeat, ...how });
     if (!practising) { if (t.some((x) => x.who === 'voice')) mark(slow ? 'listened-slowly' : 'listened'); if (t.some((x) => x.who === 'me')) mark('listened-back'); }
   };
   useEffect(() => { if (!player.playing) for (const k of ['listened', 'listened-slowly', 'listened-back'] as const) lines.current[k]?.pause(); }, [player.playing]);
   const began = useRef(false);
   useEffect(() => { if (auto && sound && !began.current && !said && !recording) { began.current = true; play(voiceTurn()); } }, [auto, sound]); // eslint-disable-line react-hooks/exhaustive-deps
   const now = player.playing, whole = now && !now.loop && now.to - now.from > 0.6 * (now.who === 'voice' ? sound?.secs ?? 1 : said?.sound.secs ?? 1);
-  const voiceOn = !!whole && now?.who === 'voice', meOn = !!whole && now?.who === 'me';
+  const voiceOn = (!!whole || !!part) && now?.who === 'voice', meOn = (!!whole || !!part) && now?.who === 'me';
   const first = takes?.first && takes.last && takes.first.at !== takes.last.at ? takes.first : null;
   const hearFirst = () => { if (!first || !sound) return; const s = saidFrom(first, p, sound, settings.range); if (s) play(myTurn(s)); };
-  const hearPart = (i: number | null) => { setPicked(i); if (i === null) return; play(partTurns(sound, said, i)); };
+
+  // ------------------------------------------------------------ a part of it
+  // A part plays only where its syllables are known. When the service didn't say, the voice's sound is listened to, once.
+  const [timing, setTiming] = useState<'' | 'asking' | 'lost'>(''), [hint, setHint] = useState(() => !usedParts()), [wanted, setWanted] = useState<Parameters<OnPart> | null>(null), asked = useRef('');
+  const unknown = !!sound && !sound.known, findParts = () => { asked.current = voiceKey; setTiming('asking'); void speak({ phrase: p.id, ...(voiceId ? { voice: voiceId } : {}), timing: true }).then(({ data }) => setTiming(data.timed ? '' : 'lost'), (e) => { console.error(e); asked.current = ''; setTiming('lost'); }); };
+  useEffect(() => { if (unknown && !front && asked.current !== voiceKey) { if (timed) setTiming('lost'); else findParts(); } }, [unknown, front, voiceKey, timed]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setPart(null); setWanted(null); setRepeat(false); }, [voiceKey, p.jyutping]);
+  const letGo = () => { if (part || wanted) player.stop(); setPart(null); setWanted(null); setRepeat(false); }, over = () => { setRepeat(!repeat); if (repeat) player.stop(); else play(partTurns(sound, said, ...part!), { loop: true }); };
+  const choose: OnPart = (to, more = {}) => {
+    if (to && hint) { setHint(false); try { localStorage.setItem(PARTS, '1'); } catch { /* the hint comes once more */ } }
+    if (!to) { letGo(); return; }
+    if (!sound) return;
+    if (!sound.known) { setWanted([to, more]); if (timing !== 'asking' && !timed) findParts(); return; }
+    const all = widened(to, sound.joined); setPart(all); setWanted(null);
+    if (!more.play) return;
+    // The voice, and then the same part of the recording if there is one. Where the two stand apart, the one that was pressed.
+    play(more.who ? turnsOf(all, more.who) : partTurns(sound, said, ...all), { loop: repeat });
+  };
+  useEffect(() => { if (wanted && sound?.known) choose(...wanted); }, [wanted, sound?.known]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = !!part || !!wanted, line = useRef<HTMLDivElement>(null);
+  // That it can't play is seen, wherever the press was.
+  useEffect(() => { if (wanted && timing !== 'asking') line.current?.scrollIntoView({ block: 'nearest' }); }, [wanted, timing]);
+  useEffect(() => {
+    if (!chosen) return;
+    const off = letGo, key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !(e.target as HTMLElement).closest('dialog, [role="dialog"]')) { e.preventDefault(); off(); } };
+    // A press elsewhere lets go. The buttons that play it, and what is said about it, are no elsewhere.
+    const click = (e: MouseEvent) => { if (e.detail && !(e.target as HTMLElement).closest('.cy-pic, .cy-time, button, a, input, textarea, .cy-bar')) off(); };
+    window.addEventListener('keydown', key); document.addEventListener('click', click);
+    return () => { window.removeEventListener('keydown', key); document.removeEventListener('click', click); };
+  }, [chosen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const words = part ? syllables.slice(part[0], part[1] + 1).join(' ') : '', mineToo = !part || (!!said && foundIn(said, part));
+  const hearPart = (i: number | null) => choose(i === null ? null : [i, i], { play: true });
   const shown = said && !recording, miss = !!shown && !said.checking && hardIn(said).some((h) => h.what !== 'stop');
   // What is said about a recording is at the top, and is seen when it comes.
   useEffect(() => { if (said && !old) sum.current?.scrollIntoView({ block: 'nearest' }); }, [said?.checking, said?.at]); // eslint-disable-line react-hooks/exhaustive-deps
-  const listenOn = voiceOn || !!now?.loop, listen = () => (listenOn ? player.stop() : play(voiceTurn())), slower = <button type="button" aria-pressed={slow} onClick={() => setSlow(!slow)}><SlowMark /><span>{slow ? 'Slow: on' : 'Slower'}</span></button>;
-  const say = () => { if (recording) saying.stop(); else { player.stop(); setOld(false); setPicked(null); if (lines.current.said && !lines.current.said.ended) lines.current.said.drop(); mark('said', true); saying.start(); } };
+  const listenOn = voiceOn || !!now?.loop, listen = () => (listenOn ? player.stop() : play(voiceTurn())), slower = <button type="button" aria-pressed={slow} aria-label={part ? `${slow ? 'Slow: on' : 'Slower'}, ${words}` : undefined} onClick={() => { setSlow(!slow); if (part) play(voiceTurn(), { slow: !slow }); }}><SlowMark /><span>{slow ? 'Slow: on' : 'Slower'}</span></button>;
+  const say = () => { if (recording) saying.stop(); else { player.stop(); setOld(false); setPart(null); setRepeat(false); if (lines.current.said && !lines.current.said.ended) lines.current.said.drop(); mark('said', true); saying.start(); } };
   // Every button is there from the start, so that each one stays in its place: Stop is where Say it was.
   const buttons = (
     <>
@@ -108,9 +144,9 @@ export function SayIt({ uid, p, settings, learn = p.learn, auto, front = null, o
       {(front !== 'hear' || onShow) && <div className="cy-acts" role="group" aria-label="Listen and say it">
         {!front && <>
           {slower}
-          <button type="button" className={practising || miss ? '' : 'cy-listen'} disabled={!sound || recording || busy} onClick={listen}><UiIcon name={listenOn ? 'pause' : 'play'} size={24} /><span>{now?.loop ? 'Stop' : 'Listen'}</span></button>
-          <button type="button" aria-pressed={meOn} disabled={!shown || busy} aria-label="Listen to you" onClick={() => (meOn ? player.stop() : play(myTurn()))}><UiIcon name={meOn ? 'pause' : 'person'} size={24} /><span>You</span></button>
-          <button type="button" disabled={!shown || busy} aria-label="Listen to the voice, then to you" onClick={() => play([...voiceTurn(), ...myTurn()])}><UiIcon name="bothSides" size={24} /><span>Both</span></button>
+          <button type="button" className={practising || miss ? '' : 'cy-listen'} disabled={!sound || recording || busy} aria-label={part ? `${listenOn ? 'Stop' : 'Listen to'} ${words}` : undefined} onClick={listen}><UiIcon name={listenOn ? 'pause' : 'play'} size={24} /><span>{now?.loop || (part && listenOn) ? 'Stop' : 'Listen'}</span></button>
+          <button type="button" aria-pressed={meOn} disabled={!shown || busy || !mineToo} aria-label={part ? `Listen to you, only ${words}` : 'Listen to you'} onClick={() => (meOn ? player.stop() : play(myTurn()))}><UiIcon name={meOn ? 'pause' : 'person'} size={24} /><span>You</span></button>
+          <button type="button" disabled={!shown || busy || !mineToo} aria-label={`Listen to the voice, then to you${part ? `, only ${words}` : ''}`} onClick={() => play([...voiceTurn(), ...myTurn()])}><UiIcon name="bothSides" size={24} /><span>Both</span></button>
         </>}
         {front !== 'hear' && <button type="button" className={'cy-mic' + (recording ? ' on' : miss ? ' is-main' : '')} disabled={!saying.can || busy || state === 'asking'} onClick={say}><UiIcon name={recording ? 'videoStop' : 'mic'} size={24} /><span>{recording ? 'Stop' : shown && !busy ? 'Say it again' : 'Say it'}</span></button>}
         {front && onShow && <button type="button" className="cy-show" disabled={recording} onClick={onShow}><UiIcon name="eye" size={24} /><span>Show</span></button>}
@@ -125,8 +161,13 @@ export function SayIt({ uid, p, settings, learn = p.learn, auto, front = null, o
           : front ? null : shown ? <Summary said={said} syllables={syllables} picked={picked} onPick={hearPart} /> : <div className="cy-says cy-sum"><p className="cy-quiet">Listen, then say it.</p></div>}
       </div>
       {front === 'hear' && <div className="cy-hear" role="group" aria-label="Listen"><button type="button" className="cy-big" aria-label={listenOn ? 'Stop' : 'Listen'} disabled={!sound} onClick={listen}><UiIcon name={listenOn ? 'pause' : 'play'} size={36} /></button>{slower}</div>}
-      {front ? null : shown && view === 'time' && sound ? <TimingPicture text={p.text} jyutping={p.jyutping} voice={sound} said={said} player={player} slow={slow} />
-        : <SoundPicture text={p.text} jyutping={p.jyutping} learn={learn} voice={sound} said={recording ? null : said} live={saying.live} recording={recording} player={player} picked={picked} onPart={(t, loop, i) => { if (!loop) setPicked(i); play(t, { loop }); }} />}
+      {front ? null : shown && view === 'time' && sound ? <TimingPicture text={p.text} jyutping={p.jyutping} voice={sound} said={said} player={player} part={part} onPart={choose} />
+        : <SoundPicture text={p.text} jyutping={p.jyutping} learn={learn} voice={sound} said={recording ? null : said} live={saying.live} recording={recording} player={player} part={part} onPart={choose} />}
+      {!front && sound && <div className="cy-part" role="status" ref={line}>
+        {part ? <><span>{!mineToo && shown ? <>We couldn’t find this part in your recording.</> : part[0] !== part[1] && sound.joined?.some((i) => i > part[0] && i <= part[1]) && part[1] - part[0] < 3 ? <><b>{words}</b> This voice runs them together.</> : <b>{words}</b>}</span><button type="button" className={'cy-link cy-repeat' + (repeat ? ' on' : '')} aria-pressed={repeat} aria-label={`Repeat ${words}`} onClick={over}><UiIcon name="sync" size={18} />Repeat</button><button type="button" className="cy-link is-icon" aria-label="Let go of this part" onClick={() => choose(null)}><UiIcon name="close" size={18} /></button></>
+          : wanted ? <span>{timing === 'asking' ? 'Finding the syllables in this voice…' : 'We don’t know where each syllable is in this voice, so only the whole phrase can play.'}</span>
+            : hint && !recording && !busy ? <span>Press a syllable to hear it, or drag across a few.</span> : null}
+      </div>}
       {problem ? <p className="cy-says is-off" role="alert">{problem} <button type="button" className="cy-link" onClick={again}>Try again</button></p> : waiting && p.state !== 'waiting' && front !== 'say' ? <p className="cy-says" role="status">Making the voice…</p> : null}
       {player.failed && <p className="cy-says is-off" role="alert">The sound didn’t play. Press Listen again.</p>}
       {shown && !front && <div className="cy-viewrow">
