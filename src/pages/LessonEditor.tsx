@@ -2136,8 +2136,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const picks = usePicks(rowIds, (id) => { copies.open(null); void select(id); }, canPick, { opens: true, from: task ? mainOf(tasks, task).id : '' });
   useEffect(() => {
     if (!canPick) picks.clear();
-    else if ([...picks.sel].some((id) => !rowIds.includes(id))) picks.setSel(new Set([...picks.sel].filter((id) => rowIds.includes(id))));
-  }, [canPick, rowIds, picks.sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canPick]); // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = tasks.filter((t) => picks.sel.has(t.id)), real = chosen.filter((t) => t.kind !== 'section');
   const withVersions = (list: Task[]) => list.flatMap((t) => (t.kind === 'section' ? [t] : familyOf(tasks, t)));
   /** “3 tasks”, “2 tasks and 1 section heading”; the name when it is one. */
