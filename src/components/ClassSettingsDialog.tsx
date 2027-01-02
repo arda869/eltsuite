@@ -297,7 +297,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         <section className="cs-panel" {...there('messages')}>
         <h3 className="cs-sec">Messages</h3>
         <div className="talk-list"><AgesRow value={ages} was={c.ages} now={{ messaging, discussion }} org={limits} onChange={(a) => { setAges(a); setLearningProfile((p) => ({ ...p, ageGroup: AGE_GROUP[a] })); }} onStart={(x) => { setMessaging((m) => ({ ...m, ...x.messaging })); setDiscussion((d) => ({ ...d, ...x.discussion })); }} />
-        <MessageFields value={messaging} org={limits} onChange={(x) => setMessaging((m) => ({ ...m, ...x }))} /></div>
+        <MessageFields value={messaging} ages={{ ages, learningProfile }} org={limits} onChange={(x) => setMessaging((m) => ({ ...m, ...x }))} /></div>
         </section>
         <section className="cs-panel" {...there('discussion')}>
         <h3 className="cs-sec">Discussion</h3>

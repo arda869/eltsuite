@@ -12,7 +12,7 @@ export type MessagePolicy = { on?: boolean; chats?: boolean; who?: Who; calls?: 
 export type Limits = { messages?: MessagePolicy; discussions?: { on?: boolean }; voiceNotes?: boolean };
 export type MessageRules = { on: boolean; chat: boolean; shown: boolean; write: Writers; lesson: LessonChat; who: Who; calls: Calls; no: Kind[]; hours: Hours[] };
 export type DiscussionRules = { on: boolean; starts: boolean; approval: boolean; replies: boolean; no: PostKind[]; hours: Hours[] };
-type WithRules = { messaging?: ClassMessaging; discussion?: ClassDiscussion } | null | undefined;
+type WithRules = { ages?: Ages; learningProfile?: { ageGroup?: string } | null; messaging?: ClassMessaging; discussion?: ClassDiscussion } | null | undefined;
 type InChat = { members: string[]; kind: string; roles?: Record<string, string>; createdBy?: string };
 export type WhyNot = '' | 'off' | 'who' | 'teachers' | 'lesson' | 'hours';
 export const KINDS: Kind[];
@@ -20,6 +20,7 @@ export const POST_KINDS: PostKind[];
 export const WHO: Who[];
 export const CALLS: Calls[];
 export const CLASS_CHAT: 'class';
+export function mostCalls(r: Pick<MessageRules, 'chat' | 'who'>): Calls;
 export function messageRules(c: WithRules, org?: Limits | null): MessageRules;
 export function discussionRules(c: WithRules, org?: Limits | null): DiscussionRules;
 export type Ages = 'under13' | 'teens' | 'adults';
