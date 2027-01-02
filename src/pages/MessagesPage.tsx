@@ -1012,7 +1012,7 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
                   <span className="sh-pt">
                     <b>{m.share.title}</b>
                     <span className="hint">
-                      {m.share.kind === 'lesson' ? 'Lesson' : m.share.kind === 'task' ? 'Task' : m.share.kind === 'doc' ? 'Shared document' : 'Media'} from {m.share.ownerName} · open, then make your own copy
+                      {m.share.kind === 'lesson' ? 'Lesson' : m.share.kind === 'task' ? 'Task' : m.share.kind === 'doc' ? 'Shared document' : 'Media'} from {m.share.ownerName}{me.role === 'learner' ? '' : ' · open, then make your own copy'}
                     </span>
                   </span>
                 </button>

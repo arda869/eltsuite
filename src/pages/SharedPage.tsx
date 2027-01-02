@@ -80,6 +80,26 @@ const ForTeachers = () => (
     You can’t open the link as a learner. Ask your teacher for the learners’ link.
   </CantOpen>
 );
+/** Something shared that isn't for this learner. Why isn't known: it is a teacher's link, or the sharing has stopped. */
+const NotForYou = () => (
+  <CantOpen account title="You can’t open this" actions={<Link className="btn primary" to="/">Go to my class</Link>}>
+    This link may be for teachers, or your teacher has stopped sharing it. Ask your teacher to share it with you.
+  </CantOpen>
+);
+
+/** A picture or a sound a teacher sent to a learner (firestore.rules opens nothing else here for them). */
+function ForLearner({ id }: { id: string }) {
+  const [sh, setSh] = useState<Share | 'denied' | null | undefined>(undefined);
+  useEffect(() => { let here = true; void readShare(id).then((s) => { if (here) setSh(s); }); return () => { here = false; }; }, [id]);
+  if (sh === undefined) return <Shell><Loader label="Opening" /></Shell>;
+  if (sh === null || sh === 'denied') return <NotForYou />;
+  return (
+    <div className="shell wide classes-shell shv">
+      <TopBar title={sh.title} />
+      <SharedContent sh={sh} tasks={[]} cur={0} setCur={() => {}} side={<section className="shv-from shv-says"><p>{sh.ownerName} shared this with you.</p></section>} />
+    </div>
+  );
+}
 
 export function SharedPage() {
   const { id = '' } = useParams(), phone = usePhone();
@@ -101,6 +121,7 @@ export function SharedPage() {
     });
   }, [id, teacher]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ready) return <Loader label="Opening" />;
+  if (user && !user.isAnonymous && !teacher) return <ForLearner key={id} id={id} />;
   if (user && !teacher) return <ForTeachers />;
   if (!teacher) return <Shell>{<SignInFirst what="something a colleague shared" />}</Shell>;
   if (sh === undefined) return <Shell>{<Loader label="Opening the shared file" />}</Shell>;
@@ -192,12 +213,12 @@ export function SharedWindow({ id, onClose }: { id: string; onClose: () => void 
   const [sh, setSh] = useState<Share | 'denied' | null | undefined>(undefined);
   const [tasks, setTasks] = useState<SharedTask[]>([]);
   const [cur, setCur] = useState(0);
-  const [copying, setCopying] = useState(false);
+  const [copying, setCopying] = useState(false), learner = isLearnerEmail(user?.email);
   useEffect(() => {
     readShare(id).then((s) => {
       setSh(s);
       if (s && s !== 'denied') {
-        if (user && s.owner !== user.uid) rememberShare(user.uid, s);
+        if (user && !learner && s.owner !== user.uid) rememberShare(user.uid, s);
         if (s.kind === 'lesson' || s.kind === 'task') shareTasks(id).then(setTasks, () => setTasks([]));
       }
     });
@@ -206,11 +227,13 @@ export function SharedWindow({ id, onClose }: { id: string; onClose: () => void 
     <Window title={sh && sh !== 'denied' ? sh.title : 'Shared with you'} label="Shared with you" size="xl" steady className="sp-window" onClose={onClose} contained
       sub={sh && sh !== 'denied' ? `Shared by ${sh.owner === user?.uid ? 'you' : sh.ownerName}` : undefined}
       headActions={<button type="button" className="btn link small" onClick={() => navigate(`/s/${id}`)}>Open as a page</button>}
-      actions={sh && sh !== 'denied' ? <><button type="button" className="btn" onClick={onClose}>Close</button><button type="button" className="btn primary" onClick={() => setCopying(true)}>Make a copy</button></> : undefined}
+      actions={sh && sh !== 'denied' ? <><button type="button" className="btn" onClick={onClose}>Close</button>{!learner && <button type="button" className="btn primary" onClick={() => setCopying(true)}>Make a copy</button>}</> : undefined}
     >
         <div className="sp sp-in-window">
           {sh === undefined ? (
             <Loader label="Opening the shared file" />
+          ) : (sh === null || sh === 'denied') && learner ? (
+            <CantOpen part title="You can’t open this">Your teacher may have stopped sharing it. Ask your teacher to share it again.</CantOpen>
           ) : sh === null || sh === 'denied' ? (
             <CantOpen part title={sh === null ? 'This is no longer shared' : 'This isn’t shared with you'}>{sh === null ? 'The teacher who shared it has stopped sharing it.' : 'Ask the teacher who sent it to share it with you.'}</CantOpen>
           ) : (
