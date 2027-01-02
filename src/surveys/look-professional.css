@@ -43,7 +43,7 @@
     .svy[data-layout='one'] .svy-q[data-kind='grid'] { display: block; } .svy[data-layout='one'] .svy-q[data-kind='grid'] .svq-grid { margin-top: 40px; } .svq-grid .svq-opt { margin: 4px; min-height: 60px; background: var(--cell); } .svq-grid .svq-opt[data-on] { background: var(--svy); } .svq-row > b { font-size: 20px; line-height: 1.35; } .svq-grid-head { font-size: 16px; }
     .svy:is([data-words='long'], [data-words='most']) .svy-step { padding-top: clamp(32px, 9cqh, 96px); } .svy:is([data-words='long'], [data-words='most']) .svq-list { gap: 8px; } .svy:is([data-words='long'], [data-words='most']) .svq-list .svq-opt { min-height: 60px; font-size: 18px; }
     .svy[data-layout='one'] .svy-section:not(:has(p)) { margin-top: -40px; }
-    .svq-list { gap: 12px; } .svq-opt { min-height: 68px; font-size: 20px; padding-inline: 20px; } .svq-steps .svq-opt { min-height: 104px; font-size: 36px; }
+    .svq-list { gap: 12px; } .svq-opt { min-height: 68px; font-size: 20px; padding-inline: 20px; } .svq-steps .svq-opt { min-height: 104px; font-size: 36px; } .svq-scale[data-n='11'] .svq-steps .svq-opt { font-size: 24px; padding: 0; }
     .svy-nav { width: 100%; max-width: 1312px; margin: 0 auto; padding: 24px 64px 32px; box-sizing: border-box; justify-content: space-between; } .svy-nav .svy-back { margin-inline-start: -8px; } .svy-way { flex: none; font-size: 20px; } .svy-nav .svy-go { min-width: 160px; min-height: 56px; }
     .svy-end { padding: 64px; } .svy-end h1 { font-size: 176px; letter-spacing: -.045em; } .svy-done { width: 80px; height: 80px; margin-bottom: 16px; } .svy-done svg { width: 48px; height: 48px; } .svy-end .svy-intro { font-size: 24px; } .svy-end .svy-foot { border: 0; padding: 0; }
   }

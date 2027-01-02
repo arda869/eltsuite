@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { surveyLanguageJourneys } from './surveys-languages-ui.mjs';
 import { surveyResultJourneys } from './surveys-results-ui.mjs';
+import { surveyEverydayJourneys } from './surveys-everyday-ui.mjs';
 import { surveySmoothJourneys } from './surveys-smooth-ui.mjs';
 
 const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
@@ -31,7 +32,7 @@ async function making({ p, errors }, BASE, axe) {
   await cards(p).first().getByLabel('Question 1', { exact: true }).fill('How do you travel to school?');
   const choice = (n) => cards(p).first().getByLabel(`Choice ${n}`, { exact: true });
   await choice(1).fill('By bus'); await choice(1).press('Enter'); await choice(2).waitFor(); await p.waitForTimeout(60); await p.keyboard.type('On foot');
-  assert.equal(await choice(2).inputValue(), 'On foot');
+  assert.equal(await choice(2).inputValue(), 'On foot'); await choice(2).press('Enter');
   await choice(3).evaluate((el) => { const d = new DataTransfer(); d.setData('text', '1. By car\n2. By bike\n\n- By train'); el.focus(); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
   await until(p, id, (x) => x.file?.sections[0].questions[0].options.join() === 'By bus,On foot,By car,By bike,By train', 'the pasted choices');
   // The arrow keys on a handle move a choice.
@@ -207,7 +208,7 @@ async function besideLessons(s, BASE, axe) {
   const no = await p.evaluate(async ([c, id]) => { const { giveSurvey } = await import('/src/beside/give.ts'); return giveSurvey(id, { classId: c, className: 'Demo class', topicId: null }).then(() => '', (e) => e.said); }, [c, id]); assert.match(no, /fewer than five learners/); assert.equal((await items()).length, 0);
   await p.evaluate(async (id) => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'); for (const [k, v] of Object.entries(JSON.parse(sessionStorage.getItem('goneNow')))) await db.doc(k).set(v); const f = (await db.doc('sharedDocs/' + id).get()).data(); await db.doc('sharedDocs/' + id).update({ survey: { ...f.survey, anonymous: false } }); }, id);
   // Opened as anonymous, then changed before anybody answered: its page offers to show people the change.
-  await p.goto(`${BASE}/doc/${id}`); await p.getByRole('button', { name: 'Show the changes' }).waitFor(); assert.equal((await kept(p, id)).state.anonymous, true);
+  await p.goto(`${BASE}/doc/${id}`); await p.getByRole('button', { name: 'Send the changes' }).waitFor(); assert.equal((await kept(p, id)).state.anonymous, true);
   await open(); await pick.click(); await win.getByText('Learners can answer as soon as you add it.', { exact: false }).waitFor(); assert.equal(await win.getByLabel(/^Due/).count(), 0); await axe(p, 'Add a survey to a class');
   await win.getByRole('button', { name: 'Add survey' }).click(); await win.waitFor({ state: 'detached' }); const [it] = await items(); assert.equal((await kept(p, id)).state.anonymous, false, 'learners are asked the way the window said'); assert.equal(it.type, 'material'); assert.deepEqual(Object.keys(it.survey).sort(), ['anonymous', 'by', 'n', 'owner', 'survey', 'title']); await p.locator(`#item-${it.id}`).getByText('Survey', { exact: true }).waitFor();
   // A learner's tap opens the survey itself; Not now goes back to its page, and nothing counts it as work.
@@ -321,4 +322,5 @@ export const surveyJourneys = {
   ...surveyResultJourneys,
   ...surveyLanguageJourneys,
   ...surveySmoothJourneys,
+  ...surveyEverydayJourneys,
 };

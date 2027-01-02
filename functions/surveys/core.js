@@ -373,11 +373,13 @@ const cutWords = view => {
   for (const q of Object.values(view?.questions ?? {})) for (const [k, from] of [['texts', 'from'], ['other', 'otherFrom']]) if (q[k]?.length > MOST_WORDS) { q.more = q[k].length - MOST_WORDS; q[k] = q[k].slice(0, MOST_WORDS); if (q[from]) q[from] = q[from].slice(0, MOST_WORDS); }
   return view;
 };
+/** Whether anybody is asked by name or in a class, not only by the link. */
+const asksSomebody = s => s.classIds.length > 0 || !!s.to?.org || Object.keys(s.to?.people ?? {}).length > 0;
 /** What the maker sees of one round: everyone, or one way of splitting them. Worked out once, then kept until something changes. */
 async function results(db, id, state, data, now = Date.now()) {
   const by = typeof data.by === 'string' ? data.by.slice(0, 100) : '', where = Array.isArray(data.where) ? data.where.slice(0, 6) : [];
   const { s, r, def } = await ready(db, id, state, data.round, now);
-  const said = { round: r.n, anonymous: s.anonymous, count: isQuiet(s, r) ? 0 : r.count, ...(r.left ? { left: r.left } : {}), sigs: Object.fromEntries(questionsOf(def).map(q => [q.id, sameAs(q)])), form: def, langs: [mainOf(def), ...Object.keys(await sayOf(db, id, r)).filter(c => c !== mainOf(def))] };
+  const said = { round: r.n, anonymous: s.anonymous, count: isQuiet(s, r) ? 0 : r.count, ...(r.left && (r.left !== 'in' || asksSomebody(s)) ? { left: r.left } : {}), sigs: Object.fromEntries(questionsOf(def).map(q => [q.id, sameAs(q)])), form: def, langs: [mainOf(def), ...Object.keys(await sayOf(db, id, r)).filter(c => c !== mainOf(def))] };
   // The same people in every round, by who signed in to answer: answers from a link are nobody's in particular.
   const same = where.find(w => w?.by === 'rounds'), over = !same ? [] : [...new Set(Array.isArray(same.keys) ? same.keys.slice(0, MOST_COMPARED).map(Number) : [])].map(n => pickRound(s, n));
   if (s.anonymous && where.length) fail('invalid-argument', 'An anonymous survey is compared one way at a time.');

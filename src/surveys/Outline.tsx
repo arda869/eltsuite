@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { questionsOf, type SurveyForm } from '../../functions/surveys/model.js';
 import { UiIcon } from '../components/UiIcon';
 import type { Sel } from './Canvas';
@@ -16,6 +16,8 @@ export function Outline({ survey, sel, onGo, change, onAdd, full, marked, tone }
   const box = useRef<HTMLDivElement>(null), all = questionsOf(survey), many = survey.sections.length > 1;
   const on = (id: string) => !!sel && typeof sel === 'object' && (('q' in sel && sel.q === id) || ('s' in sel && sel.s === id));
   const step = (id: string, way: -1 | 1) => { change(nudge(survey, id, way)); window.setTimeout(() => box.current?.querySelector<HTMLElement>(`[data-row="${id}"] .svo-grip`)?.focus(), 0); };
+  // What is chosen on the page shows in the list too, when the list is longer than the window.
+  useEffect(() => { const list = box.current?.closest<HTMLElement>('.task-list'), r = box.current?.querySelector('[aria-current]')?.getBoundingClientRect(); if (!list || !r) return; const b = list.getBoundingClientRect(); if (r.top < b.top) list.scrollTop -= b.top - r.top + 8; else if (r.bottom > b.bottom) list.scrollTop += r.bottom - b.bottom + 8; }, [sel]);
   return (
     <div className="svo" ref={box} style={{ ['--svy' as string]: tone }}>
       <button type="button" className="svo-row" aria-current={sel === 'cover' || undefined} onClick={() => onGo('cover')}><i className="svo-page is-cover" aria-hidden="true" /><span>Cover</span></button>

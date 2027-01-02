@@ -1,7 +1,7 @@
 /* The survey's page (SurveyFile.tsx, Canvas.tsx): the survey written in place, drawn with the same parts people answer with. */
 .dp.k-survey { background: var(--page); height: 100dvh; min-height: 0; overflow: hidden; }
 body:has(.dock-bar) .dp.k-survey { height: calc(100dvh - var(--proxy-h, 0px) - var(--suite-dock-space, 0px)); }
-.dp.k-survey .dp-main { flex: 1; min-height: 0; overflow: hidden; padding: 0; }
+.dp.k-survey .dp-main { flex: 1; min-height: 0; overflow: hidden; overflow: clip; padding: 0; }
 .sv-file { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sv-file .center-col { display: flex; flex-direction: column; gap: 0; min-height: 0; }
 .sv-read { position: relative; flex: 1; min-height: 0; }
@@ -15,7 +15,8 @@ body:has(.dock-bar) .dp.k-survey { height: calc(100dvh - var(--proxy-h, 0px) - v
 .svc-sheet { position: relative; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgb(40 34 28 / .1), 0 12px 32px -20px rgb(40 34 28 / .45); transition: box-shadow var(--t-show) var(--e-move); }
 .svc-scale { position: relative; transform-origin: 0 0; }
 .svc-sheet .svy-frame { position: absolute; z-index: 0; }
-.svc-sheet .svy-page { overflow: hidden; }
+/* A page here never scrolls by itself, so the wheel over it scrolls the survey. */
+.svc-sheet .svy-page { overflow: hidden; overscroll-behavior: auto; }
 .svc-sheet .svy-body { animation: none; }
 .svc-sheet :is(.cut-up, .cut-rise) { animation: none !important; }
 .svc .svc-sheet .lka-strip.lka-strip { min-height: 262px; overflow: visible; pointer-events: none; } .svc .svc-sheet .lka-strip .lka-way, .svc .svc-sheet .lka-strip .lka-way svg { overflow: visible; } .svc .svc-sheet .svy-step { position: relative; z-index: 1; } .svc-sheet .svy-nav { margin-top: -1px; }
@@ -82,7 +83,7 @@ body:has(.dock-bar) .dp.k-survey { height: calc(100dvh - var(--proxy-h, 0px) - v
 .svc-add:hover { background: rgb(128 120 110 / .12); }
 .svc-add.is-quiet { color: #57514b; font-weight: 600; }
 /* On the survey's full colour, the page's own buttons are white; what stands on a white choice is not. */
-[data-sv-look='bold'] .svc-add.svc-add { color: #fff; } [data-sv-look='bold'] .svc-row .svc-in { color: #262420; }
+[data-sv-look='bold'] .svc-add.svc-add { color: #fff; } [data-sv-look='bold'] .svc-row .svc-in { color: #262420; } [data-sv-look='bold'] .svc-ends .svc-in { color: #fff; } [data-sv-look='bold'] .svc-ends .svc-in:focus { color: #262420; }
 [data-sv-look='bold'] .svy[data-quiet] { --act: #fff; } [data-sv-look='bold'] .svy[data-quiet] .svc-card[data-on] { background: rgb(255 255 255 / .12); box-shadow: 0 0 0 3px #fff; }
 .svc-plus { position: relative; top: -1px; font-size: 20px; line-height: 1; }
 .svc-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 24px; font-size: 17px; }
@@ -169,6 +170,7 @@ html:root .svc-adds .btn.primary { background: var(--svy); border-color: var(--s
 
 .svc-now { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box; width: calc(100% - 32px); max-width: 688px; margin: 8px auto 0; padding: 3px 8px 3px 16px; min-height: 36px; border-radius: 10px; background: var(--paper); font: 14px/1.4 var(--sans); }
 .svc-now span { min-width: 0; }
+.svc-now .svc-two { flex: none; display: flex; flex-wrap: wrap; gap: 4px 8px; } .svc-now:has(.svc-two) { flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 8px 8px 16px; } .svc-now:has(.svc-two) > span:first-child { flex: 1 1 280px; }
 .svc-now[data-quiet] { min-height: 32px; margin-top: 12px; padding: 0; background: none; color: var(--muted); } .svc-now[data-quiet] b { color: var(--ink); }
 .svc-unsaved.problem { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 8px 16px 0; padding: 8px 16px; border-radius: 10px; background: var(--paper); border: 1px solid var(--hair-strong); font: 14px/1.4 var(--sans); }
 

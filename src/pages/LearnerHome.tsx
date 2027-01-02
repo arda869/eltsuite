@@ -64,6 +64,7 @@ import { newHere } from '../lib/openedHere';
 import { learnerCount, lessonMark, useReadUnits, type LessonMark } from '../lib/learnerCount';
 import { shortDay } from '../pdf/given/words';
 import { answerPath } from '../surveys/store';
+import { begunHere } from '../surveys/unsentPlaces';
 import { useClassAsks } from '../surveys/useClassAsks';
 import { PdfTile } from '../pdf/given/PdfTile';
 
@@ -215,10 +216,11 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   });
   // A survey the class is asked is something to do too: in its own row, or one of its own when it was sent without one.
   const askOf = (i: Item) => (i.tool === 'survey' ? asks.find((a) => a.id === i.survey?.survey) : undefined);
+  const begun = (a: (typeof asks)[number]) => a.open && !a.done && begunHere(a.id, user?.uid, a.round);
   const openRow = visible.filter((i) => i.tool === 'survey' && !lockedItem(i)), bare: Item[] = asks.filter((a) => a.direct && !openRow.some((i) => i.survey?.survey === a.id)).map((a) => ({ id: `survey:${a.id}`, title: a.title, type: 'material', tool: 'survey', topicId: null, order: -a.at, survey: { survey: a.id } }) as unknown as Item);
   const pathOf = (i: Item) => (i.id.startsWith('survey:') ? answerPath(i.id.slice(7), classId) : `/learn/${i.id}`);
-  const askMark = (i: Item): LessonMark | null => { const a = askOf(i); return a ? a.done ? { state: 'done', text: 'Done' } as LessonMark : { state: 'new', text: 'New' } as LessonMark : null; };
-  for (const i of [...openRow, ...bare]) { const a = askOf(i); if (a && (a.open || a.done)) work.push({ i, r: itemResult(i, [], learnerId), status: a.done ? 'submitted' : 'not-started', due: null, at: 0, made: a.at }); }
+  const askMark = (i: Item): LessonMark | null => { const a = askOf(i); return a ? a.done ? { state: 'done', text: 'Done' } : begun(a) ? { state: 'part', text: 'You’ve started this' } : { state: 'new', text: 'New' } : null; };
+  for (const i of [...openRow, ...bare]) { const a = askOf(i); if (a && (a.open || a.done)) work.push({ i, r: itemResult(i, [], learnerId), status: a.done ? 'submitted' : begun(a) ? 'in-progress' : 'not-started', due: null, at: 0, made: a.at }); }
   const nextUp = whatNext(work.filter((w) => w.status !== 'not-started' || w.i.type !== 'lesson' || !(w.i.schedule?.at && w.i.schedule.at > serverNow())));
   const allDone = !nextUp && !sentBack.length && !!decks && work.some((w) => isIn(w.status));
   // The newest begun and not saying what is in them: an older one is counted by its number of tasks.
