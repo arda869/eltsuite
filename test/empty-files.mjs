@@ -32,7 +32,7 @@ async function everyKind(s, BASE) {
   assert.equal(await p.locator('.toast, .undo-toast').filter({ visible: true }).count(), 0, 'a message about it');
   assert.ok((await names(p, '.hm-sheet li b')).includes('Speaking club plan'));
   assert.ok(!(await names(p, '.hm-sheet li b')).some((t) => /^(Untitled|Reading Journal)/.test(t)), 'Home offers an empty file');
-  await p.goto(`${BASE}/my-files?show=bin`); await p.getByRole('heading', { name: /bin/i }).first().waitFor(); await p.waitForTimeout(800);
+  await p.goto(`${BASE}/my-files?show=bin`); await p.getByRole('heading', { name: 'Recently deleted' }).first().waitFor(); await p.waitForTimeout(800);
   assert.equal(await p.getByText(/^Untitled/).count(), 0, 'it is in the recycle bin');
   // A game from its own start page opens with sample words, which aren't the teacher's. What is made from a template has words, and stays.
   await p.goto(`${BASE}/minigames`); await p.getByRole('button', { name: 'New minigame' }).click(); await p.getByRole('menuitem', { name: 'Word bridge', exact: true }).click(); await p.waitForURL(/\/doc\//); await p.waitForTimeout(1500);

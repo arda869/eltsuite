@@ -3201,8 +3201,8 @@ const J = {
     const cdp = await c.newCDPSession(f), sheet = f.locator('.ctx-menu.ctx-sheet');
     const hold = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sheet.waitFor({ timeout: 10000 }); await f.waitForTimeout(300); /* the finger stays until the menu is there: a busy computer is slow to open it */ await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(400); return sheet.locator('.ctx-l').allInnerTexts(); };
     // A phone starts on the schedule: the hours are one press away.
-    await f.goto(`${BASE}/timetable`); await calendarView(f, 'Day'); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
-    const r = await block.boundingBox();
+    await f.goto(`${BASE}/timetable`); await calendarView(f, 'Day'); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.evaluate((e) => e.scrollIntoView({ block: 'center' })); /* the day opens at the hour it is: at night the lesson would be at the very bottom, with the app's bar over the time after it */ await f.waitForTimeout(500);
+    const r = await block.boundingBox(); if (await f.evaluate(([x, y]) => !document.elementFromPoint(x, y)?.closest('.ttb-grid, .ttb-col, .ttb-scroll'), [r.x + 40, r.y + r.height + 40])) throw Error('The empty time under the session isn’t in view.');
     same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'How long…', 'Cancel this lesson', 'Remove'], 'A long press on a session');
     await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
     same(await hold(r.x + 40, r.y + r.height + 40), ['New session here'], 'A long press on an empty time');
