@@ -362,6 +362,17 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (!(await getDoc(doc(db, 'classes', d.classId, 'media', d.mediaId))).exists()) throw Object.assign(Error('gone'), { code: 'functions/not-found' });
     return { data: { credit: { name: 'Teacher One', org: '' } } };
   }
+  // A lesson file shared with somebody: the real server code, on this database. What is said in its sounds follows each task’s setting (media/script-access.js).
+  if (name === 'openSharedLesson' || (name === 'mediaScriptAccess' && String(d.classId).startsWith('lesson:'))) {
+    if (localStorage.getItem('mock-shared-lesson-down')) throw Object.assign(new Error('internal'), { code: 'functions/internal' });
+    const { getAuth } = await import('./auth'), { adminDb } = await import('./quiz-admin'), u = getAuth().currentUser;
+    const auth = u && { uid: u.uid, token: { email: u.email ?? '' } } as never, db = adminDb as never;
+    const shared = await import('../../functions/learning/shared-lesson.js');
+    if (name === 'openSharedLesson') return { data: await shared.openSharedLessonFor(db, auth, d) };
+    const { savedMediaMode } = await import('../../functions/media/media-mode.js'), { ref, teacher } = await shared.sharedLesson(db, auth, d.classId.slice(7));
+    const mode = savedMediaMode((await ref.collection('tasks').doc(d.taskId).get()).get('content'), d.mediaId), words = (await ref.collection('mediaScripts').doc(d.mediaId).get()).get('script') ?? [];
+    return { data: d.action === 'start' ? { mode, session: 'lesson', waitMs: 0 } : { mode, script: teacher || ['button', 'karaoke'].includes(mode ?? '') || (mode === 'after' && d.session) ? words : [] } };
+  }
   if (name === 'mediaScriptAccess') {
     const script = (await getDoc(doc(db,'classes',d.classId,'mediaScripts',d.mediaId))).data()?.script ?? [];
     if (d.action === 'start') {

@@ -214,7 +214,8 @@ export async function shareWith(d: SharedDoc, people: Person[], role: DocRole | 
   const patch: Record<string, any> = { updatedAt: serverTimestamp() }; // eslint-disable-line @typescript-eslint/no-explicit-any
   const uids = await Promise.all(people.map((p) => permissionUid(db, p)));
   people.forEach((p, i) => {
-    const was = d.members?.[uids[i]], given = giveByName(was, { role: typeof role === 'function' ? role(p, uids[i]) : role, name: p.name, kind: p.role });
+    // A lesson is its teachers' to change: learners view it, whatever the colleagues chosen with them can do.
+    const was = d.members?.[uids[i]], given = giveByName(was, { role: typeof role === 'function' ? role(p, uids[i]) : d.kind === 'lesson' && p.role === 'learner' ? 'view' : role, name: p.name, kind: p.role });
     // Sent to read (shareToRead) to someone a folder lets in: they do as much as before, and can still read it if it leaves the folder.
     patch[`members.${uids[i]}`] = typeof role === 'function' && was?.viaFolder ? { ...given, byName: was.byName ?? 'view' } : given;
     if (p.role === 'learner' && p.key !== uids[i] && d.members?.[p.key]) patch[`members.${p.key}`] = deleteField();

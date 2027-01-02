@@ -171,10 +171,10 @@ async function trip(op: string, path: string) {
   ((globalThis as { __trips?: { op: string; path: string; at: number }[] }).__trips ??= []).push({ op, path, at: Math.round(performance.now()) });
   await new Promise((r) => setTimeout(r, lag()));
 }
-async function beforeOperation(op: string, path: string, far = true) {
+async function beforeOperation(op: string, path: string, far = true, server = false) {
   if (far) await trip(op, path);
-  const faults = JSON.parse(sessionStorage.getItem('mockfs-faults') || '[]') as { op: string; path: string; count: number; delay?: number; code?: string; hold?: boolean }[];
-  const fault = faults.find((f) => f.op === op && path.startsWith(f.path) && f.count > 0);
+  const faults = JSON.parse(sessionStorage.getItem('mockfs-faults') || '[]') as { op: string; path: string; count: number; delay?: number; code?: string; hold?: boolean; /** Only for a page, as the rules are: our own server still reads it (quiz-admin.ts). */ rules?: boolean }[];
+  const fault = faults.find((f) => f.op === op && !(f.rules && server) && path.startsWith(f.path) && f.count > 0);
   if (!fault) return;
   fault.count--;
   sessionStorage.setItem('mockfs-faults', JSON.stringify(faults));
@@ -183,10 +183,10 @@ async function beforeOperation(op: string, path: string, far = true) {
   if (fault.delay) await new Promise((r) => setTimeout(r, fault.delay));
   if (fault.code) throw Object.assign(new Error(fault.code), { code: fault.code });
 }
-export async function getDoc(r: DocRef) { await beforeOperation('get', r.path); await overNet(r.path); return snapDoc(r.path, kept(r.path)); }
-export async function getDocs(q: Q | CollRef) { await beforeOperation('query', q.path); await overNet(q.path); return runQuery(q); }
+export async function getDoc(r: DocRef, server = false) { await beforeOperation('get', r.path, true, server); await overNet(r.path); return snapDoc(r.path, kept(r.path)); }
+export async function getDocs(q: Q | CollRef, server = false) { await beforeOperation('query', q.path, true, server); await overNet(q.path); return runQuery(q); }
 export const getCountFromServer = async (q: Q | CollRef) => { const count = (await getDocs(q)).size; return { data: () => ({ count }) }; };
-export const getDocFromServer = getDoc;
+export const getDocFromServer = (r: DocRef) => getDoc(r);
 // Nothing of a list is on this device yet, as on a teacher's first day.
 export const getDocsFromCache = async (_q: Q | CollRef) => ({ docs: [] as ReturnType<typeof snapDoc>[], empty: true, size: 0 });
 // 'mockfs-device' in the tab: this device has been here before and has a copy of everything, as the real database keeps one.
