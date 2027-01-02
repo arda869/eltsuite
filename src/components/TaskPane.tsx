@@ -14,6 +14,7 @@ import { interactionOf, interactionRule, ownVersionsLine, type Interaction } fro
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
 import { isLevel } from '../lib/identity';
 import { setTaskGroups } from '../lib/teachCopies';
+import { nameList } from '../lib/roomPlan';
 import { groupVersions, groupingToFill, inEachGroup, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { setTaskWay } from '../lib/teachCopies';
@@ -291,7 +292,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
         <>
           <ul className="tp-groups" aria-labelledby={whoId}>
             {set.groups.filter((g) => g.members.length).map((g) => (
-              <GroupRow key={g.id} members={byName(g.members)} nameOf={nameOf} chips={!parts.versions ? null : d.mode === 'role' ? (() => {
+              <GroupRow key={g.id} members={byName(g.members)} nameOf={nameOf} everyone={roster.map((r) => r.name)} chips={!parts.versions ? null : d.mode === 'role' ? (() => {
                 const gets = groupVersions(d, fam, g);
                 return byName(g.members).map((m) => (
                   <button key={m} type="button" className={tint(gets[m])} aria-label={`${nameOf(m)}: ${versionName(fam.find((f) => f.id === gets[m]) ?? main)}. Change it`} title={`${nameOf(m).split(' ')[0]}: click to change`}
@@ -302,17 +303,17 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                 return byName(g.members).map((m) => <PickChip key={m} name={nameOf(m)} fam={fam} gets={gets[m]} onClick={() => void setDist(nextPick(d, fam, m))} />);
               })() : share === 'same' ? (() => {
                 const v = roomVersion(d, fam, g);
-                return <button type="button" className={tint(v)} aria-label={`${namesLine(g.members.map(nameOf))}: ${versionName(fam.find((f) => f.id === v) ?? main)}. Change it`} title="Click to change" onClick={() => void setDist(nextRoomVersion(d, fam, set, g.id))}>{chipOf(v)}</button>;
+                return <button type="button" className={tint(v)} aria-label={`${namesLine(g.members.map(nameOf), roster.map((r) => r.name))}: ${versionName(fam.find((f) => f.id === v) ?? main)}. Change it`} title="Click to change" onClick={() => void setDist(nextRoomVersion(d, fam, set, g.id))}>{chipOf(v)}</button>;
               })() : null} />
             ))}
           </ul>
           {(() => {
             const placed = new Set(set.groups.flatMap((g) => g.members));
             const left = roster.filter((r) => !placed.has(r.id));
-            return left.length > 0 && <p className="tp-note">{namesLine(left.map((r) => r.name))} {left.length === 1 ? 'isn’t' : 'aren’t'} in a {pairs ? 'pair' : 'group'} yet.</p>;
+            return left.length > 0 && <p className="tp-note">{namesLine(left.map((r) => r.name), roster.map((r) => r.name))} {left.length === 1 ? 'isn’t' : 'aren’t'} in a {pairs ? 'pair' : 'group'} yet.</p>;
           })()}
           {repeats && <p className="tp-note">{tr('Some groups have more learners than versions, so two learners get the same one.')}</p>}
-          {unused.length > 0 && <p className="tp-note">{namesLine(unused.map((id) => versionName(fam.find((f) => f.id === id)!)))} {unused.length === 1 ? 'isn’t' : 'aren’t'} used{d.mode === 'role' ? `: no ${pairs ? 'pair' : 'group'} has enough ${tr('learners')} for ${unused.length === 1 ? 'it' : 'them'}.` : tapWords(' yet. Click a letter to change it.')}</p>}
+          {unused.length > 0 && <p className="tp-note">{nameList(unused.map((id) => versionName(fam.find((f) => f.id === id)!)))} {unused.length === 1 ? 'isn’t' : 'aren’t'} used{d.mode === 'role' ? `: no ${pairs ? 'pair' : 'group'} has enough ${tr('learners')} for ${unused.length === 1 ? 'it' : 'them'}.` : tapWords(' yet. Click a letter to change it.')}</p>}
           <div className="tp-acts">
             <button type="button" className="tp-btn" onClick={() => void saveGroupSet(classId, set.id, { groups: shuffleGroups(set.groups) }).catch(failed)}>Shuffle</button>
             <button type="button" className="tp-btn" onClick={() => onOpenGroups(set.id)}>{pairs ? 'Edit pairs' : 'Edit groups'}</button>
@@ -474,7 +475,7 @@ export function GiveVersions({ d, fam, roster, onChange }: { d: Dist; fam: Task[
       <div className="tp-who-head"><span id={id}>Who gets which</span></div>
       <p className="tp-note">{tapWords(fam.some((f) => isLevel(f.variant)) ? 'Click a version to change it.' : 'Click a letter to change it.')}</p>
       <ul className="tp-groups" aria-labelledby={id}>
-        {people.map((p) => <GroupRow key={p.id} members={[p.id]} nameOf={() => p.name} chips={<PickChip name={p.name} fam={fam} gets={gets[p.id]} onClick={() => onChange(nextPick(d, fam, p.id))} />} />)}
+        {people.map((p) => <GroupRow key={p.id} members={[p.id]} nameOf={() => p.name} everyone={people.map((x) => x.name)} chips={<PickChip name={p.name} fam={fam} gets={gets[p.id]} onClick={() => onChange(nextPick(d, fam, p.id))} />} />)}
       </ul>
       {/* Under the list and always there, so the list stays still when this changes. */}
       <p className="tp-note tp-none" role="status">{none.length ? `Nobody has ${names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]} yet.` : ''}</p>
@@ -488,14 +489,14 @@ const hash = (id: string) => [...id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0
 const initials = (name: string) => (name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('') || '?').toUpperCase();
 
 // One group: its learners' pictures, their first names, and the versions they get.
-function GroupRow({ members, nameOf, chips }: { members: string[]; nameOf: (id: string) => string; chips?: ReactNode }) {
+function GroupRow({ members, nameOf, everyone, chips }: { members: string[]; /** Everyone’s names, so two called Ali are told apart. */ everyone: string[]; nameOf: (id: string) => string; chips?: ReactNode }) {
   const { byLearner } = useClassAvatars();
   return (
     <li className="tp-group">
       <span className="tp-faces" aria-hidden="true">
         {members.slice(0, 4).map((m) => <span key={m} className="tp-face">{byLearner[m] ? <Avatar k={byLearner[m]} name={nameOf(m) || '?'} size={26} /> : <span className="tp-initials" style={{ background: FACE[hash(m) % FACE.length] }}>{initials(nameOf(m))}</span>}</span>)}
       </span>
-      <span className="tp-names" title={members.map(nameOf).join(', ')}>{namesLine(members.map(nameOf))}</span>
+      <span className="tp-names" title={members.map(nameOf).join(', ')}>{namesLine(members.map(nameOf), everyone)}</span>
       {chips && <span className="tp-vs">{chips}</span>}
     </li>
   );

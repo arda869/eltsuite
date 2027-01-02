@@ -9,7 +9,7 @@ import type { Sound } from '../../minigames/sound';
 import { MiniStyle } from '../../minigames/together';
 import { computerNumber } from '../computerPlayer';
 import type { ActivityConfig } from '../model';
-import { firstName, usePinned } from '../players';
+import { useCalled, usePinned } from '../players';
 import type { ActivityAction, ActivityState } from '../state';
 import { useComputerTurn } from '../useComputerTurn';
 import { useRoom } from '../useRoom';
@@ -38,7 +38,7 @@ export const wantedForm = (w: GridWords) => (w.pattern === 'verbs' ? `${GRID_TEN
 export const GRID_USEFUL = { ships: ['Can you say that again, please?', 'Whose turn is it?', 'Good shot.'], secretPicture: ['Can you say that again, please?', 'Was that G or J?', 'Is it a boat?', 'Nearly. Guess again.'] };
 
 export function GridStage(p: Props) {
-  const { c, s, selfId, teacher, canAct, send, drive } = p, g = s.grid, root = useRef<HTMLDivElement>(null);
+  const { c, s, selfId, teacher, canAct, send, drive } = p, g = s.grid, called = useCalled(s.people), root = useRef<HTMLDivElement>(null);
   usePinned(root); useRoom(root, s.phase === 'running');
   const usual = useContext(MiniStyle), simply = !!useMySupport()?.simple, look = simply ? 'simple' : isMiniLook(c.settings.look) ? c.settings.look : usual, w = sameWords(c), ships = c.kind === 'ships';
   const [plain, setPlain] = useState(() => plainOnly || !(look === 'simple' ? canDraw(true) : (can3D ??= canDraw()))), [soundOn, setSoundOn] = useState(true), [saying, setSaying] = useState(false), play = useRef<((x: Sound) => void) | null>(null);
@@ -95,7 +95,7 @@ export function GridStage(p: Props) {
   useEffect(() => { if (drawing) { setPoints([]); setName(''); } }, [drawing]);
 
   if (!g) return null;
-  const nameOf = (id: SideId) => (id === me && !watching ? 'You' : g.sides[id].who.length > 1 || g.sides[id].name.length < 14 ? g.sides[id].name : firstName(g.sides[id].name)), who = (id: SideId) => { const p2 = s.people.find((x) => x.id === speakerOf(g, id)); return g.sides[id].who.length > 1 && p2 ? firstName(p2.name) : nameOf(id); };
+  const nameOf = (id: SideId) => (id === me && !watching ? 'You' : g.sides[id].who.length > 1 || g.sides[id].name.length < 14 ? g.sides[id].name : called.name(g.sides[id].name)), who = (id: SideId) => { const p2 = s.people.find((x) => x.id === speakerOf(g, id)); return g.sides[id].who.length > 1 && p2 ? called.name(p2.name) : nameOf(id); };
   const ended = g.step === 'won' || s.phase === 'revealed';
   // Which board matters now: theirs to fire at, to mark and to guess, yours to answer and to tell.
   const canGuess = !ships && g.step === 'tell' && !watching && !g.secret!.done[them] && g.secret!.marks[them].length > 1 && !g.secret!.waits[me] && !(c.settings.gridWhole && g.turn === me);
@@ -122,7 +122,7 @@ export function GridStage(p: Props) {
     return { cells: done && pic ? pic.cells : sec.marks[id], guide: !done && pic && (x === 'mine' || watching) ? pic.cells : [], more: done && pic ? pic.more : [], next: !done && g.step === 'tell' && g.turn === id && (x === 'mine' || watching) ? nextPoint(sec, id) ?? null : null, wrong: g.turn === id ? sec.wrong : null, done };
   };
   const view: GridView = { rows, cols, foot: !ships, ...(!ships && ended ? { even: true } : {}), big, pick: firing && big === 'theirs' ? cell : null, turn: g.turn === me ? 'mine' : 'theirs', news, ...(ships ? { seas: { mine: seaOf('mine'), theirs: seaOf('theirs') } } : { lines: { mine: lineOf('mine'), theirs: lineOf('theirs') } }) };
-  const theirName = g.sides[them].who.length > 1 ? nameOf(them) : firstName(nameOf(them)), of = (what: string) => (watching ? `${nameOf('b')}’s ${what}` : theirName.length < 13 ? `${theirName}’s ${what}` : `Their ${what}`);
+  const theirName = g.sides[them].who.length > 1 ? nameOf(them) : called.name(nameOf(them)), of = (what: string) => (watching ? `${nameOf('b')}’s ${what}` : theirName.length < 13 ? `${theirName}’s ${what}` : `Their ${what}`);
   const names: Record<Which, string> = ships ? { mine: watching ? `${nameOf('a')}’s sea` : 'My sea', theirs: of('sea') } : { mine: watching ? `${nameOf('a')}’s picture` : 'My picture', theirs: of('picture') };
 
   // Every square in words, for the keyboard and for a screen reader.

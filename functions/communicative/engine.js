@@ -60,9 +60,9 @@ var smooth = (pts) => {
 };
 function snakeArt(p, W, H, rows, u) {
   const x = p.g * W, yOf = (up) => (rows - 1 - up) * H, s = p.a.side, e = p.b.side;
-  const top = yOf(p.a.up), low = yOf(p.b.up), headY = top + u * 1.25;
+  const top = yOf(p.a.up), low2 = yOf(p.b.up), headY = top + u * 1.25;
   const pts = [{ x: x + s * W * 0.5, y: headY + u * 0.3 }, { x: x + s * W * 0.27, y: headY - u * 0.12 }, { x: x + s * u * 0.75, y: headY + u * 0.55 }];
-  const y0 = headY + u * 2.2, y1 = low + H - u * 2.5, n = Math.max(2, Math.round((y1 - y0) / (u * 3.6)));
+  const y0 = headY + u * 2.2, y1 = low2 + H - u * 2.5, n = Math.max(2, Math.round((y1 - y0) / (u * 3.6)));
   for (let i = 0; i <= n; i++) pts.push({ x: x + (i % 2 ? -1 : 1) * s * u * 0.3, y: y0 + (y1 - y0) * i / n });
   pts.push({ x: x + e * u * 0.9, y: y1 + u * 1.7 }, { x: x + e * u * 2.3, y: y1 + u * 1.75 }, { x: x + e * u * 2.75, y: y1 + u * 0.7 });
   const { pts: P2, L: L2 } = smooth(pts), N = P2.length - 1;
@@ -508,7 +508,7 @@ function splitPack(t, d, id) {
       return { pub: { first: d.first ?? "", keyWord: String(d.keyWord ?? "").toUpperCase(), before: d.before ?? "", after: d.after ?? "", min: d.min ?? null, max: d.max ?? null }, key: { answers: clean2(d.answers) } };
     case "highlight": {
       const script = d.format === "dialogue" || d.format !== "text" && String(d.text ?? "").split(/\r?\n/).filter((line) => /^\s*[^:{}\n]{1,60}:\s*\S/.test(line)).length >= 2 ? highlightScript(d.text ?? "") : null;
-      const read = script ?? tokenise(d.text ?? ""), { toks, groups, tight } = read, lines2 = "lines" in read ? read.lines : [];
+      const read2 = script ?? tokenise(d.text ?? ""), { toks, groups, tight } = read2, lines2 = "lines" in read2 ? read2.lines : [];
       return { pub: { instruction: d.instruction ?? "", toks, tight, ...lines2.length ? { lines: lines2 } : {}, penalty: !!d.penalty, ...script ? { format: "dialogue", turns: script.turns } : {} }, key: { groups: groups.map((tokens) => ({ tokens })), penalty: !!d.penalty } };
     }
     case "sentences": {
@@ -963,9 +963,9 @@ function turnSnapCard(s) {
   s.snapLeft = s.snapDeck.length;
   if (!s.snapDeck.length && !snapMatches(s)) s.phase = "ended";
 }
-function callSnap(c2, s, who, scoreId, at, nameOf) {
+function callSnap(c2, s, who, scoreId, at, nameOf2) {
   if (!Number.isInteger(at)) throw new Error("Wait for the next card.");
-  if (s.snapLast?.ok && s.snapLast.at === at) throw new Error(`Too late. ${nameOf(s.snapLast.by)} called Snap first.`);
+  if (s.snapLast?.ok && s.snapLast.at === at) throw new Error(`Too late. ${nameOf2(s.snapLast.by)} called Snap first.`);
   if (at !== s.snapTurned) throw new Error("Too late. Another card has turned over.");
   if (s.snapOut?.includes(who)) throw new Error("You sit out until someone wins the pile.");
   if (snapMatches(s)) {
@@ -1157,6 +1157,31 @@ function cancelCounter(s, who, teacher) {
   s.counterMove = null;
 }
 
+// src/lib/shortNames.ts
+var read = /* @__PURE__ */ new Map();
+var low = (t) => t.toLocaleLowerCase("en");
+function nameOf(name) {
+  let n = read.get(name);
+  if (!n) {
+    const full = name.trim().replace(/\s+/g, " "), words3 = full.split(" ");
+    n = { full, words: words3, all: low(full), first: low(words3[0] || full), letter: words3.length > 1 ? low([...words3[words3.length - 1]][0]) : "" };
+    if (read.size > 5e3) read.clear();
+    read.set(name, n);
+  }
+  return n;
+}
+var madeUpName = /^Learner\s[A-H]$/;
+function shortName(name, everyone) {
+  if (madeUpName.test(name)) return nameOf(name).full;
+  const me = nameOf(name), alike3 = [];
+  for (const other of everyone) {
+    const n = nameOf(other);
+    if (n.first === me.first && n.all !== me.all) alike3.push(n);
+  }
+  if (!alike3.length || me.words.length < 2) return me.words[0] || me.full;
+  return alike3.some((n) => n.letter === me.letter) ? me.full : `${me.words[0]} ${[...me.words[me.words.length - 1]][0]}.`;
+}
+
 // src/lib/nounPhrase.ts
 var MASS = new Set("advice bacon baggage beef beer bread broccoli butter cabbage cash cement cereal cheese chicken chocolate clothing coal coffee cola cotton cream electricity equipment flour food fruit fuel furniture garlic gas glue gold grass gum ham hair help homework honey ice information jam jewellery juice ketchup knowledge lamb leather lemonade lettuce litter luck luggage make-up marmalade mayonnaise meat medicine milk money mud music mustard news oil paint paper pasta peanut pepper petrol pizza plastic popcorn pork porridge rain rice rubbish salad salt sand sauce shampoo silver snow soap soup spaghetti spinach steel string sugar sunshine tape tea time toast toothpaste traffic water weather wheat wine wood wool work yoghurt".split(" "));
 for (const w of ["pepper", "pizza", "cabbage", "lettuce", "salad", "gum", "peanut", "time", "tape", "glass"]) MASS.delete(w);
@@ -1227,7 +1252,6 @@ function validateFish(c2) {
 var BEST = { 2: 3, 3: 5, 4: 5, 5: 5, 6: 6 };
 var setsInPlay = (hands, sets) => hands < 2 || sets < 3 ? 0 : Math.min(sets, BEST[Math.min(hands, FISH_SEATS)]);
 var mostSeats = (sets) => sets < 3 ? 0 : Math.min(FISH_SEATS, sets);
-var firstName = (name) => name.trim().split(/\s+/)[0] || name;
 function fishSeats(c2, people) {
   const most = mostSeats(fullSets(c2.items).length);
   if (!people.length || most < 2) return [];
@@ -1239,7 +1263,7 @@ function fishSeats(c2, people) {
   if (people.length <= most) return people.map((p) => ({ id: p.id, name: p.name, who: [p.id] }));
   const teams = Array.from({ length: most }, () => []);
   people.forEach((p, n) => teams[Math.floor(n * most / people.length)].push(p));
-  return teams.map((team, n) => ({ id: `team-${n + 1}`, name: team.length === 1 ? team[0].name : team.length === 2 ? `${firstName(team[0].name)} and ${firstName(team[1].name)}` : `Team ${n + 1}`, who: team.map((p) => p.id) }));
+  return teams.map((team, n) => ({ id: `team-${n + 1}`, name: team.length === 1 ? team[0].name : team.length === 2 ? team.map((p) => shortName(p.name, people.map((x) => x.name))).join(" and ") : `Team ${n + 1}`, who: team.map((p) => p.id) }));
 }
 var setKey = (c2, id) => norm3(c2.items.find((i) => i.id === id)?.match);
 function wholeSet(c2, hand) {
@@ -1278,8 +1302,8 @@ function dealFish(c2, s, now, random = Math.random) {
     hands = sizes.map((size) => cards.slice(from, from += size));
     if (!hands.some((h) => wholeSet(c2, h))) break;
     if (tries === 199) {
-      const first2 = hands.map((h) => h[0]);
-      hands = hands.map((h, n) => [first2[(n + 1) % hands.length], ...h.slice(1)]);
+      const first = hands.map((h) => h[0]);
+      hands = hands.map((h, n) => [first[(n + 1) % hands.length], ...h.slice(1)]);
     }
   }
   f2.round++;
@@ -1500,15 +1524,15 @@ var ANIMAL = /\b(?:dog|cat|bird|horse|fish|rabbit|cow|monkey|elephant|mouse|parr
 var POSSESSIVE = { I: "my", you: "your", he: "his", she: "her", it: "its", we: "our", they: "their" };
 var SELF = { I: "myself", you: "yourself", he: "himself", she: "herself", it: "itself", we: "ourselves", they: "themselves" };
 function whoIs(heading, things = false) {
-  const told = /\s*\((he|she|it|they)\)\s*$/i.exec(heading), name = heading.replace(/\s*\([^)]*\)\s*$/, "").trim(), low = name.toLowerCase();
-  if (PRONOUNS[low]) return { name: low === "i" ? "I" : low, person: PRONOUNS[low], named: false, one: ["he", "she", "it"].includes(low) };
-  const last = low.split(/\s+/).pop() ?? "", withThe = /^(?:my|your|his|her|our|their|the|these|those|some|two|three|four|five|all)\s/.test(low);
-  const many = /\s(?:and|&)\s/.test(low) || MANY.has(last) || withThe && /[^s]s$/.test(last) || /^(?:these|those|two|three|four|five|all|both)\s/.test(low);
-  if (/\band (?:i|me)$|^i and /.test(low)) return { name, person: "we", named: false, one: false };
-  if (/^you and |\band you$/.test(low)) return { name, person: "you", named: false, one: false };
+  const told = /\s*\((he|she|it|they)\)\s*$/i.exec(heading), name = heading.replace(/\s*\([^)]*\)\s*$/, "").trim(), low2 = name.toLowerCase();
+  if (PRONOUNS[low2]) return { name: low2 === "i" ? "I" : low2, person: PRONOUNS[low2], named: false, one: ["he", "she", "it"].includes(low2) };
+  const last = low2.split(/\s+/).pop() ?? "", withThe = /^(?:my|your|his|her|our|their|the|these|those|some|two|three|four|five|all)\s/.test(low2);
+  const many = /\s(?:and|&)\s/.test(low2) || MANY.has(last) || withThe && /[^s]s$/.test(last) || /^(?:these|those|two|three|four|five|all|both)\s/.test(low2);
+  if (/\band (?:i|me)$|^i and /.test(low2)) return { name, person: "we", named: false, one: false };
+  if (/^you and |\band you$/.test(low2)) return { name, person: "you", named: false, one: false };
   if (many) return { name, person: "they", named: false, one: false };
-  const said = told?.[1].toLowerCase(), thing = things || ANIMAL.test(low);
-  return { name, person: said ?? (HER.test(low) ? "she" : HIS.test(low) ? "he" : thing ? "it" : "they"), named: !said && !HER.test(low) && !HIS.test(low) && !thing, one: true };
+  const said = told?.[1].toLowerCase(), thing = things || ANIMAL.test(low2);
+  return { name, person: said ?? (HER.test(low2) ? "she" : HIS.test(low2) ? "he" : thing ? "it" : "they"), named: !said && !HER.test(low2) && !HIS.test(low2) && !thing, one: true };
 }
 var forWho = (rest, w) => rest.replace(/\byourself\b/g, SELF[w.person]).replace(/\byour\b/g, POSSESSIVE[w.person]);
 var beNow = (w) => w.person === "I" && !w.named ? "am" : w.one ? "is" : "are";
@@ -1693,8 +1717,7 @@ function validateGrid(c2) {
 var SIDES = ["a", "b"];
 var across = (s) => s === "a" ? "b" : "a";
 var both = (make) => ({ a: make("a"), b: make("b") });
-var first = (name) => name.trim().split(/\s+/)[0] || name;
-var teamName = (people, n) => people.length === 1 ? people[0].name : people.length === 2 ? `${first(people[0].name)} and ${first(people[1].name)}` : `Team ${n + 1}`;
+var teamName = (people, n) => people.length === 1 ? people[0].name : people.length === 2 ? people.map((p) => shortName(p.name, people.map((x) => x.name))).join(" and ") : `Team ${n + 1}`;
 function gridSides(people) {
   if (people.length < 2) {
     const [robot] = computerPlayers(1, people);
@@ -2183,11 +2206,11 @@ function calDays(a) {
   const start = parseDate(a.start);
   if (a.view === "month") {
     if (start) {
-      const first2 = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
-      const gridStart = addDays(first2, -weekdayOf(first2));
+      const first = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+      const gridStart = addDays(first, -weekdayOf(first));
       return Array.from({ length: 42 }, (_, i) => {
         const d = addDays(gridStart, i);
-        return { label: `${WEEKDAYS[weekdayOf(d)]} ${d.getUTCDate()}`, short: String(d.getUTCDate()), date: d, outside: d.getUTCMonth() !== first2.getUTCMonth() };
+        return { label: `${WEEKDAYS[weekdayOf(d)]} ${d.getUTCDate()}`, short: String(d.getUTCDate()), date: d, outside: d.getUTCMonth() !== first.getUTCMonth() };
       });
     }
     return Array.from({ length: 35 }, (_, i) => ({ label: `Week ${Math.floor(i / 7) + 1}, ${WEEKDAYS[i % 7]}`, short: String(i + 1) }));
@@ -2623,7 +2646,15 @@ function mixed(list2, seed) {
   if (a.length > 1 && a.every((x, i) => x === list2[i])) a.push(a.shift());
   return a;
 }
-var matchOptions = (rights, extras, id) => shuffle2([...rights.filter((r) => r.trim()), ...extras.filter((x) => x.trim()).sort()], id);
+var matchOptions = (rights, extras, id) => {
+  const a = shuffle2([...rights.filter((r) => r.trim()), ...extras.filter((x) => x.trim()).sort()], id);
+  rights.forEach((r, i) => {
+    if (!r.trim() || a[i] !== r) return;
+    const from = a.findIndex((_, k) => a[(i + 1 + k) % a.length] !== r && r !== rights[(i + 1 + k) % a.length]), j = (i + 1 + from) % a.length;
+    if (from >= 0) [a[i], a[j]] = [a[j], a[i]];
+  });
+  return a;
+};
 var teachersBox = (n) => n.type === "pdfBox" && !!n.attrs?.key && !n.attrs.sealed;
 var printOf = (s) => {
   let h = 2166136261;
@@ -3186,7 +3217,7 @@ function pairTransition(c2, state, s, a, actor) {
     if (s.completed?.includes(actor.id)) throw new Error("You\u2019ve handed in your account. Choose Change my answers to edit it.");
     s.answers[actor.id] = { ...s.answers[actor.id], [itemId]: value };
   };
-  const nameOf = (id) => state.people.find((p) => p.id === id)?.name ?? "That learner";
+  const nameOf2 = (id) => state.people.find((p) => p.id === id)?.name ?? "That learner";
   switch (act.type) {
     case "bidStep": {
       only("sealedBids");
@@ -3280,7 +3311,7 @@ function pairTransition(c2, state, s, a, actor) {
         mine.at = state.seq + 1;
         return true;
       }
-      if (theirs && !(odd && theirs.people.length < 3)) throw new Error(`${nameOf(act.to)} already has a partner.`);
+      if (theirs && !(odd && theirs.people.length < 3)) throw new Error(`${nameOf2(act.to)} already has a partner.`);
       p.proposals[actor.id] = act.to;
       if (!theirs && p.proposals[act.to] === actor.id) {
         delete p.proposals[act.to];
@@ -3485,14 +3516,14 @@ function matchSpoken(heard, choices, most = 3) {
   const versions = (Array.isArray(heard) ? heard : [heard]).map(spokenWords).filter((v) => v.length);
   if (!versions.length) return { maybe: [] };
   const scored = choices.map((c2) => ({ id: c2.id, score: Math.max(...versions.map((v, n) => c2.parts.reduce((sum, p) => sum + Math.max(...names(p).map((n2) => heardPart(v, n2))), 0) / Math.max(1, c2.parts.length) - Math.min(0.12, n * 0.04))) })).sort((a, b) => b.score - a.score);
-  const [first2, second] = scored;
-  if (second && first2.score >= SURE && first2.score - second.score < CLEAR && first2.score - (scored[2]?.score ?? 0) >= CLEAR) {
-    const [a, b] = [first2, second].map((x) => choices.find((c2) => c2.id === x.id));
+  const [first, second] = scored;
+  if (second && first.score >= SURE && first.score - second.score < CLEAR && first.score - (scored[2]?.score ?? 0) >= CLEAR) {
+    const [a, b] = [first, second].map((x) => choices.find((c2) => c2.id === x.id));
     if (inside(versions, b, a)) return { sure: a.id, maybe: [a.id] };
     if (inside(versions, a, b)) return { sure: b.id, maybe: [b.id] };
   }
-  if (first2 && first2.score >= SURE && first2.score - (second?.score ?? 0) >= CLEAR) return { sure: first2.id, maybe: [first2.id] };
-  return { maybe: scored.filter((c2) => c2.score >= POSSIBLE && c2.score >= first2.score - 0.35).slice(0, most).map((c2) => c2.id) };
+  if (first && first.score >= SURE && first.score - (second?.score ?? 0) >= CLEAR) return { sure: first.id, maybe: [first.id] };
+  return { maybe: scored.filter((c2) => c2.score >= POSSIBLE && c2.score >= first.score - 0.35).slice(0, most).map((c2) => c2.id) };
 }
 var heardOf2 = (heard, wanted) => Math.max(0, ...(Array.isArray(heard) ? heard : [heard]).flatMap((v) => names(wanted).map((n) => heardPart(spokenWords(v), n))));
 
@@ -4050,10 +4081,10 @@ function joinGrid(c2, s, person, now, random = Math.random) {
 }
 var strings2 = (v) => (Array.isArray(v) ? v : [v]).filter((x) => typeof x === "string" && !!x.trim()).slice(0, 8).map((x) => x.slice(0, 240));
 function tellPoint(c2, g, cell) {
-  const first2 = g.tries === 0, from = g.turn, who = speakerOf(g, from), to = speakerOf(g, across(from)), want = nextPoint(g.secret, from);
+  const first = g.tries === 0, from = g.turn, who = speakerOf(g, from), to = speakerOf(g, across(from)), want = nextPoint(g.secret, from);
   const ok = markAt(c2, g, cell);
-  if (!g.sides[from].computer) note(g, { side: from, who, cell: want, ok, first: first2 });
-  if (!g.sides[across(from)].computer) note(g, { side: across(from), who: to, cell: want, ok, first: first2, heard: true });
+  if (!g.sides[from].computer) note(g, { side: from, who, cell: want, ok, first });
+  if (!g.sides[across(from)].computer) note(g, { side: across(from), who: to, cell: want, ok, first, heard: true });
 }
 function computerMove2(c2, g, random) {
   const me = moverOf(g);
@@ -4132,17 +4163,17 @@ function gridTransition(c2, s, a, actor, now, random = Math.random) {
       if (!/^\d+:\d+$/.test(cell) || r >= w.side.length || k >= w.top.length) throw new Error("Choose a square first.");
       if (w.not.includes(cell)) throw new Error("We don\u2019t say that. Choose another square.");
       if (g.ships.shots[across(g.turn)][cell]) throw new Error("You\u2019ve already fired there. Choose another square.");
-      const by = g.turn, who = speakerOf(g, by), j = judge(said, w, r, k), first2 = !g.slip;
+      const by = g.turn, who = speakerOf(g, by), j = judge(said, w, r, k), first = !g.slip;
       g.shown = null;
       if (j.ok) {
-        note(g, { side: by, who, cell, ok: true, first: first2 });
+        note(g, { side: by, who, cell, ok: true, first });
         fireAt(g, cell);
         break;
       }
       const free2 = j.why === "again" && !g.slip;
       if (!free2) {
         g.tries++;
-        note(g, { side: by, who, cell, ok: false, first: first2, said: said[0].slice(0, 120) });
+        note(g, { side: by, who, cell, ok: false, first, said: said[0].slice(0, 120) });
       }
       g.slip = { why: j.why, cell, ...j.word ? { word: j.word } : {} };
       if (g.tries >= 2) {
@@ -4298,9 +4329,9 @@ function initialActivity(c2, people, random = Math.random) {
 function joinDominoes(c2, s, id, random = Math.random) {
   if (c2.kind !== "dominoes" || !s.hands || !s.line || s.hands[id]) return;
   if (c2.settings.dominoPlay === "solo") {
-    const ids = c2.items.map((i) => i.id), first2 = Object.values(s.lines ?? {})[0]?.[0] ?? ids[0];
-    s.lines = { ...s.lines, [id]: [first2] };
-    s.hands = { ...s.hands, [id]: shuffled(ids.filter((x) => x !== first2), random) };
+    const ids = c2.items.map((i) => i.id), first = Object.values(s.lines ?? {})[0]?.[0] ?? ids[0];
+    s.lines = { ...s.lines, [id]: [first] };
+    s.hands = { ...s.hands, [id]: shuffled(ids.filter((x) => x !== first), random) };
     return;
   }
   const hands = { ...s.hands, [id]: [] };
@@ -4353,12 +4384,12 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       if (["speaking", "taboo"].includes(c2.kind)) s.endsAt = now + (c2.settings.seconds ?? 60) * 1e3;
       const play = c2.settings.dominoPlay;
       if (c2.kind === "dominoes" && (play === "hands" || play === "team" || play === "solo")) {
-        const ids = c2.items.map((i) => i.id), first2 = ids[Math.floor(random() * ids.length)];
-        const rest = shuffled(ids.filter((id) => id !== first2), random);
-        s.line = [first2];
+        const ids = c2.items.map((i) => i.id), first = ids[Math.floor(random() * ids.length)];
+        const rest = shuffled(ids.filter((id) => id !== first), random);
+        s.line = [first];
         s.finished = [];
         if (play === "solo") {
-          s.lines = Object.fromEntries(s.people.map((p) => [p.id, [first2]]));
+          s.lines = Object.fromEntries(s.people.map((p) => [p.id, [first]]));
           s.hands = Object.fromEntries(s.people.map((p) => [p.id, shuffled(rest, random)]));
         } else {
           s.hands = Object.fromEntries(s.people.map((p) => [p.id, []]));

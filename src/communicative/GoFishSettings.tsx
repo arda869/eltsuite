@@ -6,6 +6,7 @@ import { COMPUTERS, computerCount } from './computerPlayer';
 import { FISH_EXAMPLES } from './examples';
 import { FISH_COMPUTERS, FISH_FORMS, FISH_SETS, fishForm, fishPlease, fishQuestion, fishSpoken, fullSets } from './goFish';
 import type { ActivityConfig, ActivitySettings } from './model';
+import { SpeakingNote } from './SpeakingNote';
 import './goFishSettings.css';
 
 // Go fish in the right-hand pane: what learners say, what they play against on their own, and its voices.
@@ -33,5 +34,6 @@ export function GoFishComputer({ config: c, update }: { config: ActivityConfig; 
     <p className="gfq-head">On their own, learners play the computer</p>
     <label className="ca-setting">Computer players<NSelect value={String(count)} onChange={e => update({ computers: Number(e.target.value) })}>{Array.from({ length: COMPUTERS.max }, (_, n) => <option key={n} value={n + 1}>{['One', 'Two', 'Three'][n]}</option>)}</NSelect></label>
     <label className="ca-switch"><input type="checkbox" checked={s.speaking !== false} onChange={e => update({ speaking: e.target.checked })} />Learners can ask by speaking</label>
+    {s.speaking !== false && <SpeakingNote />}
   </div>;
 }

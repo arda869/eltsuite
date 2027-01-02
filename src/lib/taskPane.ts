@@ -2,6 +2,7 @@
 // No tabs: the pane's parts follow where the teacher is (a lesson taught live, homework, the Paper view)
 // and what the task holds. Everything here is worked out from the task, so the editor and its tests agree.
 import { recordingsIn } from './caughtParts';
+import { shortName } from './shortNames';
 import { spacesIn } from './followWay';
 import type { JSONContent } from '@tiptap/core';
 import { questionAcceptsTypedAnswer, questionIds, scoreQuestion, splitKey } from './questions';
@@ -182,10 +183,10 @@ export function groupingPatch(main: { audience?: Audience | null; dist?: Dist | 
 export const groupingToFill = (fam: { grouping?: string | null }[], d: Dist | null | undefined, id: string, setIds: string[]) =>
   !fam.every((f) => f.grouping === id) || !!groupingPatch({ dist: d }, id, false, setIds).dist;
 
-const first = (name: string) => name.trim().split(/\s+/)[0] || name;
 /** “Ana and Ken”, “Ana, Ken and Leo”, “Ana, Ken and 2 more”. */
-export function namesLine(names: string[]): string {
-  const n = names.map(first);
+/** `everyone`: the class, so two learners with the same first name can be told apart (“Ali D. and Can”). */
+export function namesLine(names: string[], everyone: string[] = names): string {
+  const n = names.map((x) => shortName(x, everyone));
   if (n.length <= 1) return n[0] ?? '';
   if (n.length <= 3) return `${n.slice(0, -1).join(', ')} and ${n.at(-1)}`;
   return `${n.slice(0, 2).join(', ')} and ${n.length - 2} more`;

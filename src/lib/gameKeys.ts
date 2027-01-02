@@ -4,7 +4,7 @@
 //   the arrow keys    go from one thing to the next, or steer; Enter or Space presses what the keyboard is on
 // Nothing here listens to the page: a game hears only the keys pressed while the keyboard is in it, so two games on one page never both answer.
 
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import './gameKeys.css';
 import { keyed } from '../minigames/together';
 
@@ -13,6 +13,18 @@ type Press = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean;
 export const notForGame = (e: Press) => e.ctrlKey || e.metaKey || e.altKey || !!(e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable=true], [role=combobox], [role=listbox], [role=slider]');
 /** Which of the answers this key means, from 0, or -1. */
 export const choiceOf = (key: string, letters: boolean) => (/^[1-9]$/.test(key) ? Number(key) - 1 : letters && /^[a-z]$/i.test(key) ? key.toLowerCase().charCodeAt(0) - 97 : -1);
+// What the keys do is said once a key has been pressed in this visit: most learners tap, and a long line about keys is in their way.
+let pressed = false;
+export function useKeyPressed(): boolean {
+  const [on, setOn] = useState(pressed);
+  useEffect(() => {
+    if (on) return;
+    const key = (e: globalThis.KeyboardEvent) => { if (!notForGame(e) && !/^(Shift|Control|Alt|Meta|AltGraph|Unidentified)$/.test(e.key)) { pressed = true; setOn(true); } };
+    window.addEventListener('keydown', key, { capture: true, passive: true });
+    return () => window.removeEventListener('keydown', key, true);
+  }, [on]);
+  return on;
+}
 /** Enter and Space press the button the keyboard is on, as anywhere else. */
 export const pressesIt = (e: Press) => (e.key === 'Enter' || e.key === ' ') && !!(e.target as Element | null)?.closest?.('button, a, summary, [role=button]');
 

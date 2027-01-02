@@ -5,6 +5,7 @@ import { ask } from '../lib/ask';
 import { byTouch } from '../lib/touch';
 import { tr } from '../lib/terms';
 import { useEffect, useState } from 'react';
+import { shortName } from '../lib/shortNames';
 import { addGroupSet, autoGroups, averageScores, deleteGroupSet, groupsByScore, hereOr, newGroup, saveGroupSet, sizedName, ROLE_NAMES, type Group, type GroupSet } from '../lib/groups';
 
 type Person = { id: string; name: string };
@@ -30,7 +31,7 @@ export function GroupsDialog({ classId, roster, here, sets, activeId, onActivate
             {shown.map((s) => (
               <button key={s.id} type="button" className={'gd-set' + (s.id === sel && !making ? ' on' : '')} onClick={() => (setSel(s.id), setMaking(false))}>
                 <span>{s.name}</span>
-                <span className="hint gd-who">{s.groups.filter((g) => g.members.length).map((g) => g.members.map((m) => roster.find((r) => r.id === m)?.name.split(' ')[0] ?? 'Learner').join(', ')).join(' · ')}</span>
+                <span className="hint gd-who">{s.groups.filter((g) => g.members.length).map((g) => g.members.map((m) => { const name = roster.find((r) => r.id === m)?.name; return name ? shortName(name, roster.map((r) => r.name)) : 'Learner'; }).join(', ')).join(' · ')}</span>
                 <span className="hint">
                   {s.groups.length} {s.groups.length === 1 ? 'group' : 'groups'}
                   {s.id === activeId ? ' · in use' : ''}

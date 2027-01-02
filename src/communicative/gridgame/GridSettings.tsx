@@ -6,6 +6,7 @@ import { NSelect } from '../../components/Select';
 import { Window } from '../../components/Window';
 import { MINI_LOOKS } from '../../minigames/model';
 import type { ActivityConfig, ActivitySettings } from '../model';
+import { SpeakingNote } from '../SpeakingNote';
 import { GRID, gridSpoken, gridWords, validateGrid } from './game';
 import { fitted, pointsOf, type Point } from './pictures';
 import { SECRET } from './secret';
@@ -57,6 +58,7 @@ export function GridComputer({ config: c, update }: { config: ActivityConfig; up
   return <div className="gf-computer" role="group" aria-label="On their own">
     <p className="gfq-head">On their own, learners play the computer</p>
     <label className="ca-switch"><input type="checkbox" checked={c.settings.speaking !== false} onChange={(e) => update({ speaking: e.target.checked })} />Learners can speak to it</label>
+    {c.settings.speaking !== false && <SpeakingNote />}
   </div>;
 }
 

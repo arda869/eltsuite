@@ -1,3 +1,4 @@
+import { EveryoneNames } from './players';
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NSelect } from '../components/Select';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
@@ -302,7 +303,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     // Before it starts, the reason it can't is said beside the button. Once a learner is in, having none no longer applies.
     const unstarted = !meta || !room, noneYet = rosterIn && !roster.some(p => p.uid);
     const reason = teams ? error : noneYet ? NO_LEARNERS : error === NO_LEARNERS ? '' : error, canStart = auto === false || !!teams, beside = unstarted && canStart && !connectionFailed;
-    return <div className="ca-live-host">
+    return <EveryoneNames.Provider value={everyone.map(p => p.name)}><div className="ca-live-host">
       {error && !beside && <p role="alert" className="ca-error">{error}{connectionFailed&&<button type="button" className="btn small-btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}
       {groupsOpen && <GroupsDialog classId={classId} roster={roster} here={here} sets={sets} activeId={way === 'groups' ? taskWay.grouping ?? activeGroup : activeGroup} onActivate={id => void (way === 'groups' ? setTaskFlags(classId, itemId, taskId, { grouping: id }) : setLive(classId, {groupSetId: id}))} onClose={() => setGroupsOpen(false)} />}
       {unstarted ? <><div className="ca ca-start">{canStart
@@ -312,7 +313,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
           : sits || (wants && seatNo !== seatAsk) ? <GameBox config={config}><GameBoxWaiting>One moment…</GameBoxWaiting></GameBox>
           : <ActivityStage classId={classId} config={room.config} state={room.state} selfId={me} teacher send={send} busy={busy && !robot} renderItem={renderItem} fit pane={extras} />}
       </div>}
-    </div>;
+    </div></EveryoneNames.Provider>;
   }
   if (!view?.state || !view.config) return <div className="ca ca-start" data-at={activityId}><GameBox config={config} note={view?.message || 'Keep this page open. Your activity will appear here.'}><GameBoxWaiting>{view?.pending && view.teams ? 'Waiting for your teacher to start' : view?.pending ? 'Your group is not ready yet' : auto === false ? 'Waiting for your teacher to start' : 'Getting your activity ready…'}</GameBoxWaiting></GameBox>{error && <p role="alert">{error}{connectionFailed&&<button type="button" className="btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}</div>;
   const ownGame = () => { setOffer(false); void request({ op: 'alone' }); };
