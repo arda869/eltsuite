@@ -336,7 +336,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
         if (v === 'class' && changed) onContent(typed.reduce((c, q) => withQuestionSpellingOverride(c, q.id, false), content));
       }} options={[
         { v: 'class', name: classChecksSpelling ? 'Spelling is checked' : 'Spelling isn’t checked', what: 'The same as the rest of your class.' },
-        { v: 'own', name: 'Its own spelling', what: changed ? `${changed === typed.length ? (typed.length === 1 ? 'This task’s question' : 'All the questions here') : `${changed} of ${typed.length} questions here`} ${classChecksSpelling ? (changed === 1 && typed.length === 1 ? 'doesn’t' : 'don’t') : (changed === 1 && typed.length === 1 ? 'does' : 'do')} check spelling.` : 'Choose for each question.' },
+        { v: 'own', name: 'Choose by question', what: changed ? `${changed === typed.length ? (typed.length === 1 ? 'This task’s question' : 'All the questions here') : `${changed} of ${typed.length} questions here`} ${classChecksSpelling ? (changed === 1 && typed.length === 1 ? 'doesn’t' : 'don’t') : (changed === 1 && typed.length === 1 ? 'does' : 'do')} check spelling.` : 'Tick the questions that are different from your class.' },
       ]} />
       {spellOwn && (
         <div className="tp-spell">

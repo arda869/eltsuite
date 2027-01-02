@@ -133,5 +133,11 @@ export function practiseAgain({ item, tasks, answers, uids, early = [], feedback
 /** What the page asks the server to make practice from: no counts and no names. */
 export const toSend = (p: PracticePoint) => (p.from === 'feedback' ? { from: p.from, question: p.question, examples: p.examples } : { from: p.from, question: p.question, answer: p.answer, wrong: p.wrong.map(({ text, by }) => ({ text, by })) });
 export type SentPoint = ReturnType<typeof toSend>;
+/** What was ticked, in a line: “To practise: bottled water, Verb tense and 2 more”. An answer that says nothing alone gives way to its question. */
+export function toPractise(points: SentPoint[]): string {
+  const names = points.map((p) => (p.from === 'question' && p.answer?.trim() && !/^(true|false|not given|yes|no|.)$/i.test(p.answer.trim()) ? p.answer : p.question).trim().replace(/\.$/, ''));
+  const said = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names, last = said.pop() ?? '';
+  return `To practise: ${said.length ? `${said.join(', ')} and ` : ''}${last}`;
+}
 /** Ticked at first: the top few that at least a third of the class got wrong, or the first one. */
 export const firstTicked = (points: PracticePoint[], most = 4) => { const top = points.filter((p) => p.learners * 3 >= p.of).slice(0, most); return (top.length ? top : points.slice(0, 1)).map((p) => p.id); };
