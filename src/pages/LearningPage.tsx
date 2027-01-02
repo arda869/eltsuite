@@ -8,6 +8,7 @@ import { openClass, openWithPin, reasonOf, takeOffMyPage, type LearningClass } f
 import { NO_PIN, PinBoxes, joinProblem, secretGap } from './JoinParts';
 import './join.css';
 import './learning-page.css';
+import { PasswordBox } from '../components/PasswordBox';
 
 type At = 'opening' | Awaited<ReturnType<typeof openClass>>;
 
@@ -64,7 +65,7 @@ export function LearningPage() {
           <p>{at === 'newPin' ? `Your PIN has changed. Ask ${teacher} for your new PIN, then type it here.` : 'Type your PIN to open the class.'}</p>
           <fieldset className="jn-field">
             <legend>{usePassword ? 'Your password' : 'Your PIN'}</legend>
-            {usePassword ? <input type="password" aria-label="Your password" value={password} autoFocus autoComplete="off" aria-describedby={error ? 'lp-error' : undefined} onChange={(e) => { setPassword(e.target.value); setError(''); }} />
+            {usePassword ? <PasswordBox label="Your password" value={password} autoFocus autoComplete="off" aria-describedby={error ? 'lp-error' : undefined} onChange={(e) => { setPassword(e.target.value); setError(''); }} />
               : <PinBoxes value={pin} onChange={(v) => { setPin(v); if (v.some(Boolean)) setError(''); }} boxes={boxes} wrong={error ? { 'aria-invalid': true, 'aria-describedby': 'lp-error' } : {}} />}
             <button type="button" className="jn-link" onClick={() => { setUsePassword((v) => !v); setError(''); }}>{usePassword ? 'Use my PIN' : 'I use a password'}</button>
           </fieldset>

@@ -10,6 +10,7 @@ import {
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth } from '../lib/firebase';
 import { appleHere, googleHere, inApp } from '../lib/native';
+import { PasswordBox } from '../components/PasswordBox';
 import { signInWithApple, signInWithGoogle } from '../lib/providerSignIn';
 import { friendlyAuthError } from '../lib/authErrors';
 import { useAuth } from '../lib/auth';
@@ -100,7 +101,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   const [email, setEmail] = useState(start?.email ?? '');
   const [typed, setTyped] = useState(linked);
   const [code, setCode] = useState<InviteCode | null>(null);
-  const [password, setPassword] = useState(''), [seen, setSeen] = useState(false);
+  const [password, setPassword] = useState(''), [wrongOnce, setWrongOnce] = useState(0); // goes up at each password that wasn't right
   const phone = usePhone(), form1 = useRef<HTMLFormElement>(null);
   const [news, setNews] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -141,6 +142,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
       await task();
     } catch (e) {
       setError(friendlyAuthError(e));
+      if (/wrong-password|invalid-credential|invalid-login/.test(String((e as { code?: string } | null)?.code ?? ''))) setWrongOnce((n) => n + 1);
     } finally {
       setBusy(false);
     }
@@ -302,19 +304,17 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
                 </button>
               )}
             </span>
-            <span className="pass-in">
-            <input
+            <PasswordBox
               id="teacher-password"
-              type={seen ? 'text' : 'password'}
+              label="Password"
+              wrong={wrongOnce}
+              take
               enterKeyHint="go"
-              aria-label="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
               required
             />
-            {phone && <button type="button" aria-label={seen ? 'Hide the password' : 'Show the password'} onClick={() => setSeen(!seen)}>{seen ? 'Hide' : 'Show'}</button>}
-            </span>
             {mode === 'create' && <span className="hint">At least 8 characters.</span>}
           </div>
         )}

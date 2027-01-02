@@ -1,6 +1,7 @@
 import { WinActions, Window } from './Window';
 import { useState } from 'react';
 import { changeMySecret } from '../lib/learners';
+import { PasswordBox } from './PasswordBox';
 
 // A learner changes their PIN or sets a longer password. The teacher will not see the new one.
 export function MySecretDialog({ classId, classCode, learnerId, onClose }: { classId: string; classCode: string; learnerId: string; onClose: () => void }) {
@@ -44,15 +45,15 @@ export function MySecretDialog({ classId, classCode, learnerId, onClose }: { cla
             </span>
             <label className="field">
               Your current PIN or password
-              <input type="password" value={current} autoComplete="current-password" onChange={(e) => setCurrent(e.target.value)} />
+              <PasswordBox label="Your current PIN or password" wrong={msg} take value={current} autoComplete="current-password" onChange={(e) => setCurrent(e.target.value)} />
             </label>
             <label className="field">
               {kind === 'pin' ? 'New PIN (4 numbers)' : 'New password (at least 8 characters)'}
-              <input type="password" inputMode={kind === 'pin' ? 'numeric' : undefined} maxLength={kind === 'pin' ? 4 : 100} value={next} autoComplete="new-password" onChange={(e) => setNext(kind === 'pin' ? e.target.value.replace(/\D/g, '') : e.target.value)} />
+              <PasswordBox label={kind === 'pin' ? 'New PIN (4 numbers)' : 'New password (at least 8 characters)'} inputMode={kind === 'pin' ? 'numeric' : undefined} maxLength={kind === 'pin' ? 4 : 100} value={next} autoComplete="new-password" onChange={(e) => setNext(kind === 'pin' ? e.target.value.replace(/\D/g, '') : e.target.value)} />
             </label>
             <label className="field">
               Type it again
-              <input type="password" inputMode={kind === 'pin' ? 'numeric' : undefined} maxLength={kind === 'pin' ? 4 : 100} value={again} autoComplete="new-password" onChange={(e) => setAgain(kind === 'pin' ? e.target.value.replace(/\D/g, '') : e.target.value)} />
+              <PasswordBox label="Type it again" inputMode={kind === 'pin' ? 'numeric' : undefined} maxLength={kind === 'pin' ? 4 : 100} value={again} autoComplete="new-password" onChange={(e) => setAgain(kind === 'pin' ? e.target.value.replace(/\D/g, '') : e.target.value)} />
               {again && next !== again && <span className="error">They don’t match.</span>}
             </label>
             <span className="hint">Your teacher can’t see it. If you forget it, your teacher can give you a new PIN.</span>

@@ -450,8 +450,4 @@ html[data-phone] :is(.pub-auth, .signin) form.card .row-between:has(> .btn.link)
 html[data-phone] :is(.pub-auth, .signin) form.card a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; font-size: 14px; }
 html[data-phone] :is(.pub-auth, .signin) form.card :is(.row-between, .legal-links) > a:first-child { padding-left: 0; }
 html[data-phone] .pub-auth .pub-note { display: block; }
-.pass-in { position: relative; display: block; }
-.pass-in > input { width: 100%; box-sizing: border-box; }
-.pass-in > button { position: absolute; top: 50%; right: 2px; min-width: 56px; height: 44px; translate: 0 -50%; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--accent-text); font: 700 14px/1 var(--sans); cursor: pointer; }
-.pass-in:has(> button) > input { padding-right: 68px; }
 html[data-phone] .pub-auth .pub-note button { padding-block: 12px; margin-block: -12px; }
