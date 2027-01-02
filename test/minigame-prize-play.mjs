@@ -52,7 +52,9 @@ export async function topPrize({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   if (shots) await M.screenshot({ path: `${shots}/top-prize-helps.png` });
   await M.keyboard.press('abcd'[q.not]); await answered(M); assert.match(await note(M), new RegExp(`The answer is “${q.right}”`)); assert.match(await M.locator('.mini-quiz-answers .is-wrong').getAttribute('aria-label'), /Not right/);
   const end = M.getByRole('dialog', { name: 'Your result' }); await end.waitFor(); assert.match(await end.innerText(), /You won \S+ coins/); assert.match(await end.innerText(), /3 of 5 right/); await axe(M, 'the end of Top prize');
-  // Everyone has finished, so the class's final scores lie over the game until the teacher takes them away.
+  // She is the only one who played, so there is nobody to compare with and no final scores come by themselves. The teacher can still show them: they lie over the game until the teacher takes them away.
+  const show = T.getByRole('button', { name: 'Show the final scores' }).first(); await until(T, 'the scores can’t be shown', async () => show.isEnabled()); assert.equal(await M.locator('.mini-final').count(), 0, 'final scores with one player');
+  await show.click(); await M.locator('.mini-final').waitFor();
   await T.getByRole('button', { name: 'Hide the final scores' }).first().click(); await M.locator('.mini-final').waitFor({ state: 'detached' });
   await until(M, 'Play again has no focus', async () => (await focused(M)).words.includes('Play again'));
   const said = await heard(M); for (const w of [/We gap to the beach|We … to the beach|We ___ to the beach/, /Right\. You have 200 coins/, /Not “/, /It (starts|has)/, /The answer is/, /You won/]) assert.equal(said.filter((x) => w.test(x)).length, 1, `${w} is not said once: ${said.join(' | ')}`);

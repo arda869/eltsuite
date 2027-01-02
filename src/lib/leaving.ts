@@ -15,28 +15,29 @@ if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown',
 // a button of the page), so for the time of a double tap nothing there takes one. Only a tap in the same place, after one on
 // the very sheet that has gone: a tap somewhere else, a swipe or a scroll goes on as ever, and so does a sheet that is still on its way down, which can be caught as before.
 const TWICE = 600;
-const SAME = 48; // px: as far apart as two taps of one finger land
+const SAME = 24; // px: two taps of one finger land closer than this, and the button beside it starts further away
 const SHEETS = '.pho-over, .wn-back, .ctx-sheet, .ctx-scrim';
 const sheetAt = (e: Event) => (e.target as Element).closest?.(SHEETS) ?? null;
 let first: { x: number; y: number; sheet: Element } | null = null; // the last press, when it was on a sheet
 let gone: number | undefined, second = false;
+let onSheet: Element | null = null; // the press itself can come just before the sheet is gone, and its click after
 /** What was open when the sheet closed. Anything newer takes taps at once. */
 const under = new WeakSet<Element>();
 const over = (e: Event) => { const top = sheetAt(e); return !!top && !under.has(top); };
 if (typeof window !== 'undefined') {
-  // The press itself can come just before the sheet is gone, and its click after.
-  let on: Element | null = null;
   window.addEventListener('pointerdown', (e) => {
     const sheet = sheetAt(e), same = !!first && Math.hypot(e.clientX - first.x, e.clientY - first.y) < SAME;
-    second = same && gone !== undefined && !first!.sheet.isConnected; on = same ? sheet : null;
+    second = same && gone !== undefined && !first!.sheet.isConnected; onSheet = same ? sheet : null;
     first = sheet && { x: e.clientX, y: e.clientY, sheet };
   }, true);
   for (const type of ['mousedown', 'click'] as const) window.addEventListener(type, (e) => {
-    if (!(second || (on && !on.isConnected && onPhone())) || !e.isTrusted || over(e)) return;
+    if (!(second || (onSheet && !onSheet.isConnected && onPhone())) || !e.isTrusted || over(e)) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (type === 'click') { second = false; on = null; }
+    if (type === 'click') { second = false; onSheet = null; }
   }, true);
 }
+/** The phone's Back was pressed (backStep.ts): no double tap has that in the middle, so the next tap is a new one wherever it lands. */
+export function tapIsOver() { first = null; onSheet = null; second = false; }
 export const sheetsOpen = () => [...document.querySelectorAll('.pho-over, .wn-back')];
 export function noTapThrough(below = sheetsOpen()) {
   for (const el of below) under.add(el);
