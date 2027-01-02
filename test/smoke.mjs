@@ -26,6 +26,7 @@ import { liveNotesJourneys } from './live-notes-journeys.mjs';
 import { oneToOneJourneys } from './one-to-one-journeys.mjs';
 import { chatAgainJourneys } from './chat-again-journeys.mjs';
 import { sharedLearnerJourneys } from './shared-learner-journeys.mjs';
+import { learnerWeekJourneys } from './learner-week-journeys.mjs';
 import { secondDayJourneys } from './second-day-journeys.mjs';
 import { collabMendedJourneys } from './collab-mended-journeys.mjs';
 import { resultsJourneys } from './results-journeys.mjs';
@@ -4899,6 +4900,11 @@ const J = {
     if(cards.join('|')!=='Expressing opinions|Weekend plans|Have you ever…?')throw Error('New in the Resource Hub: '+cards.join('|'));
     await p.locator('#hub a.hp-sheet-link').first().getByText('Added 3 December').waitFor();
     if(await p.locator('#hub a.hp-sheet-link').first().getAttribute('href')!=='/resources/pub-opinions')throw Error('A new activity does not open its page');
+    await p.locator('#hub').getByText('Open one and see what’s in it.').waitFor();
+    if(await p.locator('#hub a.hp-sheet-link').first().getByText('With an account').count()||await p.locator('#hub a.hp-sheet-link').getByText('With an account').count()!==2)throw Error('The homepage doesn’t say which lessons need an account');
+    // A newer one that needs an account doesn't go before the one anybody can open.
+    await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const k=Object.keys(fs).find(k=>k.startsWith('resourceHubPublic/')&&fs[k].title==='Weekend plans');fs[k]={...fs[k],homeAt:Date.now()+1000};localStorage.setItem('mockfs',JSON.stringify(fs));});
+    await p.reload();await p.locator('#hub a.hp-sheet-link > strong').first().getByText('Expressing opinions').waitFor();
     await axe(p,'Public homepage sections',A11Y_FOUND);
     // 2.12: open activities first; filters win over keywords; level codes work; one click removes the last filter.
     await p.goto(BASE+'/resources');
@@ -12730,6 +12736,7 @@ const J = {
   ...oneToOneJourneys({ session, BASE }),
   ...chatAgainJourneys({ session, BASE }),
   ...sharedLearnerJourneys({ session, BASE }),
+  ...learnerWeekJourneys({ session, BASE, axe }),
   ...secondDayJourneys({ session, BASE }),
   ...collabMendedJourneys({ session, BASE }),
   ...resultsJourneys({ session, BASE, axe, A11Y_FOUND }),
