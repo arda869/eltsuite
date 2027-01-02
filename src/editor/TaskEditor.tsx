@@ -679,7 +679,8 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
         <Glyph icon="add" size={14} />
         Add to task
       </button>
-    ), f]] as [string, React.ReactNode, boolean][]) : []),
+    // It adds to the task wherever the teacher is writing, so a press straight from the instruction works too.
+    ), false]] as [string, React.ReactNode, boolean][]) : []),
   ];
   return o.idle ? list.map(([k, n]) => [k, n, true]) : list;
 }

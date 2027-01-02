@@ -25,6 +25,7 @@ import { liveNotesJourneys } from './live-notes-journeys.mjs';
 import { oneToOneJourneys } from './one-to-one-journeys.mjs';
 import { chatAgainJourneys } from './chat-again-journeys.mjs';
 import { sharedLearnerJourneys } from './shared-learner-journeys.mjs';
+import { settingsTypingJourneys } from './settings-typing-journeys.mjs';
 import { secondDayJourneys } from './second-day-journeys.mjs';
 import { collabMendedJourneys } from './collab-mended-journeys.mjs';
 import { resultsJourneys } from './results-journeys.mjs';
@@ -12725,6 +12726,7 @@ const J = {
   ...oneToOneJourneys({ session, BASE }),
   ...chatAgainJourneys({ session, BASE }),
   ...sharedLearnerJourneys({ session, BASE }),
+  ...settingsTypingJourneys({ session, BASE }),
   ...secondDayJourneys({ session, BASE }),
   ...collabMendedJourneys({ session, BASE }),
   ...resultsJourneys({ session, BASE, axe, A11Y_FOUND }),

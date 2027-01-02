@@ -94,6 +94,20 @@ function barKeys(e: React.KeyboardEvent<HTMLElement>, back: () => void) {
 // 'words' adds a definition and a link: the bar of every card field (src/communicative/CardEditor.tsx).
 // 'card' adds a Picture button too, for the fields that can hold a picture.
 // bar 'above' floats the bar over the field, as the cards and squares have it.
+// Leaving a field takes its bar away, and what is under it would move up from the pointer between the press and the
+// release, which would then land on something else. So its bar stays until the press is over.
+if (typeof window !== 'undefined') {
+  let held: HTMLElement | null = null;
+  const over = () => { const was = held; held = null; if (was) window.setTimeout(() => { delete was.dataset.held; }); };
+  window.addEventListener('pointerdown', (e) => {
+    over();
+    const wrap = document.activeElement?.closest<HTMLElement>('.instr-wrap');
+    if (wrap && !wrap.contains(e.target as Node)) { held = wrap; wrap.dataset.held = ''; }
+  }, true);
+  for (const on of ['pointerup', 'pointercancel', 'dragend'] as const) window.addEventListener(on, over, true);
+  window.addEventListener('blur', over);
+}
+
 export function InstrEditor({ places = [], doc, text, latest, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', onTasks, tools = 'all', label = 'Instruction', autoFocus = false, onBlur, onFocus, bar = 'below', fieldAttrs, onKey, onPicture, pictureOn = false, onPastePictures, className = '', pictures, ownUndo = false, predict }: { /** The teacher’s own words, with predictive typing (src/predict). null when nothing is predicted. */ predict?: () => Writer | null;  /** Words put in from outside are no step of this field's own undo. */ ownUndo?: boolean; /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; /** The instruction of a lesson’s task: a whole task pasted here goes to the lesson. True when it takes it. */ onTasks?: (text: string, html: string) => boolean; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; tools?: 'all' | 'marks' | 'words' | 'card'; label?: string; autoFocus?: boolean | 'all' | 'end'; onBlur?: () => void; onFocus?: () => void;
   bar?: 'below' | 'above';
   /** The words as they are now, where the page can be drawn a letter or two behind them. */

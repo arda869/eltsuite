@@ -3436,7 +3436,7 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
    In a lesson task it takes the place of the task's own bar while you write the instruction, so there is
    only ever one bar (InstrEditor sets --instr-bar-top to the task bar's row). */
 .instr-bar { position: absolute; left: -4px; top: 100%; z-index: 30; display: none; flex-wrap: wrap; align-items: center; gap: 2px; width: max-content; max-width: min(100%, 640px); margin-top: 4px; padding: 3px 4px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); box-shadow: 0 4px 16px rgba(30, 26, 20, .12); font-weight: 400; }
-.instr-wrap:focus-within .instr-bar { display: flex; }
+.instr-wrap:is(:focus-within, [data-held]:not([data-over-toolbar])) .instr-bar { display: flex; }
 .instr-wrap[data-over-toolbar] .instr-bar { top: var(--instr-bar-top, 100%); margin-top: 0; }
 .frame-inner:has(.frame-head .instr-wrap[data-over-toolbar]:focus-within) .frame-body .task-editor > .toolbar { visibility: hidden; }
 /* A field inside the task (an option, a note) takes its task's bar row the same way. */
@@ -6388,8 +6388,9 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 .sx-count strong { font: 500 88px/1 var(--serif); color: var(--studio-ink); font-variant-numeric: tabular-nums; }
 .sx-count span:last-child { color: var(--studio-dim); font-size: 13.5px; }
 .sx-level { display: inline-flex; align-items: center; gap: 12px; min-height: 24px; }
-.sx-level b { font: 600 12.5px var(--sans); color: var(--accent-text); }
+.sx-level b { font: 600 12.5px var(--sans); color: var(--muted); }
 .sx-level b.good { color: var(--right); }
+.sx-level b.loud { color: var(--wrong); }
 .sx-armed { height: 20px; padding: 0 8px; border-radius: 10px; background: #8d2f25; color: #fff; font: 600 12px/20px var(--sans); }
 .sx-takehead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sx-takehead h4 { margin: 0; }

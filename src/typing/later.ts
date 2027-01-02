@@ -40,6 +40,10 @@ if (typeof window !== 'undefined') {
   window.addEventListener('focusout', () => { if (waiting.size) queueMicrotask(settle); }, true);
 }
 
+/** Typing in a box of an item's settings, or in one on the page: it shows what the text holds, so the page can't be behind.
+ *  A box drawn again with older words would take the letter back. */
+const inBox = () => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '');
+
 /** Calls `draw` when what a bar shows of this text may have changed, and once more when the letters pause. */
 export function onLook(editor: Editor, draw: (tr: Transaction) => void, later: (who: object) => void, gone: (who: object) => void) {
   const who = {};
@@ -47,7 +51,7 @@ export function onLook(editor: Editor, draw: (tr: Transaction) => void, later: (
   const seen = ({ transaction }: { transaction: Transaction }) => {
     const now = editor.state, can = undoable(now), quiet = onlyCursors(transaction) || ((transaction.docChanged || transaction.selectionSet) && can === could && sameLook(was, now));
     was = now; could = can;
-    if (!quiet && !(letter && transaction.docChanged)) return draw(transaction);
+    if ((transaction.docChanged && inBox()) || (!quiet && !(letter && transaction.docChanged))) return draw(transaction);
     if (transaction.docChanged) later(who);
     // A first letter lights Undo, and may bring a line: that is shown straight after it.
     if (!quiet) quick(who);
