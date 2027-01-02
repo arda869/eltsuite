@@ -8,7 +8,7 @@ import { standsAlone } from '../tools/model';
 // What + New can make, with each file’s own icon: the same rows in My Files, a shared folder and an organisation's folder.
 // Recordings and videos are kept with their teacher's own files, so only My Files and Make on Home offer those (`own`). An
 // organisation's folder also makes self-practice, ready to copy to a class. What an app that is off makes is left out everywhere (`on`).
-type Own = { recording: () => void; video: () => void; pdf?: () => void };
+type Own = { recording: () => void; video: () => void; pdf?: () => void; /** To the page where a game is chosen by its picture. */ minigame?: () => void };
 export const newFileRows = (make: (k: DocKind, mode?: LessonMode) => void, { selfPractice, upload, own, on }: { selfPractice?: () => void; /** From the device, straight into this folder. */ upload?: () => void; own?: Own; on: (app: string) => boolean }): MenuItem[] => tidy([
   ...(upload ? [{ label: 'Upload files…', icon: 'upload', onClick: upload }, 'sep' as const] : []),
   ...(!on('lessons') ? [] : MODES).map((m): MenuItem => ({ label: MODE_LABEL[m], drawn: <FileIcon kind="lesson" sub={m} size={22} />, onClick: () => make('lesson', m) })),
@@ -18,7 +18,7 @@ export const newFileRows = (make: (k: DocKind, mode?: LessonMode) => void, { sel
   ...(on('surveys') ? [{ label: 'Survey', drawn: <FileIcon kind="survey" size={22} />, onClick: () => make('survey') }] : []),
   ...(!on('files') ? [] : [
   { label: 'Flashcards', drawn: <FileIcon kind="flash" size={22} />, onClick: () => make('flash') },
-  ...(on('minigames') ? [{ label: 'Minigame', drawn: <FileIcon kind="minigame" size={22} />, onClick: () => make('minigame') }] : []),
+  ...(on('minigames') ? [{ label: 'Minigame', drawn: <FileIcon kind="minigame" size={22} />, onClick: own?.minigame ?? (() => make('minigame')) }] : []),
   { label: 'Writing task', drawn: <FileIcon kind="write" size={22} />, onClick: () => make('write') },
   { label: 'AI conversation', drawn: <FileIcon kind="talk" size={22} />, onClick: () => make('talk') },
   { label: 'Pronunciation practice', drawn: <FileIcon kind="say" size={22} />, onClick: () => make('say') },

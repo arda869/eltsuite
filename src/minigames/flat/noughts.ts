@@ -25,7 +25,7 @@ export function noughts(s: Sheet): World {
     chosen = q; won = turn?.winner ?? null;
     if (turn?.line && !line) { line = turn.line; drawn = jump ? 9 : 0; }
     const can = !c.ended && q === undefined && !m.over && !computersTurn(c.play, c.people, m.side) && mayAnswer(c.play, c.people, api.me, m.side), sig = JSON.stringify([can, board, nth, q]);
-    if (sig !== seen) { seen = sig; api.hits(!can ? [] : squares.flatMap((_, k) => (board[k] !== null ? [] : [{ id: 'q' + k, label: `Square ${k + 1}: ${all[promptAt(all.length, seedOf(c.play), n, nth, k)].w}`, x: mid(k)[0] / 1000, y: mid(k)[1] / 750, w: (W * 0.96) / 1000, h: (W * 0.96) / 750, ...(k < 9 ? { key: String(k + 1) } : {}) }]))); }
+    if (sig !== seen) { seen = sig; api.hits(!can ? [] : squares.flatMap((_, k) => (board[k] !== null ? [] : [{ id: 'q' + k, label: `Square ${k + 1}: ${all[promptAt(all.length, seedOf(c.play), n, nth, k)].w}`, x: mid(k)[0] / 1000, y: mid(k)[1] / 750, w: (W * 0.96) / 1000, h: (W * 0.96) / 750, ...(k < 9 ? { key: String(k + 1), ...(short ? {} : { told: true as const }) } : {}) }]))); }
     return { turn, board };
   };
   /** One of the marks, cut out: how far its arms go, and how wide they are. */

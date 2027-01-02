@@ -44,7 +44,8 @@ export type MiniSettings = {
 // with one of our voices, or the teacher's own. voice.ts plays them, voiceMake.ts makes them.
 export type MiniSound = { say: string; audioId: string; by: 'voice' | 'own' };
 // aside: lists typed for games that need another kind of list (change.ts).
-export type MiniGame = { game: MiniKind; title: string; items: MiniItem[]; settings: MiniSettings; sounds?: MiniSound[]; look?: MiniLook; aside?: Aside; /** The lines a new game came with (samples.ts). */ sample?: { name: string; lines: string[] } };
+export type MiniFrom = { id: string; title: string; at: number };
+export type MiniGame = { game: MiniKind; title: string; items: MiniItem[]; settings: MiniSettings; sounds?: MiniSound[]; look?: MiniLook; /** The file in My Files this one is a copy of, and when it was copied (fromFile.ts). */ from?: MiniFrom; aside?: Aside; /** The lines a new game came with (samples.ts). */ sample?: { name: string; lines: string[] } };
 // What a finished game hands back. missed holds the words that took more than one try.
 export type MiniResult = { score: number; right: number; total: number; seconds: number; missed: string[]; /** Every one was got at once, the first time or when it came back: three stars. */ full: boolean };
 
@@ -79,9 +80,14 @@ export const MINI_SETTINGS: MiniSettings = { time: 0, lives: 3, shuffle: true, s
 export const miniLabels = (k: string): [string, string] => MINI_GAMES.find((g) => g.k === k)?.labels ?? ['Word', 'Clue'];
 /** What the part of the settings with its lines is called. */
 export const miniSection = (k: string) => { if (k === 'ladder' || k === 'double') return 'Questions and answers'; const [a, b] = miniLabels(k); return MINI_GAMES.find((g) => g.k === k)?.one ? `${a}s` : `${a}s and ${b.toLowerCase().replace(/s?$/, 's')}`; };
+/** What a teacher writes to make this game: “Add words”, “Add questions”. */
+export const madeOf = (k: string) => (k === 'ladder' || k === 'double' ? 'questions' : miniGroup(k) === 'sentences' ? 'sentences' : k === 'odd' ? 'sets' : 'words');
 /** The same on a tab, where a long one leaves no room for the others. */
 export const miniTab = (k: string) => { const all = miniSection(k); return k === 'ladder' || k === 'double' ? 'Questions' : all.length > 16 ? all.split(' and ')[0] : all; };
 export const miniGroup = (k: string): MiniGroup => MINI_GAMES.find((g) => g.k === k)?.group ?? 'words';
+export const MOST_WORDS = 40;
+/** The longest line of each column, in letters: a word, or a whole sentence where the game is made of them. */
+export const lineMost = (k: string): { w: number; c: number } => (k === 'ladder' || k === 'double' ? { w: 80, c: 200 } : { w: miniGroup(k) === 'sentences' || k === 'odd' || k === 'noughts' || k === 'track' ? 160 : 40, c: 160 });
 // The groups that have a game, each with its games.
 export const miniGroups = () => MINI_GROUPS.map((g) => ({ ...g, games: MINI_GAMES.filter((x) => miniGroup(x.k) === g.k) })).filter((g) => g.games.length);
 export const miniName = (k: string) => MINI_GAMES.find((g) => g.k === k)?.name ?? 'Minigame';

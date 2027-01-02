@@ -81,6 +81,8 @@ export async function ownMinigames(s, base, axe, found) {
     const [pid, sid] = [g.mini.items[0].p[0].slice(6), g.mini.sounds[0].audioId];
     if (pid === 'pic-one' || sid === 'sound-one') throw Error('The copy should have its own picture and recording.');
     const back = JSON.parse(JSON.stringify(g.mini).replaceAll(pid, 'pic-one').replaceAll(sid, 'sound-one')), same = (a) => JSON.stringify(a, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1))) : v));
+    // And which file it came from, so it can be copied again.
+    const from = back.from; if (from?.id !== 'og-travel' || from.title !== 'Travel words' || !(Date.now() - from.at < 120000)) throw Error('The copy should know its file: ' + JSON.stringify(from)); delete back.from;
     if (same(back) !== same({ ...TRAVEL, title: 'Travel words' })) throw Error('The copy isn’t the same game: ' + same(back));
     const media = await p.evaluate(([space, pid, sid]) => { const f = JSON.parse(localStorage.getItem('mockfs')); return [f[`${space}/media/${pid}`]?.data, f[`${space}/media/${sid}`]?.data, f[`${space}/media/${sid}`]?.use]; }, [space, pid, sid]);
     if (media[0] !== PIC || media[1] !== 'data:audio/mpeg;base64,AAAA' || media[2] !== 'minigame') throw Error('Its picture and recording should be with the lesson: ' + JSON.stringify(media));

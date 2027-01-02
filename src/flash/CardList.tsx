@@ -11,7 +11,8 @@ import { byTouch, carry, mayCarry } from '../lib/touch';
 import { useTyped } from './fields';
 import { plainOf, tagsOf, type Card, type CardValue, type Field, type FlashConfig } from '../lib/flash';
 import { Words } from './CardText';
-import { findForm, gapOf, lineOf } from './sides';
+import { findForm, gapOf, lineOf, rolesOf } from './sides';
+import { cardsMark } from '../things/gamePaste';
 import { placeOf, type Part } from './places';
 import { shortClass, useNote } from './suggest';
 import { isDoc } from './text';
@@ -221,8 +222,8 @@ function NewRow({ n, pics, spot, act, typing }: { n: number; pics: boolean; spot
   );
 }
 
-export function CardList({ cfg, cards, all, canEdit, sel, spot, stars, strength, drafted, fresh, group, act, onOwner, typing, children }: {
-  cfg: FlashConfig; cards: Card[]; all: Card[]; canEdit: boolean; sel: string | null; spot: Spot | null; stars: Set<string>; strength: Map<string, Strength>; drafted: Map<string, Drafted>; fresh: Set<string>;
+export function CardList({ setId, cfg, cards, all, canEdit, sel, spot, stars, strength, drafted, fresh, group, act, onOwner, typing, children }: {
+  setId: string; cfg: FlashConfig; cards: Card[]; all: Card[]; canEdit: boolean; sel: string | null; spot: Spot | null; stars: Set<string>; strength: Map<string, Strength>; drafted: Map<string, Drafted>; fresh: Set<string>;
   group: Field | null; act: ListActions; onOwner: (el: HTMLElement | null) => void; typing: Typing; children?: ReactNode;
 }) {
   const [drag, setDrag] = useState<string | null>(null);
@@ -240,7 +241,15 @@ export function CardList({ cfg, cards, all, canEdit, sel, spot, stars, strength,
   const place = new Map(flat.map((c, i) => [c.id, i]));
   const drop = (before: string | null, tag: string | null) => { if (drag && drag !== before) act.drop(drag, before, tag); setDrag(null); setOver(null); };
   return (
-    <div className={'fl-list' + (pics ? '' : ' no-pics')} ref={onOwner} onPasteCapture={(e) => {
+    <div className={'fl-list' + (pics ? '' : ' no-pics')} ref={onOwner} onCopy={(e) => {
+      // Words and meanings of several cards, chosen with the mouse: one row for each card, as a spreadsheet and a minigame read them.
+      const s = window.getSelection(), rows = s && !s.isCollapsed ? [...e.currentTarget.querySelectorAll<HTMLElement>('[data-card]')].filter((li) => s.containsNode(li, true)) : [], chosen = rows.flatMap((li) => all.find((c) => c.id === li.dataset.card) ?? []);
+      if (chosen.length < 2) return;
+      const r = rolesOf(cfg), cells = chosen.map((c) => [r.target, r.meaning, r.example].filter((id): id is string => !!id).map((id) => plainOf(c.f[id], { ipa: false }).replace(/\s+/g, ' ').trim())), esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      e.preventDefault();
+      e.clipboardData.setData('text/plain', cells.map((x) => x.join('\t')).join('\n'));
+      e.clipboardData.setData('text/html', `<table ${cardsMark(setId, chosen.map((c) => c.id))}><tbody>${cells.map((x) => `<tr>${x.map((y) => `<td>${esc(y)}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+    }} onPasteCapture={(e) => {
       const rows = canEdit && sel ? rowsOf(e) : null;
       const part = (e.target as HTMLElement).closest('[data-part]')?.getAttribute('data-part') as TextPart | undefined;
       if (!rows || !part) return;

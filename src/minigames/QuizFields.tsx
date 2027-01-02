@@ -12,12 +12,12 @@ import { MOST_ANSWERS, partsOf, withPart } from './prizeRules';
 // The questions of Top prize and Double up: each with a box for the question, one for the right answer and one for each
 // wrong one. They are kept in one line, the right answer first (prizeRules.ts, partsOf); a teacher never sees that.
 
-type Fields = { game: MiniGame; onChange: (g: MiniGame) => void; space?: string; /** The most questions a game holds. */ most: number; /** Which of them won’t be in the game, in words. */ left: string };
+type Fields = { game: MiniGame; onChange: (g: MiniGame) => void; space?: string; /** The most questions a game holds. */ most: number; /** Which of them won’t be in the game, in words. */ left: string; /** Pasted lines too long for a box. */ long: (lines: string[], most: number) => void };
 const LONG = 200, ANSWER = 80;
 const NAMES = ['Right answer', 'Wrong answer', 'Wrong answer', 'Wrong answer'];
 const empty = (): MiniItem => ({ w: '', c: '' });
 
-export function QuizFields({ game, onChange, space, most, left }: Fields) {
+export function QuizFields({ game, onChange, space, most, left, long: tooLong }: Fields) {
   const { items } = game, list = useRef<HTMLOListElement>(null), now = useRef(game), goTo = useRef<number | null>(null);
   now.current = game;
   const focus = (row: number, box: number) => list.current?.children[row]?.querySelectorAll<HTMLElement>('[data-part]')[box]?.focus();
@@ -45,8 +45,11 @@ export function QuizFields({ game, onChange, space, most, left }: Fields) {
   // Rows from a spreadsheet: a question, its right answer, then wrong ones.
   const paste = (e: ClipboardEvent, i: number, box: number) => {
     // “question = right | wrong”, where no line has a tab.
-    const text = e.clipboardData.getData('text/plain'), rows = pastedRows(text).map((r) => (text.includes('\t') ? r : r.flatMap((x, k) => (k ? x.split('|').map((y) => y.trim()) : [x]))));
-    if (rows.length < 2 && (rows[0]?.length ?? 0) < 2) return; e.preventDefault(); e.stopPropagation();
+    const text = e.clipboardData.getData('text/plain'), all = pastedRows(text).map((r) => (text.includes('\t') ? r : r.flatMap((x, k) => (k ? x.split('|').map((y) => y.trim()) : [x]))));
+    if (all.length < 2 && (all[0]?.length ?? 0) < 2) return; e.preventDefault(); e.stopPropagation();
+    const over = (r: string[]) => r.findIndex((x, j) => x.length > (box + j ? ANSWER : LONG)), rows = all.filter((r) => over(r) < 0), out = all.filter((r) => over(r) >= 0);
+    tooLong(out.map((r) => r[over(r)]), out.some((r) => box + over(r)) ? ANSWER : LONG);
+    if (!rows.length) return;
     const next = [...items];
     rows.forEach((r, k) => { let it = next[i + k] ?? empty(); r.slice(0, MOST_ANSWERS + 1 - box).forEach((x, j) => { it = box + j ? withPlace(it, box + j - 1, x.slice(0, ANSWER), null, withPart) : withWords(it, 'c', x.slice(0, LONG)); }); next[i + k] = it; });
     once.step(next.slice(0, most));

@@ -114,3 +114,7 @@
 /* A game on a board: the result stands beside it, or under it on a tall screen, and the winning line stays in sight (besideResult in shape.ts). */
 .mini .mini-cover.is-beside-board { place-items: center end; background: none; }
 .mini.is-tall .mini-cover.is-beside-board { place-items: end center; }
+/* A result on a narrow page is as high as what it says (MiniPlayer.tsx, grows). */
+.mini-outer.is-result > .mini { height: auto; min-height: inherit; }
+.mini-outer.is-result > .mini > .mini-cover.is-hung { position: relative; inset: auto; min-height: inherit; }
+.mini-outer.is-result .mini-card.is-end { max-height: none; }

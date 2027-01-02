@@ -157,7 +157,7 @@ function writeHere(text: string, tries = 12) {
 /** Whether the element's own view was asked to open in the page (withRest's `inPlaceAct`). */
 export const InPlace = createContext(false);
 
-export function withRest(View: ComponentType<NodeViewProps>, label: string, { holdsContent = false, ownPanel = false, inPlaceAct = '', empty }: { holdsContent?: boolean; ownPanel?: boolean; inPlaceAct?: string; /** What a new one with nothing in it says, where learners will see it. */ empty?: (node: NodeViewProps['node']) => string } = {}) {
+export function withRest(View: ComponentType<NodeViewProps>, label: string, { holdsContent = false, ownPanel = false, panelHas, inPlaceAct = '', empty }: { holdsContent?: boolean; ownPanel?: boolean; /** Its settings panel has all of its form as it is now: chosen, nothing more of it goes there. */ panelHas?: (n: NodeViewProps['node']) => boolean; inPlaceAct?: string; /** What a new one with nothing in it says, where learners will see it. */ empty?: (node: NodeViewProps['node']) => string } = {}) {
   return function Resting(p: NodeViewProps) {
     // `inPlaceAct`: a choice of the element (elementAct) that opens its own view in the page (Random pick's cards),
     // until the element is left.
@@ -189,7 +189,7 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
     // An element whose settings hold its whole form (ownPanel) keeps its look from the start, new or not.
     const keeps = !inPlace && ((lesson && (ownPanel || (!justAdded && !holdsContent))) || (collab && p.editor.isEditable && (!holdsContent || ownPanel)));
     const slot = useElementForm();
-    const here = keeps && !ownPanel && slot && slot.editor === p.editor && slot.pos === posOf(p) ? slot.el : null;
+    const here = keeps && !ownPanel && !panelHas?.(p.node) && slot && slot.editor === p.editor && slot.pos === posOf(p) ? slot.el : null;
     const away = !inPlace && ((collab && ((!p.selected && !focus) || keeps)) || (lesson && ((!p.selected && !focus && !inside && !justAdded) || keeps)));
     // Left: the look comes back. Just after it is asked for, the cursor is still on its way in, so look again shortly.
     const [, lookAgain] = useState(0);

@@ -23,6 +23,8 @@ const wideOf = (h: number) => (h * 4) / 3, highOf = (w: number) => (w * 4) / 3;
 const clueOf = ({ W, m, v, box }: Stand, n: number) => box(m, v(12.5), W - m * 2, v(12.5 + n) - v(12.5));
 /** How wide the computer’s card is on a phone on its side, and how high its strip is on one held upright. */
 const CARD = 84, STRIP = 32;
+/** How wide the two sides of Noughts and crosses are beside each other, in full: “Crosses (you) 2” and “Noughts 1”. */
+export const SIDES_W = 300;
 /** On a phone on its side: how wide the hearts are, and how wide the stars are, with the time beside them if there is one. */
 const HEARTS = 84, starsOf = (timed?: boolean) => (timed ? 132 : 74);
 /** There, a short clue between the buttons and what has been done, so all the rest is the game's. Nothing in the row lies on anything else. */
@@ -63,9 +65,10 @@ const PLACES: Partial<Record<MiniKind, Record<How, (s: Stand) => Places>>> = {
       const I = W - m * 2, t = asking ? v(pic ? 45 : 41) : v(21.5), s = Math.min(v(97.5) - t, W * (asking ? 0.42 : 0.7)), b = box(asking ? m : (W - s) / 2, t, s, s);
       return { ...all(b), frame: round(b, look), clue: asking ? box(m, v(12.5), I, v(pic ? 42.5 : 37.5) - v(12.5)) : box(m, v(12), I, v(19.5) - v(12)), most: (v(asking ? 21.5 : 17.4) - v(12.5)), panel: box(m + s + W * 0.035, t, I - s - W * 0.035, v(97.5) - t) };
     },
-    tall: ({ W, H, m, c, y, b: end, asking, look, box }) => {
-      const I = W - m * 2, s = asking ? Math.min(W * 0.72, H * 0.31) : Math.min(W - (look === 'adult' ? 62 : 34), H * 0.5), t = asking ? y : c + 58 + Math.max(20, (H - c - 58 - s) * 0.36), b = box((W - s) / 2, t, s, s), p = t + s + 22;
-      return { ...all(b), frame: round(b, look), ...(asking ? {} : { clue: box(m, c, I, 58), most: 24 }), mid: box(end, 10, W - m - end, 40), panel: box(m, p, I, Math.min(H - 12 - p, 3 * 82)) };
+    // The two sides stand beside the buttons where both names fit there, and in a row of their own under them where they don't.
+    tall: ({ W, H, m, c: top, y: under, b: end, asking, look, box }) => {
+      const row = W - m - end < SIDES_W, c = top + (row ? 40 : 0), y = under + (row ? 40 : 0), I = W - m * 2, s = asking ? Math.min(W * 0.72, H * 0.31) : Math.min(W - (look === 'adult' ? 62 : 34), H * 0.5), t = asking ? y : c + 58 + Math.max(20, (H - c - 58 - s) * 0.36), b = box((W - s) / 2, t, s, s), p = t + s + 22;
+      return { ...all(b), frame: round(b, look), ...(asking ? (row ? { clue: box(m, c, I, y - c - 10) } : {}) : { clue: box(m, c, I, 58), most: 24 }), mid: row ? box(m, top - 2, I, 34) : box(end, 10, W - m - end, 40), panel: box(m, p, I, Math.min(H - 12 - p, 3 * 82)) };
     },
     side: ({ W, H, m, x, asking, look, box }) => {
       const s = (H - 34) * (asking ? 0.86 : 1), l = asking ? x + 14 : x - 12 + (W - x + 12 - s) / 2, b = box(l, (H - s) / 2, s, s);

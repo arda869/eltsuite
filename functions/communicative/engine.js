@@ -1729,9 +1729,29 @@ function gridSides(people) {
 var newGrid = () => ({ step: "place", round: 0, n: 0, at: 0, turn: "a", sides: both((id) => ({ id, name: "", who: [] })), spoke: both(() => 0), slip: null, tries: 0, shown: null, log: [], wins: both(() => 0), winner: null, ends: null });
 var sideOf2 = (g, person) => g ? SIDES.find((id) => g.sides[id].who.includes(person)) ?? null : null;
 var speakerOf = (g, side) => {
-  const w = g.sides[side].who;
+  const { who, gone = [] } = g.sides[side], here = who.filter((id) => !gone.includes(id)), w = here.length ? here : who;
   return w[g.spoke[side] % Math.max(1, w.length)];
 };
+function waitsFor(g, person) {
+  const mine = sideOf2(g, person);
+  if (!g || !mine || g.step === "won" || g.step === "place") return null;
+  const side = g.step === "tell" ? speakerOf(g, mine) === person ? across(mine) : mine : moverOf(g);
+  return g.sides[side].computer || speakerOf(g, side) === person ? null : side;
+}
+function carryOn(g, side, person) {
+  const s = g.sides[side], gone = [.../* @__PURE__ */ new Set([...s.gone ?? [], person])], computer = s.who.every((id) => gone.includes(id));
+  g.sides = { ...g.sides, [side]: { ...s, gone, ...computer ? { computer } : {} } };
+}
+function comeBack(g, person) {
+  const side = sideOf2(g, person), s = side && g.sides[side];
+  if (!s || !s.gone?.includes(person)) return false;
+  const gone = s.gone.filter((id) => id !== person), next2 = { ...s };
+  delete next2.computer;
+  delete next2.gone;
+  g.sides = { ...g.sides, [side]: { ...next2, ...gone.length ? { gone } : {} } };
+  if (g.secret?.told && g.turn === side) g.secret.told = null;
+  return true;
+}
 var moverOf = (g) => {
   if (!g || g.step === "place" || g.step === "won") return null;
   if (g.step === "answer") return across(g.turn);
@@ -4070,6 +4090,10 @@ function startGrid(c2, s, now, random = Math.random) {
   if (!isGrid(c2.kind)) return;
   const was = s.grid ??= newGrid(), g = { ...newGrid(), round: was.round, n: was.n + 1, wins: was.wins, log: was.log, sides: gridSides(s.people), at: now, ...was.secret ? { secret: was.secret } : {} };
   s.grid = g;
+  for (const id of SIDES) for (const x of was.sides[id].gone ?? []) {
+    const side = sideOf2(g, x);
+    if (side) carryOn(g, side, x);
+  }
   if (c2.kind === "ships") {
     startShips(g);
     for (const id of SIDES) if (g.sides[id].computer) {
@@ -4084,6 +4108,16 @@ function startGrid(c2, s, now, random = Math.random) {
 function joinGrid(c2, s, person, now, random = Math.random) {
   const g = s.grid;
   if (!isGrid(c2.kind) || !g || s.phase !== "running" || sideOf2(g, person.id)) return;
+  const empty = SIDES.find((id2) => g.sides[id2].computer && g.sides[id2].gone);
+  if (empty) {
+    const { computer: _, ...side2 } = g.sides[empty];
+    g.sides = { ...g.sides, [empty]: { ...side2, who: [...side2.who, person.id] } };
+    if (g.secret && g.turn === empty) g.secret.told = null;
+    g.n++;
+    g.at = now;
+    follow2(s);
+    return;
+  }
   if (SIDES.some((id2) => g.sides[id2].computer || !g.sides[id2].who.length)) {
     s.grid = { ...g, log: [], wins: both(() => 0) };
     startGrid(c2, s, now, random);
@@ -4106,7 +4140,7 @@ function computerMove2(c2, g, random) {
   if (g.step === "fire") {
     const cell = computerShot(c2, g, random);
     g.shown = null;
-    note(g, { side: me, who: speakerOf(g, me), cell, ok: true, first: true });
+    if (!g.sides[me].gone) note(g, { side: me, who: speakerOf(g, me), cell, ok: true, first: true });
     return fireAt(g, cell);
   }
   const s = g.secret, idea = c2.settings.gridWhole ? null : computerGuess(c2, g, me, random);
@@ -4128,6 +4162,17 @@ function gridTransition(c2, s, a, actor, now, random = Math.random) {
     g.at = now;
     follow2(s);
     return true;
+  }
+  if (act.type === "gridBack" || mine && !["gridComputer", "gridTime"].includes(act.type)) {
+    const back = comeBack(g, actor.id);
+    if (act.type === "gridBack") {
+      if (back) {
+        g.n++;
+        g.at = now;
+        follow2(s);
+      }
+      return true;
+    }
   }
   const turn = (side) => {
     if (g.sides[side].computer) throw new Error(`Wait for ${g.sides[side].name}.`);
@@ -4238,8 +4283,18 @@ function gridTransition(c2, s, a, actor, now, random = Math.random) {
     case "gridHelp":
       if (g.step === "won" || act.n !== g.n || mover && g.sides[mover].computer) throw new Error("The game has moved on.");
       if (!actor.teacher && !longEnough(g, now)) throw new Error("Give them a little longer.");
+      if (!actor.teacher && g.step !== "place") {
+        const side = waitsFor(g, actor.id);
+        if (!side) throw new Error("It\u2019s your turn.");
+        carryOn(g, side, speakerOf(g, side));
+        g.slip = null;
+        g.tries = 0;
+        break;
+      }
       if (g.step === "place") {
-        for (const id of SIDES) if (secret ? !g.secret.pictures[id] : !g.ships.ready[id]) {
+        for (const id of SIDES) if (!actor.teacher && id === mine) continue;
+        else if (secret ? !g.secret.pictures[id] : !g.ships.ready[id]) {
+          if (!actor.teacher) for (const x of g.sides[id].who) carryOn(g, id, x);
           if (!secret) placeFleet(c2, g, id, randomFleet(c2, random), now);
           else {
             const all = picturesFor(c2).filter((p2) => p2.name !== g.secret.pictures[across(id)]?.name), p = all[Math.floor(random() * all.length)];

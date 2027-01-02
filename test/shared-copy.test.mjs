@@ -43,6 +43,13 @@ test('the end of a lesson gives every learner in a shared copy its answers', asy
   assert.equal(await keepSharedAnswers(s.db, s.realtime, 'c', 'l'), 0, 'doing it again changes nothing');
 });
 
+test('a game the class played together is done for everyone who was in the lesson, also one who left before it ended', async () => {
+  const play = { k: 'n1', go: 1, s: 0, e: 40, d: 1, a: { 0: { r: 1, t: 4 }, 1: { r: 1, t: 9 } } }, s = lesson({ who: { mia: 'class', leo: 'away' }, was: { leo: 'class' }, c: { class: { r: { t: say({ g: { mini: play } }) } } } });
+  s.docs['classes/c/items/l/tasks/t'].content.content = [{ type: 'miniGame', attrs: { id: 'g', mini: { game: 'noughts', items: [] } } }];
+  await keepSharedAnswers(s.db, s.realtime, 'c', 'l');
+  for (const u of ['mia', 'leo']) assert.deepEqual(s.of(u)?.responses, { g: { mini: play } }, u);
+});
+
 test('a learner who never came has no answers from it, unless they wrote in the copy', async () => {
   const s = lesson({ who: { mia: 'class', leo: 'class', ana: 'class' }, c: { class: { r: { t: { a: { v: '"went"', b: 'ana', t: 1 } } } } } });
   delete s.docs['classes/c/attendance/l_leo']; delete s.docs['classes/c/attendance/l_ana'];

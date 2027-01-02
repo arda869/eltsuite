@@ -15,7 +15,7 @@ import { useAuth } from '../lib/auth';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { allTeacherClasses } from '../lib/coteach';
 import { db } from '../lib/firebase';
-import { kindLabel } from '../lib/itemKind';
+import { isAlone, kindLabel } from '../lib/itemKind';
 import { placeOf } from '../lib/openFile';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { playsAlone } from '../lib/playWays';
@@ -65,7 +65,7 @@ const NOTE_ALONE: Partial<Record<Kind, string>> = {
 
 /** A material: what learners do with it is chosen here, and it goes on its own in the class, or in a lesson as before. */
 export type Stand = { note?: string; /** Learners open the file itself, not a copy. */ own?: boolean; /** The organisation's file: a copy in My Files is what they open. */ viaMine?: boolean; more?: ReactNode; /** Something is handed in. */ dated?: boolean; /** Never as a task in a lesson from here. */ only?: boolean; give: (at: { classId: string; className: string; topicId: string | null; due: number | null; /** The name typed in the window, where it asks for one. */ title: string }) => Promise<string> };
-export function AddToLesson({ stand, inLesson, d: file, tool = file?.tool, media, task, onAdded, lack: missing = '', named, put, into, onClose }: { stand?: Stand; /** In a lesson only: the window it was opened from puts it in the class itself. */ inLesson?: boolean; into?: Into; d?: SharedDoc; /** What is on the page now, when it is open. */ tool?: ToolContent; /** A recording or a video, in place of a file. */ media?: ArchiveItem; /** A task just made for one class, in place of a file: the class is known, and the lesson it came from is left out. With `put`. */ task?: { title: string; classId: string; not: string }; onAdded?: () => void; /** What is still missing before it can go in a lesson. */ lack?: string; /** Its task can be given another title. */ named?: boolean; /** Puts it in the lesson itself, for what the server checks first: a PDF. What it says when it can’t is shown (`said`). */ put?: (place: Place, title: string) => Promise<{ itemId: string }>; onClose: () => void }) {
+export function AddToLesson({ stand, inLesson, d: file, tool = file?.tool, media, task, onAdded, lack: missing = '', named, put, into, lesson, onClose }: { /** It opens on “In a lesson”. */ lesson?: boolean; stand?: Stand; /** In a lesson only: the window it was opened from puts it in the class itself. */ inLesson?: boolean; into?: Into; d?: SharedDoc; /** What is on the page now, when it is open. */ tool?: ToolContent; /** A recording or a video, in place of a file. */ media?: ArchiveItem; /** A task just made for one class, in place of a file: the class is known, and the lesson it came from is left out. With `put`. */ task?: { title: string; classId: string; not: string }; onAdded?: () => void; /** What is still missing before it can go in a lesson. */ lack?: string; /** Its task can be given another title. */ named?: boolean; /** Puts it in the lesson itself, for what the server checks first: a PDF. What it says when it can’t is shown (`said`). */ put?: (place: Place, title: string) => Promise<{ itemId: string }>; onClose: () => void }) {
   const { user } = useAuth();
   const [taskName, setTaskName] = useState(file?.title ?? '');
   const kind = (task ? 'task' : media ? (media.kind === 'video' ? 'video' : 'recording') : file!.kind) as Kind;
@@ -80,7 +80,7 @@ export function AddToLesson({ stand, inLesson, d: file, tool = file?.tool, media
   const [way, setWay] = useState<Way>('look');
   // Hot potato needs somebody to pass it to.
   const forGroups = kind === 'minigame' && !!file?.mini && !playsAlone(file.mini.game), canStand = !inLesson && (!!stand || (!task && !media && standsAlone(kind) && !forGroups));
-  const [alone, setAlone] = useState(canStand), [ids, setIds] = useState<string[]>([]);
+  const [alone, setAlone] = useState(canStand && !lesson), [ids, setIds] = useState<string[]>([]);
   const [topicId, setTopicId] = useState(into?.topicId ?? ''), [due, setDue] = useState(into?.at ?? '');
   const [use, setUse] = useState(CLASS_USE);
   const next = useNextLesson(ids.length === 1 ? ids[0] : undefined);
@@ -101,7 +101,8 @@ export function AddToLesson({ stand, inLesson, d: file, tool = file?.tool, media
     setRows(null);
     void Promise.all([getDocs(collection(db, 'classes', classId, 'items')), getDocs(collection(db, 'classes', classId, 'topics')).catch(() => null)]).then(([items, topics]) => {
       if (!on) return;
-      const list = items.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<Item, 'id'>) })).filter((x) => x.type !== 'flashcards' && x.type !== 'material' && !x.givenPdf && x.id !== task?.not);
+      // A game, a set or a file on its own in the class isn't a lesson: nothing goes inside it.
+      const list = items.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<Item, 'id'>) })).filter((x) => x.type !== 'material' && !isAlone(x) && x.id !== task?.not);
       const when = Object.fromEntries(list.flatMap((x) => (x.schedule?.at ? [[x.id, x.schedule.at]] : [])));
       // The next lesson first, then the newest.
       const now = Date.now() - 12 * 3600_000, next = (x: Item) => (when[x.id] >= now ? when[x.id] : Infinity);

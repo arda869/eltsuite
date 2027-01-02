@@ -78,7 +78,11 @@ html:root .mini[data-play].is-wide .mini-plate .mini-read { height: max(44px, ca
 .mini[data-play='noughts'].is-tall { --ans: 24px; --row: 72px; }
 .mini[data-play='noughts'].is-side { --ans: 26px; --row: 76px; }
 .mini[data-play='noughts']:not(.is-side) .pp-mid { justify-content: flex-end; }
+/* On a phone held upright both sides share the row, each with its whole name. */
+.mini[data-play='noughts'].is-tall .pp-mid .mini-pill { flex: 1 1 auto; height: 100%; }
+/* Squares with no room for their words show their numbers on the board, which are the keys too: no second number on them. */
 .mini[data-play='noughts'] .mini-hit[data-key]::before { transform: translate(18%, 18%); }
+.mini .mini-hit[data-told]::before { content: none !important; }
 .mini:is([data-play='noughts'], [data-play='odd']) .mini-over { padding: 0; align-items: flex-start; }
 .mini:is([data-play='noughts'], [data-play='odd']) .mini-ask.is-choose { width: 100%; max-width: none; height: 100%; padding: 0; background: none; border: 0; box-shadow: none; display: flex; flex-direction: column; }
 .mini:is([data-play='noughts'], [data-play='odd']) .mini-ask .mini-choices { flex: 1; min-height: 0; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; gap: calc(var(--row) * 0.15); counter-reset: ans; }

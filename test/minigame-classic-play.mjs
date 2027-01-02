@@ -44,6 +44,8 @@ export async function board({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   }
   await M.locator('.mini-stars').waitFor();
   await until(T, 'the end does not reach the teacher', async () => /Finished: Crosses \d, noughts \d/.test(await pane(T)));
+  // Nothing is handed in when a game ends: the learner has finished.
+  await until(T, 'the learner isn’t counted as finished', async () => /^1\s*Finished$/.test((await T.locator('.lp-stat.s-answered').innerText()).trim()) && /^0\s*Playing$/.test((await T.locator('.lp-stat.s-working').innerText()).trim()));
 }
 /** Two learners, a side each, on one board. */
 export async function twoSides({ ctx, p: T, demo: d }, BASE, { shots } = {}) {

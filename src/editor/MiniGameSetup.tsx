@@ -1,4 +1,5 @@
 import { MiniOptions, MiniWords } from '../minigames/MiniFields';
+import { CopyAgain } from '../minigames/CopyAgain';
 import { MiniLink } from '../minigames/MiniLink';
 import { MiniSoundFields } from '../minigames/MiniSoundFields';
 import { miniNeeds } from '../minigames/needs';
@@ -15,6 +16,7 @@ export function Setup({ node, update }: Pick<ElementProps, 'node' | 'update'>) {
   const needs = miniNeeds(game);
   return <>
     <PSection title={miniSection(game.game)}>
+      <CopyAgain game={game} space={classId} onChange={change} />
       <MiniWords game={game.items.length ? game : { ...game, items: newMini().items }} onChange={change} space={classId} />
       <MiniSoundFields game={game} onChange={change} space={classId} />
       {/* Under the boxes: it comes and goes while somebody types, and would move them. */}
