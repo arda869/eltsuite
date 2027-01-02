@@ -78,7 +78,7 @@ export type LessonMenuContext = {
   openVersion?: (id: string) => void;
   whoSees?: () => void;
   taskVersions?: { label: string; run: () => void };
-  afterCheck?: { value: 'reveal' | 'retry' | 'none'; set: (v: 'reveal' | 'retry' | 'none') => void };
+  afterCheck?: { value: 'reveal' | 'retry' | 'none'; set: (v: 'reveal' | 'retry' | 'none') => void; /** A PDF given to the class: only whether learners see what is right. */ given?: boolean };
   videoRoom?: () => void;
   // The class's video room isn't ready (or is paused): the note the top bar used to show.
   videoNote?: string;
@@ -250,7 +250,7 @@ export function LessonMenus(c: LessonMenuContext) {
       'sep',
       ...(c.whoSees ? [{ label: 'Who sees this…', icon: 'person', keys: ['audience', 'only some learners', 'groups', 'hide from'], disabled: !c.canEdit || !c.hasTask, run: c.whoSees }] : []),
       ...(c.taskVersions ? [{ label: c.taskVersions.label, icon: 'copy', keys: ['make version b', 'learner a', 'learner b', 'learner versions', 'level versions', 'give out versions', 'role cards'], disabled: !c.canEdit || !c.hasTask, run: c.taskVersions.run }] : []),
-      ...(c.afterCheck ? ['sep' as const, { label: 'After checking', icon: 'tryAgain', keys: ['show answers', 'try again'], disabled: !c.canEdit || !c.hasTask, items: ([['reveal', 'Show answers'], ['retry', 'Try again'], ['none', 'No checking']] as const).map(([k, label]) => ({ label, checked: c.afterCheck!.value === k, run: () => c.afterCheck!.set(k) })) }] : []),
+      ...(c.afterCheck ? ['sep' as const, { label: 'After checking', icon: 'tryAgain', keys: ['show answers', 'try again'], disabled: !c.canEdit || !c.hasTask, items: (c.afterCheck.given ? [['reveal', 'Show what’s right'], ['none', 'No checking']] as const : [['reveal', 'Show answers'], ['retry', 'Try again'], ['none', 'No checking']] as const).map(([k, label]) => ({ label, checked: c.afterCheck!.value === k, run: () => c.afterCheck!.set(k) })) }] : []),
     ] as DocumentMenuItem[] }] : []),
     { label: 'Tools', items: [
       ...(c.ai?.length ? [...c.ai, 'sep' as const] : []),
