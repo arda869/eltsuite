@@ -470,7 +470,7 @@ export type PersonOption = {
 };
 
 const FACE_COLOURS = ['#b5683c', '#3d7f7e', '#56709f', '#86628f', '#5c8155', '#9c7223'];
-const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const EMAIL = /^[^\s@<>()[\],;:"]+@[^\s@<>()[\],;:"]+\.[a-z]{2,}$/i;
 export function initialsOf(name: string) {
   const words = name.replace(/[^\p{L}\p{N}\s@.-]/gu, ' ').trim().split(/\s+/).filter(Boolean);
@@ -512,7 +512,7 @@ export function PersonRow({ face, name, sub, right, kind, seed }: { face?: React
  *  - popup: the list opens under the field when it is clicked or typed in (the Share window).
  *  - single: choosing one person is the whole job (no chips): a mention, a classmate.
  */
-export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = 'Search a name, class or email', placeholder = 'Search a name, class or email…', emails, emailOption, popup, single, loading, empty, autoFocus, field, max = popup ? 8 : 200, initialQuery = '', groupToggle, here = [] }: {
+export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = 'Search a name, class or email', placeholder = 'Search a name, class or email…', emails, emailOption, popup, single, loading, empty, autoFocus, field, max = popup ? 8 : 200, unfound, initialQuery = '', groupToggle, here = [] }: {
   options: PersonOption[];
   picked?: PersonOption[];
   onPick: (p: PersonOption) => void;
@@ -533,6 +533,8 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
   /** The names of those who have it already. They aren’t in `options`, and a search for one says so. */
   here?: string[];
   initialQuery?: string;
+  /** What to say about a name that can't be added here, instead of “We couldn't find”. */
+  unfound?: (q: string) => ReactNode;
   /** Everyone (or None) beside each group's heading: a whole class at once. */
   /** Everyone or None beside each group's name; `only` leaves some rows out where others are there (“All learners”). */
   groupToggle?: boolean | { only: (o: PersonOption) => boolean; label: string };
@@ -585,7 +587,7 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
   const list = (
     <div className={'wpp-list' + (popup ? ' wpp-pop' : '')} id={listId} role={found.length ? 'listbox' : undefined} aria-label={found.length ? label : undefined} aria-multiselectable={found.length && !single && !popup ? true : undefined}>
       {loading && !found.length && <p className="wpp-empty" role="status">One moment…</p>}
-      {!loading && !found.length && <p className="wpp-empty">{s && has.length ? `${has.join(' and ')} already ${has.length > 1 ? 'have' : 'has'} access.` : s ? <>We couldn’t find “{q.trim()}”.{emails ? ' Type a full email address to add someone new.' : ''}</> : empty ?? 'No one to choose yet.'}</p>}
+      {!loading && !found.length && <p className="wpp-empty">{s && has.length ? `${has.join(' and ')} already ${has.length > 1 ? 'have' : 'has'} access.` : s ? unfound?.(s) ?? <>We couldn’t find “{q.trim()}”.{emails ? ' Type a full email address to add someone new.' : ''}</> : empty ?? 'No one to choose yet.'}</p>}
       {groups.map((g, gi) => (
         <div key={g.name + gi} className="wpp-grp" role="group" aria-label={g.name || undefined}>
           {g.name && (

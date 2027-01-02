@@ -31,7 +31,7 @@ import { Avatar } from '../components/avatars';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { DeleteAccountDialog } from '../components/DeleteAccountDialog';
 import { AppSetupDialog, usePush } from '../components/AppSetup';
-import { TextSizes } from '../components/TextSizeControl';
+import { TextSizes, TextSizeSays } from '../components/TextSizeControl';
 import { isStandalone } from '../lib/push';
 import { radioKeys } from '../lib/radioKeys';
 import { ThemeChoice } from '../lib/theme';
@@ -143,7 +143,7 @@ function SettingsNav({ group, setGroup, q, setSearch, me }: { group: string; set
   );
 }
 
-function Row({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+function Row({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <div className="set-row">
       <span className="set-row-t">
@@ -481,7 +481,7 @@ function ReadingRows() {
   );
   return (
     <>
-      <Row title="Text size" hint={profile?.role === 'learner' ? 'In tasks, on Home and in flashcards' : 'In tasks'}><span className="set-sizes"><TextSizes /></span></Row>
+      <Row title="Text size" hint={profile?.role === 'learner' ? 'In tasks, on Home and in flashcards' : <TextSizeSays />}><span className="set-sizes"><TextSizes /></span></Row>
       <Row title="Clearer font" hint="Dyslexia-friendly letters"><Toggle label="Clearer font" on={r.font === 'clear'} onChange={(v) => setReading({ font: v ? 'clear' : 'default' })} /></Row>
       <Row title="Line focus" hint={byTouch() ? 'Marks the paragraph you tap' : 'Dims everything except the paragraph you point at or type in'}><Toggle label="Line focus" on={!!r.focus} onChange={(v) => setReading({ focus: v })} /></Row>
       <Row title="High contrast" hint="Darker words and lines"><Toggle label="High contrast" on={!!r.contrast} onChange={(v) => setReading({ contrast: v })} /></Row>

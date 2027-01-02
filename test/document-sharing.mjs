@@ -64,7 +64,7 @@ export async function documentSharing(s, base, axe, out) {
   await openAs('teacher1', base + '/doc/sd-plan');
   await phoneShare();
   await p.getByRole('button', { name: 'Who can open it with the link' }).click();
-  await p.getByRole('option', { name: 'Restricted' }).click();
+  await p.getByRole('option', { name: 'Only people you add' }).click();
   await p.waitForFunction(() => !JSON.parse(localStorage.getItem('mockfs'))['sharedDocs/sd-plan'].members['t-tomas']);
   assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['sharedDocs/sd-plan'].members['t-lena'].role), 'edit', 'Direct person access must survive link revocation');
   await openAs('t-tomas', orgUrl);

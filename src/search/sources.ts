@@ -64,7 +64,7 @@ const SETTINGS: [string, string, string][] = [
   ['Appearance', '/settings#set-appearance-and-this-device', 'Light mode, dark mode, night mode, theme, device'],
   ...(canBuzz() ? [['Vibration', '/settings#set-appearance-and-this-device', 'Vibrate, haptics, buzz, phone'] as [string, string, string]] : []),
   ['Add ELT Suite to your home screen', '/settings#set-appearance-and-this-device', 'App install device phone'],
-  ['Text size and reading', '/settings#set-text-size-and-reading', 'Larger text, clearer font, dyslexia, line focus, high contrast, letter spacing, line spacing, accessibility'],
+  ['Text size and reading', '/settings#set-text-size-and-reading', 'Larger text, bigger letters, big writing, clearer font, dyslexia, line focus, high contrast, letter spacing, line spacing, accessibility'],
   ...(typeof window !== 'undefined' && window.matchMedia(PHONE).matches ? [] : [['Keyboard shortcuts', '/settings#set-keyboard-shortcuts', 'Keys, change shortcuts, hotkeys'] as [string, string, string]]),
   ['Ways to start a blank lesson', '/settings#set-editing', 'Editing, lesson ideas, show or hide'],
   ['Get started list', '/settings#set-home', 'Home checklist, show or hide'],

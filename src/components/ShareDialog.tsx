@@ -23,7 +23,7 @@ export const shareOfMedia = (item: ArchiveItem): ShareWhat => ({
 const KIND: Record<Share['kind'], string> = { lesson: 'lesson', task: 'task', doc: 'shared document', media: 'file' };
 const READ = ROLES.filter((r) => r.k === 'view');
 
-export function ShareDialog({ what, onClose }: { what: ShareWhat; onClose: () => void }) {
+export function ShareDialog({ what, onClose, toClass }: { what: ShareWhat; onClose: () => void; toClass?: { label: string; run: () => void } }) {
   const { user } = useAuth();
   const colleagues = useColleagues(user?.uid);
   const mine = useMyShares(user?.uid);
@@ -83,6 +83,7 @@ export function ShareDialog({ what, onClose }: { what: ShareWhat; onClose: () =>
       onTell={async (people, note, me) => { const id = await give([]); return sendEach(me, people, () => shareCard({ id, title: what.title, kind: what.kind }, me, note)); }}
       onRemove={(k) => { if (existing) void setShareAccess(existing.id, mode, (existing.people ?? []).filter((x) => x !== k)).catch(() => tell('We couldn’t change the sharing. Check your connection and try again.')); }}
       onClose={onClose}
+      toClass={toClass}
       link={linkFor}
       linkNote={existing ? 'Link copied' : 'Shared, and the link is copied'}
       email={{
@@ -96,7 +97,7 @@ export function ShareDialog({ what, onClose }: { what: ShareWhat; onClose: () =>
         {colleagues?.length === 0 && <p className="s2-msg">No colleagues yet. <Link to="/people?invite">Invite a colleague</Link> first, or share with anyone who has the link.</p>}
         <GeneralAccess open={mode === 'link'} about={mode === 'link' ? 'Any teacher signed in to ELT Suite with the link can open it' : 'Only the colleagues you add can open it'}>
           <NSelect value={mode} disabled={!!busy || mine === null} onChange={(e) => { const to = e.target.value as Share['mode']; if (to !== mode) void run('Saving…', () => give([], to)); }} aria-label="Who can open it">
-            <option value="people">Restricted</option>
+            <option value="people">Only people you add</option>
             <option value="link">Anyone with the link</option>
           </NSelect>
         </GeneralAccess>

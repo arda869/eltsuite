@@ -9244,6 +9244,8 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
   .dp.k-lesson .suite-topbar .lf-crumb-title { min-width: 80px; max-width: 260px; width: 100%; }
   .dp.k-lesson .dp-lesson-slot { flex: none; }
 }
+.ts-says { flex-basis: 100%; font: 400 12.5px/1.5 var(--sans); color: var(--muted); }
+.ts-says kbd { font: inherit; font-weight: 600; }
 .menu .ts-pop.ts-inline { position: static; display: grid; width: auto; margin: 4px 0 8px; box-shadow: none; border: 0; padding: 8px 12px; background: var(--surface, transparent); }
 /* Narrower: labels give way to icons (with the name as a tooltip) before anything wraps. */
 @media (max-width: 1439px) {

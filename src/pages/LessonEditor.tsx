@@ -2588,7 +2588,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     <div className="aid-row">
                       {task.identity ? <IdentityMark identity={task.identity} onClick={viewer ? undefined : () => setIdOpen(true)} /> : !viewer && (
                         <button type="button" className="aid-add" onClick={() => setIdOpen(true)}>
-                          <span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add a label
+                          <span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add a tag
                         </button>
                       )}
                     </div>
@@ -3745,7 +3745,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {dating && c && item && <LessonDateWindow c={c} item={item} items={nbItems} onClose={() => setDating(false)} />}
       {addingFile && file && <CopyToClass docId={file.id} title={file.title} type={file.ltype} mode={storedModeOf(file)} onClose={() => setAddingFile(false)} />}
       {copyingLesson && item && <CopyDialog kind="lesson" fromClass={classId} itemId={itemId} title={item.title} onClose={() => setCopyingLesson(false)} onDone={showToast} />}
-      {sharingLesson && item && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId, itemId }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setSharingLesson(false)} />}
+      {sharingLesson && item && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId, itemId }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} toClass={{ label: 'Copy to another class…', run: () => { setSharingLesson(false); setCopyingLesson(true); } }} onClose={() => setSharingLesson(false)} />}
       {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} tasks={tasks.filter((t) => t.kind !== 'section' && !isVariant(t)).length} onClose={() => setCopyTask(null)} onDone={showToast} />}
       {taskStart&&<MakeTaskDialog classId={classId} itemId={itemId} lesson={item?.title} after={taskStart===true?undefined:taskStart} placed={!!insertBefore.current||!!replaceBlank.current} onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={ids=>{void addedByAi(ids);setTaskTry(n=>n+1);}}/>}
       {materialImport&&<MaterialImport phone={phone&&(materialImport==='page'?'page':true)} lesson={item?.title??''} classId={media} fileId={file?.id} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,ids)=>{setMaterialImport(false);void addedByAi(ids,!isFile);}}/>}

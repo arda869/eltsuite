@@ -1,5 +1,6 @@
 import { usePhone } from '../lib/useMedia';
 import { searchOpened, useSchwaSearch } from '../schwa/hooks';
+import { openSchwa, schwa } from '../schwa/store';
 import { useBackCloses } from '../lib/touch';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -20,7 +21,10 @@ import './search.css';
 // Search ELT Suite: one box for files, messages, chats, classes, lessons, learners, the Resource
 // Hub and apps. Ctrl+K (⌘K on a Mac) opens it anywhere.
 
-const ORDER: Group[] = ['This lesson', 'Apps', 'Files', 'Lessons', 'Class notebooks', 'Classes', 'Learners', 'Colleagues', 'Chats', 'Messages', 'Discussions', 'Resource Hub', 'Settings', 'Admin'];
+/** Schwa has a place on this screen to open from. */
+const schwaHere = () => !!(schwa().on && schwa().spot?.isConnected);
+const HELP = indexed({ key: 'help', group: 'Help', title: 'Help: ask about ELT Suite', sub: 'Schwa answers questions about how things work', icon: 'help', to: '', keys: 'how do I, question, support, stuck, guide, manual, Schwa', run: () => openSchwa() });
+const ORDER: Group[] = ['This lesson', 'Help', 'Apps', 'Files', 'Lessons', 'Class notebooks', 'Classes', 'Learners', 'Colleagues', 'Chats', 'Messages', 'Discussions', 'Resource Hub', 'Settings', 'Admin'];
 const FILTERS: { k: Group | 'all'; label: string }[] = [{ k: 'all', label: 'Everything' }, { k: 'Files', label: 'Files' }, { k: 'Messages', label: 'Messages' }, { k: 'Lessons', label: 'Lessons' }, { k: 'Class notebooks', label: 'Class notebooks' }, { k: 'Classes', label: 'Classes' }, { k: 'Learners', label: 'Learners' }, { k: 'Colleagues', label: 'Colleagues' }, { k: 'Resource Hub', label: 'Resource Hub' }, { k: 'Settings', label: 'Settings' }, { k: 'Admin', label: 'Admin' }];
 // Learners look in what they have.
 const LEARNER_FILTERS: typeof FILTERS = [{ k: 'all', label: 'Everything' }, { k: 'Lessons', label: 'Lessons' }, { k: 'Messages', label: 'Messages' }, { k: 'Class notebooks', label: 'Notebook' }];
@@ -58,13 +62,21 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
   const { entries: found, status } = useSearchIndex(true);
   // What the open page can do, as in its menus.
   const [here] = useState(() => commandsHere().map((c, i) => indexed({ key: 'here:' + i, group: 'This lesson', title: c.title, sub: c.sub, keys: c.keys, icon: c.icon, to: '', run: c.run })));
-  const entries = useMemo(() => (here.length ? [...here, ...found] : found), [here, found]);
+  const entries = useMemo(() => (here.length || schwaHere() ? [...here, ...(schwaHere() ? [HELP] : []), ...found] : found), [here, found]);
+  // What Schwa knows: “help” opens it, and words it is sure about (“bigger letters”) lead to its answer, under everything found.
+  const dq = useDeferredValue(q), [sure, setSure] = useState('');
+  useEffect(() => {
+    const words = dq.trim(); let gone = false;
+    setSure('');
+    if (words.length < 5 || !schwaHere()) return;
+    void import('../schwa/match').then(({ match }) => { const m = match(words); if (!gone && m.kind === 'answer' && m.answer) setSure(m.answer.q); }).catch(() => {});
+    return () => { gone = true; };
+  }, [dq]);
   const { profile } = useAuth(), phone = usePhone();
   const teacher = profile?.role === 'teacher';
   // Admin is there for those who have something in it.
   const admin = useMemo(() => entries.some((e) => e.group === 'Admin'), [entries]);
   const filters = teacher ? FILTERS.filter((f) => f.k !== 'Admin' || admin) : LEARNER_FILTERS;
-  const dq = useDeferredValue(q);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => { input.current?.focus(); }, []);
@@ -82,10 +94,11 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
     // What this app holds comes first, under its name.
     const here = filter === 'all' ? hits.filter((h) => inApp(app.k, h)) : [], mine = new Set(here);
     const first = here.length ? [{ g: `In ${app.name}`, all: here, shown: more === `In ${app.name}` ? here.slice(0, 60) : here.slice(0, PER_GROUP) }] : [];
-    for (const h of hits) { if (mine.has(h)) continue; const g = by.get(h.e.group) ?? []; g.push(h); by.set(h.e.group, g); }
+    const all = sure && filter === 'all' ? [...hits, { e: indexed({ key: 'schwa', group: 'Help', title: sure, sub: 'Schwa has the answer', icon: 'help', to: '', run: () => openSchwa(sure) }), score: -1 }] : hits;
+    for (const h of all) { if (mine.has(h)) continue; const g = by.get(h.e.group) ?? []; g.push(h); by.set(h.e.group, g); }
     // The group with the best match goes first; then the usual order.
     return first.concat(ORDER.filter((g) => by.has(g)).map((g) => ({ g, all: by.get(g)! })).sort((a, b) => b.all[0].score - a.all[0].score || ORDER.indexOf(a.g) - ORDER.indexOf(b.g)).map(({ g, all }) => ({ g, all, shown: filter !== 'all' || more === g ? all.slice(0, 60) : all.slice(0, PER_GROUP) })));
-  }, [hits, recent, filter, more, app.k, app.name]);
+  }, [hits, recent, filter, more, sure, app.k, app.name]);
   const flat = groups.flatMap((x) => x.shown);
   const words = tokens(dq);
 

@@ -4,7 +4,7 @@ import { Selection } from '@tiptap/pm/state';
 import { EDIT_TASK } from './plainPaste';
 
 // Writing a task without the mouse. Enter goes from the title to the instruction, and from there to the task's text;
-// Shift+Enter is still a new line in the instruction. Tab goes title, instruction, text, then “Add a label”, which
+// Shift+Enter is still a new line in the instruction. Tab goes title, instruction, text, then “Add a tag”, which
 // stands beside the title but is needed least, and on to what follows the text. Shift+Tab is the browser's own.
 const TABBABLE = 'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]';
 const canTab = (el: HTMLElement) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';

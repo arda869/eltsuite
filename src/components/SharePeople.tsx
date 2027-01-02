@@ -9,6 +9,7 @@ import { EmailMaterial, type EmailThing } from './EmailMaterial';
 import { PersonFace } from './avatars';
 import { AccessRow, AddPeople, GeneralAccess, RoleMenu, ShareShell } from './ShareShell';
 import { UiIcon } from './UiIcon';
+import { plain } from './Window';
 
 // What every Share window holds: who to add, what they can do, a message, and who has it already. Whoever is added
 // gets access, and a card in their own chat with the teacher. Access and the message are two steps, so a message that
@@ -19,7 +20,7 @@ const firsts = (people: { name: string }[]) => { const l = people.map((p) => p.n
 // With learners chosen too, it says who “they” are.
 const whatFor = (mixed: boolean, said: string) => (mixed ? said.replace(/^They /, 'Colleagues ') : said);
 
-export function SharePeople({ itemName, ownerId, ownerName, members, extra = [], accessPanel, more, about, allowedTeacherIds, onShare, onTell, onSendCopy, onRole, onRemove, onClose, teachersOnly, noRoles, roles = ROLES, link, linkNote, email, classes, plays, before, learnersView }: {
+export function SharePeople({ itemName, ownerId, ownerName, members, extra = [], accessPanel, more, about, allowedTeacherIds, onShare, onTell, onSendCopy, onRole, onRemove, onClose, teachersOnly, noRoles, roles = ROLES, link, linkNote, email, classes, plays, before, learnersView, toClass }: {
   itemName?: string;
   ownerId?: string;
   ownerName: string;
@@ -49,6 +50,8 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
   onRole?: (uid: string, r: DocRole) => void;
   onRemove: (uid: string) => void;
   onClose: () => void;
+  /** Where learners get it: gives it to a class. Offered when a learner's name is typed and only colleagues can be added. */
+  toClass?: { label: string; run: () => void };
   link?: string | (() => Promise<string>);
   linkNote?: string;
   email?: EmailThing;
@@ -81,6 +84,14 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
     for (const g of dir?.groups ?? []) for (const p of g.people) if (p.key !== dir?.me.key && !all.has(p.key) && (!onlyTeachers || p.role === 'teacher') && (p.role !== 'teacher' || !allowedTeacherIds || allowedTeacherIds.has(p.authUid || p.key))) all.set(p.key, { ...p, where: g.label });
     return [...all.values()];
   }, [dir, onlyTeachers, allowedTeacherIds]);
+  // A learner's name where only colleagues can be added: it says so, and where learners get it.
+  const learnerNamed = (q: string) => {
+    if (!onlyTeachers) return null;
+    const of = (dir?.groups ?? []).flatMap((g) => g.people.filter((p) => p.role === 'learner').map((p) => ({ name: p.name, where: g.label }))).filter((p) => plain(p.name).includes(q));
+    if (!of.length) return null;
+    const one = new Set(of.map((p) => p.name)).size === 1 ? of[0] : null;
+    return <span className="s2-learner"><span>{one ? `${one.name} is a learner in ${one.where}.` : 'They are learners.'} Only colleagues can be added here. Learners open what’s in their class.</span>{toClass && <button type="button" className="btn small-btn" onMouseDown={(e) => e.preventDefault()} onClick={toClass.run}>{toClass.label}</button>}</span>;
+  };
   const faceId = (memberId: string) => people.find((p) => p.authUid === memberId || p.key === memberId)?.key ?? memberId;
 
   const send = async (to: Person[], words: string, copy: boolean, verb: 'Shared with' | 'Sent to') => {
@@ -142,6 +153,7 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
         placeholder={onlyTeachers ? 'Add colleagues' : classes ? 'Add a class, learners or colleagues' : 'Add colleagues and learners'}
         options={classes && !picked.length ? [...classes.list.map((c) => ({ key: 'class:' + c.id, name: c.name, sub: 'Your class · each learner answers a copy', face: <span className="s2-class"><UiIcon name="groups" size={18} /></span> })), ...options] : options}
         loading={!!dir?.loading}
+        unfound={learnerNamed}
         here={[...(ownerName ? [ownerName] : []), ...list.map(([, m]) => m.name)]}
         picked={picked.map((p) => ({ key: p.key, name: p.name, face: <PersonFace id={p.key} name={p.name} size={22} /> }))}
         onPick={(o) => { const k = classes?.list.find((c) => 'class:' + c.id === o.key); if (k) return classes!.onPick(k); const p = people.find((x) => x.key === o.key); if (p) setPicked((x) => [...x, p]); }}
@@ -172,7 +184,7 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
               {extra.map((x) => <AccessRow key={x.k} face={<span className="s2-class"><UiIcon name="groups" size={18} /></span>} name={x.name} sub={x.about} />)}
             </div>
           </section>
-          {accessPanel ?? <GeneralAccess open={false} about="Only people with access can open it with the link"><span className="s2-fixed" style={{ fontWeight: 600, color: 'var(--ink)', paddingLeft: 10 }}>Restricted</span></GeneralAccess>}
+          {accessPanel ?? <GeneralAccess open={false} about="Only people with access can open it with the link"><span className="s2-fixed" style={{ fontWeight: 600, color: 'var(--ink)', paddingLeft: 10 }}>Only people you add</span></GeneralAccess>}
           {more}
         </>
       )}

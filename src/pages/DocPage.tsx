@@ -381,7 +381,7 @@ function DocumentLinkAccess({ d, org }: { d: SharedDoc; org: ReturnType<typeof u
   const current = d.link?.mode ?? 'off';
   const currentRole = d.link?.role ?? 'view';
   const options: { mode: 'off' | 'org' | 'anyone'; label: string }[] = [
-    { mode: 'off', label: 'Restricted' },
+    { mode: 'off', label: 'Only people you add' },
     ...(org && inOrg ? [{ mode: 'org' as const, label: org.name }] : []),
     ...(!restricted ? [{ mode: 'anyone' as const, label: 'Anyone with the link' }] : []),
   ];
