@@ -229,9 +229,9 @@ async function sameCount(s, BASE, axe) {
     fs[`${C}/items/trip`].taskCount = 6; delete fs[`${C}/items/trip`].work; localStorage.mockfs = JSON.stringify(fs);
   }, C);
   const f = await device(s, BASE, DESK, 'Mia'), uid = await uidOf(f, 'Mia Chan'); await f.goto(`${BASE}/`); await f.getByText('A weekend away').first().waitFor(); await f.waitForTimeout(1500); assert.equal(await f.getByText('Nothing here yet').count(), 0, 'a self-practice with no tasks is offered');
-  await f.goto(`${BASE}/learn/trip`); await f.getByText('0 of 5 tasks with answers are done').first().waitFor(); await axe(f, 'The tasks with answers'); await pic(f, '06-fault-12-learner');
+  await f.goto(`${BASE}/learn/trip`); await f.getByText('0 of 5 done').first().waitFor(); await axe(f, 'The tasks with answers'); await pic(f, '06-fault-12-learner');
   await f.locator('.task-row', { hasText: 'Write a postcard' }).first().click(); await f.getByPlaceholder('Write your answer here').fill('Dear Sam, we are in Lisbon and the sea is blue.'); await f.getByRole('button', { name: 'Check my answers', exact: true }).or(f.getByRole('button', { name: 'Hand in', exact: true })).first().click();
-  await until(f, 'the writing isn’t handed in', async () => (await read(f, `${C}/answers/t-trip_${uid}`))?.checked); await f.getByText('1 of 5 tasks with answers is done').first().waitFor();
+  await until(f, 'the writing isn’t handed in', async () => (await read(f, `${C}/answers/t-trip_${uid}`))?.checked); await f.getByText('1 of 5 done').first().waitFor();
   // The picture, and everything in the menu behind it, is in one line.
   await f.goto(`${BASE}/`); await f.locator('.learner-top .right button').last().click(); const at = (sel) => f.locator(sel).first().evaluate((e) => Math.round(e.getBoundingClientRect().x)); await f.locator('.theme-choice').waitFor(); await f.waitForTimeout(400);
   const look = await at('.theme-choice .hint svg'), rest = await f.locator('.menu .menu-link svg').evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().x))); assert.ok(rest.length && rest.every((x) => Math.abs(x - look) <= 1), `Appearance at ${look}, the others at ${rest}`); await pic(f, '06-fault-15-menu');
