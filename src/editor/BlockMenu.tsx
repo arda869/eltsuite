@@ -238,6 +238,8 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
       )}
       <Item inline={inline} phone={phone} icon={<UiIcon name="copyall" size={15} />} label="Duplicate" onClick={run(dup)} />
       <Item
+        inline={inline}
+        phone={phone}
         icon={<CommandIcon label="Copy" icon="copy" />}
         label={note || 'Copy'}
         keys={keyLabel('Mod+C')}
