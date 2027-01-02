@@ -43,7 +43,7 @@ import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, Width
 import type { ExportTask } from './textformat';
 import { youngIcons, type YoungAction } from '../lessons/young';
 import { highlightText, packAnswerText, packWordRange, scorePack, splitPack, type PackKind } from './pack';
-import { matchOptions, mixed, questionIds, splitWords } from './questions';
+import { isQuestion, matchOptions, mixed, questionIds, splitWords } from './questions';
 import { keyPack } from './keyedBlocks';
 import type { DefData } from '../editor/Definition';
 import { highlightBg } from '../editor/Highlight';
@@ -204,6 +204,17 @@ function withIds(content: JSONContent): JSONContent {
 const LIVE = new Set(['miniGame', 'communicativeActivity', 'randomPick', 'flashDeck', 'cueCards', 'board', 'collab', 'upload', 'speakingPractice', 'bankLink', 'investigation', 'classroomGame', 'lessonLink', 'poll', 'refList', 'drawBoard', 'linkCard', 'pdfBlock', 'tt', 'studioForm']);
 const ONLINE: Record<string, string> = { mcq: 'Quiz', reveal: 'Reveal', phonChart: 'Phonemic chart', phonCard: 'Sound card', lessonLink: 'Link to another task', refList: 'Reference list', stress: 'Word stress', poll: 'Poll' };
 
+const NO_TITLE = /^(untitled )?task\s*\d*$/i, CHOICES = ['choice', 'mcq'];
+/** The title, when it is what the task asks: “Find the cow”, then “Look and choose.” and three answers with no words of their
+ *  own. Learners read it on screen, and paper prints the instruction only. */
+function titleAsks(t: ExportTask, instructions: string): string {
+  const title = t.title.trim(), same = (x: string) => x.trim().toLowerCase().replace(/[.!?…]+$/, '');
+  if (!title || NO_TITLE.test(title) || !instructions.trim() || same(title) === same(instructions)) return '';
+  let choices = 0, words = false;
+  const look = (n: JSONContent) => { if (CHOICES.includes(n.type ?? '')) { choices++; words ||= !!String(n.attrs?.prompt ?? '').trim(); } else { words ||= !!n.text?.trim() || isQuestion(n); n.content?.forEach(look); } };
+  look(t.content);
+  return choices && !words ? title : '';
+}
 export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').LessonStyle = 'adult'): WsTask {
   t = { ...t, content: withIds(dropSourceNumbers(t.content)) };
   // A learner printing their own copy with their answers written in (learnerPrint.ts).
@@ -546,7 +557,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const options: string[] = Array.isArray(a.options) ? a.options : [];
         const picks = own(a.id)?.picks ?? [];
         const marked = options.map((_, i) => (richWordsOf(a, `options.${i}`) ? runsOf(inlineOf(richWordsOf(a, `options.${i}`))) : null));
-        cur.push({ kind: 'p', runs: [...numOf(a), ...richOr(a, 'prompt', String(a.prompt || 'Choose an answer.')), { stack: options.map((option, i) => `${UP[i]}  ${option}`), ...(marked.some(Boolean) ? { stackRuns: marked } : {}), ...(picks.length ? { picked: picks } : {}), ...(options[a.correct] ? keyed(a, { right: [Number(a.correct)] }) : {}) }], list, mark });
+        cur.push({ kind: 'p', runs: [...numOf(a), ...richOr(a, 'prompt', String(a.prompt || (ask ? '' : 'Choose an answer.'))), { stack: options.map((option, i) => `${UP[i]}  ${option}`), ...(marked.some(Boolean) ? { stackRuns: marked } : {}), ...(picks.length ? { picked: picks } : {}), ...(options[a.correct] ? keyed(a, { right: [Number(a.correct)] }) : {}) }], list, mark });
         if (options[a.correct]) answer(a, options[a.correct]);
         return;
       }
@@ -1097,6 +1108,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   // still replaces it on paper, as it always did, until the teacher removes it in the editor.
   const { instructions, instrDoc: effectiveInstrDoc } = taskInstructionOnPaper(t);
   const instrRuns = effectiveInstrDoc ? (effectiveInstrDoc.content ?? []).flatMap((p, i) => [...(i ? [{ t: ' ' }] : []), ...runsOf(p.content)]) : undefined;
+  const ask = t.keyed ? '' : titleAsks(t, instructions || instrRuns?.map((r) => r.t ?? '').join('') || '');
+  if (ask) cur.push({ kind: 'p', runs: [{ t: ask }] });
   (t.content.content ?? []).forEach((c) => walk(c));
   // The videos in a line and the words with a definition are listed under the task, before an activity that ends it.
   const list = (b: Block) => { let end = blocks.length; while (end && blocks[end - 1].kind === 'activity') end--; blocks.splice(end, 0, b); };

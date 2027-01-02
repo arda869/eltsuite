@@ -11,6 +11,7 @@ import { layoutWorksheets } from './worksheetPages';
 import { equationHtml } from '../collab/math/mathml';
 import printCss from '../communicative/print.css?raw';
 import boardShapesCss from '../communicative/boardShapes.css?raw';
+import { picOnly } from './picOnly';
 import { drawBeside, keepWithGap, youngSheetCss } from './youngWorksheet';
 import { examSheetCss } from './examWorksheet';
 import { numberingCss, themeWorksheetCss } from './themeWorksheet';
@@ -21,7 +22,7 @@ import { credit, hubShare } from './brand';
 import { creditLines, CREDITS_TITLE } from './pictureCredits';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingPiece } from '../editor/ReadingFrame';
-import { isReading } from '../editor/readingLooks';
+import { isReading, WORD_BOX } from '../editor/readingLooks';
 import readingCss from '../editor/reading-styles.css?raw';
 import { MARK } from '../components/Wordmark';
 import { currentOrg } from './admin';
@@ -151,9 +152,9 @@ function runs(rs: Run[]): string {
       if (r.letters) return `<span class="lgp">${r.letters.split(' ').map((w) => `<span class="lgp-w">${Array.from(w).map((c) => (c === '_' ? '<i></i>' : `<b>${esc(c)}</b>`)).join('')}</span>`).join('')}</span>`;
       if (r.blank) return `<span class="blank" style="width:${r.wide === undefined ? `${blankEm(r.blank).toFixed(1)}em` : `calc(100% - ${(r.wide + 0.5).toFixed(1)}em)`}"></span>`;
       // A learner's own copy rings the options they chose.
-      if (r.options) return `<span class="opts">${r.options.map((o, i) => (r.picked?.includes(i) ? `<span class="pick">${esc(o)}</span>` : esc(o))).join(' / ')}</span>`;
+      if (r.options) return `<span class="opts">${r.options.map((o, i) => (r.picked?.includes(i) ? `<span class="pick">${esc(o)}</span>` : picOnly(o) ? `<span class="pic-w">${esc(o)}</span>` : esc(o))).join(' / ')}</span>`;
       if (r.stack) {
-        stack = `<span class="stack${STYLE === 'exam' && r.stack.length <= 3 && r.stack.join('').length <= ROW_LETTERS ? ' in-row' : ''}">${r.stack.map((o, i) => `<span>${esc(o).replace(/^(\w)\s+/, '<b class="ml">$1</b>').replace(/^(<b class="ml">\w<\/b>)?([\s\S]*)$/, (_, letter = '', rest) => { const marked = r.stackRuns?.[i]?.length ? ' ' + runs(r.stackRuns[i]) : rest; return letter + (r.picked?.includes(i) ? `<span class="pick">${marked}</span>` : marked); })}</span>`).join('')}</span>`;
+        stack = `<span class="stack${STYLE === 'exam' && r.stack.length <= 3 && r.stack.join('').length <= ROW_LETTERS ? ' in-row' : ''}">${r.stack.map((o, i) => `<span>${esc(o).replace(/^(\w)\s+/, '<b class="ml">$1</b>').replace(/^(<b class="ml">\w<\/b>)?([\s\S]*)$/, (_, letter = '', rest) => { const marked = r.stackRuns?.[i]?.length ? ' ' + runs(r.stackRuns[i]) : picOnly(rest) ? `<span class="pic-w">${rest}</span>` : rest; return letter + (r.picked?.includes(i) ? `<span class="pick">${marked}</span>` : marked); })}</span>`).join('')}</span>`;
         return '';
       }
       if (r.ipa) return `<span class="ipa">${r.ipa.show ? `<span class="ipa-acc">${r.ipa.accent === 'GA' ? 'US' : 'UK'}</span>` : ''}/${esc(r.ipa.text)}/</span>`;
@@ -361,7 +362,7 @@ function block(b: Block): string {
     }
     case 'match': {
       const n = Math.max(b.left.length, b.right.length);
-      return `<div class="match">${Array.from({ length: n }, (_, i) => `<span class="m-l">${b.left[i] ? `<b class="qn">${b.n ? b.n + i : i + 1}</b><span class="m-t">${b.leftRuns?.[i]?.length ? runs(b.leftRuns[i]!) : esc(b.left[i])}</span><span class="m-ans">${b.mine?.[i] ? `<span class="m-mine">${esc(b.mine[i])}</span>` : ''}</span>` : ''}</span><span class="m-r">${b.right[i] ? `<b class="ml">${LET[i]}</b>${b.rightRuns?.[i]?.length ? runs(b.rightRuns[i]!) : esc(b.right[i])}` : ''}</span>`).join('')}</div>`;
+      return `<div class="match">${Array.from({ length: n }, (_, i) => `<span class="m-l">${b.left[i] ? `<b class="qn">${b.n ? b.n + i : i + 1}</b><span class="m-t${picOnly(b.left[i]) ? ' pic-w' : ''}">${b.leftRuns?.[i]?.length ? runs(b.leftRuns[i]!) : esc(b.left[i])}</span><span class="m-ans">${b.mine?.[i] ? `<span class="m-mine">${esc(b.mine[i])}</span>` : ''}</span>` : ''}</span><span class="m-r">${b.right[i] ? `<b class="ml">${LET[i]}</b>${b.rightRuns?.[i]?.length ? runs(b.rightRuns[i]!) : picOnly(b.right[i]) ? `<span class="pic-w">${esc(b.right[i])}</span>` : esc(b.right[i])}` : ''}</span>`).join('')}</div>`;
     }
     case 'table': {
       // Sorting into columns: labelled columns with room to write, as on screen.
@@ -1944,5 +1945,5 @@ function boxHtml(a: Record<string, unknown>, inner: string) {
   const attrs = { style: 'box', tone: 'grey', label: '', meta: '', side: 'left', symbol: '', numbering: 'none', ...a } as BoxAttrs;
   const reading = isReading(attrs.style);
   const html = renderToStaticMarkup(createElement(BoxMedia.Provider, { value: { resolve: printedPhoto } }, createElement(BoxFrame, { attrs: { ...attrs, numbering: attrs.numbering === 'lines' && !LINES ? 'paras' : attrs.numbering }, paper: true, counts: reading ? { items: (inner.match(/class="bx-part bx-item/g) ?? []).length, results: (inner.match(/class="bx-part bx-result/g) ?? []).length } : undefined, children: createElement('span', { 'data-ws-slot': '' }) })));
-  return `<div class="ws-box">${html.replace('<span data-ws-slot=""></span>', () => inner)}</div>`;
+  return `<div class="ws-box${attrs.label.trim() === WORD_BOX ? ' is-words' : ''}">${html.replace('<span data-ws-slot=""></span>', () => inner)}</div>`;
 }

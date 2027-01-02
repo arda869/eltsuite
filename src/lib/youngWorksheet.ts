@@ -86,6 +86,9 @@ export function youngSheetCss(origin = '') {
 .unit table:not(.tbl-set, .puzzle, .cal-p *) > * > tr > th { font-weight: 700; }
 .unit table:not(.tbl-set, .puzzle, .cal-p *) > * > tr:first-child:not(:has(table, svg)) > :is(td, th) { border-top: 0; border-bottom: 0; background: var(--accent-strong); color: #fff; font: 800 11pt/1.4 Karla, sans-serif; }
 .col .unit table:not(.tbl-set, .puzzle, .cal-p *) > * > tr:first-child:not(:has(table, svg)) > :is(td, th) { font-size: 9.5pt; letter-spacing: 0; }
+/* An answer that is only an emoji is a picture. */
+.pic-w { font-size: 2.3em; line-height: 1.1; vertical-align: -.14em; }
+.match .pic-w { line-height: 1; } .match :is(.m-l, .m-r):has(.pic-w), .match .m-l:has(.pic-w) + .m-r { align-items: center; }
 /* A place to draw, with the writing beside it. */
 .draw-box { height: 58mm; border: 1.2pt solid var(--accent); border-radius: 4mm; }
 .q-gap { white-space: nowrap; }
@@ -97,6 +100,10 @@ export function youngSheetCss(origin = '') {
 .unit .tbox.s-speech.side-right .bubble { border-radius: 4.5mm; border-top-left-radius: 0; }
 .unit :is(.one-look, .pa-piece) { --serif: Fraunces, Georgia, serif; font-family: var(--serif); }
 .unit .pa-piece { font-size: 10.2pt; }
+/* What a child reads or holds has the children's letters: the words of a word box, which worksheet to take, a song's name by its code, and the cards to cut out. */
+.unit .ws-box.is-words .one-look, .unit :is(.cut-card, .cut-title, .cut-body, .pa-fish-main) { --serif: 'Playpen Sans', 'Atkinson Hyperlegible', Verdana, sans-serif; font-family: var(--serif); }
+.unit .pa-fish-main { font-size: calc(12.6pt * var(--pa-fs, 1)); }
+.unit :is(.ws-ref, .qr-text strong, .qr-plain strong, .ce-t ul) { font-family: var(--serif); }
 /* Labels and marks with white words use the class colour's strong shade (4.5:1 or more). */
 .mb-max, .total .mb-max, .pn { background: var(--accent-strong) !important; }
 /* The example's answer, written in by hand in the class colour. */
