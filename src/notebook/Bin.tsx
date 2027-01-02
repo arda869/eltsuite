@@ -12,10 +12,11 @@ export function Bin({ classId, tree, tabs, writes, onOpen, onClose }: { classId:
   const { pages, sections } = tree.bin;
   const withIt = (s: Section) => pages.filter((p) => p.sid === s.id && p.deletedAt === s.deletedAt);
   const nameOf = (sid: string) => tabs.find((t) => t.id === sid)?.title ?? sections.find((s) => s.id === sid)?.title ?? 'A deleted section';
+  const by = (x: Page | Section, learner?: string) => { const name = x.deletedByName || learner; return name ? `Deleted by ${name} · ` : ''; };
   const rows = [
-    ...sections.map((s) => { const own = withIt(s); return { id: s.id, icon: 'notebook', name: s.title, about: `Section · ${own.length === 1 ? '1 page' : `${own.length} pages`}`, at: s.deletedAt!, what: `the section “${s.title}”${own.length ? ' and its pages' : ''}`,
+    ...sections.map((s) => { const own = withIt(s); return { id: s.id, icon: 'notebook', name: s.title, about: `${by(s)}Section · ${own.length === 1 ? '1 page' : `${own.length} pages`}`, at: s.deletedAt!, what: `the section “${s.title}”${own.length ? ' and its pages' : ''}`,
       back: async () => { await restoreSection(classId, s, own); onOpen(s.id, own[0]?.id ?? null); }, purge: () => purgePages(classId, pages.filter((p) => p.sid === s.id), s) }; }),
-    ...pages.filter((p) => !sections.some((s) => s.id === p.sid && s.deletedAt === p.deletedAt)).map((p: Page) => ({ id: p.id, icon: 'page', name: p.title || 'Untitled page', about: `In ${nameOf(p.sid)}`, at: p.deletedAt!, what: `“${p.title || 'Untitled page'}”`,
+    ...pages.filter((p) => !sections.some((s) => s.id === p.sid && s.deletedAt === p.deletedAt)).map((p: Page) => ({ id: p.id, icon: 'page', name: p.title || 'Untitled page', about: `${by(p, p.deletedBy === p.by ? p.byName : undefined)}In ${nameOf(p.sid)}`, at: p.deletedAt!, what: `“${p.title || 'Untitled page'}”`,
       back: async () => { const s = sections.find((x) => x.id === p.sid); if (s) await restoreSection(classId, s, []); const t = tabs.find((x) => x.id === p.sid); await restorePage(classId, p, s ? !s.hidden : !t?.hidden); onOpen(p.sid, p.id); }, purge: () => purgePages(classId, [p]) })),
   ].sort((a, b) => b.at - a.at);
   return (

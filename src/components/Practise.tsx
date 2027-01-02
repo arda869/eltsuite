@@ -126,7 +126,7 @@ function Flashcards({ classId, uid, entries, mine }: { classId: string; uid: str
             </button>
           </span>
           <span className="hint">
-            Card {Math.min(i, dueCards.length - 1) + 1} of {dueCards.length} · box {(map[card.id]?.box ?? 0) + 1} of 5
+            Card {Math.min(i, dueCards.length - 1) + 1} of {dueCards.length}
           </span>
         </>
       )}
