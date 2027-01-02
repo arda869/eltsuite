@@ -1058,6 +1058,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             value={raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as JSONContent) : null}
             onChange={(v) => onChange?.(id, v)}
             disabled={wLocked}
+            spellcheck={!!node.attrs?.spellcheck}
             label={`Question ${said(id)}`}
           />
         ) : (
@@ -1066,7 +1067,10 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             value={typeof raw === 'string' ? raw : text}
             disabled={wLocked}
             rows={8}
-            autoCapitalize="sentences"
+            spellCheck={!!node.attrs?.spellcheck}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize={node.attrs?.spellcheck ? 'sentences' : 'none'}
             onChange={(e) => onChange?.(id, e.target.value)}
             placeholder="Write your answer here"
           />
@@ -1134,7 +1138,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     }
     const words = countWords(value), min = node.attrs?.minWords as number | null, max = node.attrs?.maxWords as number | null;
     const aim = min && max ? `${min}–${max} words` : min ? `at least ${min} words` : max ? `up to ${max} words` : '';
-    return <AnswerField kind="writing" size={size} value={value} label={label} disabled={lockedId(id)} shown={revealOf(node)} className={pf(id).trim()} foot={aim && !lockedId(id) ? <span className="pdf-ans-aim">{words} {words === 1 ? 'word' : 'words'} · {aim}</span> : undefined} onChange={(v) => onChange?.(id, v)} />;
+    return <AnswerField kind="writing" spell={!!node.attrs?.spellcheck} size={size} value={value} label={label} disabled={lockedId(id)} shown={revealOf(node)} className={pf(id).trim()} foot={aim && !lockedId(id) ? <span className="pdf-ans-aim">{words} {words === 1 ? 'word' : 'words'} · {aim}</span> : undefined} onChange={(v) => onChange?.(id, v)} />;
   };
 
   // Document --------------------------------------------------------------------------------

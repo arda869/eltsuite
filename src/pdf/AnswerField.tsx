@@ -44,8 +44,9 @@ function useFit(size: number, watch: unknown) {
   return ref;
 }
 
-export function AnswerField({ kind, value, onChange, disabled, label, size, right, fix, shown, foot, className = '', mark }: {
+export function AnswerField({ kind, value, onChange, disabled, label, size, spell = false, right, fix, shown, foot, className = '', mark }: {
   kind: 'gap' | 'writing'; value: string; onChange?: (v: string) => void; disabled?: boolean; label: string;
+  /** The teacher lets learners have their spelling checked; without it nothing helps and nothing is changed. */ spell?: boolean;
   /** How large the words are, in the box's own pixels. */ size: number;
   /** Marked: right or not. */ right?: boolean | null;
   /** The right answer, for one that wasn't. */ fix?: ReactNode;
@@ -64,7 +65,7 @@ export function AnswerField({ kind, value, onChange, disabled, label, size, righ
   return (
     <>
       {tall
-        ? <textarea ref={ref as unknown as React.RefObject<HTMLTextAreaElement>} className={'pdf-ans-in tall ' + className} aria-label={label} value={value} disabled={disabled} autoCapitalize="sentences" placeholder={disabled ? undefined : 'Write here'} onChange={(e) => onChange?.(e.target.value)} />
+        ? <textarea ref={ref as unknown as React.RefObject<HTMLTextAreaElement>} className={'pdf-ans-in tall ' + className} aria-label={label} value={value} disabled={disabled} spellCheck={spell} autoComplete="off" autoCorrect="off" autoCapitalize={spell ? 'sentences' : 'none'} placeholder={disabled ? undefined : 'Write here'} onChange={(e) => onChange?.(e.target.value)} />
         : <input ref={ref as unknown as React.RefObject<HTMLInputElement>} className={'pdf-ans-in ' + className} aria-label={label} value={value} disabled={disabled} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => onChange?.(e.target.value)} />}
       {foot}
     </>

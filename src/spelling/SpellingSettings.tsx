@@ -47,7 +47,7 @@ export function SpellingSettings({ uid, learner = false }: { uid: string; learne
       <label className="set-row">
         <span className="set-row-t">
           <b>Fix typos as you type</b>
-          <span className="hint">{!v.enabled ? 'Turn on spell check to use this' : learner ? 'In your messages, “teh” becomes “the”. Press Backspace to put your word back. In your answers, only a few common typos are fixed.' : 'For example, “teh” becomes “the”. Press Backspace straight after to put your word back.'}</span>
+          <span className="hint">{!v.enabled ? 'Turn on spell check to use this' : learner ? 'In your messages, “teh” becomes “the”. Press Backspace to put your word back. We never change your answers.' : 'For example, “teh” becomes “the”. Press Backspace straight after to put your word back.'}</span>
         </span>
         <span className="set-row-c">
           <input type="checkbox" className="switch" checked={v.enabled && v.autocorrect} disabled={!v.enabled} onChange={(e) => save({ ...value, autocorrect: e.target.checked })} />

@@ -110,7 +110,7 @@ export const typoJourneys = ({ session: begin, BASE }) => {
       await c.close();
       return quiet(s);
     },
-    'A learner’s answers are never helped more than before: only the few typos ELT Suite always knew, and only as the class allows': async (b) => {
+    'A learner’s answers stay as they were typed, with no help unless the teacher gave it': async (b) => {
       const s = await session(b);
       await seed(s, [{ id: 'typos', title: 'Writing', instructions: 'Write.', content: doc(text('Write about a trip.'), { type: 'writing', attrs: { id: 'w1', minWords: null, maxWords: null, model: '', rich: false, spellcheck: false, points: 5 } }, { type: 'writing', attrs: { id: 'w2', minWords: null, maxWords: null, model: '', rich: true, spellcheck: false, points: 5 } }) }]);
       const p = s.p; await p.goto(`${BASE}/dev.html?as=Mia`); await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 120000 });
@@ -118,14 +118,13 @@ export const typoJourneys = ({ session: begin, BASE }) => {
       const plain = p.locator('.task-body textarea').first(); await plain.waitFor(); await plain.click();
       const typed = 'My homwork is teh best, becuase i dont like alot of excercises tomorow. ';
       await p.waitForTimeout(1500); await type(p, typed); await p.waitForTimeout(1200);
-      // “teh” before a space is on the old list; “becuase” too. Nothing else changes.
-      const as = 'My homwork is the best, because i dont like alot of excercises tomorow. ';
+      const as = typed;
       want(await plain.inputValue() === as, 'An answer: ' + await plain.inputValue());
       const rich = p.locator('.task-body .rich-answer-doc').first(); await rich.click(); await type(p, typed); await p.waitForTimeout(1200);
       want((await rich.innerText()).trim() === as.trim(), 'An answer with formatting: ' + await rich.innerText());
       want(!await p.evaluate(() => performance.getEntriesByType('resource').some((x) => /\/typos\/en\.txt/.test(x.name))), 'The fixer was fetched for an answer.');
-      await p.evaluate(async (id) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, 'classes', id), { spelling: { autocorrect: false } }); }, s.demo.classId);
-      await p.waitForTimeout(800); await plain.fill(''); await plain.click(); await type(p, 'teh becuase '); await p.waitForTimeout(500); want(await plain.inputValue() === 'teh becuase ', 'The class turned it off: ' + await plain.inputValue());
+      // No help: no underlines, no suggestions, and a phone's own correction is off.
+      for (const el of [plain, rich]) want(await el.evaluate((e) => [e.getAttribute('spellcheck'), e.getAttribute('autocorrect'), e.getAttribute('writingsuggestions')].join()) === 'false,off,false', 'No help still helps.');
       return quiet(s);
     },
     'Collab: typos put themselves right beside the document’s own corrections, in suggestions too, and undo takes one back': async (b) => {
