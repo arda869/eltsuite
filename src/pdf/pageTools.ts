@@ -12,6 +12,7 @@ import { shownPage } from './shownPage';
 import { dropFilePdf, forgetPdf, loadOriginalPdf, loadPdf, openPdf, pageSizes, saveFilePdf, type PageSize } from './pdfData';
 import { copyEdits, moveEdits, takeEditsAlong } from './edit/records';
 import type { OcrWord } from './ocr';
+import { keepPdfWords } from './pdfWords';
 import { turnRead } from './edit/scan';
 import { follow, moveUnits, plan, stepOf, turnNote, type PageOp, type Paper, type Step, type Trail, type Unit } from './pagePlan';
 import { moveAb, type Ab } from './screen/abPlan';
@@ -209,9 +210,10 @@ export function parsePages(text: string, count: number): number[] {
 
 type Owner = { uid: string; name: string };
 export async function newPdf(owner: Owner, title: string, bytes: Uint8Array, path = '', at?: (part: number) => void, line: InLine = {}): Promise<string> {
-  const make = () => (line.create ? line.create('pdf', title, { uploadStatus: 'ready', size: 0 }) : newSharedDoc(owner, 'pdf', title, path)), pages = await pageSizes(await openPdf(bytes)), id = await (line.make ? line.make(make) : make());
+  const make = () => (line.create ? line.create('pdf', title, { uploadStatus: 'ready', size: 0 }) : newSharedDoc(owner, 'pdf', title, path)), pdf = await openPdf(bytes), pages = await pageSizes(pdf), id = await (line.make ? line.make(make) : make());
   // Half a PDF is no use to anyone: if its pages can't all be kept, the file isn't left behind either.
   try { await saveFilePdf(id, bytes, pages, 0, at, line.turn); } catch (e) { await dropFilePdf(id, bytes).catch(() => {}); throw e; }
+  void keepPdfWords(id, pdf, '0~[]').catch(() => { /* kept when it is next opened */ });
   return id;
 }
 // Some pages as a new PDF file in Files (the pages only, without the notes).

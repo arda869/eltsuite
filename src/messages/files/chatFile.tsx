@@ -3,6 +3,8 @@ import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { pieceIds, toBase64 } from '../../lib/archive';
 import { acceptFor, allowed } from '../../lib/uploads';
+import { isProgram } from '../../lib/programFile';
+import { NotHere } from '../../lib/uploadPlan';
 import { extOf, sizeText } from '../../lib/fileStore';
 import { mediaCol, mediaDoc } from '../../lib/media';
 import { sendMsg, type Chat, type Msg, type Person } from '../../lib/chat';
@@ -21,6 +23,7 @@ export const FILE_ACCEPT = acceptFor(['documents']);
 export const fileStop = (f: File) => !allowed(['documents'], f) ? 'You can only send documents here, such as PDF, Word or PowerPoint files.' : f.size > MOST_BYTES ? 'This file is too big. You can send files up to 5 MB.' : !f.size ? 'This file is empty. Choose another file.' : '';
 
 export async function sendFile(c: Chat, me: Person, f: File, more: Pick<Msg, 'replyTo'> = {}) {
+  if (await isProgram(f)) throw new NotHere('This file is a program. You can’t send programs here.');
   const bytes = new Uint8Array(await f.arrayBuffer()), space = 'chat:' + c.id, media = doc(mediaCol(space)), parts = Math.ceil(bytes.length / PIECE), ids = pieceIds(media.id, { parts });
   // The pieces first, a few at a time; the message, last, is what shows them.
   for (let k = 0; k < parts; k += 4) {

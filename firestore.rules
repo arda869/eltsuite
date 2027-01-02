@@ -1769,8 +1769,13 @@ service cloud.firestore {
             && d.survey.get('art', 'hills') in ['mountain', 'signpost', 'boat', 'houses', 'birds', 'tools', 'hills']);
       }
       allow read: if signedIn() && (resource.data.owner == request.auth.uid || request.auth.uid in resource.data.memberIds);
-      // In a shared folder, files belong to the folder's owner, whoever makes them.
-      allow create: if request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam'] && knownLook(request.resource.data) && isTeacher() && hasRoom(request.resource.data.owner) && !('suiteScriptRef' in request.resource.data) && (request.resource.data.owner == request.auth.uid
+      // A file goes only into a folder of their own, or one they can add to.
+      function mayPlace(f) {
+        return f == null || f == '' || get(/databases/$(database)/documents/sharedFolders/$(f)).data.owner == request.auth.uid
+          || get(/databases/$(database)/documents/sharedFolders/$(f)).data.get('members', {}).get(request.auth.uid, {}).get('role', '') == 'edit';
+      }
+      // In a shared folder a file is its maker's. In an organisation's folder it is the folder's owner's, whoever makes it.
+      allow create: if mayPlace(request.resource.data.get('folder', null)) && request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam'] && knownLook(request.resource.data) && isTeacher() && hasRoom(request.resource.data.owner) && !('suiteScriptRef' in request.resource.data) && (request.resource.data.owner == request.auth.uid
         || (request.resource.data.folder is string && get(/databases/$(database)/documents/sharedFolders/$(request.resource.data.folder)).data.owner == request.resource.data.owner
           && get(/databases/$(database)/documents/sharedFolders/$(request.resource.data.folder)).data.members[request.auth.uid].role == 'edit'
           && request.resource.data.createdBy == request.auth.uid));
@@ -1779,6 +1784,7 @@ service cloud.firestore {
         && request.resource.data.get('suiteScriptRef', null) == resource.data.get('suiteScriptRef', null)
         // whose file it is, and which words are in it, stay as they were when it was made
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner', 'docKey'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['folder']) || mayPlace(request.resource.data.get('folder', null)))
         && (!('purgeRequestedAt' in request.resource.data) || resource.data.get('deletedAt', 0) > 0)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lessonStyle'])
           || request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam'])
@@ -1788,6 +1794,10 @@ service cloud.firestore {
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['survey']) || knownLook(request.resource.data))
         && (resource.data.owner == request.auth.uid
         || (resource.data.get('deletedAt', 0) == 0 && resource.data.members[request.auth.uid].role == 'edit' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt', 'flash', 'mini', 'survey', 'tool', 'used', 'pd', 'size', 'citeStyle', 'ltype', 'lessonStyle', 'density', 'searchAt']))
+        // whose folder it is decides who is in it, and can take a colleague's file out of it: the file stays the colleague's
+        || (resource.data.get('folder', null) is string && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds', 'folder', 'folderNoted'])
+            && request.resource.data.get('folder', resource.data.folder) == resource.data.folder
+            && get(/databases/$(database)/documents/sharedFolders/$(resource.data.folder)).data.owner == request.auth.uid)
         // in an organisation's shared drive, its admins decide who has the files
         || (resource.data.get('folder', null) is string && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds'])
             && get(/databases/$(database)/documents/sharedFolders/$(resource.data.folder)).data.get('org', null) is string

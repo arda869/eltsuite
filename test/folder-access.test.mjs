@@ -1,7 +1,7 @@
 // Who a shared folder lets into its files: given when a file goes in, taken back when it comes out, and never more than that.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { folderRole, giveByFolder, giveByName, leftFolder, movedMembers, movedWords, takeFromFolder } from '../src/lib/folderAccess.ts';
+import { folderPeople, folderRole, keepMaker, madeByOther, whoWillSee, giveByFolder, giveByName, leftFolder, movedMembers, movedWords, takeFromFolder } from '../src/lib/folderAccess.ts';
 
 const lena = { role: 'edit', name: 'Lena', kind: 'teacher' }, mia = { role: 'view', name: 'Mia', kind: 'learner' };
 const F = { id: 'F', name: 'Year 9', members: { lena, mia } }, G = { id: 'G', name: 'Tests', members: { tom: { role: 'view', name: 'Tom', kind: 'teacher' } } };
@@ -47,4 +47,24 @@ test('shared by name while in the folder, then taken out of the folder: the file
   assert.equal(leftFolder(inside, 'F', 'lena').lena, undefined);
   assert.deepEqual(takeFromFolder(inside.members, 'G'), inside.members);
   assert.equal(giveByFolder(file('doc'), { me: lena }, 'F').me, undefined, 'never the owner');
+});
+
+const ARDA = { ...F, owner: 'arda', ownerName: 'Arda' };
+test('a file made in a colleague’s folder is its maker’s, and the folder’s owner can open and change it there', () => {
+  const inside = moved({ kind: 'pdf', owner: 'lena', title: 'Plan', members: {} }, ARDA);
+  assert.deepEqual(Object.keys(inside.members), ['arda'], 'the maker is not listed on their own file, and the learner gets documents only');
+  assert.equal(inside.members.arda.role, 'edit');
+  assert.deepEqual(movedMembers(inside, null), {}, 'out of the folder, only its maker has it');
+  assert.equal(folderPeople({ ...ARDA, org: 'o1' }).arda, undefined, 'an organisation’s folder names its people itself');
+});
+test('a file made there before that: it says who made it, and leaving the folder its maker keeps it', () => {
+  const old = { kind: 'doc', owner: 'arda', createdBy: 'lena', title: 'Plan', folder: 'F', folderNoted: 'F', members: giveByFolder({ kind: 'doc', owner: 'arda' }, F.members, 'F') };
+  assert.deepEqual(madeByOther(old), { uid: 'lena', name: 'Lena' });
+  assert.deepEqual(keepMaker(old, movedMembers(old, null)), { lena });
+  assert.equal(madeByOther({ owner: 'arda', createdBy: 'arda' }), null);
+});
+test('before files go in, it says who will be able to open them', () => {
+  assert.equal(whoWillSee(ARDA, ['doc'], 'me'), 'Lena and Arda will be able to open and change it. Mia will be able to open it.');
+  assert.equal(whoWillSee(ARDA, ['pdf', 'lesson'], 'arda'), 'Lena will be able to open and change them. Learners in a shared folder get its Collab documents only.');
+  assert.match(whoWillSee({ id: 'E', owner: 'me' }, ['doc'], 'me'), /^Nobody else is in this folder yet/);
 });

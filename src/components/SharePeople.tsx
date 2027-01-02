@@ -20,7 +20,7 @@ const firsts = (people: { name: string }[]) => { const l = people.map((p) => p.n
 // With learners chosen too, it says who “they” are.
 const whatFor = (mixed: boolean, said: string) => (mixed ? said.replace(/^They /, 'Colleagues ') : said);
 
-export function SharePeople({ itemName, ownerId, ownerName, members, extra = [], accessPanel, more, about, allowedTeacherIds, onShare, onTell, onSendCopy, onRole, onRemove, onClose, teachersOnly, noRoles, roles = ROLES, link, linkNote, email, classes, plays, before, learnersView, toClass }: {
+export function SharePeople({ itemName, ownerId, ownerName, members, extra = [], accessPanel, more, about, allowedTeacherIds, onShare, onTell, onSendCopy, onRole, onRemove, onClose, teachersOnly, noRoles, roles = ROLES, link, linkNote, email, classes, plays, before, learnersView, says, toClass }: {
   itemName?: string;
   ownerId?: string;
   ownerName: string;
@@ -41,6 +41,8 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
   /** Asked before anything is given. Words that come back say why not; false stops without a word. */
   before?: (p: Person[]) => Promise<string | boolean>;
   roles?: typeof ROLES;
+  /** What each role is, in words, where it isn't one file they get. */
+  says?: Partial<Record<DocRole, string>>;
   /** Gives access, and nothing else. */
   onShare: (p: Person[], role: DocRole) => Promise<unknown>;
   /** The card in the chat with each of them. */
@@ -165,7 +167,7 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
         <div className="s2-send">
           {players.length > 0 && <p className="s2-what" role="status">{firsts(players)} {players.length > 1 ? 'get' : 'gets'} the game to play, in {players.length > 1 ? 'their own chats' : 'the chat'} with you. You’ll see the best scores there. Learners can’t open or change this file.</p>}
           {viewers.length > 0 && <p className="s2-what" role="status">{learnersView}</p>}
-          {about ? <p className="s2-what">{about}</p> : !noRoles && !onlyView && fileFor.length > 0 && <p className="s2-what" role="status">{whatFor(mixed, copying ? 'They each get their own copy to change. Yours stays the same.' : role === 'edit' ? `They work in the same file as you, so you see each other’s changes.${canCopy ? ' To keep yours as it is, choose “Get a copy”.' : ''}` : role === 'suggest' ? 'They can read, comment and suggest changes. You accept or reject the suggestions.' : role === 'comment' ? 'They read it and add comments. They can’t change it.' : 'They read it. They can’t change it.')}</p>}
+          {about ? <p className="s2-what">{about}</p> : !noRoles && !onlyView && fileFor.length > 0 && <p className="s2-what" role="status">{whatFor(mixed, copying ? 'They each get their own copy to change. Yours stays the same.' : role !== 'copy' && says?.[role] ? says[role]! : role === 'edit' ? `They work in the same file as you, so you see each other’s changes.${canCopy ? ' To keep yours as it is, choose “Get a copy”.' : ''}` : role === 'suggest' ? 'They can read, comment and suggest changes. You accept or reject the suggestions.' : role === 'comment' ? 'They read it and add comments. They can’t change it.' : 'They read it. They can’t change it.')}</p>}
           {!messages ? <p className="s2-msg">Messages are off for you, so they won’t be told. {link ? 'Copy the link and send it to them.' : 'Let them know yourself.'}</p>
             : !copying && !players.length && <label className="s2-check"><input type="checkbox" checked={tell} onChange={() => setTell((v) => !v)} />Send in Messages{picked.length > 1 && <span className="s2-msg">in your own chat with each of them</span>}</label>}
           {telling && <textarea className="s2-note" aria-label="Add a message" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a message" />}

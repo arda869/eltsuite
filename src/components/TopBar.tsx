@@ -160,23 +160,54 @@ function useTopMenu(me: string, open: boolean, setOpen: (v: boolean) => void, re
   }, [open, me, setOpen, ref, back]);
 }
 
+// The arrow keys move among the tiles as they stand, Home and End go to the first and the last, and a letter to the next
+// app that starts with it. Opened from the keyboard, the first app is chosen at once.
+function useTileKeys(menu: RefObject<HTMLElement>, open: boolean, first: boolean) {
+  useEffect(() => {
+    if (!open) return;
+    const tiles = () => [...(menu.current?.querySelectorAll<HTMLElement>('.menu-app') ?? [])];
+    if (first) tiles()[0]?.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const all = tiles(), at = all.indexOf(document.activeElement as HTMLElement);
+      const go = (el?: HTMLElement) => { if (el) (e.preventDefault(), e.stopPropagation(), el.focus()); };
+      if (e.key === 'Home') return go(all[0]);
+      if (e.key === 'End') return go(all.at(-1));
+      if (/^Arrow/.test(e.key) && at < 0) return go(all[0]);
+      if (e.key === 'ArrowRight') return go(all[(at + 1) % all.length]);
+      if (e.key === 'ArrowLeft') return go(all[(at - 1 + all.length) % all.length]);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const way = e.key === 'ArrowDown' ? 1 : -1, me = all[at].getBoundingClientRect();
+        const next = all.map((el) => ({ el, r: el.getBoundingClientRect() })).filter(({ r }) => (r.top - me.top) * way > 4)
+          .sort((a, b) => (a.r.top - b.r.top) * way || Math.abs(a.r.left - me.left) - Math.abs(b.r.left - me.left))[0];
+        return go(next?.el ?? all[at]);
+      }
+      if (e.key.length === 1 && /\S/.test(e.key) && at >= 0) go([...all.slice(at + 1), ...all.slice(0, at + 1)].find((el) => el.textContent!.trim().toLowerCase().startsWith(e.key.toLowerCase())));
+    };
+    document.addEventListener('keydown', key, true);
+    return () => document.removeEventListener('keydown', key, true);
+  }, [menu, open, first]);
+}
+
 // The apps grid: nine small tiles in the apps' colours, this app's full and the others lighter. It opens
 // every app as a large tile.
 export function AppsGridButton({ current }: { current?: string }) {
   const apps = useSuiteApps();
   const [open, setOpen] = useState(false);
+  const [byKey, setByKey] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useTopMenu('apps', open, setOpen, ref, button);
   const menu = useRef<HTMLDivElement>(null);
   useLeaving(menu, open);
+  useTileKeys(menu, open, byKey);
   if (apps.length < 2) return null;
   const nine = apps.slice(0, 9);
   const here = apps.find((a) => a.k === current);
   if (here && !nine.includes(here)) nine[nine.length - 1] = here;
   return (
     <div className="apps-grid-anchor" ref={ref}>
-      <button ref={button} type="button" className="apps-grid-btn" aria-label="All apps" aria-haspopup="menu" aria-expanded={open} data-tip="All apps" onClick={() => setOpen((o) => !o)}>
+      <button ref={button} type="button" className="apps-grid-btn" aria-label="All apps" aria-haspopup="menu" aria-expanded={open} data-tip="All apps" onClick={(e) => (setByKey(e.detail === 0), setOpen((o) => !o))}>
         <span className="apps-grid" aria-hidden="true">
           {nine.map((a) => <i key={a.k} className={a.k === current ? 'on' : ''} style={{ background: a.color }} />)}
         </span>

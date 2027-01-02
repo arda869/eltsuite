@@ -1,5 +1,7 @@
 import { collection, deleteDoc, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
+import { isProgram, PROGRAM_WHY } from './programFile';
+import { NotHere } from './uploadPlan';
 import { isHeic, redrawn, withoutPlace } from './picturePrepare';
 
 // Files learners hand in for a "File upload" question. Without file storage on the free plan,
@@ -13,7 +15,7 @@ export const FILE_KINDS: { k: FileKind; label: string; about: string; accept: st
   { k: 'pictures', label: 'Pictures', about: 'Photos and images, including iPhone photos', accept: 'image/*,.heic,.heif', test: (f) => f.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|gif|webp|svg)$/i.test(f.name) },
   { k: 'sound', label: 'Sound', about: 'Recordings and sound files', accept: 'audio/*,.m4a,.mp3,.wav,.ogg,.aac', test: (f) => f.type.startsWith('audio/') || /\.(m4a|mp3|wav|ogg|aac|opus)$/i.test(f.name) },
   { k: 'video', label: 'Video', about: 'Short video clips', accept: 'video/*,.mov,.mp4,.webm', test: (f) => f.type.startsWith('video/') || /\.(mov|mp4|m4v|webm)$/i.test(f.name) },
-  { k: 'any', label: 'Any file', about: 'Anything at all', accept: '', test: () => true },
+  { k: 'any', label: 'Any file', about: 'Anything except programs', accept: '', test: () => true },
 ];
 export const SIZES = [1, 2, 5, 10]; // MB per file on the free plan
 
@@ -37,6 +39,7 @@ export async function shrinkPhoto(f: File): Promise<File> {
 }
 
 export async function sendFile(classId: string, owner: string, learnerId: string, taskId: string, f: File, onProgress?: (p: number) => void, /** The lesson it is sent in: a closed one takes no new files. */ itemId = '', /** What it is for: 'say' is a pronunciation recording, which goes when its lesson does (lesson-deleted.js). */ use = ''): Promise<SentFile> {
+  if (await isProgram(f)) throw new NotHere(PROGRAM_WHY);
   const bytes = new Uint8Array(await f.arrayBuffer());
   const ref = doc(collection(db, 'classes', classId, 'files'));
   const parts = Math.max(1, Math.ceil(bytes.length / PART));

@@ -1,3 +1,4 @@
+import { copyName, freeCopyName } from './copyName';
 import { lessonSpace } from './media';
 import { atOnce, ifLetIn, named, steps } from './atOnce';
 import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch, type DocumentData, type WriteBatch } from 'firebase/firestore';
@@ -50,12 +51,12 @@ async function partsOf(fromClass: string, itemId: string, taskId: string, saved:
 
 // Copies tasks (content, answer key and teacher notes) into a lesson, at the end. Versions copied together stay together.
 // Gives the new ids, in the same order.
-export async function copyTasks(fromClass: string, fromItem: string, taskIds: string[], toClass: string, toItem: string, titleSuffix = '', collab: CollabCopy = 'same', at?: (part: number) => void): Promise<string[]> {
+export async function copyTasks(fromClass: string, fromItem: string, taskIds: string[], toClass: string, toItem: string, /** Beside the ones they are copies of: their names say so. */ asCopies = false, collab: CollabCopy = 'same', at?: (part: number) => void): Promise<string[]> {
   const [existing, ...found] = await Promise.all([getDocs(tasksCol(toClass, toItem)), ...taskIds.map((id) => Promise.all([getDoc(doc(tasksCol(fromClass, fromItem), id)), getDoc(notesRef(fromClass, fromItem, id))]))]);
   if (found.some(([t]) => !t.exists())) throw new Error('missing');
   let order = existing.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
   const refs = taskIds.map(() => doc(tasksCol(toClass, toItem))), ids = Object.fromEntries(taskIds.map((id, i) => [id, refs[i].id]));
-  const step = steps(taskIds.length + 1, at);
+  const names = existing.docs.map((d) => String(d.data().title ?? '')), step = steps(taskIds.length + 1, at);
   const made = await atOnce(taskIds, async (id, i) => {
     const { data: d0, ...more } = step(await named(found[i][0].data()?.title, partsOf(fromClass, fromItem, id, found[i][0].data() as DocumentData, toClass)));
     // No exam mode in the copy; one made from an exam-mode task starts hidden (copyOfTask).
@@ -66,16 +67,16 @@ export async function copyTasks(fromClass: string, fromItem: string, taskIds: st
     return { parts: more as Omit<TaskParts, 'data'>, row: { id, data } };
   });
   const parts = made.map((m) => m.parts), linked = versionsIn(made.map((m) => m.row), ids, fromClass === toClass ? 'same class' : 'another class'), batch = writeBatch(db);
-  for (const [i, data] of linked.entries()) writeTaskParts(batch, toClass, toItem, refs[i].id, { ...parts[i], data: { ...data, title: (data.title ?? '') + titleSuffix, order: order++, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } }, found[i][1].exists() ? found[i][1].data() : undefined);
+  for (const [i, data] of linked.entries()) writeTaskParts(batch, toClass, toItem, refs[i].id, { ...parts[i], data: { ...data, title: asCopies ? copyName(data.title ?? '', names) : data.title ?? '', order: order++, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } }, found[i][1].exists() ? found[i][1].data() : undefined);
   // Their aims and minutes first: if those can't be copied there is no copy, rather than one that seems whole.
   await atOnce(taskIds, (id, i) => copyStage([fromClass, fromItem, id], [toClass, toItem, refs[i].id]));
   await batch.commit();
   return refs.map((r) => r.id);
 }
 /** One task, with its versions when it is the first of them. Gives the task's new id. */
-export async function copyTask(fromClass: string, fromItem: string, taskId: string, toClass: string, toItem: string, titleSuffix = '', collab: CollabCopy = 'same', at?: (part: number) => void): Promise<string> {
+export async function copyTask(fromClass: string, fromItem: string, taskId: string, toClass: string, toItem: string, /** Beside the ones they are copies of: their names say so. */ asCopies = false, collab: CollabCopy = 'same', at?: (part: number) => void): Promise<string> {
   const saved = (await getDocs(tasksCol(fromClass, fromItem))).docs, versions = ((saved.find((d) => d.id === taskId)?.data().variants ?? []) as string[]).filter((id) => saved.some((d) => d.id === id));
-  return (await copyTasks(fromClass, fromItem, [taskId, ...versions], toClass, toItem, titleSuffix, collab, at))[0];
+  return (await copyTasks(fromClass, fromItem, [taskId, ...versions], toClass, toItem, asCopies, collab, at))[0];
 }
 
 // A copy of a task in its own lesson, with all its versions. The lesson shows the copies from `copiesOf` at once, in
@@ -85,21 +86,21 @@ const FAMILY = ['family', 'variants', 'dist'];
 /** Links between the versions, for the copies: each id that was copied becomes its copy's. */
 const renewed = (v: unknown, c: Copies): unknown => typeof v === 'string' ? (c.ids.includes(v) ? c.to[c.ids.indexOf(v)] : v)
   : Array.isArray(v) ? v.map((x) => renewed(x, c)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, renewed(x, c)])) : v;
-const asCopy = (data: DocumentData, i: number, c: Copies): DocumentData => ({
+const asCopy = (data: DocumentData, i: number, c: Copies, title: string): DocumentData => ({
   ...copyOfTask(data), ...Object.fromEntries(FAMILY.filter((f) => data[f] !== undefined).map((f) => [f, renewed(data[f], c)])),
-  title: `${data.title ?? ''} (copy)`, anchor: c.to[i], order: c.order,
+  title, anchor: c.to[i], order: c.order,
 });
 /** `fam`: the task, then its versions. */
-export function copiesOf(classId: string, itemId: string, fam: Task[], order: number): Copies & { tasks: Task[] } {
+export function copiesOf(classId: string, itemId: string, fam: Task[], order: number, /** The names of the tasks there. */ taken: string[] = []): Copies & { tasks: Task[] } {
   const c = { ids: fam.map((t) => t.id), to: fam.map(() => doc(tasksCol(classId, itemId)).id), order };
-  return { ...c, tasks: fam.map(({ id: _id, ...t }, i) => ({ id: c.to[i], ...asCopy(t, i, c) }) as Task) }; // eslint-disable-line @typescript-eslint/no-unused-vars
+  return { ...c, tasks: fam.map(({ id: _id, ...t }, i) => ({ id: c.to[i], ...asCopy(t, i, c, copyName(t.title ?? '', taken)) }) as Task) }; // eslint-disable-line @typescript-eslint/no-unused-vars
 }
 export async function duplicateTasks(classId: string, itemId: string, sets: (Copies & { tasks?: Task[] })[], others: Record<string, number> = {}): Promise<void> {
   const at = (id: string) => doc(tasksCol(classId, itemId), id), all = sets.flatMap((copies) => copies.ids.map((id, i) => ({ copies, id, i, to: copies.to[i] })));
   const shares = await Promise.all(all.map(async ({ copies, id, i, to }) => {
     const [t, n] = await Promise.all([getDoc(at(id)), getDoc(notesRef(classId, itemId, id)).catch(() => null)]);
     if (!t.exists()) throw new Error('missing');
-    const { data: d0, ...more } = await partsOf(classId, itemId, id, t.data() as DocumentData, classId), shown = copies.tasks?.[i], data = asCopy(d0, i, copies);
+    const { data: d0, ...more } = await partsOf(classId, itemId, id, t.data() as DocumentData, classId), shown = copies.tasks?.[i], data = asCopy(d0, i, copies, shown?.title ?? copyName(String(d0.title ?? '')));
     // Hidden or locked as it was when it was copied, whatever was changed in the first one since.
     if (shown) Object.assign(data, { hidden: !!shown.hidden, locked: !!shown.locked });
     data.content = await rewriteCollab(data.content, 'copy');
@@ -118,7 +119,8 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
   const [item, all, tasks, plan] = await Promise.all([getDoc(doc(db, 'classes', fromClass, 'items', itemId)), getDocs(collection(db, 'classes', toClass, 'items')), getDocs(query(tasksCol(fromClass, itemId), orderBy('order'))), loadPlan(fromClass, itemId)]);
   if (!item.exists()) throw new Error('missing');
   const order = all.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
-  const data = item.data() as DocumentData;
+  // When it was worked on, and its words for Search, are its own: the copy gets new ones.
+  const { searchAt: _s, worked: _w, ...data } = item.data() as DocumentData; // eslint-disable-line @typescript-eslint/no-unused-vars
   const asked = opts.type ?? (data.type === 'exam' ? 'exam' : undefined);
   // An older exam's copy is self-practice, and a test's is a test.
   const as = asked === 'exam' ? copiedExam(data) : asked ? { type: asked } : null;
@@ -133,7 +135,7 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
   for (const { id } of prepared) ids[id] = doc(tasksCol(toClass, newRef.id)).id;
   batch.set(newRef, {
     ...data,
-    title: opts.title ?? data.title,
+    title: opts.title ? freeCopyName(opts.title, all.docs.filter((d) => !d.data().deletedAt).map((d) => String(d.data().title ?? ''))) : data.title,
     ...(as ? { exam: null, examReleased: false, due: null, boardPages: [], tool: null, ...as } : {}),
     ...(opts.mode ? { mode: opts.mode } : {}),
     topicId: toClass === fromClass ? (opts.topicId !== undefined ? opts.topicId : data.topicId ?? null) : opts.topicId ?? null,

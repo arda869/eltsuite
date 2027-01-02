@@ -14,6 +14,7 @@ if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown',
 // A phone's sheet went under a finger. The second of two quick taps on it would land on what it covered (the bar at the bottom,
 // a button of the page), so there it does nothing. Only the second tap of a double tap, in the same place, after one on the very
 // sheet that has gone: a later tap, one somewhere else, a swipe or a scroll goes on as ever, and so does a sheet that can be caught.
+// On a computer it is the same for a double click on a window's button (Copy), when the browser counts it as one.
 const TWICE = 600, SAME = 24; // ms from tap to tap, and px apart: the button beside it starts further away
 const SHEETS = '.pho-over, .wn-back, .ctx-sheet, .ctx-scrim';
 type Press = { x: number; y: number; at: number; sheet: Element; /** Every sheet there was then: a newer one takes taps at once. */ open: Set<Element> };
@@ -21,13 +22,13 @@ const sheetAt = (e: Event) => (e.target as Element).closest?.(SHEETS) ?? null;
 let last: Press | null = null, before: Press | null = null; // the last press, when it was on a sheet; and the one this press repeats
 if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', (e) => {
-    const sheet = onPhone() ? sheetAt(e) : null;
+    const sheet = onPhone() ? sheetAt(e) : (e.target as Element).closest?.('.wn-back') ?? null;
     before = last && e.timeStamp - last.at < TWICE && Math.hypot(e.clientX - last.x, e.clientY - last.y) < SAME ? last : null;
     last = sheet && { x: e.clientX, y: e.clientY, at: e.timeStamp, sheet, open: new Set(document.querySelectorAll(SHEETS)) };
   }, true);
   for (const type of ['mousedown', 'click'] as const) window.addEventListener(type, (e) => {
     const here = sheetAt(e);
-    if (!before || before.sheet.isConnected || !e.isTrusted || (here && !before.open.has(here))) return;
+    if (!before || before.sheet.isConnected || !e.isTrusted || (!onPhone() && e.detail < 2) || (here && !before.open.has(here))) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (type === 'click') before = null;
   }, true);

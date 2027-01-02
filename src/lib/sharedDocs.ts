@@ -16,7 +16,7 @@ import { NEW_DOC_PT } from '../collab/documentLayout';
 import { newMini, type MiniGame } from '../minigames/model';
 import type { Person } from './chat';
 import { fileCard, placeCard, sendEach } from './sendMaterial';
-import { folderRole, giveByFolder, giveByName, learnersGet, leftFolder, movedMembers } from './folderAccess';
+import { folderPeople, folderRole, giveByFolder, giveByName, keepMaker, learnersGet, leftFolder, movedMembers } from './folderAccess';
 import type { CollabMode } from '../collab/suggest';
 
 // Collaborative documents a teacher keeps in their files: documents and slides they write with
@@ -197,16 +197,27 @@ export const documentAccessLink = (d: SharedDoc) => d.link?.token ? `${docLink(d
 
 export const roleOf = (d: SharedDoc, uid: string): DocRole | null => (d.owner === uid ? 'edit' : d.members?.[uid]?.role ?? null);
 
+// Where a file's name is kept: with its shared folder, whoever's file it is, when the person may add to that folder.
+// null: the folder is gone, or no longer shared with them.
+async function placeOf(d: Pick<SharedDoc, 'owner' | 'folder' | 'path'>) {
+  if (!d.folder) return { owner: d.owner, path: d.path };
+  const me = auth.currentUser?.uid ?? '', s = await getDoc(doc(db, 'sharedFolders', d.folder)).catch((e) => { if (e?.code === 'permission-denied') return null; throw e; }), f = s?.data() as SharedFolder | undefined;
+  return f ? { owner: f.owner === me || f.members?.[me]?.role === 'edit' ? f.owner : d.owner, folder: d.folder } : null;
+}
 export async function renameDoc(id: string, title: string) {
   keepFile(id);
   const ref = doc(col, id); const d = (await getDoc(ref)).data() as SharedDoc;
   if (!d) throw new Error('We couldn’t find this file. It may have been deleted.');
-  await writeNamedFile(ref, d, title, {}); // a new name doesn't make a file newer, so it keeps its place in the list
+  await writeNamedFile(ref, (await placeOf(d)) ?? d, title, {}); // a new name doesn't make a file newer, so it keeps its place in the list
 }
 export const touchDoc = (id: string) => updateDoc(doc(col, id), { updatedAt: serverTimestamp() }).catch(() => {});
 export const removeSharedDoc = (id: string) => (forgetNames(), updateDoc(doc(col, id), { deletedAt: Date.now(), updatedAt: serverTimestamp() }));
 export async function restoreSharedDoc(d: SharedDoc) {
-  return writeNamedFile(doc(col, d.id), d, d.title, { deletedAt: deleteField(), tidied: deleteField(), updatedAt: serverTimestamp() }, false, true);
+  const at = await placeOf(d);
+  if (at) return writeNamedFile(doc(col, d.id), at, d.title, { deletedAt: deleteField(), tidied: deleteField(), updatedAt: serverTimestamp() }, false, true);
+  // Its shared folder went while it was here: it comes back to My Files, where it can be seen.
+  const members = movedMembers(d, null);
+  return writeNamedFile(doc(col, d.id), { owner: d.owner, path: d.path }, d.title, { deletedAt: deleteField(), tidied: deleteField(), updatedAt: serverTimestamp(), folder: deleteField(), folderNoted: deleteField(), members, memberIds: Object.keys(members) }, false, true);
 }
 export const requestDocPurge = (id: string) => updateDoc(doc(col, id), { purgeRequestedAt: Date.now() });
 
@@ -269,10 +280,13 @@ export async function measureDoc(d: SharedDoc, extra = 0) {
 }
 
 // ------------------------------------------------------------------ shared folders
-// A folder shared with colleagues or learners: everything in it is shared with everyone in it,
-// and belongs to the folder's owner, whose space it uses.
+// A folder shared with colleagues or learners: everything in it is shared with everyone in it. A file stays whose it is,
+// whoever's folder it is in, and goes back to them when it leaves. Files that a colleague made in a folder before this
+// belong to the folder's owner (`createdBy` says who made them). In an organisation's folder files are always its owner's.
 
-export type SharedFolder = { id: string; owner: string; ownerName: string; name: string; members: SharedDoc['members']; memberIds: string[] };
+export type SharedFolder = { id: string; owner: string; ownerName: string; name: string; members: SharedDoc['members']; memberIds: string[]; org?: string };
+/** A teacher's own shared folders, and colleagues', that they may put files in. */
+export const canAddTo = (f: SharedFolder, uid: string) => !f.org && (f.owner === uid || f.members?.[uid]?.role === 'edit');
 const fcol = collection(db, 'sharedFolders');
 
 export async function newFolder(owner: { uid: string; name: string }, name: string) {
@@ -295,24 +309,26 @@ export function useFolders(uid?: string) {
 export function useFolderDocs(f?: SharedFolder | null, uid?: string) {
   const [list, setList] = useState<SharedDoc[] | null>(null);
   const folderId = f?.id;
-  const own = f?.owner === uid;
   useEffect(() => {
     if (!folderId || !uid) return;
-    return onSnapshot(
-      own ? query(col, where('owner', '==', uid), where('folder', '==', folderId)) : query(col, where('memberIds', 'array-contains', uid), where('folder', '==', folderId)),
-      (s) => setList(s.docs.map((d) => seen({ id: d.id, ...(d.data() as Omit<SharedDoc, 'id'>) })).filter((d) => !d.deletedAt && uploaded(d))),
-      () => setList([]),
-    );
-  }, [folderId, uid, own]);
+    // My own files in it, and everyone else's. Shown together, once both are here.
+    const parts: (SharedDoc[] | null)[] = [null, null];
+    const got = (k: number, docs: SharedDoc[]) => { parts[k] = docs; if (parts[0] && parts[1]) setList([...new Map([...parts[0], ...parts[1]].map((d) => [d.id, d])).values()]); };
+    const offs = [where('owner', '==', uid), where('memberIds', 'array-contains', uid)].map((mine, k) => onSnapshot(query(col, mine, where('folder', '==', folderId)),
+      (s) => got(k, s.docs.map((d) => seen({ id: d.id, ...(d.data() as Omit<SharedDoc, 'id'>) })).filter((d) => !d.deletedAt && uploaded(d))),
+      () => got(k, [])));
+    return () => offs.forEach((off) => off());
+  }, [folderId, uid]);
   return list;
 }
-// A new file in a folder belongs to the folder's owner and is shared with everyone in it.
+// A new file in a folder is its maker's, and shared with everyone in the folder. In an organisation's folder it is the folder's owner's.
 export async function newDocInFolder(f: SharedFolder, me: { uid: string; name: string }, kind: DocKind, extra: { ltype?: SharedDoc['ltype']; mode?: SharedDoc['mode']; title?: string; standaloneLesson?: boolean; originClassId?: string; originItemId?: string; toOpen?: boolean; /** What it starts with: a teacher who can edit in someone else’s folder can’t add these afterwards. */ more?: Record<string, unknown> } = {}) {
-  const members = giveByFolder({ kind, owner: f.owner }, f.members ?? {}, f.id);
-  if (me.uid !== f.owner) members[me.uid] ??= { role: 'edit', name: me.name, kind: 'teacher' };
+  const whose = f.org ? { uid: f.owner, name: f.ownerName } : me;
+  const members = giveByFolder({ kind, owner: whose.uid }, folderPeople(f), f.id);
+  if (me.uid !== whose.uid) members[me.uid] ??= { role: 'edit', name: me.name, kind: 'teacher' };
   const r = doc(col), data = {
-    owner: f.owner,
-    ownerName: f.ownerName,
+    owner: whose.uid,
+    ownerName: whose.name,
     createdBy: me.uid,
     folder: f.id,
     folderNoted: f.id,
@@ -348,9 +364,8 @@ export async function shareFolder(f: SharedFolder, people: Person[], role: DocRo
   // Learners get Collab documents; everything else in the folder is for teachers.
   await Promise.all(
     docs
-      .filter((d) => d.owner === f.owner)
       .map((d) => {
-        const who = people.map((p, i) => ({ p, uid: uids[i] })).filter(({ p }) => p.role === 'teacher' || learnersGet(d.kind));
+        const who = people.map((p, i) => ({ p, uid: uids[i] })).filter(({ p, uid }) => uid !== d.owner && (p.role === 'teacher' || learnersGet(d.kind)));
         if (!who.length) return null;
         const a = Object.fromEntries(who.map(({ uid }) => [uid, add[uid]]));
         const members = giveByFolder(d, a, f.id);
@@ -363,12 +378,14 @@ export async function unshareFolder(f: SharedFolder, uid: string, docs: SharedDo
   const { [uid]: _, ...rest } = f.members ?? {};
   void _;
   await updateDoc(doc(fcol, f.id), { members: rest, memberIds: (f.memberIds ?? []).filter((x) => x !== uid) });
+  // Their own files leave with them.
+  await Promise.all(docs.filter((d) => d.owner === uid).map((d) => moveToFolder(d, null)));
   // Someone who was given a file by name keeps that file.
-  await Promise.all(docs.filter((d) => d.memberIds?.includes(uid)).map((d) => {
-    const members = leftFolder(d, f.id, uid);
+  await Promise.all(docs.filter((d) => d.owner !== uid && d.memberIds?.includes(uid)).map((d) => {
+    const left = leftFolder(d, f.id, uid), members = d.createdBy === uid ? keepMaker(d, left) : left;
     return updateDoc(doc(col, d.id), { members, memberIds: Object.keys(members) });
   }));
-  return docs.filter((d) => leftFolder(d, f.id, uid)[uid]).map((d) => d.title);
+  return docs.filter((d) => d.owner !== uid && (d.createdBy === uid || leftFolder(d, f.id, uid)[uid])).map((d) => d.title);
 }
 // A person's role in the folder, and in the files the folder gave them. The names of files put in the folder
 // before it was noted who it gave them to come back: those are left as they are.
@@ -385,19 +402,23 @@ export async function setFolderRole(f: SharedFolder, uid: string, role: DocRole,
 export const renameFolder = (f: SharedFolder, name: string) => updateDoc(doc(fcol, f.id), { name: name.trim() || f.name });
 export async function moveToFolder(d: SharedDoc, f: SharedFolder | null) {
   // As it is now, not as the page last showed it: a person added a moment ago in another tab isn't lost.
-  const ref = doc(col, d.id), now = { ...d, ...((await getDoc(ref)).data() as Omit<SharedDoc, 'id'>) }, members = movedMembers(now, f);
-  await writeNamedFile(ref, { ...now, folder: f?.id ?? '' }, now.title, { members, memberIds: Object.keys(members), folder: f ? f.id : deleteField(), folderNoted: f ? f.id : deleteField() }, false, true);
+  const ref = doc(col, d.id), now = { ...d, ...((await getDoc(ref)).data() as Omit<SharedDoc, 'id'>) }, members = f ? movedMembers(now, f) : keepMaker(now, movedMembers(now, null));
+  const people = { members, memberIds: Object.keys(members), folder: f ? f.id : deleteField(), folderNoted: f ? f.id : deleteField() };
+  // Somebody else's file, out of my folder: it is back in their My Files, and only they can name or move it there.
+  if (!f && now.owner !== auth.currentUser?.uid) return updateDoc(ref, people);
+  await writeNamedFile(ref, { owner: f && !f.org ? f.owner : now.owner, folder: f?.id ?? '', path: now.path }, now.title, people, false, true);
 }
 // Undo a move: the folder it was in, and exactly who could open it then.
 export async function moveBack(d: SharedDoc) {
-  await writeNamedFile(doc(col, d.id), { ...d, folder: d.folder ?? '' }, d.title, { members: d.members ?? {}, memberIds: d.memberIds ?? [], folder: d.folder ?? deleteField(), folderNoted: d.folderNoted ?? deleteField() }, false, true);
+  await writeNamedFile(doc(col, d.id), (await placeOf(d)) ?? d, d.title, { members: d.members ?? {}, memberIds: d.memberIds ?? [], folder: d.folder ?? deleteField(), folderNoted: d.folderNoted ?? deleteField() }, false, true);
 }
 export const removeFolder = (f: SharedFolder) => deleteDoc(doc(fcol, f.id));
 // Undo a folder delete: the folder comes back with the same id, and its files go back into it.
 export async function restoreFolder(f: SharedFolder, docs: SharedDoc[]) {
   const { id, ...rest } = f;
   await setDoc(doc(fcol, id), JSON.parse(JSON.stringify(rest)));
-  for (const d of docs) await moveBack(d);
+  // A colleague's file is theirs again, and only they can put it back.
+  for (const d of docs.filter((d) => d.owner === f.owner)) await moveBack(d);
 }
 export function sendFolderInChat(f: SharedFolder, me: Person, people: Person[], docs: SharedDoc[], note = '') {
   const text = note.trim() || `I shared the folder “${f.name}” with you.`;

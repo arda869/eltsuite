@@ -1,3 +1,4 @@
+import { copyName } from './copyName';
 import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { readState, writeState, copyState } from '../collab/provider';
@@ -13,7 +14,7 @@ import { newDocInFolder, newSharedDoc, removeSharedDoc, setDocPath, type SharedD
 
 /** Make a copy: “Title (copy)”, beside the file when it is the teacher's own, else at the top of My Files. */
 export async function copyBeside(d: SharedDoc, me: { uid: string; name: string }) {
-  const id = await copyFile(d, me, null, `${d.title} (copy)`);
+  const id = await copyFile(d, me, null, copyName(d.title));
   if (d.path && d.owner === me.uid) await setDocPath(id, d.path);
   return id;
 }

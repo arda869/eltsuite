@@ -7,6 +7,7 @@ import { newId } from '../lib/tasks';
 import { auth } from '../lib/firebase';
 import { formatBytes } from '../lib/archive';
 import { acceptFor, allowed, canPreview, FILE_KINDS, fileUrl, kindOf, removeFile, sendFile, shrinkPhoto, SIZES, type FileKind, type SentFile } from '../lib/uploads';
+import { NotHere } from '../lib/uploadPlan';
 import { photoNamed, withoutPlace } from '../lib/picturePrepare';
 import { UiIcon } from '../components/UiIcon';
 import { useCloseGuard } from '../components/SaveState';
@@ -132,8 +133,8 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
         const sent = await sendFile(classId, uid, '', '', f, (p) => setBusy((b) => b.map((x) => (x.name === f.name ? { ...x, p } : x))), itemId);
         onChange({ files: [...latest.current, sent] });
         latest.current = [...latest.current, sent];
-      } catch {
-        say(`${f.name} couldn’t be sent. Check your connection and try again.`);
+      } catch (e) {
+        say(e instanceof NotHere ? `${f.name} is a program. You can’t send programs. Choose another file.` : `${f.name} couldn’t be sent. Check your connection and try again.`);
       }
       setBusy((b) => b.filter((x) => x.name !== f.name));
     }
