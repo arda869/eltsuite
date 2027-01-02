@@ -37,6 +37,13 @@ export function FileJobs() {
   // “Try again” goes when it is pressed, and a button that goes says nothing about losing the focus or the pointer.
   const box = useRef<HTMLElement>(null);
   useEffect(() => setNear((was) => was && !!box.current && (box.current.matches(':hover') || box.current.contains(document.activeElement))), [jobs]);
+  // Nor does a pointer that leaves from where such a button was: it is somewhere else on the page now, so it has left.
+  useEffect(() => {
+    if (!near) return;
+    const away = (e: PointerEvent) => { const at = box.current; if (at && !at.contains(e.target as Node) && !at.contains(document.activeElement)) setNear(false); };
+    document.addEventListener('pointerover', away);
+    return () => document.removeEventListener('pointerover', away);
+  }, [near]);
   useEffect(() => {
     if (!jobs.length || busy || bad || near) return;
     const t = window.setTimeout(clearJobs, jobs.some((j) => j.way === 'copy' && j.open) ? (line ? 8000 : 12000) : line ? 3500 : 6000); // longer to read, and there is something to press
