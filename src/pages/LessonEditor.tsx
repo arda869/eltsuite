@@ -559,7 +559,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Keep the number of tasks on the lesson, so learner home screens can show progress.
   useEffect(() => {
     if (isFile || !item || !tasks.length) return;
-    const n = tasks.filter((t) => t.kind !== 'section' && !t.hidden && !isVariant(t)).length;
+    // Self-practice with only its empty first task has nothing to do yet, so learners aren't offered it.
+    const n = tasks.filter((t) => t.kind !== 'section' && !t.hidden && !isVariant(t) && (item.type === 'lesson' || !t.starter || !isBlankTask(t))).length;
     // And what there is to do in them and for whom, so that Reports and Home know when a learner has finished.
     const work = lessonWork(itemId, n, tasks) ?? item.work, same = sameWork(work, item.work);
     if (item.id === itemId && !viewer && loadedTaskScope === `${classId}:${itemId}` && (item.taskCount !== n || !same)) updateItem(classId, itemId, { taskCount: n, ...(same ? {} : { work }) }).catch(() => {});

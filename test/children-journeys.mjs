@@ -132,7 +132,7 @@ async function settingUp(s, BASE, axe) {
 
   // Self-practice opens like a lesson: its first task, and the same ways to start.
   await p.goto(`${BASE}/class/${d.classId}/lesson/home`); await p.locator('.task-editor .ProseMirror').first().waitFor({ timeout: 60000 }); await p.getByText('From another lesson').first().waitFor(); assert.equal(await p.getByText('Add the first task').count(), 0);
-  await until(p, 'task 1 is there', async () => !!(await stored(p))[`classes/${d.classId}/items/home/tasks/start`]); await axe(p, 'Blank self-practice'); await pic(p, 'self-practice-start');
+  await until(p, 'task 1 is there', async () => !!(await stored(p))[`classes/${d.classId}/items/home/tasks/start`]); assert.equal((await stored(p))[`classes/${d.classId}/items/home`].taskCount, 0, 'an empty first task is nothing to do yet'); await axe(p, 'Blank self-practice'); await pic(p, 'self-practice-start');
 
   // Go fish, looked for among the minigames and in Search.
   await p.goto(`${BASE}/minigames`); await p.getByText('Looking for Go fish').waitFor({ timeout: 60000 }); await pic(p, 'minigames'); await p.keyboard.press('Control+k'); await p.getByRole('dialog').getByRole('combobox').or(p.getByRole('dialog').getByRole('textbox')).first().fill('food families');
