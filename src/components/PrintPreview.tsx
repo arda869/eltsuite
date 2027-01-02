@@ -8,7 +8,7 @@ import { UiIcon } from './UiIcon';
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const EDGE = 24, GAP = 20;
 
-export function PrintPreview({ draw, on, none = 'Choose a version to see its pages.' }: { /** What it says when nothing prints. */ none?: string; draw: () => Promise<string>; /** Changes when the pages do; '' when nothing prints. */ on: string }) {
+export function PrintPreview({ draw, on, onPage, none = 'Choose a version to see its pages.' }: { /** Told which page is showing. */ onPage?: (page: number) => void; /** What it says when nothing prints. */ none?: string; draw: () => Promise<string>; /** Changes when the pages do; '' when nothing prints. */ on: string }) {
   const desk = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement | null>(null);
   const tops = useRef<number[]>([]);
@@ -129,6 +129,7 @@ export function PrintPreview({ draw, on, none = 'Choose a version to see its pag
     return () => seen.disconnect();
   }, [zoom]);
 
+  useEffect(() => onPage?.(at), [at]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (n: number) => { going.current = Math.max(1, Math.min(pages, n)); glide(going.current); };
   // The page on its way counts, so pressing Next three times quickly goes three pages on.
   const turn = (by: number) => go((going.current || at) + by);

@@ -132,7 +132,7 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
       await p.locator('.lesson-start__pill', { hasText: /^Gap$/ }).click(); await p.waitForTimeout(400);
       const first = (await json(s)).content[0];
       want(first.content?.[0]?.text?.startsWith('Last night I') && first.content.some((n) => n.type === 'gap'), 'The gap is not in the sentence: ' + JSON.stringify(first));
-      // Tab: title, instruction, text, Add a label, and on.
+      // Tab: title, instruction, text, Add a tag, and on.
       await empty(s);
       const at = () => p.evaluate(() => { const a = document.activeElement; return a.matches('input.task-title') ? 'title' : a.matches('.instr-editor') ? 'instruction' : a.matches('.task-editor .ProseMirror') ? 'text' : a.matches('.aid-row button') ? 'label' : 'other'; });
       await title.click(); const stops = [await at()];

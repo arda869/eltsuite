@@ -1865,6 +1865,8 @@ ${templates}
     // so PDF capture must wait for the final pass for every lesson style.
     if (preparing) return;
     numberTexts();
+    // One page of them (onlyPage): laid out with the rest, so it is the page the preview showed.
+    if (window.__onlyPage) Array.prototype.slice.call(rootEl.querySelectorAll('.page')).forEach(function (page, i) { if (i + 1 !== window.__onlyPage) page.remove(); });
     window.__laidOut = true;
     if (window.__autoPrint) setTimeout(function () { window.print(); }, 120);
   }
@@ -1947,3 +1949,6 @@ function boxHtml(a: Record<string, unknown>, inner: string) {
   const html = renderToStaticMarkup(createElement(BoxMedia.Provider, { value: { resolve: printedPhoto } }, createElement(BoxFrame, { attrs: { ...attrs, numbering: attrs.numbering === 'lines' && !LINES ? 'paras' : attrs.numbering }, paper: true, counts: reading ? { items: (inner.match(/class="bx-part bx-item/g) ?? []).length, results: (inner.match(/class="bx-part bx-result/g) ?? []).length } : undefined, children: createElement('span', { 'data-ws-slot': '' }) })));
   return `<div class="ws-box${attrs.label.trim() === WORD_BOX ? ' is-words' : ''}">${html.replace('<span data-ws-slot=""></span>', () => inner)}</div>`;
 }
+
+/** The same pages, with only the one the preview showed left when they print. */
+export const onlyPage = (html: string, page: number) => html.replace(/<head[^>]*>/i, (h) => `${h}<script>window.__onlyPage = ${Math.max(1, Math.floor(page))};</script>`);

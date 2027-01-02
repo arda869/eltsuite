@@ -1,3 +1,4 @@
+import { unsureJourneys } from './unsure-ui.mjs';
 import { predictJourneys } from './predict-journeys.mjs';
 import { onDevice } from './as-learner.mjs';
 import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
@@ -1743,7 +1744,7 @@ const J = {
     return s;
   },
   ...Object.fromEntries(Object.entries({ ...cantoneseJourneys, ...schoolJourneys, ...whoWasThereJourneys, ...classTimesJourneys, ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...interactionJourneys, ...closedJourneys, ...uxFaultJourneys, ...learnerFaultJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneFeelJourneys, ...calendarStripJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phonePhotoJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...lighterPhoneJourneys, ...coverTeacherJourneys, ...taskLineJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
-  ...Object.fromEntries(Object.entries({ ...childrenJourneys, ...publicHolidayJourneys, ...paperLessonJourneys, ...offDaysJourneys, ...tellClassJourneys, ...firstHomeJourneys, ...emptyFileJourneys, ...oneLessonJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...materialFaultJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, n) => axe(p, n, A11Y_FOUND)); await axe(s.p, name, A11Y_FOUND); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...unsureJourneys, ...childrenJourneys, ...publicHolidayJourneys, ...paperLessonJourneys, ...offDaysJourneys, ...tellClassJourneys, ...firstHomeJourneys, ...emptyFileJourneys, ...oneLessonJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...materialFaultJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, n) => axe(p, n, A11Y_FOUND)); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -3657,9 +3658,9 @@ const J = {
     if(await s.p.getByRole('textbox',{name:'Task title',exact:true}).inputValue()!=='A memorable day')throw Error('AI edit did not persist');
     if(await s.p.locator('.task-row').count()!==1)throw Error('AI edit appended a task');
     await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'File',exact:true}).click();
-    await s.p.getByRole('menuitem',{name:'Download offline lesson'}).waitFor();
+    await s.p.getByRole('menuitem',{name:'Download to use without the internet'}).waitFor();
     if(await s.p.getByRole('menuitem',{name:/Lesson text|Full copy/}).count())throw Error('Legacy exports still in Classes menu');
-    const [download]=await Promise.all([s.p.waitForEvent('download'),s.p.getByRole('menuitem',{name:'Download offline lesson'}).click()]);
+    const [download]=await Promise.all([s.p.waitForEvent('download'),s.p.getByRole('menuitem',{name:'Download to use without the internet'}).click()]);
     if(!download.suggestedFilename().endsWith('.html')||await download.failure())throw Error('Offline lesson download failed');
     await axe(s.p,'Edited lesson',A11Y_FOUND);return s;
   },
@@ -8978,7 +8979,7 @@ const J = {
   'Windows keep one size: tabs, searches and folds in a lesson and a class': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
-    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Label', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
+    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Tag', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
     // A message about what was done goes beside the window. Where there is no room, it goes on the window's
     // title row, clear of Close, and never on its page or buttons.
     for (const [width, beside] of [[1720, true], [1280, false]]) {

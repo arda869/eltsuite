@@ -14,7 +14,7 @@ import { storedModeOf, type LessonMode } from './lessonMode';
 // be shared with a colleague, who then edits the class's lesson itself.
 
 export type LessonType = 'lesson' | 'homework' | 'exam' | 'practice';
-export type ClassLesson = { mode?: LessonMode; type?: LessonType; classId: string; className: string; itemId: string; title: string; topic: string; at: number; editors: Record<string, string>; shared?: boolean; owner?: string; themeColor?: string; schedule?: number; due?: number; /** The lesson file it was made from. */ fromFile?: string };
+export type ClassLesson = { mode?: LessonMode; type?: LessonType; classId: string; className: string; itemId: string; title: string; topic: string; /** Last worked on, or added to the class. */ at: number; worked?: boolean; editors: Record<string, string>; shared?: boolean; owner?: string; themeColor?: string; schedule?: number; due?: number; /** The lesson file it was made from. */ fromFile?: string };
 // schedule: when the lesson is planned to be taught (items' schedule.at); due: self-practice's due date. My Files' Home uses both.
 
 /** `again`: a number that goes up to read the classes once more, after a lesson was copied into one. */
@@ -34,7 +34,7 @@ export function useClassLessons(uid?: string, again = 0) {
           for (const d of is?.docs ?? []) {
             const v = d.data();
             if (v.type === 'material') continue; // a file, a link or a note: nothing of its own to open here
-            out.push({ ...(storedModeOf(v) ? { mode: storedModeOf(v) } : {}), type: (v.type ?? 'lesson') as LessonType, classId: c.id, className: c.name, itemId: d.id, title: String(v.title ?? 'Lesson'), topic: v.topicId ? topics.get(v.topicId) ?? '' : '', at: v.createdAt?.toMillis?.() ?? 0, editors: (v.editors ?? {}) as Record<string, string>, themeColor: c.themeColor, ...(v.fromFile ? { fromFile: String(v.fromFile) } : {}), ...(typeof v.schedule?.at === 'number' ? { schedule: v.schedule.at as number } : {}), ...(typeof v.due === 'number' ? { due: v.due as number } : {}) });
+            out.push({ ...(storedModeOf(v) ? { mode: storedModeOf(v) } : {}), type: (v.type ?? 'lesson') as LessonType, classId: c.id, className: c.name, itemId: d.id, title: String(v.title ?? 'Lesson'), topic: v.topicId ? topics.get(v.topicId) ?? '' : '', at: Math.max(v.createdAt?.toMillis?.() ?? 0, v.worked?.at ?? 0), ...(v.worked?.at > (v.createdAt?.toMillis?.() ?? 0) ? { worked: true } : {}), editors: (v.editors ?? {}) as Record<string, string>, themeColor: c.themeColor, ...(v.fromFile ? { fromFile: String(v.fromFile) } : {}), ...(typeof v.schedule?.at === 'number' ? { schedule: v.schedule.at as number } : {}), ...(typeof v.due === 'number' ? { due: v.due as number } : {}) });
           }
         }),
       );
@@ -59,7 +59,7 @@ export function useClassLessons(uid?: string, again = 0) {
             watching.set(key, onSnapshot(doc(db, 'classes', c.id, 'items', itemId), (it) => {
               const v = it.data();
               if (!it.exists() || !v || !(uid in (v.editors ?? {}))) shared.delete(key);
-              else shared.set(key, { ...(storedModeOf(v) ? { mode: storedModeOf(v) } : {}), type: (v.type ?? 'lesson') as LessonType, classId: c.id, className, itemId, title: String(v.title ?? 'Lesson'), topic: '', at: 0, editors: v.editors ?? {}, shared: true, owner });
+              else shared.set(key, { ...(storedModeOf(v) ? { mode: storedModeOf(v) } : {}), type: (v.type ?? 'lesson') as LessonType, classId: c.id, className, itemId, title: String(v.title ?? 'Lesson'), topic: '', at: v.worked?.at ?? 0, ...(v.worked ? { worked: true } : {}), editors: v.editors ?? {}, shared: true, owner });
               publish();
             }, () => { shared.delete(key); publish(); }));
           }

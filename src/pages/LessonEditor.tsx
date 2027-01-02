@@ -13,6 +13,7 @@ import { fileLinkRows, learnersLinkRow } from '../lib/shareLink';
 import { asHow, dateRow, lessonRows, type LessonCan } from '../lib/lessonMenu';
 import { setHidden, setSeen } from '../lib/lessonSeen';
 import { LessonSeen } from '../components/LessonSeen';
+import { useWorkedAt } from '../lib/workedAt';
 import { byTouch, PageSwipe, useBackCloses } from '../lib/touch';
 import { E, T, lessMotion } from '../lib/motion';
 import { useLeaving } from '../lib/leaving';
@@ -410,7 +411,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [keptTasks, setTasks] = useState<Task[]>([]);
   const { steps, run } = useAhead<TaskStep>('.task-row');
   // What is done to a task that is itself still on its way goes after it.
-  const keep = useCallback<Keep>((step, work, now) => run(step, work, now && ![...Object.keys(step.change ?? {}), ...(step.gone ?? [])].some((id) => making.current.has(id))), [run]);
+  const worked = useWorkedAt(classId, itemId, useAuth().user?.uid);
+  const keep = useCallback<Keep>((step, work, now) => { const done = run(step, work, now && ![...Object.keys(step.change ?? {}), ...(step.gone ?? [])].some((id) => making.current.has(id))); done.then(worked, () => {}); return done; }, [run, worked]);
   const rawTasks = useMemo(() => tasksAhead(keptTasks, steps), [keptTasks, steps]);
   useEffect(() => flagsShownBy((c, i, id, patch, write) => (c === classId && i === itemId ? keep({ change: { [id]: patch } }, write, true) : write())), [classId, itemId, keep]);
   // Tasks on their way to being kept: what is written in one waits for it.
@@ -1199,7 +1201,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setNotesDoc(doc);
     window.clearTimeout(notesTimer.current);
     const id = task?.id;
-    notesPending.current = id ? () => void saveNotes(classId, itemId, id, text, doc).catch(() => {}) : null;
+    notesPending.current = id ? () => void saveNotes(classId, itemId, id, text, doc).then(worked, () => {}) : null;
     notesTimer.current = window.setTimeout(flushNotes, 700);
   };
   const notesEditor = (cls: string, placeholder: string, writeNow = false) =>
@@ -1742,6 +1744,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         return false;
       }
       failed.current.delete(taskId);
+      worked();
       if (!pending.current.has(taskId)) {
         try { localStorage.removeItem(draftStorageKey(taskId)); localStorage.removeItem(draftStorageKey(taskId) + ':from'); localStorage.removeItem(draftStorageKey(taskId) + ':reworded'); } catch { /* Firestore has the saved copy. */ }
       }
@@ -2586,7 +2589,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     <div className="aid-row">
                       {task.identity ? <IdentityMark identity={task.identity} onClick={viewer ? undefined : () => setIdOpen(true)} /> : !viewer && (
                         <button type="button" className="aid-add" onClick={() => setIdOpen(true)}>
-                          <span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add a label
+                          <span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add a tag
                         </button>
                       )}
                     </div>
@@ -2740,6 +2743,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const copyHere = file ? () => void flush().then((ok) => { if (!ok) throw new Error('unsaved'); return copyBeside(file, { uid: user!.uid, name: user!.displayName || 'Teacher' }); }).then(() => showToast('The copy is in My Files.')).catch(() => setCopyMsg('We couldn’t make the copy. Try again. Your lesson is still here.'))
     : () => void copyLesson(classId, itemId, classId, { title: `${item!.title} (copy)` }).then(() => setCopyMsg('The copy is in this class. Learners can’t see it until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy. Try again. Your lesson is still here.'));
   // The lesson's rows in every menu of this page: File, ••• and a phone's sheet (lib/lessonMenu.ts has their names and order).
+  const binHere = keeps && canEdit && !viewer && !session;
   const lessonCan: LessonCan = !item ? {} : {
     recap: recapHere && (() => setRecapOpen(true)),
     print: prints && (() => void whenSaved(() => { setWorksheet(true); })),
@@ -2755,15 +2759,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       type: canEdit && !isAlone(item) && !session && (() => openMenuAt(exportRef.current?.querySelector('button') ?? document.body, kindChoices(kindOfItem(item), pickType, !isFile))),
       copy: canEdit && !session && copyHere, toClass: isFile && profile?.role === 'teacher' && withClasses && (() => void whenSaved(() => setAddingFile(true))), toOtherClass: inClassHere && (() => void whenSaved(() => setCopyingLesson(true))),
       plan: planOffered && (() => void whenSaved(() => { flushNotes(); setPlanPrint(true); })), slides: (phone || mode === 'edit') && (() => void whenSaved(() => { setSlides(true); })),
+      bin: binHere && (() => setBinOpen(true)),
       remove: inClassHere && keeps && (() => void askDelete(classId, item, user?.uid).then((ok) => { if (ok) void deleteWithUndo(classId, item).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson. Check your connection and try again.')); })),
     }),
   };
-  const binHere = keeps && canEdit && !viewer && !session;
   const moreRows = (role?: 'menuitem') => (
     <>
       {phone && !teachScreen && canEdit && !viewer && <>
         {taskUndo && <button role={role} onClick={() => (setExportOpen(false), void taskUndo.back())}>{ic('undo')}Undo<span className="hint" style={{ display: 'block' }}>{taskUndo.label}</span></button>}
-        {binHere && <button role={role} onClick={() => (setExportOpen(false), setBinOpen(true))}>{ic('trash')}Recently deleted…</button>}
       </>}
       {phone && !viewer && !teachingHere && user && canTryAsLearner(lessonMode) && <button role={role} onClick={() => (setExportOpen(false), setAsOpen(true))}>{ic('eye')}As a learner</button>}
       {/* Teaching from a phone: what the task list has on a computer. */}
@@ -3067,7 +3070,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     teachLive={!isFile && item.type === 'lesson' && canTeachLive(lessonMode) ? () => void changeMode('teach') : undefined}
     groups={!isFile ? () => setGroupsOpen(true) : undefined}
     insights={!isFile && hasReports(lessonMode) ? () => setInsightsOpen(true) : undefined}
-    deletedTasks={binHere ? () => setBinOpen(true) : undefined}
     versionHistory={task && draft ? () => void whenSaved(() => { setVersionsOpen(true); }) : undefined}
     taskUndo={taskUndo}
     taskRedo={taskRedo}
@@ -3744,7 +3746,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {dating && c && item && <LessonDateWindow c={c} item={item} items={nbItems} onClose={() => setDating(false)} />}
       {addingFile && file && <CopyToClass docId={file.id} title={file.title} type={file.ltype} mode={storedModeOf(file)} onClose={() => setAddingFile(false)} />}
       {copyingLesson && item && <CopyDialog kind="lesson" fromClass={classId} itemId={itemId} title={item.title} onClose={() => setCopyingLesson(false)} onDone={showToast} />}
-      {sharingLesson && item && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId, itemId }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setSharingLesson(false)} />}
+      {sharingLesson && item && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId, itemId }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} toClass={{ label: 'Copy to another class…', run: () => { setSharingLesson(false); setCopyingLesson(true); } }} onClose={() => setSharingLesson(false)} />}
       {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} tasks={tasks.filter((t) => t.kind !== 'section' && !isVariant(t)).length} onClose={() => setCopyTask(null)} onDone={showToast} />}
       {taskStart&&<MakeTaskDialog classId={classId} itemId={itemId} lesson={item?.title} after={taskStart===true?undefined:taskStart} placed={!!insertBefore.current||!!replaceBlank.current} onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={ids=>{void addedByAi(ids);setTaskTry(n=>n+1);}}/>}
       {materialImport&&<MaterialImport phone={phone&&(materialImport==='page'?'page':true)} lesson={item?.title??''} classId={media} fileId={file?.id} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,ids)=>{setMaterialImport(false);void addedByAi(ids,!isFile);}}/>}

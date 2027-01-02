@@ -61,15 +61,17 @@
 .lesson-task-surface__preview .task-body { pointer-events: none; }
 
 /* The activity type sits on the title's line, at its end, so the task keeps the room. */
-.task-title-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+/* A title that needs the room has the whole line: what stands beside it goes under it, at the start. One longer than its line says so (…). */
+.task-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
 .task-title-row > .task-title { flex: 1 1 auto; min-width: 0; }
 /* The activity type is at the far right of the title's line. */
-.task-title-row > .aid-row, html:root .task-title-row > .aid-row { flex: none; min-height: 0; margin: 0 0 0 auto; }
+.task-title-row > .aid-row, html:root .task-title-row > .aid-row { flex: none; min-height: 0; margin: 0; }
 .task-title-row > .aid-row:empty { display: none; }
 .task-title-row > .aid-row .aid-add { margin: 0; }
 .lf-head > .aid-row, html:root .lf-head > .aid-row { flex: none; min-height: 0; margin: 0; }
 /* The activity type follows the title, so it reads as part of it. */
-.task-title-row > .task-title { flex: 0 1 auto; width: auto; field-sizing: content; min-width: 8ch; max-width: 100%; }
+.task-title-row > .task-title { flex: 0 1 auto; width: auto; field-sizing: content; min-width: 8ch; max-width: 100%; margin-right: auto; text-overflow: ellipsis; }
+.task-title-row > .yl-activity-number ~ .task-title { max-width: calc(100% - 48px); }
 .lf-head > .lf-title { flex: 0 1 auto; width: auto; field-sizing: content; min-width: 8ch; max-width: 100%; }
 .lf-head > .lf-acts { margin-left: auto; }
 

@@ -3,6 +3,7 @@ import { EmailAuthProvider, reauthenticateWithCredential, reload, updatePassword
 import { auth } from '../lib/firebase';
 import { confirmGoogle } from '../lib/providerSignIn';
 import { friendlyAuthError } from '../lib/authErrors';
+import { PasswordBox } from './PasswordBox';
 
 // Your password. Google-only accounts can add one (it joins the same account; never a second one).
 // Accounts with a password can change it after confirming the current one.
@@ -49,9 +50,9 @@ export function TeacherPassword({ user }: { user: User }) {
       {done && <p role="status" className="hint">{done}</p>}
       {open && (
         <form className="teacher-password-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-          {changing && <label>Current password<input type="password" autoComplete="current-password" required value={current} disabled={busy} onChange={(e) => setCurrent(e.target.value)} autoFocus /></label>}
-          <label>New password<input type="password" autoComplete="new-password" minLength={8} required value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} autoFocus={!changing} /></label>
-          <label>New password again<input type="password" autoComplete="new-password" required value={confirm} disabled={busy} onChange={(e) => setConfirm(e.target.value)} /></label>
+          {changing && <label>Current password<PasswordBox label="Current password" wrong={error} take autoComplete="current-password" required value={current} disabled={busy} onChange={(e) => setCurrent(e.target.value)} autoFocus /></label>}
+          <label>New password<PasswordBox label="New password" autoComplete="new-password" minLength={8} required value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} autoFocus={!changing} /></label>
+          <label>New password again<PasswordBox label="New password again" autoComplete="new-password" required value={confirm} disabled={busy} onChange={(e) => setConfirm(e.target.value)} /></label>
           <p id="teacher-password-help" className="hint">{problem || (changing ? 'Your new password replaces the old one on every device.' : 'You can then sign in with your email and password too.')}</p>
           {error && <p role="alert">{error}</p>}
           <div className="teacher-password-actions">

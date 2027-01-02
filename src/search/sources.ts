@@ -64,7 +64,7 @@ const SETTINGS: [string, string, string][] = [
   ['Appearance', '/settings#set-appearance-and-this-device', 'Light mode, dark mode, night mode, theme, device'],
   ...(canBuzz() ? [['Vibration', '/settings#set-appearance-and-this-device', 'Vibrate, haptics, buzz, phone'] as [string, string, string]] : []),
   ['Add ELT Suite to your home screen', '/settings#set-appearance-and-this-device', 'App install device phone'],
-  ['Text size and reading', '/settings#set-text-size-and-reading', 'Larger text, clearer font, dyslexia, line focus, high contrast, letter spacing, line spacing, accessibility'],
+  ['Text size and reading', '/settings#set-text-size-and-reading', 'Larger text, bigger letters, big writing, clearer font, dyslexia, line focus, high contrast, letter spacing, line spacing, accessibility'],
   ...(typeof window !== 'undefined' && window.matchMedia(PHONE).matches ? [] : [['Keyboard shortcuts', '/settings#set-keyboard-shortcuts', 'Keys, change shortcuts, hotkeys'] as [string, string, string]]),
   ['Ways to start a blank lesson', '/settings#set-editing', 'Editing, lesson ideas, show or hide'],
   ['Get started list', '/settings#set-home', 'Home checklist, show or hide'],
@@ -222,7 +222,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         const x = it.data();
         if (x.deletedAt || x.kind === 'topic') continue;
         const outline = Array.isArray(x.lockedTaskOutlines) ? x.lockedTaskOutlines.map((o: { title?: string }) => o.title ?? '').join(' · ') : '';
-        out.push({ key: `lesson:${c.id}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: [cls.name, topicName.get(x.topicId) ?? '', groupOf(x) === 'lesson' && !isAlone(x) ? '' : kindLabel(x)].filter(Boolean).join(' · '), text: outline, to: `/class/${c.id}/lesson/${it.id}`, at: ms(x.updatedAt) || ms(x.createdAt) || undefined, icon: lessonIcon(x, 'lesson'), file: { kind: 'lesson', sub: modeOfItem(x) ?? String(x.type ?? '') }, keys: modeKeys(lessonIcon(x, 'lesson')) });
+        out.push({ key: `lesson:${c.id}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: [cls.name, topicName.get(x.topicId) ?? '', groupOf(x) === 'lesson' && !isAlone(x) ? '' : kindLabel(x)].filter(Boolean).join(' · '), text: outline, to: `/class/${c.id}/lesson/${it.id}`, at: Math.max(x.worked?.at ?? 0, ms(x.updatedAt)) || ms(x.createdAt) || undefined, icon: lessonIcon(x, 'lesson'), file: { kind: 'lesson', sub: modeOfItem(x) ?? String(x.type ?? '') }, keys: modeKeys(lessonIcon(x, 'lesson')) });
       }
       for (const l of learners?.docs ?? []) {
         const x = l.data();

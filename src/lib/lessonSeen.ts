@@ -3,6 +3,7 @@ import { db } from './firebase';
 import { showUndo } from '../components/UndoToast';
 import { ask, tell } from './ask';
 import { updateItem, updateTopic, type ClassDoc, type Item, type Topic } from './classes';
+import { learnersOpenIt, modeOfItem } from './lessonMode';
 import { mayClose } from './closingExam';
 import { hideNames } from './sessions';
 import { taskRef, tasksCol } from './tasks';
@@ -22,7 +23,7 @@ export async function setHidden(classId: string, itemId: string, ids: string[], 
 export async function setSeen(c: Pick<ClassDoc, 'id' | 'name'>, item: Item, hidden: boolean) {
   if (hidden && !(await mayClose(c.id, [item], 'Hide'))) return;
   const put = async (h: boolean) => { await updateItem(c.id, item.id, { hidden: h }); if (h) await hideNames(c, item).catch((e) => console.error(e)); };
-  const back = () => put(!hidden), said = `“${item.title}” is ${hidden ? 'hidden from learners' : 'shown to learners'}.`;
+  const back = () => put(!hidden), said = !hidden && !learnersOpenIt(modeOfItem(item)) ? `Learners see the title of “${item.title}”. It’s on paper, so they can’t open it.` : `“${item.title}” is ${hidden ? 'hidden from learners' : 'shown to learners'}.`;
   try { await put(hidden); } catch { return void tell(`We couldn’t ${hidden ? 'hide' : 'show'} “${item.title}”. Check your connection and try again.`); }
   // Showing a lesson doesn't show a task hidden on its own (an import waits like this): say so, and offer it.
   const ids = hidden || item.type === 'material' ? [] : await mains(c.id, item.id).then((all) => all.filter((d) => d.data().hidden).map((d) => d.id), () => [] as string[]), one = ids.length === 1;

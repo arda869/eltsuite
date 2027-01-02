@@ -186,7 +186,7 @@ function EditTag({ t, edit }: { t: PicTag; edit: TagEdit }) {
       <span className="pic-tag-grip" onPointerDown={drag} title="Drag to move" aria-hidden="true" />
       {/* The label in the card editor: words with their marks. Enter or Esc leaves it; an empty label goes. */}
       <span className="pic-tag-field" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Element | null) && !words.current.trim()) edit.onDelete(t.id); }}>
-        <RichAttrField className="pic-tag-in" attrs={edit.attrs} field={`tags.${t.id}`} update={() => {}} text={t.text} label="Label on the picture" placeholder="Label"
+        <RichAttrField className="pic-tag-in" attrs={edit.attrs} field={`tags.${t.id}`} update={() => {}} text={t.text} label="Words on the picture" placeholder="Words"
           set={(w, richWords) => { words.current = w; edit.onText(t.id, w, richWords); }}
           onKey={(e, ed) => {
             e.stopPropagation();
@@ -272,7 +272,7 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
   const [replacing, setReplacing] = useState(false);
   const [editing, setEditing] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  // Labels on the picture: "Add a label", then click where it goes.
+  // Labels on the picture: "Add words", then click where it goes.
   const [placing, setPlacing] = useState(false);
   const [newTag, setNewTag] = useState('');
   useEffect(() => {
@@ -438,12 +438,12 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
           )}
           <PHint>{sizeFor === 'paper' && !paper ? 'Prints at the same size as on screen.' : 'Leave the height empty to keep the picture’s shape. If you set a height, the picture is cropped but never stretched.'}</PHint>
           <div className="el-btns pic-replace">{choice('Replace')}</div>
-          <PSeg label="Label" value={a.mark || ''} options={opts(PIC_MARKS)} set={(k) => update({ mark: k })} />
+          <PSeg label="Number or letter" value={a.mark || ''} options={opts(PIC_MARKS)} set={(k) => update({ mark: k })} />
           <div className="el-field">
-            <span className="el-label">Labels</span>
+            <span className="el-label">Words on the picture</span>
             <span className="el-row">
-              <button type="button" className="btn" onClick={() => picAct(pos, 'place')}>Add a label</button>
-              {tags.length > 0 && <span className="el-hint">{tags.length} on the picture. Drag a label by its dot to move it.</span>}
+              <button type="button" className="btn" onClick={() => picAct(pos, 'place')}>Add words</button>
+              {tags.length > 0 && <span className="el-hint">{tags.length} on the picture. Drag the words by their dot to move them.</span>}
             </span>
           </div>
           <PField label="Description for screen readers" value={a.alt ?? ''} placeholder="Describe the picture for people who can’t see it" set={(v) => update({ alt: v })} />
