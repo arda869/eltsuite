@@ -1,4 +1,82 @@
 // Generated from the learner renderer scoring implementation. Run node scripts/sync-learning-core.mjs.
+// src/lib/shortForms.ts
+var HOLE = "\uFFFC";
+var set = (s) => new Set(s.split(" "));
+var PRONOUN = set("i you he she it we they that there here this who what where when why how everyone everybody someone somebody anyone anybody no-one nobody everything something anything nothing one");
+var SMALL = set("not just already never ever always also still only really now recently finally probably so very too often usually");
+var PERFECT = set("just already never ever always recently finally");
+var VERY = set("so very too");
+var PARTICIPLE = set("been got had gone done seen made taken given known said told thought bought brought caught taught found lost left kept felt met paid sent spent built heard held read written spoken broken chosen driven eaten fallen forgotten flown frozen grown hidden ridden risen shown stolen swum sung sunk drunk begun rung run come become won worn torn born drawn thrown blown put cut set hit let hurt shut cost quit spread slept swept wept dreamt learnt burnt spelt spilt understood stood sat sold shaken woken beaten bitten led fed fought forgiven laid lain lent lit proven shot stuck struck sworn swung bent bet bound dealt dug hung");
+var EITHER = set("put cut set hit let hurt shut cost quit spread read come become run bet");
+var NOT_ED = set("need feed speed succeed proceed exceed bleed breed seed weed red bed");
+var MAIN = set("a an the to no some any my your his her its our their this that these those");
+var participle = (w) => PARTICIPLE.has(w) || /..ed$/.test(w) && !NOT_ED.has(w);
+var SUFFIX = /^(.*[^'])?'(m|re|ve|ll|d|s)$/i;
+var LONE = /^('(m|re|ve|ll|d|s)|n't)$/i;
+var NOT = { ca: "can", wo: "will", sha: "shall", ai: "" };
+var hasForms = (answers) => answers.some((a) => /[’'‘`]|\b(am|is|are|have|has|had|will|shall|would|not|cannot|us)\b/i.test(a));
+function ways(text, typed) {
+  const tokens = [];
+  for (const t of text.split(/\s+/).filter(Boolean)) if (LONE.test(t.replace(/[.,!?;:]+$/, "")) && tokens.length && tokens.at(-1) !== HOLE) tokens[tokens.length - 1] += t;
+  else tokens.push(t);
+  const each = tokens.map((token, i) => {
+    const [, word, stop] = /^(.*?)([.,!?;:]*)$/.exec(token), low = word.toLowerCase(), out = (list) => [token, ...list.map((x) => x + stop)];
+    if (low === "cannot") return out([word.slice(0, 3) + " not"]);
+    const no = /^(.+)n't$/i.exec(word);
+    if (no) {
+      const was = no[1].toLowerCase(), to = NOT[was] ?? no[1];
+      return to ? out([(no[1][0] === was[0] ? to : to[0].toUpperCase() + to.slice(1)) + " not"]) : [token];
+    }
+    const m = SUFFIX.exec(word);
+    if (!m?.[1]) return [token];
+    const stem = m[1], is = stem.toLowerCase(), kind = m[2].toLowerCase(), as = (...w) => out(w.map((x) => `${stem} ${x}`));
+    if (kind === "s" && is === "let") return out([`${stem} us`]);
+    if (stop || i === tokens.length - 1) return [token];
+    let next = "", perfect = false, very = false;
+    for (let j = i + 1; j < tokens.length; j++) {
+      const w = tokens[j].toLowerCase(), bare = w.replace(/[.,!?;:]+$/, "");
+      if (w === HOLE) {
+        next = null;
+        break;
+      }
+      if (!SMALL.has(bare)) {
+        next = bare;
+        break;
+      }
+      perfect ||= PERFECT.has(bare);
+      very ||= VERY.has(bare);
+      if (bare !== w) break;
+    }
+    const sure = next !== null && next !== "";
+    if (kind === "m") return is === "i" ? as("am") : [token];
+    if (kind === "re") return as("are");
+    if (kind === "ll") return typed && (is === "i" || is === "we") ? as("will", "shall") : as("will");
+    if (kind === "ve") return !sure || participle(next) ? as("have") : [token];
+    if (kind === "s") {
+      if (!typed && !PRONOUN.has(is)) return [token];
+      if (!sure) return typed ? as("is", "has") : [token];
+      if (next === "been" || next === "got" || next === "had") return as("has");
+      if (!very && participle(next)) return perfect ? as("has") : typed ? as("is", "has") : [token];
+      return as("is");
+    }
+    if (!sure) return typed ? as("had", "would") : [token];
+    if (next === "better") return as("had");
+    if (EITHER.has(next)) return typed ? as("had", "would") : [token];
+    return participle(next) ? as("had") : MAIN.has(next) ? [token] : as("would");
+  });
+  let all = [""];
+  for (const list of each) {
+    all = all.flatMap((a) => list.map((w) => a ? `${a} ${w}` : w));
+    if (all.length > 400) return /* @__PURE__ */ new Set();
+  }
+  return new Set(all);
+}
+function sameForms(answer, typed, { b, a }) {
+  if (!answer || !typed) return false;
+  const whole = (x) => `${b} ${x} ${a}`.trim(), mine = ways(whole(typed), true);
+  return [...ways(whole(answer), false)].some((x) => mine.has(x));
+}
+
 // src/lib/plainI.ts
 var plainI = (s) => s.replace(/ı/g, "i").replace(/İ/g, "I").replace(/([iI])\u0307/g, "$1");
 
@@ -469,10 +547,28 @@ function shownContent(content, { key, surveys = true } = {}) {
   };
   return walk(content);
 }
+function gapForms(content, key) {
+  const out = {};
+  if (!content || Object.values(key).some((e) => e?.exact) || !Object.values(key).some((e) => e?.kind === "gap" && hasForms(e.answers ?? []))) return out;
+  eachNode(content, (n) => {
+    n.content?.forEach((g, i, all) => {
+      const id = String(g.attrs?.id ?? ""), e = g.type === "gap" && id ? key[id] : void 0;
+      if (e?.kind !== "gap" || !hasForms(e.answers ?? [])) return;
+      const isWords = (x) => x.type === "text" || x.type === "hardBreak", hole = all.findIndex((x, k) => k > i && !isWords(x)), last = all.slice(0, i).map(isWords).lastIndexOf(false);
+      const plain = (list) => list.map((x) => x.text ?? " ").join("").replace(/[‘’‛′`´ʼ]/g, "'").toLowerCase().split(/\s+/).filter(Boolean), b = plain(all.slice(last + 1, i)), a = plain(all.slice(i + 1, hole < 0 ? void 0 : hole));
+      const end = a.findIndex((w) => /^[.,!?;:]/.test(w)), rest = end >= 0 ? a.slice(0, end) : a;
+      out[id] = { b: b.slice(-3).join(" "), a: [...rest.slice(0, 5), ...hole >= 0 && end < 0 && rest.length < 5 ? [HOLE] : []].join(" ") };
+    });
+  });
+  return out;
+}
+var keyForWork = (key, work) => !work?.checked || work.bothForms ? key : Object.fromEntries(Object.entries(key).map(([id, e]) => [id, e?.around ? { ...e, around: null } : e]));
 function keyWithSame(content, key) {
   let out = key;
+  const forms = gapForms(content, key);
   if (content) eachNode(content, (n) => {
     const id = String(n.attrs?.id ?? ""), e = id ? key[id] : void 0, d = n.attrs?.data;
+    if (forms[id] && e.around === void 0) out = { ...out, [id]: { ...e, around: forms[id] } };
     const had = e?.kind === "match" ? e.same : e?.k?.same;
     if (!e || had) return;
     const words2 = e.kind === "match" && n.type === "match" ? n.attrs?.right : e.kind === "pack" && n.type === "pq" ? { gapped: d?.options, label: d?.labels, sentences: d?.items, categorise: d?.items }[e.t] : null;
@@ -581,7 +677,10 @@ function scoreQuestion(entry, r) {
       return { got: 0, max: 0 };
     case "gap":
       if (!entry.answers.some((a) => a.trim())) return { got: 0, max: 0 };
-      return { got: isAnswered(r) && entry.answers.some((a) => entry.cs ? normaliseKeepCase(a) === normaliseKeepCase(String(r)) : normalise(a) === normalise(String(r))) ? 1 : 0, max: 1 };
+      return { got: isAnswered(r) && entry.answers.some((a) => {
+        const plain = entry.cs ? normaliseKeepCase : normalise, right = plain(a), said = plain(String(r));
+        return right === said || !!entry.around && sameForms(right, said, entry.around);
+      }) ? 1 : 0, max: 1 };
     case "mcq":
       if (entry.correct < 0) return { got: 0, max: 0 };
       return { got: isAnswered(r) && Number(r) === entry.correct ? 1 : 0, max: 1 };
@@ -620,6 +719,7 @@ export {
   isGame,
   isHandedIn,
   isMarkedByHand,
+  keyForWork,
   keyWithSame,
   questionIds,
   scoreQuestion,

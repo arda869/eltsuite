@@ -521,12 +521,20 @@ try {
       assert.deepEqual([one, two].map(x => !!x.opened).sort(), [false, true], 'two teachers open it once');
       let open = await runNow();
       assert.deepEqual([open.submittedMs, open.held, open.reopened.length, open.reopened[0].handedInMs, open.reopened[0].why, open.reopened[0].name], [null, true, 1, handed, 'Fire alarm', 'Teacher']);
-      assert.ok(Math.abs(open.startMs + 5 * MIN - Date.now() - 12 * MIN) < MIN, 'twelve minutes from now by the server’s clock');
+      assert.deepEqual([open.startMs, open.waits], [0, 12], 'the time waits for the learner');
       assert.deepEqual([(await theirs('xw')).marks, (await theirs('xw')).checked, (await theirs('xw')).score, (await kept()).given.xw.marks.w.score, (await kept()).tasks], [undefined, false, undefined, 14, undefined]);
       assert.deepEqual([(await theirs('__exam_timed')).examSubmittedMs, !!(await theirs('__exam_timed')).examOpenAgain], [undefined, true]);
       await denied('the right answers while an exam is open again', keyOf);
       await denied('a note on an exam that is open again', () => getDoc(doc(learner, 'classes/c1/annotations/n1')));
       await denied('learner cannot give themselves more time', () => updateDoc(doc(learner, 'classes/c1/examRuns/i_timed_learner'), { startMs: Date.now() }));
+      await denied('an answer before the learner starts it again', () => say('xa', { a1: 'one', a2: 'two' }));
+      assert.equal((await settle(false)).closed, 0, 'its time isn’t over: it has not begun');
+      const asLearner = (action, more) => runExamForLearner(admin, { uid: 'learner' }, { classId: 'c1', scope: 'i_timed', action, ...more });
+      assert.equal((await asLearner('submit', { ifOver: true })).submittedMs, null); assert.equal((await runNow()).submittedMs, null, 'not handed in before it is started');
+      await admin.doc(E).update({ locked: true }); await asLearner('start'); await admin.doc(E).update({ locked: false });
+      open = await runNow(); assert.equal(open.waits, undefined);
+      assert.ok(Math.abs(open.startMs + 5 * MIN - Date.now() - 12 * MIN) < MIN, 'twelve minutes from Start by the server’s clock');
+      assert.equal((await asLearner('start')).startMs, open.startMs, 'Start moves the time once');
       await say('xa', { a1: 'one', a2: 'two' });
       assert.equal((await settle(true)).marked, 0, 'releasing meanwhile leaves the open one alone');
       await runExamForLearner(admin, { uid: 'learner' }, { classId: 'c1', scope: 'i_timed', action: 'submit' });
@@ -547,7 +555,7 @@ try {
       await admin.doc('classes/c1/topics/shut').delete();
       // Time ran out: it is closed at its end as any exam, and can be opened once more.
       await again('teacher', { submittedMs: (await runNow()).submittedMs });
-      await runDoc.update({ startMs: Date.now() - 7 * MIN });
+      await asLearner('start'); await runDoc.update({ startMs: Date.now() - 7 * MIN });
       assert.equal((await settle(false)).closed, 1);
       open = await runNow(); assert.equal(open.submittedMs, open.startMs + 5 * MIN);
       await again('teacher', { submittedMs: open.submittedMs }); assert.equal((await runNow()).reopened.length, 3);

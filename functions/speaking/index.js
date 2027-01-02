@@ -15,7 +15,7 @@ import { holdForTeacher } from '../learning/feedback-checks.js';
 import { cleanFeedback } from '../ai/feedback-choice.js';
 import { findIn, talkLength } from '../ai/task-check.js';
 import { fullGuide } from '../ai/guide-read.js';
-import { topicLetsIn } from '../learning/assessment.js';
+import { classTakes, topicLetsIn } from '../learning/assessment.js';
 import { liveStage, withoutWriting } from '../ai/live.js';
 import { generate } from '../ai/provider.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
@@ -132,6 +132,7 @@ export const speakingTask = onCall(options,async req=>{
     const lesson=config.lessonId?await db.doc(`classes/${d.classId}/items/${config.lessonId}`).get():null;
     if(!teacher&&lesson&&(!lesson.exists||lesson.get('hidden')===true||lesson.get('locked')===true))throw new HttpsError('permission-denied','This lesson is not available for speaking practice.');
     if(!teacher&&lesson&&!await topicLetsIn(db.doc(`classes/${d.classId}`),lesson))throw new HttpsError('permission-denied','This lesson is not available for speaking practice.');
+    if(!teacher&&!await classTakes(db.doc(`classes/${d.classId}`)))throw new HttpsError('failed-precondition','This class has ended, so you can’t start a new conversation.');
     const lessonFocus=lesson?.get('speakingFocus');
     try{config.focus=selectFocus(config,d.focusChoice,lessonFocus);}catch(e){throw new HttpsError('failed-precondition',e.message);}
     const routed = await prepareSpeakingSession(config, { db });

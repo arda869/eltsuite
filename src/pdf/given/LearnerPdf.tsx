@@ -10,7 +10,7 @@ import { ask, tell } from '../../lib/ask';
 import { assessTask } from '../../lib/assessment';
 import { useAuth } from '../../lib/auth';
 import { serverNow } from '../../lib/serverTime';
-import type { ClassDoc, Item } from '../../lib/classes';
+import { CLASS_OVER, classIsOver, type ClassDoc, type Item } from '../../lib/classes';
 import { strongAccent } from '../../lib/lessonStyle';
 import { isProxyTab } from '../../lib/proxy';
 import { answeredOf } from '../../lib/questionNames';
@@ -88,7 +88,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
   const loaded = !!task && work !== undefined, done = !!work?.checked;
   // Opened, and nothing written yet: the teacher sees that too.
   const said = useRef(false), phone = usePhone(), [open, setOpen] = useState(false);
-  useEffect(() => { if (loaded && work === null && !said.current && !isProxyTab() && !item.locked) { said.current = true; void saveChanged(classId, base, {}, { edits: {}, held: false }).catch(() => {}); } }, [loaded, work, classId, base, item.locked]);
+  useEffect(() => { if (loaded && work === null && !said.current && !isProxyTab() && !item.locked && c && !classIsOver(c)) { said.current = true; void saveChanged(classId, base, {}, { edits: {}, held: false }).catch(() => {}); } }, [loaded, work, classId, base, item.locked, c]);
   useEffect(() => { if (done && !isProxyTab()) void assessTask(classId, item.id, taskId).then((r) => setRight(r.right ?? {})).catch(() => setRight(null)); }, [done, work?.score, classId, item.id, taskId]);
   const given = usePenMarks('penGiven', done ? classId : '', taskId, uid);
   useCloseGuard(saves.hasUnsaved(taskId));
@@ -113,7 +113,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
       setError((e as { code?: string }).code?.endsWith('failed-precondition') ? 'There is nothing to hand in yet. Write an answer first.' : 'We couldn’t hand in your work. Your answers are saved. Check your connection and try again.');
     } finally { setBusy(false); }
   };
-  const th = theme(c?.themeColor), closed = item.locked || task?.locked;
+  const th = theme(c?.themeColor), shut = item.locked || task?.locked, classOver = classIsOver(c), closed = shut || classOver;
   const pick = (k: 'write' | 'mark' | 'pen') => setHand((h) => (k === 'write' ? { ...h, tool: null } : { tool: k, colour: k === 'mark' ? 'yellow' : 'blue', thick: 1 }));
   const at = hand.tool === null ? 'write' : hand.tool === 'erase' ? 'erase' : hand.tool;
   const over = useCallback((pages: Parameters<typeof PenLayer>[0]['pages']) => <PenLayer pages={pages} sets={[...(done && given?.lines.length ? [{ label: 'Your teacher’s marks', lines: given.lines }] : []), { label: 'Your highlights and drawings', lines: mine }]} hand={done || closed ? { tool: null, colour: 'blue', thick: 1 } : hand} onLines={done || closed ? undefined : draw} />, [done, given, mine, hand, closed]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -134,7 +134,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
   // Page Down, Space and End move the page at once, without a click on it first.
   const page = useRef<HTMLDivElement>(null);
   useEffect(() => { if (loaded && !phone && document.activeElement === document.body) page.current?.focus({ preventScroll: true }); }, [loaded, phone]);
-  const say = item.givenPdf!.say || (of ? 'Write your answers on the page.' : 'Read the PDF. You can highlight words and draw on the pages.'), by = item.due && !done ? `Hand in by ${day(item.due)}` : '', late = !!item.due && item.due < serverNow();
+  const say = classOver && !done ? `${CLASS_OVER}. You can read the PDF, but you can’t hand it in any more.` : item.givenPdf!.say || (of ? 'Write your answers on the page.' : 'Read the PDF. You can highlight words and draw on the pages.'), by = item.due && !done && !classOver ? `Hand in by ${day(item.due)}` : '', late = !!item.due && item.due < serverNow();
   return (
     <div ref={page} tabIndex={-1} className="shell wide lesson-shell gv-learner" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       <LearnerBar classId={classId} c={c} title={item.title} inside back={{ label: 'Home', to: '/' }} />
@@ -150,11 +150,11 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
         {!phone && more}
         {(error || stuck) && <p className="gv-say" role="alert">{error || (status === 'waiting' ? 'You’re offline. Your answers are kept on this device.' : 'We couldn’t save your answers. They’re still here.')} {stuck && <button type="button" className="btn small-btn" onClick={() => void saves.retry(taskId)}>Try again</button>}</p>}
         {done && given?.there && <p className="gv-say ok" role="status">Your teacher has given back your PDF, with marks on the page.</p>}
-        {closed ? <div className="ma-empty"><strong>This PDF is closed for now</strong><span className="hint">You can go on when your teacher opens the PDF again. Your answers are saved.</span></div>
+        {shut ? <div className="ma-empty"><strong>This PDF is closed for now</strong><span className="hint">You can go on when your teacher opens the PDF again. Your answers are saved.</span></div>
           : task === null ? <div className="ma-empty"><strong>We couldn’t open this PDF</strong><span className="hint">Go back to Home and open the PDF again.</span></div>
           : !loaded ? <Loader label="Opening your PDF" />
           : <PhonePages drawing={!!hand.tool && !done} name={`${learnerId}:${item.id}`}><OnPdf.Provider value={over}>
-            <TaskRenderer content={task!.content} responses={responses} onChange={change} results={done && right ? asKey(right, responses, task!.content) : null} hideAnswers disabled={done || busy || isProxyTab()} classId={classId} itemId={item.id} taskId={taskId} selfId={learnerId} />
+            <TaskRenderer content={task!.content} responses={responses} onChange={change} results={done && right ? asKey(right, responses, task!.content) : null} hideAnswers disabled={done || busy || classOver || isProxyTab()} classId={classId} itemId={item.id} taskId={taskId} selfId={learnerId} />
           </OnPdf.Provider></PhonePages>}
         {phone && !done && !closed && loaded && <div className="gv-dock">{more}<div className="gv-dock-row">{tools}{send}</div></div>}
       </main>

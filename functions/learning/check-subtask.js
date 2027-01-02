@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { isAnswered, keyWithSame, questionIds, scoreQuestion, standing, toMarkIds } from './question-core.js';
-import { formsFor, handInFields, topicLetsIn } from './assessment.js';
+import { isAnswered, keyForWork, keyWithSame, questionIds, scoreQuestion, standing, toMarkIds } from './question-core.js';
+import { classTakes, formsFor, handInFields, topicLetsIn } from './assessment.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { readSharedPicks } from './shared-picks.js';
 
@@ -35,14 +35,15 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
   if (i.hidden || i.locked || t.locked || t.hidden || t.givenPdf || t.kind === 'section' || i.type === 'exam' || t.exam || (t.restricted && !(t.allowed ?? []).includes(member.get('learnerId'))))
     throw new HttpsError('permission-denied', 'We can’t check this task now.');
   if (!await topicLetsIn(root, item, now)) throw new HttpsError('permission-denied', 'We can’t check this task now.');
+  if (action === 'check' && !await classTakes(root)) throw new HttpsError('permission-denied', 'We can’t check this task now.');
   const content = t.restricted
     ? (await taskRef.collection('private').doc('body').get()).get('content')
     : t.content;
   const parts = subTasksOf(content).map((node, index) => ({ id: String(node.attrs?.id || `st${index}`), node }));
   const pickResponses = await readSharedPicks(root, taskRef, t, content);
   const keySnap = await taskRef.collection('private').doc('key').get();
-  const fullKey = keyWithSame(content, keySnap.data() ?? {});
-  const agreed = await agreedPairResponses(root, taskId, uid, fullKey);
+  const keyNow = keyWithSame(content, keySnap.data() ?? {});
+  const agreed = await agreedPairResponses(root, taskId, uid, keyNow);
   const forms = await formsFor(root, content);
   // The answer, checked part list, and frozen responses must come from one transaction. Two
   // simultaneous part checks then retry against the latest state instead of losing one another.
@@ -52,6 +53,7 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
       throw new HttpsError('permission-denied', 'You don’t have access to this task.');
     if (action === 'check' && answer.get('checked') === true)
       throw new HttpsError('failed-precondition', 'You’ve already checked this task.');
+    const fullKey = keyForWork(keyNow, answer.data());
     const responses = answer.get('responses') ?? {};
     const questionResponses = { ...responses, ...pickResponses };
     const partQuestions = parts.map(({ id, node }) => ({ id, questions: questionIds(node, questionResponses) }));
@@ -79,7 +81,7 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
           return { score: sum.score + s.got, total: sum.total + s.max };
         }, { score: 0, total: 0 });
         const toMark = [...toMarkIds(allQuestions, fullKey, responses), ...forms];
-        Object.assign(update, handInFields(answer.data(), { ...totals, toMark }, now, i.due, allQuestions, responses, i.type === 'practice', forms));
+        Object.assign(update, handInFields(answer.data(), { ...totals, toMark, bothForms: true }, now, i.due, allQuestions, responses, i.type === 'practice', forms));
       }
       tx.update(answerRef, update);
     }

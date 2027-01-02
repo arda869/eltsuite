@@ -9,7 +9,7 @@ const load = async (f) => import('data:text/javascript;base64,' + Buffer.from((a
 const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, String(v)), removeItem: (k) => void kept.delete(k) };
 const { putBy, keepIn } = await load('../src/comments/placing.ts');
-const { namedIn, mergePeople, wrote, oftenLike, readOften, level, keepUnsent, unsentIn } = await load('../src/comments/model.ts');
+const { peopleOf, namesFor, namedIn, mergePeople, wrote, oftenLike, readOften, level, keepUnsent, unsentIn } = await load('../src/comments/model.ts');
 
 const box = (left, top, right, bottom) => ({ left, top, right, bottom });
 const rect = (p, h) => { const t = Math.min(h, p.room); return p.bottom !== undefined ? box(p.left, p.bottom - t, p.left + p.width, p.bottom) : box(p.left, p.top, p.left + p.width, p.top + t); };
@@ -67,4 +67,11 @@ test('unsent words are kept for their own comment', () => {
 test('faces never lie over each other, and the open one is level with its words', () => {
   const y = level([{ id: 'a', want: 100, h: 28 }, { id: 'b', want: 104, h: 28 }, { id: 'c', want: 110, h: 28 }], 'b', 6);
   assert.deepEqual(y, { a: 70, b: 104, c: 138 });
+});
+
+test('people who can only view a file can’t be named in its comments', () => {
+  const d = { owner: 'a', ownerName: 'Ada', members: { b: { role: 'comment', name: 'Ben', kind: 'teacher' }, c: { role: 'view', name: 'Cara', kind: 'teacher' }, e: { role: 'edit', name: 'Eli', kind: 'learner' } } };
+  assert.deepEqual(peopleOf(d).map((p) => p.name), ['Ada', 'Ben', 'Eli']);
+  // Cara wrote there when she could. Dan’s place in the file came another way.
+  assert.deepEqual(namesFor(peopleOf(d), [{ by: 'c', name: 'Cara' }, { by: 'd', name: 'Dan' }, { by: 'b', name: 'Ben' }], d.members, { id: 'a', name: 'Ada' }).map((p) => p.name), ['Ada', 'Ben', 'Eli', 'Dan']);
 });

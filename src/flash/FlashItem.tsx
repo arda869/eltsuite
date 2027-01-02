@@ -7,8 +7,8 @@ import { UiIcon } from '../components/UiIcon';
 import { useAuth } from '../lib/auth';
 import { useClassmates } from '../lib/learners';
 import { usePhone } from '../lib/useMedia';
-import { updateItem, type ClassDoc, type Item } from '../lib/classes';
-import { DeckPlayer, DeckSetup } from './DeckPlayer';
+import { CLASS_OVER, classIsOver, updateItem, type ClassDoc, type Item } from '../lib/classes';
+import { ClassOver, DeckPlayer, DeckSetup } from './DeckPlayer';
 import { useOf } from './deck';
 import { onDevice } from '../devices/base/where';
 import './modes.css';
@@ -63,6 +63,7 @@ export function FlashItemTeacher({ c, item }: { c: ClassDoc | null; item: Item }
 }
 
 export function FlashItemLearner({ c, item }: { c: ClassDoc | null; item: Item }) {
+  const over = classIsOver(c);
   return (
     <div className="shell lesson-shell deck-shell is-learner" style={colour}>
       <LearnerBar classId={c?.id ?? ''} c={c} title={item.title} inside back={{ label: 'Home', to: '/' }} />
@@ -71,8 +72,8 @@ export function FlashItemLearner({ c, item }: { c: ClassDoc | null; item: Item }
         {item.locked
           ? <div className="ma-empty"><strong>These cards are closed for now</strong><span className="hint">You can continue when your teacher opens the cards again. Your practice is saved.</span></div>
           : <>
-            {item.due && <p className="deck-when">Practise by {day(item.due)}</p>}
-            <DeckPlayer deck={item.deck ?? null} use={item.deckUse ?? null} deckKey={'i_' + item.id} classId={c?.id} />
+            {over ? <p className="deck-when">{CLASS_OVER}. You can still practise these cards, but we don’t save your practice.</p> : item.due && <p className="deck-when">Practise by {day(item.due)}</p>}
+            <ClassOver.Provider value={over}><DeckPlayer deck={item.deck ?? null} use={item.deckUse ?? null} deckKey={'i_' + item.id} classId={c?.id} /></ClassOver.Provider>
           </>}
       </main>
     </div>

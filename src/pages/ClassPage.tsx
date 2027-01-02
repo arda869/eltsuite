@@ -214,7 +214,7 @@ export function ClassPage() {
 
   async function archive() {
     if (!c) return;
-    if (!(await ask(`Archive ${c.name}? Nothing is deleted, and you can restore the class later. Until then, the class’s chats are under Past classes in People, and people can only read them.`))) return;
+    if (!(await ask(`Archive ${c.name}? Its learners can read their lessons, work and feedback, but they can’t answer or hand in any more, and a test someone is writing stops. People can only read the class’s chats, under Past classes in People. Nothing is deleted, and you can restore the class later.`))) return;
     await updateClass(c, { status: 'archived' });
     navigate('/classes');
   }

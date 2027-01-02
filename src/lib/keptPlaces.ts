@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/react';
 import { NO_SOUND, sameWords } from './pack';
+import { hasForms, HOLE, type Around } from './shortForms';
 
 // A learner's answer to a choice, a matching, a sorting and so on is saved as a place in a list: “2” is the third
 // option. The saved list therefore never closes up or changes places once it is there. When a teacher takes an
@@ -383,12 +384,38 @@ export function shownContent<T extends JSONContent | null | undefined>(content: 
   return walk(content) as T;
 }
 
+/** The gaps whose answers count in their short and long forms, with the words round each (shortForms.ts). None when the
+ *  teacher has turned it off for the task. */
+function gapForms(content: JSONContent | null | undefined, key: Record<string, any>): Record<string, Around> {
+  const out: Record<string, Around> = {};
+  // One gap that tests them is enough: a gap added to the task later tests them too.
+  if (!content || Object.values(key).some((e) => e?.exact) || !Object.values(key).some((e) => e?.kind === 'gap' && hasForms(e.answers ?? []))) return out;
+  eachNode(content, (n) => {
+    n.content?.forEach((g, i, all) => {
+      const id = String(g.attrs?.id ?? ''), e = g.type === 'gap' && id ? key[id] : undefined;
+      if (e?.kind !== 'gap' || !hasForms(e.answers ?? [])) return;
+      // The words up to the nearest thing that isn't words: another gap, a picture.
+      const isWords = (x: JSONContent) => x.type === 'text' || x.type === 'hardBreak', hole = all.findIndex((x, k) => k > i && !isWords(x)), last = all.slice(0, i).map(isWords).lastIndexOf(false);
+      const plain = (list: JSONContent[]) => list.map((x) => x.text ?? ' ').join('').replace(/[‘’‛′`´ʼ]/g, "'").toLowerCase().split(/\s+/).filter(Boolean), b = plain(all.slice(last + 1, i)), a = plain(all.slice(i + 1, hole < 0 ? undefined : hole));
+      // The sentence stops where its words stop. A few words each way are enough.
+      const end = a.findIndex((w) => /^[.,!?;:]/.test(w)), rest = end >= 0 ? a.slice(0, end) : a;
+      out[id] = { b: b.slice(-3).join(' '), a: [...rest.slice(0, 5), ...(hole >= 0 && end < 0 && rest.length < 5 ? [HOLE] : [])].join(' ') };
+    });
+  });
+  return out;
+}
+/** The key for work that was checked before short and long forms counted the same: its result stays as it was. */
+export const keyForWork = <K extends Record<string, any>>(key: K, work: { checked?: boolean; bothForms?: boolean } | null | undefined): K =>
+  !work?.checked || work.bothForms ? key : Object.fromEntries(Object.entries(key).map(([id, e]) => [id, e?.around ? { ...e, around: null } : e])) as K;
+
 /** A key saved before it said which options are in the same words (`same`), with that worked out from its task. Both are
  *  as they are saved. The key itself when there is nothing to add. */
 export function keyWithSame<K extends Record<string, any>>(content: JSONContent | null | undefined, key: K): K {
   let out = key;
+  const forms = gapForms(content, key);
   if (content) eachNode(content, (n) => {
     const id = String(n.attrs?.id ?? ''), e = id ? key[id] : undefined, d = n.attrs?.data;
+    if (forms[id] && e!.around === undefined) out = { ...out, [id]: { ...e, around: forms[id] } };
     const had = e?.kind === 'match' ? e.same : e?.k?.same;
     if (!e || had) return;
     const words = e.kind === 'match' && n.type === 'match' ? n.attrs?.right

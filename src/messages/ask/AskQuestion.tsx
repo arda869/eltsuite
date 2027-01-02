@@ -10,6 +10,7 @@ import { UiIcon } from '../../components/UiIcon';
 import { openMenuAt, type MenuItem } from '../../components/ContextMenu';
 import { PCheck, PSection } from '../../editor/ElementPanel';
 import { usePhone } from '../../lib/useMedia';
+import { keyWithSame } from '../../lib/keptPlaces';
 import { isGame, questionIds, scoreTask, splitKey, type AnswerKey } from '../../lib/questions';
 import { handsIn } from '../../lib/lessonEnd';
 import { newId, type Responses } from '../../lib/tasks';
@@ -222,7 +223,7 @@ function Settings({ hidden, kind, children }: { hidden: boolean; kind: string; c
 
 /** The message as a learner gets it, to try. Nothing is kept. */
 function Learner({ content, from, space, people }: { content: JSONContent; from: string; space: string; people: { id: string; name: string }[] }) {
-  const { content: body, key } = useMemo(() => splitKey(content, false), [content]);
+  const { body, key } = useMemo(() => { const { content: body, key } = splitKey(content, false); return { body, key: keyWithSame(body, key) }; }, [content]);
   const qs = useMemo(() => questionIds(body).filter((x) => !isGame(x)), [body]);
   const [responses, setResponses] = useState<Responses>({}), [checked, setChecked] = useState<AnswerKey | null>(null);
   return (

@@ -109,8 +109,8 @@ for (const u of ['mia', 'leo', 'ana']) {
   assert.deepEqual([w.responses, w.checked, w.score, w.total, w.toMark, w.waiting, w.shared.copy, w.shared.name], [{ a: 'went', w: 'We went to the sea.' }, true, 1, 1, ['w'], true, 'g-1', 'Group 1']);
 }
 passed('the trigger gives answers, score and the group’s writing to all three, one of them away, and to nobody who never came');
-{ const { at, takenIn, submittedAt, late, toMark, ungradedIds, waiting, handedIn, ...sara } = first.l1_sara; // eslint-disable-line @typescript-eslint/no-unused-vars
-  assert.deepEqual(sara, own); assert.deepEqual([takenIn > 0, handedIn, waiting], [true, { responses: { a: 'goed' }, score: 0, total: 2 }, false]); }
+{ const { at, takenIn, submittedAt, late, toMark, ungradedIds, waiting, handedIn, bothForms, ...sara } = first.l1_sara; // eslint-disable-line @typescript-eslint/no-unused-vars
+  assert.deepEqual(sara, own); assert.deepEqual([takenIn > 0, bothForms, handedIn, waiting], [true, true, { responses: { a: 'goed' }, score: 0, total: 2 }, false]); }
 passed('a learner’s own answers are left exactly as they were');
 const records = JSON.parse(report.reportsJson);
 assert.deepEqual(records.find((x) => x.name === 'ana').records.map((x) => x.taskId).sort(), ['l1', 'l2']);

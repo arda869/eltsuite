@@ -10,6 +10,9 @@ import type { UploadAnswer } from '../editor/UploadNode';
 import { tr } from '../lib/terms';
 import { examScope } from '../lib/exam';
 import { ReopenExam } from './ReopenExam';
+import { ReleaseResults } from './ReleaseResults';
+import { examsOf, useExamsSettled } from '../lib/examMarks';
+import { EXAM_MARKER, heldCount, itemNeeds } from '../lib/needs';
 import { addAttendance, averageOf, correctAttendance, FIRST_COUNTS, fromPieces, isIn, itemAverage, itemResult, minutesOf, nowPct, removeAttendance, restoreAttendance, scoreSays, STATUS_LABEL, statusText, timeInClass, triesSay, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
 import { mistakeName, useMistakes } from '../lib/mistakes';
 import { discussionSettings, participation } from '../lib/discussion';
@@ -119,9 +122,13 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
   // Writing that waits to be read, for the teachers who can mark in this class.
   const canMark = !!user && canEdit(c, user.uid);
   useKeptShared(c.id, canMark);
+  useExamsSettled(c.id, useMemo(() => examsOf(all), [all]), canMark && !c.session);
   useWaitingInStep(c.id, kept, all, canMark);
   const pieces = useMemo(() => (canMark ? piecesToMark(kept, all, everyone) : []), [canMark, kept, all, everyone]);
   const [marking, setMarking] = useState<Piece | null>(null);
+  // Tests that are handed in and all marked: their results can go to the learners from here.
+  const ready = useMemo(() => (canMark ? all.filter((i) => i.type === 'exam' && !i.examReleased && !pieces.some((p) => p.item.id === i.id) && heldCount(itemNeeds(kept, i)) > 0) : []), [canMark, all, kept, pieces]);
+  const release = (i: Item, main: boolean) => <ReleaseResults classId={c.id} item={i} main={main} again={kept.filter((a) => a.itemId === i.id && a.taskId === EXAM_MARKER && a.examSubmittedMs && a.examHeld).length} />;
   // Every name and result leads to what it is about: a learner, a lesson, or the answers themselves.
   const openLearner = (uid: string) => { const l = everyone.find((x) => x.authUid === uid); if (onLearner && l) onLearner(l.id); else { setLearnerId(uid); setView('learner'); } };
   const openItem = (id: string) => (setItemId(id), setView('item'));
@@ -361,6 +368,9 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
 
       {reading && <Suspense fallback={null}><MarkWork c={c} pieces={reading} answers={kept} reading onClose={() => setReading(null)} /></Suspense>}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={kept} start={marking} onClose={() => setMarking(null)} /></Suspense>}
+      {view === 'mark' && ready.length > 0 && <ul className="cw-topic rp-ready" aria-label="Ready to release">
+        {ready.map((i) => <li key={i.id}><span><b>{i.title}</b> is all marked. {tr('Learners can’t see the results yet.')}</span>{release(i, true)}</li>)}
+      </ul>}
       {view === 'mark' && (pieces.length ? (
         <ul className="cw-topic rp-marks">
           {pieces.map((p) => {
@@ -455,6 +465,7 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
                     {toolOf(item) !== 'minigame' && <span>
                       Class average <strong>{mean === null ? '–' : `${mean}%`}</strong>
                     </span>}
+                    {canMark && item.type === 'exam' && release(item, ready.includes(item))}
                     {canMark && !c.session && canRemind(item) && <RemindLearners key={item.id} classId={c.id} about={aboutItem(item.id)} closed={whyShut(item, topics)}
                       people={rs.filter(({ l, r }) => r.status === 'not-started' && learnerCount(item, answers, l.id)?.of !== 0).map(({ l }) => ({ id: l.id, name: l.displayName }))}
                       text={reminderText(item.title, item.due, serverNow())} link={lessonLink(item.id)} />}

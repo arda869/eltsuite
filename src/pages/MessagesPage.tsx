@@ -65,6 +65,7 @@ import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { afterCheck, buzz } from '../lib/buzz';
 import { withShownNames, chatError, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, useChats, useMessageHistory, useTyping, chime, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
 import { useDirectory, type Directory } from '../lib/directory';
+import { keyWithSame } from '../lib/keptPlaces';
 import { mergeKey, questionIds, scoreTask, splitKey, withoutSealedBoxes, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
 import { addTask, tasksCol } from '../lib/tasks';
@@ -844,10 +845,12 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
   const [responses, setResponses] = useState<Responses>({});
   const [checked, setChecked] = useState<AnswerKey | null>(null);
   const qs = useMemo(() => (m.content ? questionIds(m.content).filter((q) => q.type !== 'miniGame') : []), [m.content]), hasGame = useMemo(() => gameIn(m.content), [m.content]);
-  const score = checked ? scoreTask(qs, m.key ?? {}, responses) : null;
   // Answers are saved: the sender sees everyone's, the others see theirs (and everyone's once
   // they have answered, if the sender allowed it).
   const ans = useAnswers(c.id, m, me.key, qs.length > 0 && !m.deleted);
+  // An answer given before short and long forms counted the same keeps its result.
+  const key = useMemo(() => { const now = keyWithSame(m.content, m.key ?? {}); return ans.mine && scoreTask(qs, now, ans.mine.responses as Responses).score !== ans.mine.score ? m.key ?? {} : now; }, [m.content, m.key, ans.mine, qs]);
+  const score = checked ? scoreTask(qs, key, responses) : null;
   const [listing, setListing] = useState(false);
   // With others in the chat, a question is theirs to answer: its sender sees how it was answered. In your own notes you answer it yourself.
   const sender = mine && !isSelf(c), two = c.members.length < 3;
@@ -859,14 +862,14 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    if (ans.mine && !checked) setResponses((ans.mine.again ?? ans.mine).responses as Responses), setChecked(m.key ?? {});
+    if (ans.mine && !checked) setResponses((ans.mine.again ?? ans.mine).responses as Responses), setChecked(key);
   }, [ans.mine]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async () => {
-    const sc = scoreTask(qs, m.key ?? {}, responses);
+    const sc = scoreTask(qs, key, responses);
     setSaving(true);
     try {
       await saveAnswer(c.id, m.id, answerAfter(ans.mine, { by: me.key, name: me.name, at: Date.now(), responses: responses as Record<string, unknown>, score: sc.score, total: sc.total }));
-      setChecked(m.key ?? {}); // the marks show once the sender has the answers, never before
+      setChecked(key); // the marks show once the sender has the answers, never before
       buzz(afterCheck({ score: sc.score, total: sc.total })!);
     } catch (e) {
       console.error(e);
@@ -990,7 +993,7 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
               )}
               {qs.length > 0 && !sender && (!past || !!checked) && (
                 <QuestionFoot score={score} ready={Object.keys(responses).length > 0} busy={saving} handIn={!mine && handsIn(m.content, qs)} sentTo={first1(who)}
-                  onCheck={() => (mine ? setChecked(m.key ?? {}) : void submit())} onAgain={past ? undefined : () => (setChecked(null), setResponses({}))}>
+                  onCheck={() => (mine ? setChecked(key) : void submit())} onAgain={past ? undefined : () => (setChecked(null), setResponses({}))}>
                   {!mine && !two && checked && answers.length > 0 && <button type="button" className="btn small-btn" onClick={() => setListing(true)}>See everyone’s answers</button>}
                 </QuestionFoot>
               )}

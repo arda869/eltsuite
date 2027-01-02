@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { loadRunOf, minutesLeftOf, reopenExam, type ExamRun, type ExamScope } from '../lib/exam';
+import { minutesFor } from '../../functions/learning/extra-time.js';
 import { minutesFrom } from '../lib/examResults';
 import { tell } from '../lib/ask';
 import { Window } from './Window';
@@ -14,7 +15,7 @@ export function ReopenExam({ classId, scope, itemId, uid, name, small, onOpened 
     const now = await loadRunOf(classId, scope.id, uid).catch(() => undefined);
     if (!now) return void tell(`We couldn’t open this ${word}. Check your connection and try again.`);
     if (!now.submittedMs) return void tell(`${name}’s ${word} is already open again.`);
-    setError(''); setWhy(''); setMinutes(String((scope.minutes && minutesLeftOf(now, scope.minutes)) || 10)); setRun(now);
+    setError(''); setWhy(''); setMinutes(String((scope.minutes && (minutesLeftOf(now, scope.minutes) || minutesFor(scope.minutes, now.extra))) || '')); setRun(now);
   };
   const open = async () => {
     const time = scope.minutes ? minutesFrom(minutes) : null;
@@ -42,7 +43,7 @@ export function ReopenExam({ classId, scope, itemId, uid, name, small, onOpened 
       </ul>
       {scope.minutes && <label className="field"><span>Minutes to finish</span>
         <input inputMode="numeric" value={minutes} onChange={(e) => { setMinutes(e.target.value); setError(''); }} />
-        <small className="hint">{left ? `${name} had ${left} ${left === 1 ? 'minute' : 'minutes'} left.` : `${name} had no time left.`} The time starts when you open the {word}.</small></label>}
+        <small className="hint">{left ? `${name} had ${left} ${left === 1 ? 'minute' : 'minutes'} left.` : `${name} had no time left.`} The time starts when {name} presses Start.</small></label>}
       <label className="field"><span>The reason {name} sees (optional)</span>
         <input value={why} maxLength={300} onChange={(e) => setWhy(e.target.value)} /></label>
       <p className="hint">You can’t undo this.</p>

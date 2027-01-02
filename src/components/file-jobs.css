@@ -28,3 +28,5 @@
 .drag-files { position: fixed; left: -999px; top: 0; display: flex; align-items: center; gap: 8px; max-width: 260px; height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid #2f6f9f; border-radius: 10px; background: #fff; color: #262420; font: 600 13.5px var(--sans); }
 .drag-files span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drag-files i { flex: none; min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 6px; border-radius: 10px; background: #2f6f9f; color: #fff; font: 700 12px/20px var(--sans); text-align: center; }
+/* A class’s lessons have their ••• at the right, where the card would stand over the next one to copy. */
+@media (min-width: 641px) { html body:has(.class-page) .fj { left: 24px; right: auto; } }

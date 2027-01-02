@@ -204,6 +204,10 @@ export const updateItem = (classId: string, itemId: string, patch: Partial<Omit<
 
 export const deleteItem = (classId: string, itemId: string) => deleteDoc(doc(db, 'classes', classId, 'items', itemId));
 
+/** An archived class is over: its learners read their lessons, work and feedback, and send no more answers (classTakes in firestore.rules). */
+export const classIsOver = (c?: Pick<ClassDoc, 'status'> | null) => c?.status === 'archived';
+export const CLASS_OVER = 'This class has ended';
+
 /** The demo class (lib/demo.ts). Those made before `demo` was kept are known by their name. */
 export const isDemo = (c: Pick<ClassDoc, 'name' | 'demo'>) => !!c.demo || c.name === 'Demo class';
 

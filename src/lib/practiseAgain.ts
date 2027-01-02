@@ -3,7 +3,7 @@
 import { plainI } from './plainI';
 import type { JSONContent } from '@tiptap/react';
 import { classMistakes, type MistakeRow } from '../../functions/ai/class-mistakes.js';
-import { keyWithSame, shownAnswers, shownContent, shownKey } from './keptPlaces';
+import { keyForWork, keyWithSame, shownAnswers, shownContent, shownKey } from './keptPlaces';
 import { answerNeeds, EXAM_MARKER, type NeedsItem } from './needs';
 import { isAnswered, isCorrect, isHandedIn, isMarkedByHand, matchWant, questionIds, scoreQuestion, type AnswerKey, type Response } from './questions';
 import { questionNode, textFor } from './questionText';
@@ -18,12 +18,13 @@ export type PracticePoint = {
   /** The question as text, or what the corrections are about (“Verb tense”). */ question: string;
   /** The task it is in; '' for feedback. */ task: string;
   answer: string; /** The commonest first. */ wrong: Wrong[]; examples: { quote: string; fix: string; by: string[] }[];
+  /** The gaps it is, whose right answers a teacher can add to from here. */ gaps?: { taskId: string; qid: string }[];
   /** How many got it wrong, of how many who handed it in. */ learners: number; of: number;
 };
 type LessonTask = Pick<Task, 'id' | 'title' | 'instructions' | 'content' | 'family' | 'kind' | 'exam'> & { key: AnswerKey };
 /** A learner's own list of mistakes (lib/mistakes.ts): self-practice keeps a wrong answer there after it is put right. */
 type Early = { learnerUid: string; itemId: string; taskId: string; qid: string; wrong: string };
-type Row = { id: string; question: string; answer: string; got: boolean; wrote: string };
+type Row = { id: string; /** A gap a learner types in. */ gap?: true; question: string; answer: string; got: boolean; wrote: string };
 
 const same = (s: string) => plainI(s).toLowerCase().normalize('NFKC').replace(/[\s.,!?;:’']+/g, ' ').trim();
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
@@ -41,18 +42,18 @@ function rowsOf(content: JSONContent, qid: string, key: AnswerKey, r: Response):
 /** One learner's checked answer to one task, question by question. A question left empty is not a mistake. */
 function readAnswer(t: LessonTask, a: AnswerDoc, early: Early[]): Row[] {
   if (!t.content) return [];
-  const content = shownContent(t.content), key = shownKey(keyWithSame(t.content, t.key)), responses = shownAnswers(t.content, a.responses ?? {});
+  const content = shownContent(t.content), key = shownKey(keyForWork(keyWithSame(t.content, t.key), a)), responses = shownAnswers(t.content, a.responses ?? {});
   return questionIds(content, responses).flatMap((q): Row[] => {
     const e = key[q.id], r = responses[q.id], before = early.find((m) => m.taskId === t.id && m.qid === q.id && m.learnerUid === a.learnerUid);
     if (!e || isHandedIn(q) || scoreQuestion(e, r).max === 0) return [];
     const rows = rowsOf(content, q.id, key, r);
     if (rows) return rows.map((x) => ({ ...x, got: x.got || !x.wrote }));
     const text = textFor(content, q.id, key, r), right = isCorrect(e, r) || !isAnswered(r);
-    const question = asked(t, text.prompt);
+    const question = asked(t, text.prompt), gap = e.kind === 'gap' ? { gap: true as const } : {};
     if (!question || !text.answer.trim()) return [];
-    // Put right since, but wrong when it was first checked.
-    if (right && before) return [{ id: q.id, question, answer: text.answer, got: false, wrote: before.wrong }];
-    return [{ id: q.id, question, answer: text.answer, got: right, wrote: right ? '' : text.wrong }];
+    // Put right since, but wrong when it was first checked. An answer the teacher has accepted since was right all along.
+    if (right && before && !(e.kind === 'gap' && isCorrect(e, before.wrong))) return [{ id: q.id, ...gap, question, answer: text.answer, got: false, wrote: before.wrong }];
+    return [{ id: q.id, ...gap, question, answer: text.answer, got: right, wrote: right ? '' : text.wrong }];
   });
 }
 
@@ -76,7 +77,7 @@ export function leftEmpty(all: Counted): EmptyQuestion[] {
   const found = new Map<string, { at: number; question: string; task: string; of: Set<string>; who: Set<string> }>();
   for (const { t, a } of counted(all)) {
     if (!t.content) continue;
-    const content = shownContent(t.content), key = shownKey(keyWithSame(t.content, t.key)), responses = shownAnswers(t.content, a.responses ?? {});
+    const content = shownContent(t.content), key = shownKey(keyForWork(keyWithSame(t.content, t.key), a)), responses = shownAnswers(t.content, a.responses ?? {});
     const add = (qid: string, question: string, empty: boolean) => {
       const id = [t.family ?? t.id, qid, same(question)].join('|');
       const q = found.get(id) ?? { at: at(t.id), question, task: (by.get(t.family ?? '') ?? t).title, of: new Set<string>(), who: new Set<string>() };
@@ -110,6 +111,7 @@ export function practiseAgain({ item, tasks, answers, uids, early = [], feedback
       const id = [t.family ?? t.id, row.id, same(row.question), same(row.answer)].join('|');
       const p = found.get(id) ?? { id, from: 'question' as const, question: row.question, task: (byTask.get(t.family ?? '') ?? t).title, answer: row.answer, examples: [], of: new Set<string>(), who: new Set<string>(), wrote: new Map<string, Wrong>() };
       found.set(id, p);
+      if (row.gap && !p.gaps?.some((g) => g.taskId === t.id)) p.gaps = [...(p.gaps ?? []), { taskId: t.id, qid: row.id }];
       p.of.add(a.learnerUid);
       if (row.got || p.who.has(a.learnerUid)) continue;
       p.who.add(a.learnerUid);

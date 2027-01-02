@@ -59,6 +59,7 @@ const SETTINGS: [string, string, string][] = [
   ['Join an organisation', '/settings#set-account', 'Invitation code, school, admin'],
   ['Blocked people', '/settings#set-messages', 'Block, unblock, messages'],
   ['AI and my work', '/settings#set-ai', 'Agree to AI, permission, privacy, turn AI off'],
+  ['Download my work', '/settings#set-account', 'Export everything backup zip save copy archived classes marks'],
   ['Delete my account', '/settings#set-account', 'Remove account close'],
   ['Appearance', '/settings#set-appearance-and-this-device', 'Light mode, dark mode, night mode, theme, device'],
   ...(canBuzz() ? [['Vibration', '/settings#set-appearance-and-this-device', 'Vibrate, haptics, buzz, phone'] as [string, string, string]] : []),

@@ -9,7 +9,8 @@ import { Window, WinCloseIcon } from './Window';
 import { ActivitySideSlot } from '../communicative/sideSlot';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WinPopOutIcon } from './Window';
-import { keyWithSame, shownAnswers, shownContent, shownKey } from '../lib/keptPlaces';
+import { AcceptAnswer } from './AcceptAnswer';
+import { keyForWork, keyWithSame, shownAnswers, shownContent, shownKey } from '../lib/keptPlaces';
 import { calAttrs, calendarResponseText } from '../lib/calendar';
 import { clockResponseText } from '../lib/clock';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
@@ -299,7 +300,7 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
   const openIndex = open ? qs.findIndex((q) => q.id === open.qid) : -1;
   const openResponse = open ? openAnswer?.responses?.[open.qid] : undefined;
   const openText = open ? (qs[openIndex]?.type === 'writing' ? textOf(openResponse) : answerLabel(nodes[open.qid], openResponse)) : '';
-  const openScore = open && isAnswered(openResponse) && !ungradedQuestion(open.qid, answerKey, nodes) && answerKey[open.qid] && answerKey[open.qid].kind !== 'writing' ? scoreQuestion(answerKey[open.qid], openResponse) : null;
+  const openScore = open && isAnswered(openResponse) && !ungradedQuestion(open.qid, answerKey, nodes) && answerKey[open.qid] && answerKey[open.qid].kind !== 'writing' ? scoreQuestion(keyForWork(answerKey, openAnswer)[open.qid], openResponse) : null;
   useEffect(() => {
     if (!open) return;
     const view = panel.current?.ownerDocument.defaultView ?? window;
@@ -432,7 +433,7 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
                 {qs.map((q) => {
                   const r = a?.responses?.[q.id];
                   const text = answerLabel(nodes[q.id], r);
-                  const k = answerKey[q.id];
+                  const k = keyForWork(answerKey, a)[q.id];
                   const s = !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(r) && k && k.kind !== 'writing' ? scoreQuestion(k, r) : null;
                   const state = !isAnswered(r) ? 'empty' : !s ? 'neutral' : s.got === s.max ? 'right' : 'wrong';
                   const cell = 'lg-cell ' + state + (q.type === 'miniGame' && isAnswered(r) ? ' is-mini' : '') + (focus === q.id ? ' focus' : '') + (open?.learnerId === l.id && open?.qid === q.id ? ' open' : ''), inside = q.type === 'miniGame' && isAnswered(r) ? <><MiniDots game={miniOf(nodes[q.id].attrs)} play={playFrom(r)} /><small>{text}</small></> : <><i className="lg-m" aria-hidden="true">{state === 'right' ? <Tick /> : state === 'wrong' ? <Cross /> : q.type === 'writing' && isAnswered(r) ? <UiIcon name="edit" size={13} /> : null}</i><span className="lg-t">{text || (isAnswered(r) ? 'Answered' : '')}</span></>;
@@ -530,7 +531,10 @@ function MarkInput({ out, score, readOnly, onChange }: { out: number; score: num
 
 // One learner's answers for the task, with marking for long answers: while teaching, and from what waits to be marked (MarkWork.tsx).
 export function AnswerWindow({ classId, taskId, learner, group, answer: savedAnswer, content: saved, answerKey: savedKey, onClose, onSpotlight, codes, annotations, about, task, note, actions, pages }: { /** Work before and after this one, a swipe away. */ pages?: { can: (to: 1 | -1) => boolean; go: (to: 1 | -1) => void }; about?: string; task?: string; /** `unmarked`: there is work to mark here, and nothing has been written about it yet. */ note?: (unmarked: boolean, /** Some of it has no mark yet, with a comment or not. */ open: boolean) => React.ReactNode; /** `send` gives the learner the marks written here: for Done and Next. */ actions?: (send: () => void, unmarked: boolean) => React.ReactNode; classId: string; taskId: string; learner: Learner; /** The work of a whole group: marks, comments and codes go to each of them. */ group?: Group; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
-  const content = useMemo(() => shownContent(saved, { surveys: false }), [saved]), answerKey = useMemo(() => shownKey(keyWithSame(saved, savedKey)), [saved, savedKey]);
+  // Answers accepted from this window: right at once, before the key is read again.
+  const [accepted, setAccepted] = useState<Record<string, string>>({});
+  const keyNow = useMemo(() => Object.fromEntries(Object.entries(savedKey).map(([id, e]) => [id, e?.kind === 'gap' && accepted[id] ? { ...e, answers: [...e.answers, accepted[id]] } : e])) as AnswerKey, [savedKey, accepted]);
+  const content = useMemo(() => shownContent(saved, { surveys: false }), [saved]), answerKey = useMemo(() => shownKey(keyForWork(keyWithSame(saved, keyNow), savedAnswer)), [saved, keyNow, savedAnswer?.checked, savedAnswer?.bothForms]);
   const answer = useMemo(() => savedAnswer && { ...savedAnswer, responses: shownAnswers(saved, savedAnswer.responses ?? {}) }, [savedAnswer, saved]);
   // While a learner changes writing or files, what they handed in is the version to mark.
   const changing = !!answer && !answer.checked && !!answer.handedIn && !answer.takenIn, handedIn = (qid: string) => (changing ? answer.handedIn!.responses : answer?.responses)?.[qid];
@@ -549,6 +553,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     const s = scoreQuestion(answerKey[q.id], answer.responses?.[q.id]);
     return { got: acc.got + s.got, max: acc.max + s.max };
   }, { got: 0, max: 0 }) : { got: 0, max: 0 };
+  const wrongGaps = questions.filter((q) => { const e = answerKey[q.id], r = answer?.responses?.[q.id]; return e?.kind === 'gap' && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(r) && !scoreQuestion(e, r).got; });
   // What is still being written is this teacher's alone (markDrafts.ts) until they press Done: it stays when they close the window.
   const unsaved = useRef(new Set<string>()), lead = [...uids].sort()[0] ?? '', timer = useRef(0), kept = useRef(false);
   const keepNow = useRef(() => {});
@@ -644,6 +649,12 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
             versions={forms.length && answer ? Object.fromEntries(forms.map((id) => [id, versionsOf({ ...answer, handedIn: undefined }, id, [])])) : undefined}
             trainerSet={forms.length && answer ? (id, fields) => change((d) => ({ ...d, [id]: { score: null, comment: '', given: true, fields } }), id) : undefined} /></VisitedSpace.Provider></KeepPlays.Provider>
         </div>}
+        {answer?.checked && wrongGaps.length > 0 && (
+          <div className="spot-pick is-accept">
+            <span>Is one of these right too? Everyone who wrote it gets the point.</span>
+            <ul>{wrongGaps.map((q) => <li key={q.id}><span>{names[q.id].short}. <b>{String(answer.responses?.[q.id])}</b></span><AcceptAnswer classId={classId} itemId={answer.itemId} places={[{ taskId, qid: q.id }]} text={String(answer.responses?.[q.id]).trim()} onDone={(on) => setAccepted(({ [q.id]: _, ...rest }) => (on ? { ...rest, [q.id]: String(answer.responses?.[q.id]).trim() } : rest))} /></li>)}</ul>
+          </div>
+        )}
         {onSpotlight && answer && questions.some(q => !isMarkedByHand(q) && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(answer.responses?.[q.id])) && (
           <div className="spot-pick">
             <span>Show an answer to the class, without the name</span>

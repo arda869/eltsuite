@@ -6,6 +6,7 @@ import { isTest } from '../lib/itemKind';
 import { makeTest, stopTest } from '../lib/testChoice';
 import { tr } from '../lib/terms';
 import { ExtraTimes } from './ExtraTime';
+import { ReleaseResults } from './ReleaseResults';
 import { UiIcon } from './UiIcon';
 import { loadRuns, useRuns, examScope, settleExam } from '../lib/exam';
 import { cutBy, cutQuestion, minutesFrom } from '../lib/examResults';
@@ -44,14 +45,7 @@ export function ExamSettings({ classId, item, task, roster }: { classId: string;
   };
   const scripts = !!(whole ? item.exam : task.exam)?.scripts;
   const setScripts = (on: boolean) => { const exam = { ...((whole ? item.exam : task.exam) ?? {}), minutes, scripts: on }; void (whole ? updateItem(classId, item.id, { exam }) : setTaskFlags(classId, item.id, task.id, { exam })); };
-  const released = !!scope?.released;
   useExamsSettled(classId, scope ? [{ scope: scope.id, itemId: item.id, minutes, released: scope.released }] : [], !!scope);
-  // Releasing marks the exam once more, with the answer key as it is now, and puts the scores and the teachers' marks
-  // on the learners' answers. Taking them back keeps those marks from the learners again.
-  const release = async (v: boolean) => {
-    await (whole ? updateItem(classId, item.id, { examReleased: v }) : setTaskFlags(classId, item.id, task.id, { examReleased: v }));
-    if (scope) await settleExam(classId, scope.id, item.id, v).catch((error) => console.error('We couldn’t mark the test', error));
-  };
   // A task keeps exam mode until the teacher takes it off. It can't be put on a task any more.
   const stop = async () => {
     if (!(await ask('Turn off exam mode for this task? Learners can then check their answers and see the right ones. You can’t undo this.', { ok: 'Turn off' }))) return;
@@ -100,12 +94,7 @@ export function ExamSettings({ classId, item, task, roster }: { classId: string;
             {runs.length} started · {done} handed in. Each learner can take the {scope.word} once.
           </span>
           {minutes && <ExtraTimes classId={classId} scope={{ ...scope, minutes }} itemId={item.id} runs={runs} roster={roster} />}
-          {released && again > 0 && <button type="button" className="btn small-btn primary" style={{ alignSelf: 'flex-start' }} onClick={() => void release(true)}>
-            Release {again === 1 ? '1 more result' : `${again} more results`}
-          </button>}
-          <button type="button" className={'btn small-btn' + (released ? '' : ' primary')} style={{ alignSelf: 'flex-start' }} onClick={() => void release(!released)}>
-            {released ? 'Results released · hide again' : 'Release the results'}
-          </button>
+          <ReleaseResults classId={classId} item={item} task={task} again={again} />
         </>
       )}
     </div>

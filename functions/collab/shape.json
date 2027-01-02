@@ -203,6 +203,7 @@
    "attrs": {
     "answers": [],
     "caseSensitive": false,
+    "exactForms": false,
     "example": false,
     "feedback": "",
     "firstLetter": false,

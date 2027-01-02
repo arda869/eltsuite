@@ -24,6 +24,7 @@ const gapSettings: Setting[] = [
   { n: 'word', also: ['from', 'stem', 'base word', 'root'], p: 'stem', t: 'text' },
   { n: 'first letter', also: ['show the first letter', 'first letter given'], p: 'firstLetter', t: 'flag' },
   { n: 'capitals matter', also: ['case sensitive', 'match capitals'], p: 'caseSensitive', t: 'flag' },
+  { n: 'short and long forms differ', also: ['exact form', 'exact forms'], p: 'exactForms', t: 'flag' },
   ...HINT,
 ];
 const answers: Setting = { n: 'answers', also: ['answer', 'correct'], p: 'answers', t: 'list', read: (t) => optionsOf(t).map(field).filter(Boolean) };

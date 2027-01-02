@@ -105,3 +105,10 @@ export function level(items: { id: string; want: number; h: number }[], first: s
 export const joinLines = (all: Iterable<DOMRect | Box>): Box[] => [...all].filter((b) => b.right - b.left > 1 && b.bottom - b.top > 1).reduce<Box[]>((out, b) => { const l = out.at(-1); if (l && b.top < l.bottom - 4 && b.bottom > l.top + 4) { l.left = Math.min(l.left, b.left); l.right = Math.max(l.right, b.right); l.bottom = Math.max(l.bottom, b.bottom); l.top = Math.min(l.top, b.top); } else out.push({ left: b.left, top: b.top, right: b.right, bottom: b.bottom }); return out; }, []);
 /** What the page scrolls inside. */
 export const scrollerOf = (el: HTMLElement | null) => { let e = el; while (e && !(/auto|scroll/.test(getComputedStyle(e).overflowY) && e !== document.body)) e = e.parentElement; return e ?? document.documentElement; };
+
+type Shared = { owner: string; ownerName?: string; members?: Record<string, { role: string; name: string; kind?: string }> };
+/** Everyone a comment in a file can name: those who can read it. Somebody who can only view the file doesn’t see its comments. */
+export const peopleOf = (d: Shared): Who[] => [{ id: d.owner, name: d.ownerName ?? '' }, ...Object.entries(d.members ?? {}).filter(([, m]) => m.role !== 'view').map(([id, m]) => ({ id, name: m.name, learner: m.kind === 'learner' }))].filter((p) => p.name);
+/** Those, and whoever has written there, unless they can only view it now. */
+export const namesFor = (known: Who[], list: { by: string; name: string }[], members: Shared['members'], me: Who): Who[] =>
+  [...known, ...list.filter((c) => !known.some((k) => k.id === c.by) && members?.[c.by]?.role !== 'view').map((c) => ({ id: c.by, name: c.name })), me].filter((p, i, all) => p.name && all.findIndex((x) => x.id === p.id) === i);

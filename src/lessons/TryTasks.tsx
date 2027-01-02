@@ -4,6 +4,7 @@ import { TaskRenderer, questionCount } from '../components/TaskRenderer';
 import { InstrView } from '../editor/InstrEditor';
 import { afterCheck, buzz } from '../lib/buzz';
 import type { LessonStyle } from '../lib/lessonStyle';
+import { keyWithSame } from '../lib/keptPlaces';
 import { creditedIn } from '../lib/pictureCredits';
 import { questionIds, scoreTask, type AnswerKey, type Responses } from '../lib/questions';
 import { rightSay } from '../lib/rightSay';
@@ -43,7 +44,7 @@ export function PlayTask({ t, space, all, look, kept }: { /** What was tried in 
   const [responses, setResponses] = useState<Responses>(kept?.get(t.id)?.responses ?? {});
   const [checked, setChecked] = useState<AnswerKey | null>(kept?.get(t.id)?.checked ?? null);
   const qs = questionIds(t.data.content ?? null);
-  const key = (t.key ?? {}) as AnswerKey;
+  const key = keyWithSame(t.data.content, (t.key ?? {}) as AnswerKey);
   useEffect(() => void kept?.set(t.id, { responses, checked }), [kept, t.id, responses, checked]);
   const score = checked ? scoreTask(qs, key, responses) : null;
   const said = <InstrView classId={space} doc={t.data.instrDoc} text={String(t.data.instructions ?? '')} />;

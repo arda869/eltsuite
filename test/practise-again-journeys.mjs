@@ -47,8 +47,8 @@ export const practiseJourneys = ({ session, axe, BASE, out }) => ({
     const list = p.getByRole('region', { name: 'What to practise again' }), rows = list.locator('ol > li');
     await rows.first().waitFor();
     const words = await rows.allInnerTexts();
-    want(/Yesterday we ____ to the market/.test(words[0]) && /7 of 11 learners/.test(words[0]) && /went/.test(words[0]) && /goed \(4\), go \(2\), were \(1\)/.test(words[0]), 'The first is: ' + words[0]);
-    want(/She didn’t ____/.test(words[1]) && /had \(6\), has \(1\)/.test(words[1]), 'The second is: ' + words[1]);
+    want(/Yesterday we ____ to the market/.test(words[0]) && /7 of 11 learners/.test(words[0]) && /went/.test(words[0]) && /goed \(4\)\s+Accept this answer\s+go \(2\)\s+Accept this answer\s+were \(1\)\s+Accept this answer/.test(words[0]), 'The first is: ' + words[0]);
+    want(/She didn’t ____/.test(words[1]) && /had \(6\)\s+Accept this answer\s+has \(1\)\s+Accept this answer/.test(words[1]), 'The second is: ' + words[1]);
     want(!words.some((w) => /The hotel/.test(w)), 'One learner’s mistake is in the class’s list');
     const talk = words.find((w) => /Articles/.test(w)); want(/3 of 4/.test(talk ?? '') && /From the feedback you sent/.test(talk), 'Feedback sent: ' + talk);
     want(!words.some((w) => /Mia|Leo|Ana/.test(w)), 'The list names a learner');

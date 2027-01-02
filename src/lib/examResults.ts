@@ -40,7 +40,9 @@ export function withExamMarks(answers: AnswerDoc[], marks: ExamMarks[]): AnswerD
     const hit = results.get(id(a.taskId, a.learnerUid));
     if (!hit) return a;
     results.delete(id(a.taskId, a.learnerUid));
-    return a.checked ? a : { ...a, ...hit.r, checked: true, submittedAt: hit.m.submittedMs, ...(hit.m.released ? {} : { examHeld: true }) };
+    // Results taken back after a release are marked again beside the exam only: the score on the answer may be an old one.
+    const { blank: _blank, bothForms: _forms, ...answer } = a;
+    return a.checked && hit.m.released !== false ? a : { ...answer, ...hit.r, checked: true, submittedAt: hit.m.submittedMs, ...(hit.m.released ? {} : { examHeld: true }) };
   });
   for (const { m, taskId, r } of results.values()) out.push({ learnerUid: m.learnerUid, learnerId: m.learnerId, itemId: m.itemId, taskId, responses: {}, ...r, checked: true, submittedAt: m.submittedMs });
   return withGiven(out, marks);
@@ -54,13 +56,26 @@ export function nextSettling(exam: { scope: string; minutes: number | null; rele
   const have = new Map(marks.filter((m) => m.scope === exam.scope).map((m) => [m.learnerUid, m]));
   let next: number | null = null;
   for (const run of runs) {
-    if (run.scope !== exam.scope) continue;
+    if (run.scope !== exam.scope || (run.waits && !run.submittedMs)) continue;
     const m = have.get(run.uid);
     const at = run.submittedMs ? (!m || m.submittedMs !== run.submittedMs || sharedWith(exam.released, run) !== !!m.released || (!m.released && !m.apart) ? now : null)
       : exam.minutes ? run.startMs + minutesFor(exam.minutes, run.extra)! * 60_000 + GRACE_MS + 1000 : null;
     if (at !== null) next = Math.min(next ?? Infinity, Math.max(at, now));
   }
   return next;
+}
+
+/** What is asked before the results of a test go to learners. `writing`: who is taking it now. `unmarked`: pieces of work. */
+export function releaseQuestion({ title, word, handedIn, writing, unmarked }: { title: string; word: 'test' | 'exam'; handedIn: number; writing: string[]; unmarked: number }): string {
+  const n = writing.length, known = n > 0 && n <= 3 && writing.every(Boolean), who = known ? names(writing) : n === 1 ? '1 learner' : `${n} learners`;
+  return [
+    `Release the results of “${title}”?`,
+    handedIn ? `${handedIn === 1 ? '1 learner has' : `${handedIn} learners have`} handed in. They can see their marks, your comments and the right answers at once.`
+      : `Nobody has handed in yet. ${n ? '' : 'Learners will see the right answers as soon as they hand in.'}`.trim(),
+    n ? `${who} ${n === 1 ? 'is' : 'are'} still taking the ${word}, and will see the right answers as soon as they hand in.` : '',
+    unmarked ? `${unmarked === 1 ? '1 piece of work isn’t' : `${unmarked} pieces of work aren’t`} marked yet.` : '',
+    'You can hide the results again, but learners may have seen them by then.',
+  ].filter(Boolean).join(' ');
 }
 
 /** A time limit as the teacher typed it: nothing is no limit, and undefined is not a time. */

@@ -44,6 +44,7 @@ import { NoteEditor } from './NoteEditor';
 import { DefinitionImage } from '../editor/DefinitionImage';
 import { EditorClassContext } from '../editor/context';
 import { TaskEditor } from '../editor/TaskEditor';
+import { keyWithSame } from '../lib/keptPlaces';
 import { mergeKey, questionIds, scoreTask, splitKey, type AnswerKey, type Responses } from '../lib/questions';
 
 export type Me = { uid: string; name: string; learnerId?: string; teacher: boolean };
@@ -373,7 +374,7 @@ function PageCard({ classId, c, me, e, topics, places }: { classId: string; c: C
   const [title, setTitle] = useState(e.data.title ?? '');
   const [responses, setResponses] = useState<Responses>({});
   const [checked, setChecked] = useState(false);
-  const key = (e.data.key ?? {}) as AnswerKey;
+  const key = keyWithSame(e.data.text, (e.data.key ?? {}) as AnswerKey);
   const qs = useMemo(() => questionIds(e.data.text ?? null), [e.data.text]);
   const result = checked ? scoreTask(qs, key, responses) : null;
   const start = () => {
