@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
@@ -108,7 +109,7 @@ export default function ReadWriting() {
     setError(''); setAsking({ done, of: list.length });
     const worker = async () => { for (let t = left.shift(); t; t = left.shift()) { try { await draftWriting({ classId, itemId, taskId, qid, learnerUid: t.uid }); } catch (e) { last = e as Error; if ((e as { code?: string }).code === 'functions/resource-exhausted') left.length = 0; } setAsking({ done: ++done, of: list.length }); } };
     await Promise.all([worker(), worker(), worker()]);
-    setAsking(null); if (last) setError((last as Error).message || 'We couldn’t make some of the first drafts. Try again, or write the feedback yourself.');
+    setAsking(null); if (last) setError(saidOr(last, 'We couldn’t make some of the first drafts. Try again, or write the feedback yourself.'));
   };
   const go = (id: string | null) => { void flush(); setParams(id ? { of: id } : {}, { replace: !!open && !!id }); };
   const send = async (ids: string[]) => {

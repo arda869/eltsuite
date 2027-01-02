@@ -22,13 +22,13 @@ export type LivePlay = { k: 'phon'; accent: string; id: string; by?: string; at:
 // Learners: false while the teacher plays the sounds.
 export const learnerMayPlay = () => !(ctx.live && !ctx.teacher && ctx.mode !== 'self');
 // The teacher: send what they play to every device.
-/** quiet: also when only the teacher’s device plays, so a learner’s device knows the moment without making a sound. */
+/** quiet: also when the sound is not sent, so a learner’s device knows the moment without making a sound. */
 export function broadcast(p: Omit<LivePlay, 'at'> & Record<string, unknown>, quiet = false) {
-  if (!(ctx.live && ctx.teacher && ctx.classId && (ctx.mode === 'together' || (ctx.mode === 'teacher' && quiet)))) return;
-  void set(ref(rtdb, `sessions/${ctx.classId}/play`), { ...p, ...(ctx.mode === 'teacher' ? { quiet: true } : {}), at: Date.now() }).catch(() => {});
+  if (!(ctx.live && ctx.teacher && ctx.classId && (ctx.mode === 'together' || quiet))) return;
+  void set(ref(rtdb, `sessions/${ctx.classId}/play`), { ...p, ...(ctx.mode !== 'together' ? { quiet: true } : {}), at: Date.now() }).catch(() => {});
 }
 
-// Only the teacher’s device plays: where it is, on a learner’s device. It is counted from when the message came, so a
+// The teacher plays it on their own device, for the class: where it is, on a learner’s device. It is counted from when the message came, so a
 // device whose clock is wrong is right too.
 type InClass = { media: string; t: number; playing: boolean; came: number };
 let inClass: InClass | null = null;
@@ -55,16 +55,16 @@ export function useLiveAudioSetup(classId: string, live: boolean, teacher: boole
       subs.forEach((f) => f());
     };
   }, [classId, mode, live, teacher]);
-  // Learners in "together" mode: play what the teacher plays.
+  // Learners in "together" mode: play what the teacher plays. In the others they are only told where it is.
   useEffect(() => {
-    if (!classId || !live || teacher || mode === 'self') return;
+    if (!classId || !live || teacher) return;
     const since = Date.now() - 1500;
     let first = true; // what the last lesson left there
     const off = onValue(ref(rtdb, `sessions/${classId}/play`), (s) => {
       const v = s.val() as (LivePlay & { quiet?: boolean }) | null;
       const left = first;
       first = false;
-      if (v?.quiet) return void (!left && mode === 'teacher' && v.k === 'media' && setInClass(v.playing || inClass?.media === v.media ? { media: v.media, t: v.t, playing: v.playing, came: Date.now() } : null));
+      if (v?.quiet) return void (!left && mode !== 'together' && v.k === 'media' && setInClass(v.playing || inClass?.media === v.media ? { media: v.media, t: v.t, playing: v.playing, came: Date.now() } : null));
       if (!v || v.at < since || mode !== 'together') return;
       window.dispatchEvent(new CustomEvent('ll:live-play', { detail: v }));
     });

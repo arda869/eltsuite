@@ -66,6 +66,8 @@
 .sy-tries .on { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
 .sy-tries small { color: var(--muted); font-size: 13px; }
 .sy-tries .btn, .sy-sent { margin-left: auto; }
+.sy-tries .sy-away { width: 36px; height: 36px; color: var(--muted); }
+.sy .sy-unsent { margin: 0 0 12px; padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, var(--paper)); font: 400 14px/20px var(--sans); }
 .sy-sent { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
 
 .sy .gfb-band, .sy .gfb-next { margin: 0 0 16px; }

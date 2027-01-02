@@ -20,6 +20,7 @@ import {
 import { draftPlan } from './planAi';
 import { usePlanPage, type PlanLesson } from './usePlanPage';
 import './lessonPlan.css';
+import { saidOr } from '../lib/saidOr';
 
 // View › Lesson plan: the lesson as the plan a teacher hands in for an observed lesson, written straight on the
 // page. It is the lesson itself, not a copy (lib/lessonPlan.ts): each stage's Procedure is its task's teacher's
@@ -194,7 +195,7 @@ export function LessonPlanView({ lesson, canEdit, ai, aiOff, selected, onOpenTas
     catch (e) {
       if (wasStopped(e)) return;
       console.error(e);
-      const why = e instanceof Error && e.message && !/^internal$/i.test(e.message) ? e.message : 'We couldn’t fill in the plan. Try again.';
+      const why = saidOr(e, 'We couldn’t fill in the plan. Try again.');
       setSaid({ text: why, bad: true });
     }
   };

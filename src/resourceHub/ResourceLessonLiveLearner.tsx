@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { PictureCredits } from '../components/PictureCredits';
 import { creditedIn } from '../lib/pictureCredits';
 import { IdentityMark } from '../components/Identity';
@@ -37,7 +38,7 @@ export function ResourceLessonLiveLearner() {
   const refresh = useCallback(async () => {
     if (!seat) return;
     try { const result = await lessonLiveApi<LessonLearnerState>('learnerState', { runId: seat.runId, pid: seat.pid, token: seat.token }); setState(result); setError(''); }
-    catch (cause) { setError((cause as Error).message); }
+    catch (cause) { setError(saidOr(cause)); }
   }, [seat]);
   useEffect(() => { if (!seat) return; void refresh(); const timer = window.setInterval(() => void refresh(), 3000); return () => window.clearInterval(timer); }, [seat, refresh]);
   const task = state?.currentTask;
@@ -52,14 +53,14 @@ export function ResourceLessonLiveLearner() {
       const result = await lessonLiveApi<LessonSeat>('join', { code, name: name.trim() });
       const next = { runId: result.runId, pid: result.pid, token: result.token, name: result.name, code };
       saveLessonSeat(next); setSeat(next);
-    } catch (cause) { setError((cause as Error).message); }
+    } catch (cause) { setError(saidOr(cause)); }
     finally { setBusy(false); }
   };
   const submit = async () => {
     if (!seat || !task || busy) return;
     setBusy(true); setError('');
     try { await lessonLiveApi('submit', { runId: seat.runId, pid: seat.pid, token: seat.token, taskId: task.id, responses }); setSubmittedTask(task.id); await refresh(); }
-    catch (cause) { setError((cause as Error).message); }
+    catch (cause) { setError(saidOr(cause)); }
     finally { setBusy(false); }
   };
   const leave = () => { saveLessonSeat(null); setSeat(null); setState(null); setSubmittedTask(''); setResponses({}); };
@@ -69,7 +70,7 @@ export function ResourceLessonLiveLearner() {
       const result = await lessonLiveApi<{ signal: LessonLearnerState['signal'] }>('signal', { runId: seat.runId, pid: seat.pid, token: seat.token, kind, value });
       setState(previous => previous ? { ...previous, signal: result.signal } : previous);
       setError('');
-    } catch (cause) { setError((cause as Error).message); }
+    } catch (cause) { setError(saidOr(cause)); }
   };
   if (!seat) return <JoinFrame teacher={false}>{asked ? <NameStep raw={code} onChangeCode={() => { setAsked(false); setCode(''); setError(''); }} name={name} onName={setName} onJoin={() => void join()} busy={busy} error={error} /> : <CodeStep value={code} onChange={v => { setCode(v); setError(''); }} error={error} onNext={raw => { if (codeKind(raw) === 'number') { setError(''); setAsked(true); } else if (codeKind(raw) === 'class') window.location.assign(`/join?code=${codeWords(raw)}`); else setError('A code looks like ABC-123 or 123 456. Check it and try again.'); }} />}</JoinFrame>;
   const finished = state?.run.status === 'ended' || state?.run.expired;

@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { useWeekOn, type AiUse } from '../ai/week';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AiButton } from '../components/AiMark';
@@ -51,7 +52,7 @@ export function MiniSounds({ game, onChange, space }: { game: MiniGame; onChange
       if (!alive.current) return;
       setOptions(o);
       setPick((p) => ({ ...p, voice: o.voices.some((v) => v.id === p.voice) ? p.voice : o.voices[0].id }));
-    } catch (e) { if (alive.current) setError((e as Error).message || 'We couldn’t get the voices. Try again in a moment.'); }
+    } catch (e) { if (alive.current) setError(saidOr(e, 'We couldn’t get the voices. Try again in a moment.')); }
     finally { if (alive.current) setChoosing(false); }
   };
   const make = async (which: string[]) => {
@@ -68,13 +69,13 @@ export function MiniSounds({ game, onChange, space }: { game: MiniGame; onChange
         if (!alive.current) return;
         setDone((n) => n + 1);
       }
-    } catch (e) { if (alive.current) setError(`${(e as Error).message || 'We couldn’t make that recording. Try again.'} The recordings you have are safe.`); }
+    } catch (e) { if (alive.current) setError(`${saidOr(e, 'We couldn’t make that recording. Try again.')} The recordings you have are safe.`); }
     finally { if (alive.current) setBusy(null); }
   };
   const own = async (say: string, sound: Blob) => {
     setError(''); setBusy({ say, how: 'own' });
     try { const s = await recordOwn(space, say, sound); change((g) => withSound(g, s)); }
-    catch (e) { if (alive.current) setError((e as Error).message === 'too-big' ? `Keep it under ${LONGEST} seconds.` : (e as Error).message || 'We couldn’t save that recording. Check your connection and try again.'); }
+    catch (e) { if (alive.current) setError((e as Error).message === 'too-big' ? `Keep it under ${LONGEST} seconds.` : saidOr(e, 'We couldn’t save that recording. Check your connection and try again.')); }
     finally { if (alive.current) setBusy(null); }
   };
   const start = async (say: string) => {

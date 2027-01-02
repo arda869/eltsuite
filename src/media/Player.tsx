@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { VideoStage } from './VideoStage';
 import {getFunctions,httpsCallable} from 'firebase/functions';
 import {app} from '../lib/firebase';
@@ -436,7 +437,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
       if(!active)return;
       if(saved?.length)setPrivateScript({key:scriptKey,lines:saved});
       setScriptRecovery('');
-    }).catch(error=>{if(active)setScriptRecovery(error.message||'We couldn’t load the script. Try again or add it in Media Editor.');});
+    }).catch(error=>{if(active)setScriptRecovery(saidOr(error, 'We couldn’t load the script. Try again or add it in Media Editor.'));});
     return()=>{active=false;};
   },[classId,mediaId,teacher,editing,scriptMode,!!e.m,e.m?.aiGenerated,open,scriptRetry,scriptKey,classMedia]); // eslint-disable-line react-hooks/exhaustive-deps
   const scriptAccess=useCallback((action:'read'|'start',session='')=>httpsCallable<{classId:string;mediaId:string;itemId?:string;taskId?:string;action:string;session:string;grant?:string;part?:Span},{mode:string;script?:ScriptLine[];session?:string;waitMs?:number}>(getFunctions(app,'us-central1'),'mediaScriptAccess')({classId,mediaId,itemId:scriptItem,taskId:scriptTask,action,session,grant:qrGrant,...(part?{part}:{})}),[classId,mediaId,scriptItem,scriptTask,qrGrant,part]);
@@ -490,14 +491,16 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   const la = useLiveAudio();
   const waiting = !teacher && !la.mayPlay;
   // With a number of plays, in an exam, and while the teacher plays it, it is heard from start to end as it is.
-  const fixed = !teacher && (plays > 0 || alike || waiting), still = used || waiting || fixed;
+  // The teacher plays it on their own device, and the class listens to that: it is the class’s moment here until this learner presses play.
+  const inClass = useSyncExternalStore(onClassMedia, () => mediaInClass() === mediaId && within(classNow(), part)) && !teacher && !e.video && ((la.mode === 'teacher' && waiting) || (la.mode === 'self' && la.live && !!caught && !alike && !e.playing && !e.starting));
+  const fixed = !teacher && (plays > 0 || alike || waiting || inClass), still = used || waiting || fixed;
   // “I didn’t catch that”, where the recording can’t go back: the teacher plays it for the class, or it has a number of plays.
   const uid = useContext(KeepPlays), answersIn = useContext(AnswersIn), own = useContext(OwnScreen);
   const mayMark = !!caught && !!classId && !classId.includes(':') && !teacher && !alike && !e.video && !!taskId && !!uid;
-  const marks = useCaught(mayMark, itemId, taskId, classId, mediaId), inClass = useSyncExternalStore(onClassMedia, () => mediaInClass() === mediaId && within(classNow(), part)) && la.mode === 'teacher' && waiting;
+  const marks = useCaught(mayMark, itemId, taskId, classId, mediaId);
   // Only the teacher’s device plays: the row shows where it is, so there is a wave to mark.
   const shown = useMemo<Engine>(() => (inClass ? { ...e, on: onClassTime, now: classNow } : e), [inClass, e]);
-  const catching = mayMark && (waiting || (fixed && !answersIn)) ? { marks, now: shown.now } : undefined;
+  const catching = mayMark && (waiting || inClass || (fixed && !(answersIn === true || (answersIn === 'none' && used)))) ? { marks, now: shown.now } : undefined;
   if (e.sound) { e.sound.memo.caught = catching; e.sound.spent = used; e.sound.counted = plays > 0 && !teacher; }
   useEffect(() => { if (fixed && e.rate !== 1 && !e.sound?.apart) e.setRate(1); if (fixed && lineStop) rules.set({ lineStop: false }); }, [fixed, e.rate, lineStop]); // eslint-disable-line react-hooks/exhaustive-deps
   const stops = usePausePoints(e, !!pauses, part);
@@ -597,7 +600,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
       {waiting && <span className="mp-note mp-live-note">{la.mode === 'together' ? tr('Your teacher plays this recording. You’ll hear it here when they press play.') : tr('Your teacher plays this for the class.')}{la.mode === 'together' && <GetReady />}</span>}
       {catching && started && <CatchNote marks={marks} />}
       {stopCard}
-      {mayMark && !waiting && answersIn && <CaughtReview marks={marks} e={e} part={part} sentences={sentences} />}
+      {mayMark && !waiting && !inClass && (answersIn === true || (answersIn === 'none' && (!fixed || used))) && <CaughtReview marks={marks} e={e} part={part} sentences={sentences} />}
       {teaching && caught && !e.video && own && taskId && <MissedNow classId={classId} taskId={taskId} media={mediaId} part={part} since={own.since} />}
       {e.error && !e.video && <p className="mp-error">{problem}</p>}
       {showScript && (

@@ -7,7 +7,7 @@ import { collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore'
 import { db } from '../lib/firebase';
 import { tell } from '../lib/ask';
 import { newSharedDoc } from '../lib/sharedDocs';
-import { openPages, PROTECTED_OTHER } from './protected';
+import { asPictures, openPages, PROTECTED_OTHER, ProtectedPdf } from './protected';
 import { shownPage } from './shownPage';
 import { dropFilePdf, forgetPdf, loadOriginalPdf, loadPdf, openPdf, pageSizes, saveFilePdf, type PageSize } from './pdfData';
 import { copyEdits, moveEdits, takeEditsAlong } from './edit/records';
@@ -223,6 +223,27 @@ export async function pagesToNewFile(src: string, rev: number, owner: Owner, tit
   const out = await PDFDocument.create();
   (await out.copyPages(from, pick)).forEach((p) => out.addPage(p));
   return newPdf(owner, title, await out.save());
+}
+/** Some pages of a PDF as a PDF of their own, with nothing of the others in it: whoever opens the lesson can save the file.
+ *  A link to another page would bring that page along, so only links to the web stay. */
+export async function onlyPages(bytes: Uint8Array, pick: number[]): Promise<Uint8Array> {
+  const { PDFDocument, PDFArray, PDFDict, PDFName } = await lib(), name = PDFName.of;
+  const from = await openPages(bytes).catch((e) => { if (e instanceof ProtectedPdf) return null; throw e; });
+  if (!from) return (await asPictures(bytes, pick)).save();
+  for (const n of pick) {
+    const page = from.getPage(n).node, notes = page.lookup(name('Annots'));
+    for (const k of ['B', 'AA', 'PieceInfo', 'StructParents']) page.delete(name(k));
+    if (notes instanceof PDFArray) for (let i = 0; i < notes.size(); i++) {
+      const a = notes.lookup(i);
+      if (!(a instanceof PDFDict)) continue;
+      const does = a.lookup(name('A'));
+      if (does instanceof PDFDict && does.lookup(name('S')) === name('URI')) does.delete(name('Next')); else a.delete(name('A'));
+      for (const k of ['P', 'Parent', 'Popup', 'IRT', 'Dest', 'AA', 'StructParent']) a.delete(name(k));
+    }
+  }
+  const out = await PDFDocument.create();
+  (await out.copyPages(from, pick)).forEach((p) => out.addPage(p));
+  return out.save();
 }
 // Several PDFs one after the other.
 export async function joinPdfs(files: Uint8Array[]): Promise<Uint8Array> {

@@ -1,3 +1,4 @@
+import { saidOr } from '../../lib/saidOr';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
@@ -51,10 +52,10 @@ export function MakeClassTask({ classId, itemId, lesson, after = '', placed = fa
       const r = (await call({ action: 'taskToolsApply', ...base, requestId: job.id, ...(leaveOut.length ? { leaveOut } : {}), afterTaskId: placed ? '' : tasks.some((t) => t.id === where_) ? where_ : '' })).data;
       if (!r.applied) throw new Error('We couldn’t add the draft. Your lesson hasn’t changed. Try again.');
       job.clear(); onApplied(r.taskIds ?? [r.taskId!]); onClose();
-    } catch (e) { job.setError((e as Error).message || 'We couldn’t add the draft. Your lesson hasn’t changed. Try again.'); } finally { setAdding(false); }
+    } catch (e) { job.setError(saidOr(e, 'We couldn’t add the draft. Your lesson hasn’t changed. Try again.')); } finally { setAdding(false); }
   };
   return <LocalActivityMode.Provider value={true}><MakeTaskWindow job={job} lesson={lesson} near={tasks} classId={classId} adding={adding} onAdd={(leaveOut) => void add(leaveOut)}
-    sound={{ onRetry: (a, listeningWay) => void call({ action: 'taskToolsRetryMedia', ...base, requestId: job.id, assetId: a.id, ...(listeningWay ? { listeningWay } : {}) }).then(job.look).catch((e) => job.setError((e as Error).message || 'We couldn’t try the picture or recording again. Try once more.')) }}
+    sound={{ onRetry: (a, listeningWay) => void call({ action: 'taskToolsRetryMedia', ...base, requestId: job.id, assetId: a.id, ...(listeningWay ? { listeningWay } : {}) }).then(job.look).catch((e) => job.setError(saidOr(e, 'We couldn’t try the picture or recording again. Try once more.'))) }}
     place={placed ? undefined : { value: tasks.some((t) => t.id === where_) ? where_ : '', onChange: setWhere, tasks: tasks.map((t) => ({ id: t.id, title: t.title ?? '' })) }}
     onClose={() => { if (job.busy) activity.minimise(); else onClose(); }} onMinimise={activity.minimise} minimised={activity.minimised} detail="You can minimise this window and carry on." /></LocalActivityMode.Provider>;
 }

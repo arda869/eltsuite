@@ -97,9 +97,11 @@ export function PdfPick({ classId, onPick, onClose }: { classId: string; onPick:
       const first = range[0] - 1, last = range[1] - 1;
       const pages = chosen.pages.slice(first,last + 1);
       const notes = [...(chosen.gaps ?? []), ...chosen.notes].filter(node => (Number(node.attrs?.page) || 0) >= first && (Number(node.attrs?.page) || 0) <= last).map(node => ({...node,attrs:{...node.attrs,page:(Number(node.attrs?.page) || 0) - first}}));
-      const mediaId = await saveClassPdf(classId,chosen.bytes,chosen.pages,chosen.title);
-      const part = pages.length !== chosen.pages.length ? first === last ? ` (page ${first + 1})` : ` (pages ${first + 1}–${last + 1})` : '';
-      onPick({type:'pdfBlock',attrs:{src:'media:' + mediaId,pages,title:chosen.title + part,...(chosen.id ? {from:chosen.id} : {}),inLesson:true,first},content:notes});
+      // Only the pages chosen go into the lesson: the rest of the file (its answer pages, perhaps) stays with the teacher.
+      const some = pages.length !== chosen.pages.length, bytes = some ? await import('./pageTools').then(m => m.onlyPages(chosen.bytes,pages.map((_,i) => first + i))) : chosen.bytes;
+      const mediaId = await saveClassPdf(classId,bytes,pages,chosen.title);
+      const part = some ? first === last ? ` (page ${first + 1})` : ` (pages ${first + 1}–${last + 1})` : '';
+      onPick({type:'pdfBlock',attrs:{src:'media:' + mediaId,pages,title:chosen.title + part,...(chosen.id ? {from:chosen.id} : {}),inLesson:true,first:0},content:notes});
     } catch { setError('We couldn’t add the PDF. Try again.'); } finally { setBusy(''); }
   };
   const files = (source === 'shared' ? withMe : mine)?.filter(file => file.kind === 'pdf' && file.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));

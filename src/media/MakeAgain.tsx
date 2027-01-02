@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import type { AiUse } from '../ai/week';
 import './way.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -64,7 +65,7 @@ export function MakeAgain({ p, made, title, line, now, onMake, onClose }: {
       await onMake(rows, rows.map((r, i) => takes.current.get(keyOf(r, i))!), way, name, (q) => off.current || setBusy(`Putting the new recording together… ${Math.round(q * 100)}%`));
     } catch (e) {
       console.error(e);
-      if (!off.current) setError(`${(e as Error).message || 'We couldn’t make the recording.'} Your recording is still here. Keep this window open to keep the lines that are ready.`);
+      if (!off.current) setError(`${saidOr(e, 'We couldn’t make the recording.')} Your recording is still here. Keep this window open to keep the lines that are ready.`);
     }
     if (!off.current) setBusy('');
   };

@@ -195,7 +195,7 @@ export const speakingTask = onCall(options,async req=>{
     if(session.get('uid')===uid && d.turns)try{turns=validateTurns(d.turns);}catch(e){throw new HttpsError('invalid-argument',e.message);}
     // Nothing was said: there is nothing to write feedback on or to check, and it uses no AI.
     if(session.get('feedbackState')==='silent')return {silent:true};
-    if(saidNothing(turns)){await ref.update({turns,status:'complete',feedbackState:'silent',endedAt:Date.now(),updatedAt:Date.now()});return {silent:true};}
+    if(saidNothing(turns)){await ref.update({turns,status:'complete',feedbackState:'silent',...(d.unopened===true?{unopened:true}:{}),endedAt:Date.now(),updatedAt:Date.now()});return {silent:true};}
     const usagePolicy=await usageContext(db,req.auth);
     const reserved=await db.runTransaction(async tx=>{const s=await tx.get(ref);if((s.get('feedbackState')==='pending'&&Date.now()-(s.get('feedbackStartedAt')??0)<240000)||s.get('feedback')||s.get('feedbackState')==='waiting')return false;await chargeFeature(tx,db,usagePolicy,'speakingFeedback',{finish:true});tx.update(ref,{status:'ended',endedAt:Date.now(),turns,feedbackState:'pending',feedbackStartedAt:Date.now(),updatedAt:Date.now()});return true;});
     if(!reserved)return {pending:true};

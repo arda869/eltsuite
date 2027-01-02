@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 // The game editor. A saved game in Files (kind 'game'), or a game inside a lesson task, uses the same
 // editor: questions on the left, the chosen question on the right. Quick questions (multiple choice,
 // true or false, type the answer, poll) are made from boxes; "Any class question" is the lesson task
@@ -44,7 +45,7 @@ export function QuizFile({ d, canEdit }: { d: SharedDoc; canEdit: boolean }) {
       (s) => {
         if (!dirtyRef.current) setQuiz(s.exists() ? fromSaved(s.data()) : blankQuiz());
       },
-      (e) => setError(e.message),
+      (e) => setError(saidOr(e)),
     );
   }, [d.id]);
   useEffect(() => {
@@ -100,7 +101,7 @@ export function QuizFile({ d, canEdit }: { d: SharedDoc; canEdit: boolean }) {
       const r = await quizApi<{ runId: string }>('host', { source: { kind: 'doc', id: d.id }, mode });
       nav('/game-host/' + r.runId);
     } catch (e) {
-      setError((e as Error).message);
+      setError(saidOr(e));
     } finally {
       setBusy('');
     }
@@ -458,7 +459,7 @@ function FromCards({ onUse }: { onUse: (s: QuizSlide[], replace: boolean) => voi
       rows.forEach((r, i) => (r.choices = [1, 2, 3].map((k) => rows[(i + k * 3) % rows.length].answer).filter((a) => a !== r.answer)));
       setReady(slidesFromRounds(rows));
     } catch (e) {
-      setError((e as Error).message);
+      setError(saidOr(e));
     }
   };
   if (!sets.length) return null;

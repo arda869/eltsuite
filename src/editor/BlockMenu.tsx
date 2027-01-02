@@ -30,6 +30,17 @@ export function restoreSelection(editor: Editor, saved: SelectionBookmark) {
   } catch { /* the document changed too much: leave the selection as it is */ }
 }
 
+// Outside the menu, so a redraw keeps each button: one made again between the press and the release loses the click.
+function Item({ icon, label, onClick, disabled, keys, inline, phone }: { icon?: React.ReactNode; label: string; onClick: () => void; disabled?: boolean; keys?: string; inline: boolean; phone: boolean }) {
+  return (
+    <button type="button" role={inline ? undefined : 'menuitem'} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
+      <span className="bm-ic" aria-hidden="true">{icon}</span>
+      {label}
+      {keys && !phone && <span className="bm-keys" aria-hidden="true">{keys}</span>}
+    </button>
+  );
+}
+
 // actionsOnly: the ⋯ menu of an element's bar (src/editor/ElementBar.tsx): only Duplicate, Copy, Cut
 // and Delete (the bar's grip moves it), and Delete says so with Undo.
 // inline: the same actions as a list in the element's tab (src/editor/ElementTab.tsx), not a menu that opens.
@@ -202,13 +213,6 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
     c.run();
   };
   const cur = node.type.name === 'heading' ? 'h' : node.type.name === 'blockquote' ? 'q' : 'p';
-  const Item = ({ icon, label, onClick, disabled, keys }: { icon?: React.ReactNode; label: string; onClick: () => void; disabled?: boolean; keys?: string }) => (
-    <button type="button" role={inline ? undefined : 'menuitem'} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
-      <span className="bm-ic" aria-hidden="true">{icon}</span>
-      {label}
-      {keys && !phone && <span className="bm-keys" aria-hidden="true">{keys}</span>}
-    </button>
-  );
   const list = (
     <div ref={ref} className={inline ? 'block-menu is-inline' : phone ? 'block-menu is-sheet' : 'menu block-menu'} role={inline ? 'group' : 'menu'} aria-label={inline ? 'Duplicate, copy, cut or delete' : undefined} style={inline || phone ? undefined : { left: at.left, top: at.top }} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
       {!actionsOnly && TEXTY.has(node.type.name) && (
@@ -232,8 +236,10 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
           <span className="bm-sep" />
         </>
       )}
-      <Item icon={<UiIcon name="copyall" size={15} />} label="Duplicate" onClick={run(dup)} />
+      <Item inline={inline} phone={phone} icon={<UiIcon name="copyall" size={15} />} label="Duplicate" onClick={run(dup)} />
       <Item
+        inline={inline}
+        phone={phone}
         icon={<CommandIcon label="Copy" icon="copy" />}
         label={note || 'Copy'}
         keys={keyLabel('Mod+C')}
@@ -244,18 +250,18 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
           })
         }
       />
-      <Item icon={<CommandIcon label="Cut" icon="cut" />} label="Cut" keys={keyLabel('Mod+X')} onClick={() => void copy().then(() => (del(), onClose()))} />
+      <Item inline={inline} phone={phone} icon={<CommandIcon label="Cut" icon="cut" />} label="Cut" keys={keyLabel('Mod+X')} onClick={() => void copy().then(() => (del(), onClose()))} />
       {/* An element's ⋯ menu has no Move up or Move down: its six-dot grip moves it (and Alt+↑ ↓). */}
       {!actionsOnly && (
         <>
           <span className="bm-sep" />
-          <Item icon={<span className="bm-arrow">↑</span>} label="Move up" disabled={node.isInline ? lineMove(-1) === null : !prev} onClick={run(up)} />
-          <Item icon={<span className="bm-arrow">↓</span>} label="Move down" disabled={node.isInline ? lineMove(1) === null : !next} onClick={run(down)} />
-          <Item icon={<span className="bm-sel" />} label="Select" onClick={run(() => (select(), editor.view.focus()))} />
+          <Item inline={inline} phone={phone} icon={<span className="bm-arrow">↑</span>} label="Move up" disabled={node.isInline ? lineMove(-1) === null : !prev} onClick={run(up)} />
+          <Item inline={inline} phone={phone} icon={<span className="bm-arrow">↓</span>} label="Move down" disabled={node.isInline ? lineMove(1) === null : !next} onClick={run(down)} />
+          <Item inline={inline} phone={phone} icon={<span className="bm-sel" />} label="Select" onClick={run(() => (select(), editor.view.focus()))} />
         </>
       )}
       <span className="bm-sep" />
-      <Item icon={<UiIcon name="trash" size={15} />} label={node.type.name==='table' && !actionsOnly?'Delete table':'Delete'} keys="Del" onClick={run(del)} />
+      <Item inline={inline} phone={phone} icon={<UiIcon name="trash" size={15} />} label={node.type.name==='table' && !actionsOnly?'Delete table':'Delete'} keys="Del" onClick={run(del)} />
     </div>
   );
   if (inline) return list;

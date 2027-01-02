@@ -147,6 +147,7 @@ import { upgradeOldChoices } from './oldChoice';
 import { QuestionNumbering } from './questionNumbering';
 import { useQuickUnmount } from './quickUnmount';
 import './lesson-editor-shell.css';
+import { saidOr } from '../lib/saidOr';
 const InsertGallery = later(() => import('./InsertGallery').then((m) => m.InsertGallery));
 const OwnAiWindow = later(() => import('./OwnAiWindow').then((m) => m.OwnAiWindow));
 const MediaDialog = later(() => import('../media/MediaDialog').then((m) => m.MediaDialog));
@@ -728,7 +729,8 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
         <Glyph icon="add" size={14} />
         Add to task
       </button>
-    ), f]] as [string, React.ReactNode, boolean][]) : []),
+    // It adds to the task wherever the teacher is writing, so a press straight from the instruction works too.
+    ), false]] as [string, React.ReactNode, boolean][]) : []),
   ];
   return o.idle ? list.map(([k, n]) => [k, n, true]) : list;
 }
@@ -1021,7 +1023,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
           void readOldScript(plain, SUITE_TYPES, classRef.current).then((content) => {
             content.forEach((item) => view.state.schema.nodeFromJSON(item).check());
             return pasteClip({ v: 1, space: '', content });
-          }).catch((error) => void tell(`We couldn’t paste that here. ${error instanceof Error ? error.message : ''}`));
+          }).catch((error) => void tell(`We couldn’t paste that here. ${saidOr(error, 'Try again.')}`));
           return true;
         }
         // Elements copied from a message or another task: with answers, pictures and sounds.

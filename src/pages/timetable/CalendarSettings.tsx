@@ -1,3 +1,4 @@
+import { saidOr } from '../../lib/saidOr';
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -103,7 +104,7 @@ function VideoRows({ uid, Row, googleOn }: { uid: string; Row: RowT; googleOn: b
       )}
       {kind === 'teams' && (
         <Row title="Microsoft Teams" hint={msg || 'Sign in once to check that your account can make Teams meetings.'}>
-          <button type="button" className="btn small-btn" onClick={() => warmTeams().then(() => setMsg('Signed in. New sessions get a Teams meeting.'), (e: Error) => setMsg(e.message))}>
+          <button type="button" className="btn small-btn" onClick={() => warmTeams().then(() => setMsg('Signed in. New sessions get a Teams meeting.'), (e: Error) => setMsg(saidOr(e)))}>
             Sign in to Microsoft
           </button>
         </Row>

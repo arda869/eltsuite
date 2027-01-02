@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { NSelect } from '../components/Select';
 import { AiButton } from '../components/AiMark';
 import { AiNotice } from '../ai/kit';
@@ -39,7 +40,7 @@ export function DefinitionAI({word,head,context,existingImage='',onUse,onBusyCha
    if(!retryPicture)request.current=input;
    const result=(await live.run(call,input)).data;
    if(alive.current&&run.current===ticket)setDraft(result);
-  }catch(e){if(alive.current&&run.current===ticket&&!wasStopped(e))setError((e as Error).message||'We couldn’t write the definition. What you typed is still here.');}
+  }catch(e){if(alive.current&&run.current===ticket&&!wasStopped(e))setError(saidOr(e, 'We couldn’t write the definition. What you typed is still here.'));}
   finally{lock.current=false;if(alive.current){setBusy(false);onBusyChange?.(false);}}
  }
  const without=(old:DefData):DefData=>{

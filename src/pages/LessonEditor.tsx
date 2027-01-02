@@ -1,5 +1,6 @@
 import { copyName } from '../lib/copyName';
 import { useLeadPdf } from '../lib/pdfPlace';
+import { saidOr } from '../lib/saidOr';
 import { lessonOpen, lessonSpace } from '../lib/media';
 import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
 import { firstSaid } from '../lib/teacherName';
@@ -1369,12 +1370,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       if (teachingHere) await toggleTeaching();
       const done = await lessonSessionApi<{ fileId: string; learners: number; changed: number }>('end', { classId });
       if (done.changed && await ask(`You changed ${done.changed === 1 ? 'a task' : `${done.changed} tasks`} while teaching. Keep these changes in your lesson? You can go back to the earlier version in Version history.`, { ok: 'Keep these changes', cancel: 'Leave my lesson as it was' }))
-        await lessonSessionApi('keep', { classId }).catch((e) => tell(`${(e as Error).message} Your lesson hasn’t changed.`));
+        await lessonSessionApi('keep', { classId }).catch((e) => tell(`${saidOr(e, 'Check your connection and try again.')} Your lesson hasn’t changed.`));
       if (session.call && !(done.learners && done.fileId && c?.teacherId === user?.uid)) return navigate('/', { replace: true });
       navigate(done.learners ? `/lesson-file/${encodeURIComponent(done.fileId)}/history?lesson=${encodeURIComponent(classId)}` : `/doc/${encodeURIComponent(done.fileId)}`, { replace: true });
     } catch (e) {
       setEnding(false);
-      void tell(`We couldn’t end the lesson. ${(e as Error).message} Learners’ answers are safe.`);
+      void tell(`We couldn’t end the lesson. ${saidOr(e, 'Check your connection and try again.')} Learners’ answers are safe.`);
     }
   }
   // Opened again after it ended: its answers are in Teaching history.
@@ -1905,7 +1906,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!canPutText()) return false;
     const given = withFormatting(text.replace(/\r\n?/g, '\n'), html);
     if (!holdsTasks(given, list ? 'list' : isBlankContent ? 'blank' : 'task')) return false;
-    void putText(given).catch((e) => setCopyMsg(`We couldn’t paste the text. ${e instanceof Error ? e.message : 'Check your connection and try again.'}`));
+    void putText(given).catch((e) => setCopyMsg(`We couldn’t paste the text. ${saidOr(e, 'Check your connection and try again.')}`));
     return true;
   };
   const takeTasksRef = useRef(takeTasks); takeTasksRef.current = takeTasks;

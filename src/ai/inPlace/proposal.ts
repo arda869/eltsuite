@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { applyFixes, type Fix } from '../../../functions/ai/task-fixes.js';
 import { LiveRun, wasStopped, type LiveStage } from '../live/run';
 import { samePage, type TaskPage } from './pages';
+import { saidOr } from '../../lib/saidOr';
 
 // Work AI does in the task itself, in front of the teacher: written live where the task is, then kept, changed again or
 // put back. Nothing here knows which job it is, or whether the lesson is a class's or a file's: a caller says how the
@@ -42,7 +43,7 @@ export type InPlaceState = {
   from: TaskPage; proposed: (Proposed & { from: TaskPage }) | null; to: TaskPage;
   left: ReadonlySet<number>; error: string;
 };
-const said = (e: unknown) => (e instanceof Error && e.message && !/^(internal|deadline-exceeded|unavailable|INTERNAL)$/.test(e.message) ? e.message : 'We couldn’t finish this. Your task is as you left it. Try again.');
+const said = (e: unknown) => saidOr(e, 'We couldn’t finish this. Your task is as you left it. Try again.');
 
 export class Proposal {
   readonly live = new LiveRun();

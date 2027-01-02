@@ -21,7 +21,8 @@ const say = (text: string) => ({ type: 'conversation.item.create', item: { type:
 const ONLY_LISTEN = { type: 'session.update', session: { type: 'realtime', audio: { input: { turn_detection: { type: 'semantic_vad', eagerness: 'high', create_response: false, interrupt_response: false } } } } };
 const MIC = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false };
 
-const micError = (e: Error) => (e.name === 'NotAllowedError' ? 'Allow your microphone to begin. Nothing is recorded yet.' : e.name === 'NotFoundError' ? 'We couldn’t find a microphone. Plug one in, then try again.' : e.name === 'NotReadableError' ? 'Another app is using your microphone. Close it, then try again.' : saidOr(e, 'We couldn’t start the conversation. Check your connection and try again.'));
+const NOT_BEGUN = 'We couldn’t start the conversation. It isn’t your microphone. Try again in a minute.';
+const micError = (e: Error, heardThem = false) => (e.name === 'NotAllowedError' ? 'Your microphone is blocked. Allow it in the address bar, then try again. Nothing is recorded yet.' : e.name === 'NotFoundError' ? 'We couldn’t find a microphone. Plug one in, then try again.' : e.name === 'NotReadableError' ? 'Another app is using your microphone. Close it, then try again.' : saidOr(e, heardThem ? NOT_BEGUN : 'We couldn’t use your microphone. Check it, then try again.'));
 
 type How = { config: SpeakingConfig; base: Record<string, unknown>; preview: boolean; /** Sends the conversation for feedback. It has ended. */ onDone: (sessionId: string, turns: ReturnType<typeof turnsOf>) => Promise<void> };
 export function useTalk({ config, base, preview, onDone }: How) {
@@ -159,9 +160,11 @@ export function useTalk({ config, base, preview, onDone }: How) {
     const n = now.current; if (n.running || n.status === 'connecting') return;
     Object.assign(n, { help: false, muted: false, wrapping: false, last: false, bye: false, closing: false, responding: false, talking: false, finishing: false, from: 0, n: 0, spoke: 0, since: 0 });
     clearTimeout(checkTimer.current); setChecking(''); setSpoke(0); setStatus('connecting'); setPhase('connecting'); change([]); setError(''); setCut(false); setHelp(false); setMuted(false); setTapToHear(false); setRemaining(config.seconds); sessionId.current = ''; deadline.current = 0; voices.current.theirs.wake();
+    let ready = false;
     try {
       if ((!preview && !navigator.mediaDevices?.getUserMedia) || !window.RTCPeerConnection) throw Error('Use an up-to-date browser and allow the microphone.');
       const own = preview ? null : await mic();
+      ready = true;
       if (!mounted.current) return disconnect();
       const connection = new RTCPeerConnection(), channel = connection.createDataChannel('oai-events'); pc.current = connection; dc.current = channel;
       connection.ontrack = (e) => { voices.current.theirs.listen(e.streams[0]); if (audio.current) { audio.current.srcObject = e.streams[0]; audio.current.muted = false; void audio.current.play().catch(() => setTapToHear(true)); } };
@@ -184,8 +187,8 @@ export function useTalk({ config, base, preview, onDone }: How) {
       sessionId.current = got.sessionId; deadline.current = got.deadline; setRemaining(got.seconds); setFocus(got.focus);
       await connection.setRemoteDescription({ type: 'answer', sdp: got.sdp });
     } catch (e) {
-      disconnect(); setStatus('ready'); setError(micError(e as Error));
-      if (sessionId.current) void speakingCall({ ...base, action: 'finish', sessionId: sessionId.current, turns: [] }).catch(() => {});
+      disconnect(); setStatus('ready'); setError(micError(e as Error, ready));
+      if (sessionId.current) void speakingCall({ ...base, action: 'finish', sessionId: sessionId.current, turns: [], unopened: true }).catch(() => {});
     }
   };
   /** Lets go of a microphone that was only being checked. */

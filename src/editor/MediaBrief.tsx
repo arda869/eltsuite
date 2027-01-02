@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 // A placeholder for an asset still to be made (“picture to make” in pasted text). It sits exactly where the picture,
 // recording, song or sound belongs. Clicking it opens the brief: the teacher can edit it, see what it
 // uses from their daily AI allowance, and choose Generate (only then does anything run) or Upload
@@ -229,7 +230,7 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
   useEffect(() => {
     if (brief.kind !== 'recording') return;
     let alive = true;
-    recordingVoiceOptions().then(value => { if (alive) setVoices(value); }).catch(e => { if (alive) setError((e as Error).message); });
+    recordingVoiceOptions().then(value => { if (alive) setVoices(value); }).catch(e => { if (alive) setError(saidOr(e)); });
     return () => { alive = false; };
   }, [brief.kind]);
   useEffect(() => () => { if (made) URL.revokeObjectURL(made.url); }, [made]);
@@ -242,7 +243,7 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
       const m = b.kind === 'image' ? await makeImage(b) : b.kind === 'recording' ? await makeRecording(b, setProgress, voices!) : b.kind === 'song' ? await makeSong(b, setProgress) : await makeSound(b);
       setMade(m);
     } catch (e) {
-      setError(((e as Error).message || 'We couldn’t make the recording.') + ' Your brief is still here.');
+      setError((saidOr(e, 'We couldn’t make the recording.')) + ' Your brief is still here.');
     } finally { setBusy(''); }
   };
   const upload = async (f: File | undefined) => {
