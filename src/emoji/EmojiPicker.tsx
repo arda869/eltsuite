@@ -8,7 +8,7 @@ import { useDismiss } from '../lib/useDismiss';
 import { bookNow, emojiBook, emojiTone, offered, recentEmoji, setEmojiTone, usedEmoji } from './book';
 import type { Emoji as Entry } from './data';
 import { Emoji } from './Emoji';
-import { TEACHING } from '../../functions/emoji/teaching.js';
+import { inWords, TEACHING } from '../../functions/emoji/teaching.js';
 import { insertEmoji } from './EmojiText';
 import { toned } from './parse';
 import { usePhone } from '../lib/useMedia';
@@ -142,17 +142,32 @@ function EmojiFloat({ anchor, onPick, onClose }: Parameters<typeof EmojiWindow>[
   );
 }
 
+/** The field in an item's settings that has the cursor, when it isn't this editor: a small editor of its own, or a plain box. */
+function typingIn(editor: Editor) {
+  const at = document.activeElement;
+  if (!(at instanceof HTMLElement) || !at.closest('.el-win')) return null;
+  if (at instanceof HTMLTextAreaElement || (at instanceof HTMLInputElement && ['text', 'search'].includes(at.type))) return at.readOnly || at.disabled ? null : at;
+  const own = (at as HTMLElement & { editor?: Editor }).editor;
+  return own && own !== editor && !own.isDestroyed ? own : null;
+}
 /** The toolbar's button: opens the picker and puts the emoji at the cursor. */
 export function EmojiTool({ editor }: { editor: Editor }) {
   const phone = usePhone(), button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false), pop = useRef<HTMLSpanElement>(null), ref = useDismiss<HTMLSpanElement>(open && !phone, () => setOpen(false)), style = usePopPos(ref, open, 340, 6, pop);
+  // A field beside the text (in the settings) has the cursor: the emoji goes there, not into the text.
+  const into = useRef<Editor | HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const put = (emoji: string, quiet = false) => {
+    const at = into.current;
+    if (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement) { at.focus(); if (!document.execCommand('insertText', false, inWords(emoji))) { at.setRangeText(inWords(emoji), at.selectionStart ?? at.value.length, at.selectionEnd ?? at.value.length, 'end'); at.dispatchEvent(new InputEvent('input', { bubbles: true })); } }
+    else insertEmoji(at && !at.isDestroyed ? at : editor, emoji, quiet);
+  };
   return (
     <span className="hl-tool" ref={ref}>
-      <button ref={button} type="button" className="tool" data-tip="Emoji" aria-label="Emoji" aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
+      <button ref={button} type="button" className="tool" data-tip="Emoji" aria-label="Emoji" aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (!open) into.current = typingIn(editor) ?? editor; setOpen((o) => !o); }}>
         <Glyph icon="emoji" />
       </button>
-      {open && phone && <EmojiWindow anchor={button} stay onPick={(emoji) => insertEmoji(editor, emoji, true)} onClose={() => setOpen(false)} />}
-      {open && !phone && <span className="hl-pop em-pop" role="dialog" aria-label="Emoji" ref={pop} style={style}><EmojiPicker onPick={(emoji) => { insertEmoji(editor, emoji); setOpen(false); }} /></span>}
+      {open && phone && <EmojiWindow anchor={button} stay onPick={(emoji) => put(emoji, true)} onClose={() => setOpen(false)} />}
+      {open && !phone && <span className="hl-pop em-pop" role="dialog" aria-label="Emoji" ref={pop} style={style}><EmojiPicker onPick={(emoji) => { put(emoji); setOpen(false); }} /></span>}
     </span>
   );
 }

@@ -673,7 +673,7 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
     ['sep', <span key="sep" className="tool-sep" />, false],
     ['pron', <ProsodyTool key="p" editor={editor} />, notes],
     ['symbols', <SymbolTool key="s" editor={editor} />, notes],
-    ['icons', <EmojiTool key="i" editor={editor} />, f],
+    ['icons', <EmojiTool key="i" editor={editor} />, false],
     ...(!o.textOnly ? ([['add', (
       <button key="add" type="button" className="tool tb-add tb-box" aria-haspopup="dialog" aria-expanded={o.add.open} data-tip={ADD_TIP} onMouseDown={(e) => e.preventDefault()} onClick={o.add.run}>
         <Glyph icon="add" size={14} />

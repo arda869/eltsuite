@@ -21,6 +21,7 @@ import { ChatGame } from '../minigames/inChat';
 import { MiniTask } from '../minigames/MiniTask';
 import { dropSourceNumbers } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode, LocalTimer } from '../communicative/LocalActivity';
+import { EmptyQuestion } from '../editor/emptyQuestion';
 import { LiveActivity } from '../communicative/LiveActivity';
 import { ACTIVITY_LABELS, configFromNode } from '../communicative/model';
 import { OfflineAnswers } from '../offline/answers';
@@ -1355,12 +1356,14 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       case 'mcq':
         return node.attrs?.example ? exampleBlock(node, key) : mcq(node, key);
       case 'match':
+        if (![...(node.attrs?.left ?? []), ...(node.attrs?.right ?? [])].some((x: string) => x.trim())) return <EmptyQuestion key={key} kind="match">{match(node, key)}</EmptyQuestion>;
         return node.attrs?.example ? exampleBlock(node, key) : match(node, key);
       case 'dropgap':
         return node.attrs?.example ? exampleOf(node, key) : dropgap(node, key);
       case 'wordbank':
         return wordbank(node, key);
       case 'order':
+        if (!(node.attrs?.words ?? []).length) return <EmptyQuestion key={key} kind="order">{order(node, key)}</EmptyQuestion>;
         return node.attrs?.example ? exampleBlock(node, key) : order(node, key);
       case 'writing':
         return node.attrs?.example ? exampleBlock(node, key) : writing(node, key);

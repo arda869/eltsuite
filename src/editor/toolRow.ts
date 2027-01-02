@@ -47,12 +47,15 @@ export const rowOwner = () => owner;
 
 /** Whether a field's bar belongs in the row: a field inside the row's task (not a card of an
  *  activity, whose bar stays over the card) or in the same task's heading (its instruction). */
-export function fieldUsesRow(wrap: HTMLElement | null): boolean {
+export function fieldUsesRow(wrap: HTMLElement | null, tools?: RowField['tools']): boolean {
   const o = owner;
   if (!wrap || !o || !o.isConnected) return false;
   if (o.contains(wrap)) return !wrap.closest('.ca-editor-node, .pick-node');
   // The words of a minigame are typed in its settings, beside the task (src/minigames/MiniFields.tsx).
   if (wrap.closest('.mini-words')) return true;
+  // A question's form, in its settings beside the task (a matching's pairs): a bar of its own would cover the row above. A card
+  // keeps its bar, which has its picture, and on a phone the settings cover the row.
+  if (tools !== 'card' && !onPhone() && wrap.closest('.ar-form')) return true;
   // On a phone there is room for one bar over the keyboard: a card's settings (src/flash/fields.tsx) use the set's.
   if (onPhone() && wrap.closest('.fs-marked')) return true;
   return !!wrap.closest('.frame-head') && !!wrap.closest('.frame-inner')?.contains(o);

@@ -87,9 +87,35 @@ async function nickname(s, BASE, axe) {
   await go('elfy'); await f.getByText(/^Hello, /).waitFor(); await ctx.close();
 }
 
+/** Writing for children: an emoji goes where you are writing, the tools cover no pair, an empty matching says how to fill it, and a song with gaps keeps its words. */
+async function writing(s, BASE, axe) {
+  const pair = (left, right) => `{ left: '${left}', right: '${right}' }`, d = await stars(s, `item('old', 'On the farm', { taskCount: 3 }); delete fs[C + '/items/old/tasks/talk'];
+    task('old', 'farm', 0, 'Farm animals', 'Look and match.', doc({ type: 'match', attrs: { id: 'm1', pairs: [${pair('', '')}, ${pair('', '')}], extras: [] } }, P('Well done.')));
+    task('old', 'song', 2, 'Old MacDonald', 'Listen and write.', doc({ type: 'media', attrs: { media: '', kind: 'audio', title: 'Old MacDonald', scriptMode: 'karaoke', scriptAuto: true, plays: 0 } }, P('The cow says moo.')));`), { p } = s, C = `classes/${d.classId}/items/old/tasks/`, of = async (id) => JSON.stringify((await stored(p))[C + id].content);
+  await p.goto(`${BASE}/class/${d.classId}/lesson/old`); await p.locator('.task-row').filter({ hasText: 'Farm animals' }).first().click();
+  const empty = p.locator('.ar-empty:visible'); await empty.waitFor({ timeout: 60000 }); assert.match(await empty.innerText(), /^Write the first pair\./); await axe(p, 'An empty matching'); await pic(p, 'matching-empty');
+  const at = await empty.boundingBox(); await p.mouse.click(at.x + 60, at.y + at.height / 2); await p.locator('.el-win').getByRole('textbox').first().waitFor(); const field = (name) => p.locator('.el-win').getByRole('textbox', { name, exact: true }), left = (n) => field(`Pair ${n}, left side`);
+  await left(1).click(); await p.keyboard.type('a '); await p.locator('.lesson-tools-row').getByRole('button', { name: 'Emoji', exact: true }).click();
+  const faces = p.getByRole('dialog', { name: 'Emoji', exact: true }); await faces.getByRole('option').nth(3).click(); await faces.waitFor({ state: 'detached' });
+  await until(p, 'the emoji is in the pair', async () => { const now = JSON.parse(await of('farm')).content; return now[1].content[0].text === 'Well done.' && !now[2]?.content && /^a \S+$/u.test(now[0].attrs.left[0] ?? '') || now; }); assert.equal(await empty.count(), 0);
+  await p.keyboard.type('!'); await until(p, 'the cursor stays there', async () => /^a \S+!$/.test(JSON.parse(await of('farm')).content[0].attrs.left[0] ?? '') || (await of('farm')));
+  // The pair above the one being written can be seen and clicked, and Bold in the row works on the field.
+  await left(2).click(); await p.keyboard.type('pig'); await p.waitForTimeout(400); assert.ok(await left(1).evaluate((e) => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + 8, r.top + r.height / 2); return e.contains(at) || at?.contains(e); }), 'the pair above is covered');
+  await p.keyboard.press('Control+A'); await p.locator('.lesson-tools-row').getByRole('button', { name: 'Bold', exact: true }).click(); await until(p, 'bold in the pair', async () => /"bold"/.test(JSON.stringify(JSON.parse(await of('farm')).content[0].attrs.richWords)) || (await of('farm')));
+  await axe(p, 'Writing a pair'); await pic(p, 'matching-writing');
+  // A song, and then a gap under it: the words wait, and the settings say why.
+  await p.locator('.task-row').filter({ hasText: 'Old MacDonald' }).first().click(); const line = p.locator('.task-editor .ProseMirror p', { hasText: 'The cow says moo.' }); await line.waitFor();
+  assert.match(await of('song'), /karaoke/); await line.dblclick({ position: { x: 20, y: 8 } }); await p.evaluate(async () => { const e = [...document.querySelectorAll('.task-editor .ProseMirror')].find((x) => x.textContent.includes('moo')).editor; e.chain().setTextSelection(e.state.doc.content.size - 1).insertContent({ type: 'gap', attrs: { id: 'g1', answers: ['moo'] } }).run(); });
+  await until(p, 'the script waits', async () => /"scriptMode":"after"/.test(await of('song')) || (await of('song')));
+  // On the learner's screen an answer that is only an emoji is large, and no match is straight across.
+  const more = await p.evaluate(async (d) => { const { addTask } = await import('/src/lib/tasks.ts'); return addTask(d.classId, 'old', 3, 'task', { title: 'More animals', instructions: 'Look and match.', content: { type: 'doc', content: [{ type: 'match', attrs: { id: 'm2', pairs: [['🐄', 'cow'], ['🐖', 'pig'], ['🐑', 'sheep']].map(([left, right]) => ({ left, right })), extras: [] } }] } }); }, d);
+  const mia = await person(s, BASE, `/learn/old?task=${more}`, 'Mia'); await mia.locator('[data-pic]').first().waitFor({ timeout: 60000 }); await axe(mia, 'Matching with pictures'); await pic(mia, 'matching-learner');
+}
+
 export const childrenJourneys = {
   'Children: one child plays Go fish with the computer, in self-practice and at home after a class game': fishAlone,
   'Children: “As a learner” opens a hidden lesson and a hidden task, and says that learners can’t': hiddenLesson,
   'Children: the class chat says what is there, and leaves the child’s list when it is turned off': classChat,
   'Children: a name with a nickname in brackets works either way at sign-in': nickname,
+  'Children: writing a matching and a song, with the emoji, the tools and the words where they belong': writing,
 };

@@ -289,10 +289,10 @@ export function InstrEditor({ places = [], doc, text, latest, classId: givenClas
   const rowHost = useToolRow();
   const rowVersion = useRowVersion();
   const [inRow, setInRow] = useState(false);
-  useLayoutEffect(() => setInRow(!!rowHost && fieldUsesRow(wrapHost)), [rowHost, wrapHost, rowVersion]);
+  useLayoutEffect(() => setInRow(!!rowHost && fieldUsesRow(wrapHost, tools)), [rowHost, wrapHost, rowVersion, tools]);
   const withWords = all || wordTools;
   rowFocusRef.current = () => {
-    if (!editor || !rowHost || !fieldUsesRow(wrapRef.current)) return;
+    if (!editor || !rowHost || !fieldUsesRow(wrapRef.current, tools)) return;
     setRowField({
       editor,
       tools,
