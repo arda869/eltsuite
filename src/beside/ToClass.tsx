@@ -75,7 +75,7 @@ export function PdfToClass(p: ToClass) {
     title: 'PDF', thing: 'PDF', files: all, school, copies: true, line: day, due: false, button: 'Next', none: 'No PDFs yet. Upload one, and it’s kept in My Files too.',
     starts: [{ name: 'Upload a PDF', about: 'From your computer or phone', accept: '.pdf,application/pdf', file: async (f) => {
       const id = await upload(me)(f);
-      if (id) setMine((l) => [{ id, title: f.name.replace(/\.pdf$/i, '') } as SharedDoc, ...l]);
+      if (id) setMine((l) => [{ id, title: f.name.replace(/\.pdf$/i, ''), kind: 'pdf', owner: me.uid } as SharedDoc, ...l]);
       return id;
     } }],
     add: async (d, at) => { const id = await own(d, async (mine) => mine.id); p.onClose(); navigate(addAddress(id, { classId: p.c.id, ...at }, isNew(d)), { state: { from: here } }); return ''; },
