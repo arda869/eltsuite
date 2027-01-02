@@ -94,10 +94,10 @@ async function read(ctx) { return (await bringIn(ctx, ctx.now())).view; }
 
 /** Saying and hearing had one record at first (speak), and the app parts them when it is next opened. Until then it is done here,
  *  in the same way (levels.js), and kept nowhere. */
-function studyOf([say, hear, read, speak], phrases) {
+function studyOf([say, hear, read, speak, numbers], phrases) {
   const old = say?.from ? {} : speak?.cards ?? {}, said = {};
   for (const p of phrases) { const x = old[p.id] && sayingFrom(old[p.id], sayingsOf(p)); if (x) said[p.id] = x; }
-  return { say: { ...said, ...say?.cards }, hear: { ...old, ...hear?.cards }, read: read?.cards ?? {} };
+  return { say: { ...said, ...say?.cards }, hear: { ...old, ...hear?.cards }, read: read?.cards ?? {}, numbers: numbers ?? {} };
 }
 
 async function write(ctx, data) {
@@ -107,7 +107,7 @@ async function write(ctx, data) {
   const mine = randomUUID(), free = await db.runTransaction(async tx => { const d = await tx.get(kept), t = now(); if ((d.get('busy')?.until ?? 0) > t) return false; tx.set(kept, { id: settings.sheet.id, next: 1, sessions: [], batch: null, ...d.data(), busy: { mine, until: t + 120e3 } }); return true; });
   if (!free) throw say('resource-exhausted', 'Your progress is being written already. Wait a moment.', 'busy');
   try {
-    const zone = zoneOf(data.zone), records = await Promise.all(['say', 'hear', 'read', 'speak'].map(async k => (await home.collection('study').doc(k).get()).data()));
+    const zone = zoneOf(data.zone), records = await Promise.all(['say', 'hear', 'read', 'speak', 'numbers'].map(async k => (await home.collection('study').doc(k).get()).data()));
     let study = null;
     let list = null, trouble = null, got = null, stop = null;
     for (let go = 0; go < 2 && !list; go++) {

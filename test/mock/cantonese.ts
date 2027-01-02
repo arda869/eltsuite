@@ -1,13 +1,15 @@
 // Stand-ins for the Cantonese app's server (functions/cantonese). Nothing is sent anywhere: the phrases are from the small
 // list here, the voice is made up (test/cantonese/voice.mjs), and what is “heard” is what the made-up speaker was told to say.
 // sessionStorage.mockCantonese: 'down' answers nothing, 'deaf' can't listen.
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../../src/lib/firebase';
 import { wavOf } from '../../functions/pronunciation/measure.js';
 import { compareHeard, heardChars } from '../../functions/cantonese/heard.js';
 import { withSounds } from '../../functions/cantonese/sounds.js';
 import { readingsOf } from '../../functions/cantonese/readings.js';
 import { hasHan, isHan } from '../../functions/cantonese/jyutping.js';
+import { checkReplies, keyOf, withReplies } from '../../functions/cantonese/replies-core.js';
+import { otherVoice } from '../../functions/cantonese/voice-choice.js';
 import { say } from '../cantonese/voice.mjs';
 
 type Line = [text: string, jyutping: string, english: string, note?: string, better?: { text: string; jyutping: string; english: string; why: string }];
@@ -30,9 +32,33 @@ export const LINES: Line[] = [
   ['我哋走啦', 'ngo5 dei6 zau2 laa1', 'Let’s go (said to friends)'],
   ['我聽唔明', 'ngo5 teng1 m4 ming4', 'I don’t understand (what you said)'],
 ];
+/** What people say back, as AI might answer. back: a phrase above, by its characters, or a short turn. */
+type Answer = [text: string, jyutping: string, english: string, when?: string, back?: string | [string, string, string]];
+export const ANSWERS: Record<string, Answer[]> = {
+  唔該: [['唔使', 'm4 sai2', 'That’s all right']],
+  '我想要杯凍檸茶': [['要唔要少甜呀？', 'jiu3 m4 jiu3 siu2 tim4 aa3', 'Would you like it less sweet?', 'The waiter, before writing it down.', ['少甜，唔該', 'siu2 tim4 m4 goi1', 'Less sweet, please']], ['仲要唔要嘢食呀？', 'zung6 jiu3 m4 jiu3 je5 sik6 aa3', 'Anything to eat as well?', '', ['唔使喇，唔該', 'm4 sai2 laa3 m4 goi1', 'No, thank you']]],
+  '你食咗飯未呀？': [['食咗喇，你呢？', 'sik6 zo2 laa3 nei5 ne1', 'Yes, I have. And you?', '', ['我都食咗', 'ngo5 dou1 sik6 zo2', 'So have I']], ['未呀', 'mei6 aa3', 'Not yet', 'Somebody who may like to eat with you.']],
+  '洗手間喺邊度呀？': [['喺嗰邊', 'hai2 go2 bin1', 'It’s over there', '', '唔該'], ['直行轉左', 'zik6 haang4 zyun3 zo2', 'Straight on, then left', '', '唔該']],
+  '今日好熱呀': [['係呀，好熱', 'hai6 aa3 hou2 jit6', 'Yes, it is']],
+  '聽日見': [['好呀，聽日見', 'hou2 aa1 ting1 jat6 gin3', 'OK, see you tomorrow']],
+  '幾多錢呀？': [['二十八蚊', 'ji6 sap6 baat3 man1', 'Twenty-eight dollars', 'In a shop or at a stall.', ['好，唔該', 'hou2 m4 goi1', 'OK, thank you']]],
+  '我哋聽日去邊度食飯呀？': [['飲茶好唔好呀？', 'jam2 caa4 hou2 m4 hou2 aa3', 'How about dim sum?', '', ['好呀', 'hou2 aa1', 'Good idea']], ['你想食咩呀？', 'nei5 soeng2 sik6 me1 aa3', 'What would you like to eat?']],
+  早晨: [['早晨', 'zou2 san4', 'Good morning']],
+  對唔住: [['唔緊要', 'm4 gan2 jiu3', 'It doesn’t matter']],
+  好好食: [['食多啲啦', 'sik6 do1 di1 laa1', 'Have some more', 'The person who cooked it.']],
+  冇問題: [['唔該晒', 'm4 goi1 saai3', 'Thanks a lot', '', '唔使客氣']],
+};
+/** Checked and kept by the real code, as on the server. */
+function answersTo(p: any, phrases: any[]) {
+  const back = (b?: Answer[4]) => (typeof b === 'string' ? { k: phrases.findIndex((x) => x.text === b), text: '', jyutping: '', english: '' } : { k: -1, text: b?.[0] ?? '', jyutping: b?.[1] ?? '', english: b?.[2] ?? '' });
+  const { replies, issues } = checkReplies(p, { replies: (ANSWERS[p.text] ?? []).map(([text, jyutping, english, when = '', b]) => ({ text, jyutping, english, when, back: back(b) })) }, phrases);
+  if (issues.length) throw Error(issues.join('; '));
+  return { replies: withReplies(p, replies), repliesFor: keyOf(p) };
+}
 const uid = async () => (await import('./auth')).getAuth().currentUser!.uid;
 const at = (u: string, kind: string, id: string) => doc(db as never, 'cantonese', u, kind, id);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const VOICES = [{ id: 'google:yue-HK-made-up', name: 'Mei', service: 'Google', about: 'Woman, clear and calm' }, { id: 'google:yue-HK-made-up-low', name: 'Lok', service: 'Google', about: 'Man, lower' }];
 const url = (x: Float32Array, rate: number) => { const b: Uint8Array = wavOf(x, rate); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return 'data:audio/wav;base64,' + btoa(s); };
 const sure = (v: unknown) => JSON.parse(JSON.stringify(v));
 
@@ -65,20 +91,27 @@ export async function answer(name: string, d: any): Promise<unknown> {
     }
     return { done: d.phrases, failed: [] };
   }
+  if (name === 'cantoneseReplies') {
+    await wait(300);
+    const all = (await getDocs(collection(db as never, 'cantonese', u, 'phrases'))).docs.map((x) => ({ ...(x.data() as any), id: x.id })).filter((p) => !p.hidden && p.text);
+    for (const p of all.filter((x) => d.phrases.includes(x.id))) await updateDoc(at(u, 'phrases', p.id), sure(answersTo(p, all)));
+    return { done: d.phrases, failed: [] };
+  }
   if (name === 'cantoneseSpeak') {
+    if (d.second) { const home = doc(db as never, 'cantonese', u), s = ((await getDoc(home)).data() ?? {}) as any, main = s.voice ?? VOICES[0].id; d = { ...d, second: false, voice: s.voice2 && s.voice2 !== main ? s.voice2 : otherVoice(VOICES, main) }; await setDoc(home, { voice2: d.voice }, { merge: true }); return { ...((await answer(name, d)) as object), voice: d.voice }; }
     if (d.phrases) { const sounds: Record<string, string> = {}; for (const id of d.phrases) sounds[id] = ((await answer(name, { phrase: id, voice: d.voice })) as any).sound; return { sounds, made: d.phrases.length, failed: [] }; }
-    const p = d.other ?? (await getDoc(at(u, 'phrases', d.phrase))).data() as any, voice = d.voice || 'google:yue-HK-made-up', id = `${d.phrase}~${voice}${d.other ? '~' + d.other.jyutping.replace(/ /g, '') : ''}`;
+    const p = d.number ?? d.other ?? (await getDoc(at(u, 'phrases', d.phrase))).data() as any, voice = d.voice || 'google:yue-HK-made-up', id = `${d.number ? 'number-' + d.number.jyutping.replace(/ /g, '') : d.phrase}~${voice}${d.other ? '~' + d.other.jyutping.replace(/ /g, '') : ''}`;
     // A voice that doesn't say where its syllables are, until its sound is listened to (sessionStorage.mockTimes: 'later', or 'lost' when that finds nothing).
     const times = sessionStorage.getItem('mockTimes'), made = say(p.jyutping, { middle: voice.includes('low') ? 118 : 205, throat: 1.12, pace: 0.25, rate: 24000 });
     if (d.timing) { await wait(400); await updateDoc(at(u, 'sounds', id), sure({ spans: times === 'lost' ? null : made.spans, joined: [], timed: Date.now() })); return { sound: id, timed: times !== 'lost' }; }
-    await setDoc(at(u, 'sounds', id), { phrase: d.phrase, voice, text: p.text, jyutping: p.jyutping, audio: url(made.samples, 24000), seconds: made.samples.length / 24000, spans: times ? null : made.spans, read: 'jyutping', made: Date.now() });
+    await setDoc(at(u, 'sounds', id), { phrase: d.number ? '' : d.phrase, voice, text: p.text, jyutping: p.jyutping, audio: url(made.samples, 24000), seconds: made.samples.length / 24000, spans: times ? null : made.spans, read: 'jyutping', made: Date.now() });
     return { sound: id, made: true };
   }
-  if (name === 'cantoneseVoices') return { voices: [{ id: 'google:yue-HK-made-up', name: 'Mei', service: 'Google', about: 'A woman, clear and calm' }, { id: 'google:yue-HK-made-up-low', name: 'Lok', service: 'Google', about: 'A man, lower' }], problems: [] };
+  if (name === 'cantoneseVoices') return { voices: VOICES, problems: [] };
   if (name === 'cantoneseHear') {
     if (fault === 'deaf') throw Error('We couldn’t reach the speech service. Try again in a minute.');
     await wait(350);
-    const p = (await getDoc(at(u, 'phrases', d.phrase))).data() as any, chars = [...(next?.text ?? p.text)].filter(isHan);
+    const p = d.other ?? (await getDoc(at(u, 'phrases', d.phrase))).data() as any, chars = [...(next?.text ?? p.text)].filter(isHan);
     const words = chars.flatMap((c, i) => (next?.missing?.includes(i) ? [] : [{ text: next?.other?.[i] ?? c, ...(heardLast[i] ? { start: heardLast[i].start + 0.25, end: heardLast[i].end + 0.25 } : {}) }]));
     // Two made-up listeners who agree, and a third that marks the same syllables low: the real code decides what that means.
     const one = compareHeard({ text: p.text, jyutping: p.jyutping }, heardChars(words as never, readingsOf)).map((h) => { const { start: _s, end: _e, ...rest } = h; return rest; });
@@ -118,6 +151,8 @@ export async function seedOwner() {
   const DAY = 864e5, now = Date.now(), tagged: Record<string, string[]> = { 我想要杯凍檸茶: ['food'], 你食咗飯未呀: ['food', 'friends'], 埋單: ['food'], 好好食: ['food'], 我哋聽日去邊度食飯呀: ['food', 'friends'], 我哋走啦: ['friends'], 聽日見: ['friends'], '洗手間喺邊度呀': ['out and about'], 幾多錢呀: ['out and about'] }, learn = new Set(['唔該', '早晨', '埋單', '洗手間喺邊度呀']);
   const study: Record<'speak' | 'read', Record<string, any>> = { speak: {}, read: {} }, bare = (t: string) => t.replace(/[？，]/g, '');
   for (const [i, l] of LINES.entries()) await setDoc(at('teacher1', 'phrases', 'p' + i), sure({ text: l[0], jyutping: l[1], english: l[2], note: l[3] ?? '', typed: l[0], better: l[4] ?? null, tags: tagged[bare(l[0])] ?? [], learn: learn.has(bare(l[0])), own: {}, state: 'ready', problem: '', row: null, made: now - 22 * DAY + i * 36e5, changed: now }));
+  // What people say back is there for the phrases met first. The rest is asked for when they are opened or practised.
+  const every = LINES.map((l, i) => ({ id: 'p' + i, text: l[0], jyutping: l[1], english: l[2] })); for (const p of every.slice(0, 7)) await updateDoc(at('teacher1', 'phrases', p.id), sure(answersTo(p, every)));
   const SIGNS = { 1: 'low', 2: 'rise', 3: 'high', 4: 'fall', 5: 'rise', 6: 'high' } as Record<number, string>;
   for (let d = 21; d >= 1; d--) {
     if (chance() < 0.28) continue; // a day without

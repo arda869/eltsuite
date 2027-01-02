@@ -107,6 +107,8 @@ async function practice(s, BASE, axe, phone) {
       for (let a = 0; a < n; a++) for (let c = a; c < n; c++) { await l.nth(a).click(); await r.nth(c).click(); await p.waitForTimeout(80); if (/What you heard means “.+”, not “.+”\./.test(await p.locator('.cy-matchsays').innerText())) wrong++; else break; }
       assert.ok(wrong > 0, 'none stood side by side at the start'); await p.getByText(/^[0-4] of 5 at the first try\.$/).waitFor(); await pic(p, `cantonese-match-${at}`);
       await press(p, 'Next');
+    } else if (await p.locator('.cy-talk').count()) {
+      seen.add('reply'); await p.locator('.cy-bar').getByRole('button', { name: 'Listen', exact: true }).click(); await p.locator('.cy-options button').first().waitFor({ timeout: 15000 }); await p.locator('.cy-options button:enabled').first().click(); await press(p, 'Next');
     } else if (await p.locator('.cy-options').count()) {
       // Only the sound until it is answered, and all four answers on the screen.
       assert.equal(await p.locator('.cy-pic, .cy-time, .cy-tone').count(), 0, 'no picture gives it away');
@@ -141,7 +143,7 @@ async function parts(s, BASE, axe, phone) {
   // A second press takes everything between.
   await cell(3).click(); await is('the first', 'bui1'); await played(); await cell(5).click(); await is('between', 'bui1', 'dung3', 'ning2'); near(await played(), [3 * said.voice], 'once'); await stopped(); await p.waitForTimeout(500); assert.equal(await page.getByRole('button', { name: /^Stop/ }).count(), 0, 'it isn’t said again by itself');
   // Repeat is a choice, until it is pressed again.
-  const repeat = bar('Repeat bui1 dung3 ning2'); await repeat.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(3000 * said.voice * 1.6); assert.equal(await bar('Stop bui1 dung3 ning2').count(), 1, 'over and over'); assert.equal(await repeat.getAttribute('aria-pressed'), 'true'); await pic(p, `part-repeat-${at}`); await repeat.click(); await stopped(); assert.equal(await repeat.getAttribute('aria-pressed'), 'false'); await played();
+  const repeat = bar('Repeat bui1 dung3 ning2'); await repeat.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(3000 * said.voice * 1.6); assert.equal(await bar('Stop bui1 dung3 ning2').count(), 1, 'over and over'); assert.equal(await repeat.getAttribute('aria-pressed'), 'true'); { const frames = await Promise.all((await page.locator('.cy-cell.is-chosen').all()).map((x) => x.boundingBox())), y = (await repeat.boundingBox()).y; assert.ok(y - Math.max(...frames.map((b) => b.y + b.height)) >= 8, 'Repeat stands clear of the frame'); } await pic(p, `part-repeat-${at}`); await repeat.click(); await stopped(); assert.equal(await repeat.getAttribute('aria-pressed'), 'false'); await played();
   await bar('Listen to bui1 dung3 ning2').click(); near(await played(), [3 * said.voice], 'three of seven'); await stopped();
   await bar('Slower, bui1 dung3 ning2').click(); near(await played(), [3 * said.voice / 0.68], 'slower'); await stopped(); await bar('Slow: on, bui1 dung3 ning2').click(); await played(); await stopped();
   assert.equal((await part.innerText()).trim(), 'bui1 dung3 ning2'); await fits(p, 'A part', phone); await axe(p, `cantonese part, ${at}`); await pic(p, `part-${at}`); await p.emulateMedia({ colorScheme: 'dark' }); await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await axe(p, `cantonese part, ${at}, dark`); await pic(p, `part-${at}-dark`); await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
@@ -179,6 +181,87 @@ async function parts(s, BASE, axe, phone) {
   await p.evaluate(() => sessionStorage.removeItem('mockTimes'));
 }
 
+/** The stand-in for the server loads with the first thing that is asked of it. */
+const ready = async (p, BASE) => { await p.goto(`${BASE}/cantonese?settings`); await p.waitForFunction(() => !!window.__cantoneseSeed); };
+/** What people say back: suggested when a phrase is opened, corrected, deleted and written by hand; then a short exchange, in which
+ *  the answer is heard in another voice and followed by ear, and something is said back. */
+async function replies(s, BASE, axe, phone) {
+  const p = await open(s, BASE, phone), at = phone ? 'phone' : 'computer', part = p.getByRole('region', { name: 'What people say back' }), asks = () => p.evaluate(() => (window.__cantonese ?? []).filter((x) => x.name === 'cantoneseReplies').length);
+  await ready(p, BASE);
+  await p.evaluate(() => window.__cantoneseSeed(['你食咗飯未呀？', '唔使客氣', '唔該', '早晨', '聽日見'])); await p.goto(`${BASE}/cantonese`); const tea = (x) => x.text.startsWith('你食咗飯');
+  await p.locator('.cy-line', { hasText: 'Have you eaten yet' }).locator('.cy-item').click(); await part.getByText('Yes, I have. And you?').waitFor(); assert.equal(await part.getByText('From AI').count(), 2); assert.equal(await asks(), 1, 'asked once, for the phrase that was opened');
+  await part.getByText('You could then say ngo5 dou1 sik6 zo2', { exact: false }).waitFor();
+  // Another voice says it, and the same one from then on.
+  await part.getByRole('button', { name: 'Play the reply “mei6 aa3”' }).click(); await until(p, 'the second voice', async () => { const x = (await kept(p, 'sounds')).find((x) => x.text === '未呀'); return x?.voice === 'google:yue-HK-made-up-low' || x?.voice || 'none'; });
+  await part.scrollIntoViewIfNeeded(); await p.waitForTimeout(300); await pic(p, `replies-phrase-${at}`); await fits(p, 'Replies', phone); await axe(p, `cantonese replies, ${at}`);
+  // A correction stays and is the owner's. A wrong syllable is asked about.
+  await press(p, 'Edit the reply “mei6 aa3”'); const field = (n) => part.locator('.cy-edit').getByLabel(n, { exact: true });
+  await field('Jyutping').fill('mei6'); await press(p, 'Save'); await part.getByText('It needs one syllable for each character.', { exact: false }).waitFor(); await field('Jyutping').fill('mei6 aa3'); await field('English').fill('Not yet, no'); await fits(p, 'A reply being edited', phone); await axe(p, `cantonese reply edited, ${at}`); await press(p, 'Save');
+  await part.getByText('Not yet, no').waitFor(); await part.getByText('Yours', { exact: true }).waitFor();
+  await press(p, 'Write a reply'); await field('Cantonese').fill('聽日一齊食啦'); await field('Jyutping').fill('ting1 jat6 jat1 cai4 sik6 laa1'); await field('English').fill('Let’s eat together tomorrow'); await part.locator('.cy-edit').getByRole('combobox', { name: 'What you could say then' }).selectOption({ label: 'See you tomorrow (ting1 jat6 gin3)' }); await press(p, 'Save'); await part.getByText('Let’s eat together tomorrow').waitFor();
+  await press(p, 'Edit the reply “sik6 zo2 laa3 nei5 ne1”'); await part.locator('.cy-edit').getByRole('button', { name: 'Delete' }).click(); await p.getByText('Delete the reply “sik6 zo2 laa3 nei5 ne1”?', { exact: false }).first().waitFor(); await press(p, 'Delete reply'); await part.getByText('Yes, I have. And you?').waitFor({ state: 'detached' });
+  await until(p, 'the owner’s are kept', async () => { const x = (await kept(p, 'phrases')).find(tea); return (x.replies.map((r) => [r.by, r.english]).join() === 'hand,Not yet, no,hand,Let’s eat together tomorrow' && x.repliesGone.length === 1) || x.replies; });
+  // One that people don't answer says so, and asks no more.
+  if (phone) await p.goBack(); await p.locator('.cy-line', { hasText: 'You’re welcome' }).locator('.cy-item').click(); await part.getByText('People don’t usually say anything back to this.').waitFor();
+  // Nobody has answered yet, because no phrase was met. Once they are, an exchange is there.
+  await p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs), id = Object.keys(fs).find((k) => k.startsWith('cantonese/')).split('/')[1], far = Date.now() + 9 * 864e5, card = { box: 3, due: far, seen: 4, right: 4, wrong: 0, last: Date.now() }; for (const k of ['say', 'hear']) fs[`cantonese/${id}/study/${k}`] = { from: 'speak', cards: { p2: { ...card } } }; localStorage.mockfs = JSON.stringify(fs); });
+  await p.goto(`${BASE}/cantonese?practise=reply`); const talk = p.getByRole('region', { name: 'A short exchange' }); await talk.waitFor(); await p.locator('.cy-bar').getByRole('button', { name: 'Say it' }).and(p.locator(':enabled')).waitFor(); await fits(p, 'An exchange', phone); await pic(p, `replies-say-${at}`);
+  await p.evaluate(() => import('/test/mock/cantonese.ts').catch(() => {})); await p.waitForFunction(() => !!window.__cantoneseSays);
+  const secs = await p.evaluate(() => window.__cantoneseSays({ jyutping: 'nei5 sik6 zo2 faan6 mei6 aa3', text: '你食咗飯未呀' }));
+  await press(p, 'Say it'); await p.getByText('Say it now.', { exact: false }).waitFor(); await p.waitForTimeout(secs * 1000 + 700); await press(p, 'Stop');
+  // They answer by themselves. Nothing but the sound, and three meanings.
+  const options = talk.getByRole('group', { name: 'Choose what they mean' }); await options.waitFor(); await until(p, 'the answer plays', async () => (await p.locator('.cy-bar').getByRole('button', { name: 'Stop' }).count()) === 1 || 'quiet', 8000);
+  assert.equal(await options.getByRole('button').count(), 3); assert.ok(!/mei6 aa3$|未呀/.test(await talk.locator('.is-them').innerText()), 'the words are hidden'); await p.locator('.cy-bar').getByRole('button', { name: 'Listen again' }).waitFor(); await fits(p, 'The question', phone); await axe(p, `cantonese exchange, ${at}`); await pic(p, `replies-hear-${at}`);
+  await options.getByRole('button', { name: 'Not yet, no' }).click(); await talk.getByText('mei6 aa3', { exact: true }).last().waitFor(); await talk.getByText('That’s what you chose.').waitFor(); await talk.getByText('It can end there.').waitFor(); await pic(p, `replies-end-${at}`);
+  const cards = async (k) => (await kept(p, 'study')).find((x) => x.id === k)?.cards ?? {}, own = (await kept(p, 'phrases')).find(tea).replies.map((r) => `p2~${r.id}`);
+  await until(p, 'followed by ear', async () => (await cards('hear'))[own[0]]?.seen === 1 || cards('hear')); assert.equal((await cards('hear')).p2.seen, 4, 'the phrase’s own level stays'); assert.ok(!(await cards('say'))[own[0]]);
+  await until(p, 'the phrase was said well', async () => (await cards('say')).p2.said?.length === 1 || cards('say')); await press(p, 'Next'); await p.getByRole('heading', { name: 'Done for now' }).waitFor(); await pic(p, `replies-over-${at}`);
+  await press(p, 'Practise more'); await talk.waitFor(); await p.locator('.cy-bar').getByRole('button', { name: 'Listen', exact: true }).click(); await options.waitFor({ timeout: 15000 }); await p.locator('.cy-bar').getByRole('button', { name: 'Listen again' }).waitFor();
+  await options.getByRole('button').filter({ hasNotText: 'Let’s eat together tomorrow' }).first().click(); await talk.getByText('You chose “', { exact: false }).waitFor();
+  // Something of one's own to say back: its words come when they are asked for.
+  await talk.getByText('Say something back').waitFor(); await talk.getByText('See you tomorrow', { exact: true }).waitFor(); assert.ok(!(await talk.innerText()).includes('gin3')); await pic(p, `replies-back-${at}`); await press(p, 'Show'); await talk.getByText('gin3', { exact: false }).first().waitFor(); await fits(p, 'Saying something back', phone);
+  const more = await p.evaluate(() => window.__cantoneseSays({ jyutping: 'ting1 jat6 gin3', text: '聽日見' })); await press(p, 'Say it'); await p.getByText('Say it now.', { exact: false }).waitFor(); await p.waitForTimeout(more * 1000 + 700); await press(p, 'Stop'); await talk.locator('.cy-sum').getByText('came through', { exact: false }).waitFor({ timeout: 20000 }); await pic(p, `replies-said-${at}`); await press(p, 'Next');
+  // The last answer can be undone until the practice is left.
+  await p.getByRole('link', { name: /^Back to/ }).or(p.getByRole('button', { name: /^Back to/ })).first().click(); await p.locator('.cy-line').first().waitFor();
+  await until(p, 'the lines', async () => { const all = (await kept(p, 'events')).filter((e) => ['reply-heard', 'said-back', 'said'].includes(e.did)).map((e) => [e.did, e.side, e.result, !!e.reply].join()).sort(); return all.join(' | ') === 'reply-heard,hear,right,true | reply-heard,hear,wrong,true | said,say,clear,false | said-back,say,clear,false' || all; });
+}
+
+/** Numbers by ear: typed and chosen, right and wrong, in two voices, each sound made once; and what comes of it in Progress. */
+async function numbers(s, BASE, axe, phone) {
+  const p = await open(s, BASE, phone, true), at = phone ? 'phone' : 'computer', bar = p.locator('.cy-bar'), log = async () => (await kept(p, 'events')).filter((e) => e.did === 'number').sort((a, b) => a.at - b.at), made = async () => (await kept(p, 'sounds')).filter((x) => x.phrase === '');
+  await press(p, 'Numbers and prices by ear'); const card = p.locator('.cy-paper'), big = card.locator('.cy-bigplay'), box = card.getByRole('textbox'); await big.and(p.locator(':enabled')).waitFor(); await fits(p, 'A number', phone);
+  const truth = async () => { const n = await p.evaluate(() => window.__cantonese.filter((x) => x.number).length); void n; return (await p.evaluate(() => window.__cantonese.filter((x) => x.number).at(-1).number)); }, asked = new Set();
+  // Nothing is given away before the answer, and something that is no number is asked about.
+  let now = await truth(); assert.ok(!(await card.innerText()).includes(now.text) && !(await card.innerText()).includes(now.jyutping)); await press(p, 'Check'); await card.getByText('Type what you hear first.').waitFor(); await box.fill('abc'); await press(p, 'Check'); await card.getByText('We can’t read that as a number.', { exact: false }).waitFor();
+  await axe(p, `cantonese number, ${at}`); await box.fill(''); await pic(p, `numbers-ask-${at}`);
+  for (let k = 0; k < 10; k++) {
+    await big.or(bar.getByRole('button', { name: 'Listen again' })).first().waitFor(); await p.waitForFunction((n) => window.__cantonese.filter((x) => x.number).length > n || document.querySelector('.cy-bigplay:not(:disabled)'), asked.size); await card.locator('.cy-bigplay:enabled').waitFor(); now = await truth(); asked.add(now.text);
+    if (k === 3) { await card.getByRole('button', { name: 'Choose', exact: true }).click(); await card.locator('.is-numbers button').first().waitFor(); assert.equal(await card.locator('.is-numbers button').count(), 4); await fits(p, 'Four to choose from', phone); await axe(p, `cantonese number choices, ${at}`); await pic(p, `numbers-choose-${at}`); await card.locator('.is-numbers button').first().click(); }
+    else if (k > 3) await card.locator('.is-numbers button').first().click();
+    else { await box.fill(k ? '7' : '3'); if (phone) await press(p, 'Check'); else { await p.keyboard.press('Enter'); } }
+    await card.locator('.cy-numsays').waitFor(); assert.ok((await card.innerText()).includes(now.text), 'the words are there once it is answered'); if (k === 1) { await fits(p, 'The answer', phone); await axe(p, `cantonese number answered, ${at}`); await pic(p, `numbers-answer-${at}`); }
+    if (phone || k % 2) await bar.getByRole('button', { name: 'Next', exact: true }).click(); else { await p.locator('body').click({ position: { x: 4, y: 300 } }); await p.keyboard.press('Enter'); }
+  }
+  await p.getByRole('heading', { name: 'Done for now' }).waitFor(); await fits(p, 'The end', phone); { const b = await p.locator('.cy-overlist').boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= p.viewportSize().width, 'the list is no wider than the page'); } await axe(p, `cantonese numbers over, ${at}`); await pic(p, `numbers-over-${at}`);
+  await until(p, 'ten lines', async () => (await log()).length === 10 || (await log()).length); const all = await log(), lines = all.map((e) => e.result); assert.ok(all.every((e) => e.side === 'hear' && !e.phrase && e.number.kind && (e.result === 'right' || e.number.given)), JSON.stringify(all.slice(0, 2))); assert.ok(lines.every((x) => ['right', 'wrong'].includes(x)));
+  const sounds = await made(); assert.equal(sounds.length, 10); assert.equal(new Set(sounds.map((x) => x.voice)).size, 2, 'the two voices take turns');
+  const study = (await kept(p, 'study')).find((x) => x.id === 'numbers'); assert.equal(Object.values(study.kinds).reduce((n, x) => n + x.seen, 0), 10); assert.ok(Object.values(study.kinds).every((x) => x.level === 1));
+  // Only one kind, if that is what is wanted.
+  await p.getByRole('button', { name: 'Buses', exact: true }).click(); await card.getByText('Which bus?').waitFor(); await p.goto(`${BASE}/cantonese?stats`); const part = p.locator('section', { has: p.getByRole('heading', { name: 'Numbers by ear' }) }); await part.getByText('up to $20').waitFor(); await part.scrollIntoViewIfNeeded(); await pic(p, `numbers-progress-${at}`); await fits(p, 'Progress', phone); await axe(p, `cantonese progress numbers, ${at}`);
+}
+
+/** That a phrase was used with someone: a tick, a line on how it went, and Undo. It changes no level. */
+async function used(s, BASE, axe, phone) {
+  const p = await open(s, BASE, phone, true), at = phone ? 'phone' : 'computer', own = async () => (await kept(p, 'phrases')).find((x) => x.text === '早晨').used ?? [], part = p.locator('.cy-used'), before = JSON.stringify((await kept(p, 'study')).filter((x) => x.id !== 'speak'));
+  await p.locator('.cy-line', { hasText: 'zou2 san4' }).locator('.cy-item').click(); await part.getByRole('button', { name: 'I used this with someone' }).click(); await part.getByText('Once, today').waitFor(); await part.getByRole('button', { name: 'I used this with someone' }).click(); await part.getByText('Twice, last today').waitFor();
+  await part.getByRole('button', { name: 'Undo' }).click(); await part.getByText('Once, today').waitFor(); await until(p, 'one is left', async () => (await own()).length === 1 || own());
+  await part.getByRole('button', { name: 'How did it go?' }).click(); await part.getByLabel('How it went').fill('The doorman said it back'); await p.keyboard.press('Enter'); await part.getByText('The doorman said it back', { exact: false }).waitFor(); await until(p, 'the line is kept', async () => (await own())[0].note === 'The doorman said it back' || own());
+  await part.scrollIntoViewIfNeeded(); await p.waitForTimeout(200); await fits(p, 'Used with someone', phone); await axe(p, `cantonese used, ${at}`); await pic(p, `used-${at}`); assert.equal(JSON.stringify((await kept(p, 'study')).filter((x) => x.id !== 'speak')), before, 'no level changes');
+  // After a say practice too, once the answer is there.
+  await p.goto(`${BASE}/cantonese?practise=say`); await p.locator('.cy-bar').getByRole('button', { name: 'Show' }).waitFor(); assert.equal(await part.count(), 0, 'not before the answer'); await p.locator('.cy-bar').getByRole('button', { name: 'Show' }).click(); await part.getByRole('button', { name: 'I used this with someone' }).click(); await part.getByText(/^(Once,|Twice, last) today/).waitFor(); await fits(p, 'Used, in a practice', phone); await part.getByRole('button', { name: 'Undo' }).click(); await until(p, 'it was undone', async () => { const n = (await kept(p, 'phrases')).reduce((n, x) => n + (x.used?.length ?? 0), 0); return n === 1 || n; });
+  await p.goto(`${BASE}/cantonese?stats`); const list = p.locator('section', { has: p.getByRole('heading', { name: 'Used with someone' }) }); await list.getByText('1 phrase, once in all.').waitFor(); await list.getByText('Today. The doorman said it back').waitFor(); await list.scrollIntoViewIfNeeded(); await pic(p, `used-progress-${at}`); await axe(p, `cantonese progress used, ${at}`);
+}
+
 /** Another super admin and another teacher find nothing: the page is the ordinary one for a place that isn't there. */
 async function nobodyElse(s, BASE) {
   const { p } = s, menu = p.getByRole('menu', { name: 'All apps' });
@@ -208,5 +291,11 @@ export const cantoneseJourneys = {
   'Cantonese, on a phone: a practice, the progress and the sheet': (s, BASE, axe) => practice(s, BASE, axe, true),
   'Cantonese, on a computer: a part of a phrase is chosen and heard by itself': (s, BASE, axe) => parts(s, BASE, axe, false),
   'Cantonese, on a phone: a part of a phrase is chosen and heard by itself': (s, BASE, axe) => parts(s, BASE, axe, true),
+  'Cantonese, on a computer: people answer, and the answer is followed by ear': (s, BASE, axe) => replies(s, BASE, axe, false),
+  'Cantonese, on a phone: people answer, and the answer is followed by ear': (s, BASE, axe) => replies(s, BASE, axe, true),
+  'Cantonese, on a computer: numbers and prices are followed by ear': (s, BASE, axe) => numbers(s, BASE, axe, false),
+  'Cantonese, on a phone: numbers and prices are followed by ear': (s, BASE, axe) => numbers(s, BASE, axe, true),
+  'Cantonese, on a computer: a phrase was used with someone': (s, BASE, axe) => used(s, BASE, axe, false),
+  'Cantonese, on a phone: a phrase was used with someone': (s, BASE, axe) => used(s, BASE, axe, true),
   'Cantonese: nobody but the owner can find it': (s, BASE) => nobodyElse(s, BASE),
 };

@@ -74,6 +74,37 @@ test('the meanings to choose from are all different, and so are the pairs to mat
   for (const round of rounds) assert.ok(!(round.ids.includes('p1') && round.ids.includes('p2')));
 });
 
+const answers = (...ids) => ids.map((id) => ({ id, text: '好' + id, jyutping: 'hou2', english: 'Answer' + id, when: '', by: 'ai', back: null }));
+test('people answer only phrases that were met, one new answer for each phrase, three in a practice, and each comes back by itself', () => {
+  const some = list.map((p, i) => ({ ...p, replies: i < 6 ? answers('a' + i, 'b' + i) : undefined })), met = Object.fromEntries(some.slice(0, 5).map((p) => [p.id, at(NOW + 2 * DAY)]));
+  const replies = (k, kind) => m.planOf(some, k, kind, NOW).filter((x) => x.way === 'reply').map((x) => [x.id, x.reply]);
+  assert.deepEqual(replies(known(), 'mix'), [], 'nobody answers a phrase that is new');
+  const first = replies(known(met, met), 'mix'); assert.equal(first.length, 3); assert.ok(first.every(([, r]) => r.startsWith('a')), 'the most usual answer first'); assert.equal(new Set(first.map(([id]) => id)).size, 3);
+  assert.equal(replies(known(met, met), 'reply').length, 5); assert.equal(replies(known(met, met), 'say').length, 0, 'following an answer is hearing');
+  // One that was followed has its own day; then the next one is new.
+  const later = { ...met, 'p0~a0': at(NOW - DAY), 'p1~a1': at(NOW + 3 * DAY) };
+  assert.deepEqual(replies(known(met, later), 'reply')[0], ['p0', 'a0']); assert.ok(!replies(known(met, later), 'reply').some(([, r]) => r === 'a1')); assert.ok(replies(known(met, later), 'reply').some(([, r]) => r === 'b1'));
+  const r = m.readyIn(some, known(met, later), 'reply', NOW); assert.equal(r.due, 1); assert.equal(r.due + r.fresh, m.planOf(some, known(met, later), 'reply', NOW).length);
+  const plan = m.planOf(some, known(met, later), 'reply', NOW), again = m.askAgain(plan, 0); assert.equal(again.length, plan.length + 1); assert.deepEqual(m.cardsIn(again), m.cardsIn(plan)); assert.equal(again.find((x) => x.again).reply, 'a0');
+  assert.equal(m.planOf(some.slice(0, 3), known(met, met), 'reply', NOW).length, 0, 'too few meanings to choose from');
+});
+test('what somebody could have answered: the other answers first, never one that means the same', () => {
+  const some = list.map((p, i) => ({ ...p, replies: i < 2 ? answers('a' + i, 'b' + i) : undefined })); some[0].replies[1].english = 'AnswerA0';
+  const o = m.otherAnswers(some[0], some[0].replies[0], some); assert.deepEqual([...o].sort(), ['Answera1', 'Answerb1']);
+  assert.equal(m.otherAnswers(list[0], answers('x')[0], list).length, 2, 'phrases when there is nothing else');
+});
+test('a wrong choice is never also a fair meaning of what was said', () => {
+  for (const [a, b] of [['Not yet', 'No, I haven’t'], ['That’s all right', 'You’re welcome'], ['It doesn’t matter', 'No problem'], ['Yes, I have. And you?', 'Yes, it is'], ['Thanks a lot', 'Thank you'], ['OK, see you tomorrow', 'See you later'], ['I’m eating now', 'I have eaten'], ['Good morning', 'Hello'], ['It’s over there', 'Over there, on the left']]) assert.ok(!m.unlike(a, b), `${a} / ${b}`);
+  for (const [a, b] of [['Not yet', 'Let’s eat together tomorrow'], ['Yes, I have', 'Twenty-eight dollars'], ['Straight on, then left', 'It’s over there']]) assert.ok(m.unlike(a, b), `${a} / ${b}`);
+  const r = (id, text, english, more) => ({ id, text, jyutping: 'x1', english, when: '', by: 'ai', back: null, ...more }), p = { ...phrase(1), replies: [r('1', '唔使', 'That’s all right', { not: ['It’s too expensive', 'You’re welcome'] }), r('2', '唔使客氣', 'Don’t mention it')] }, other = { ...phrase(2), english: 'It doesn’t matter', replies: [r('3', '唔緊要', 'It doesn’t matter'), r('4', '二十蚊', 'Twenty dollars')] };
+  for (let k = 0; k < 30; k++) assert.deepEqual(m.otherAnswers(p, p.replies[0], [p, other]).sort(), ['It’s too expensive', 'Twenty dollars']);
+  assert.equal(m.otherAnswers({ ...p, replies: [p.replies[1]] }, p.replies[1], []).length, 2, 'always something to choose from');
+});
+test('a reply that wasn’t followed is no trouble with the phrase', () => {
+  const e = (more) => ({ at: NOW, phrase: 'p1', did: 'reply-heard', result: 'wrong', hard: [], ...more });
+  assert.deepEqual(m.troubleOf([e({ reply: 'a' }), e({ reply: 'a', at: NOW + 1 })]), []); assert.equal(m.troubleOf([e({ did: 'choice' }), e({ did: 'choice', at: NOW + 1 })]).length, 1);
+});
+
 test('no pair of a board stands side by side at the start', () => {
   for (let n = 0; n < 200; n++) { const [a, b] = m.deal(['a', 'b', 'c', 'd', 'e']); assert.deepEqual([...b].sort(), ['a', 'b', 'c', 'd', 'e']); a.forEach((x, i) => assert.notEqual(x, b[i])); }
 });

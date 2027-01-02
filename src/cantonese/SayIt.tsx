@@ -4,14 +4,14 @@ import { levelOf, sayLevel, type Did } from '../../functions/cantonese/levels.js
 import { syllablesOf } from '../../functions/cantonese/jyutping.js';
 import { UiIcon } from '../components/UiIcon';
 import { Choice } from './parts';
-import { change, keepTake, setSettings, sorry, speak, useSoundDoc, useTakes, type Hard, type Phrase, type Settings } from './data';
+import { change, keepTake, setSettings, sorry, speak, useSoundDoc, useTakes, type Hard, type Phrase, type Settings, type TakeDoc, type Words } from './data';
 import { useStudies, type Doing } from './log';
 import { foundIn, hardIn, partTurns, saidFrom, unsureIn, useSaying, verdictOf, type Said } from './say';
 import { Jyut, SoundPicture } from './SoundPicture';
 import { saidWell } from './spacing';
 import { TimingPicture } from './TimingPicture';
 import { widened, type Part } from './piece';
-import { usePlayer, voiceFrom, type Turn, type Who } from './sound';
+import { usePlayer, voiceFrom, type Sound, type Turn, type Who } from './sound';
 import type { OnPart } from './usePieces';
 import { nextStep, soundWords, toneWords, whichOne } from './words';
 
@@ -26,7 +26,7 @@ export function useVoice(uid: string, p: Phrase | undefined, voiceId: string | u
   return { sound, problem, waiting: !sound && !problem, again: ask, /** Which voice it is, and when it was listened to for its syllables. */ voice: doc?.voice, timed: doc?.timed };
 }
 
-const SlowMark = () => <svg className="ui-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4.5 17.500a8.500 8.500 0 1 1 15 0M12 15.500 8 10.500" /><circle cx="12" cy="15.500" r="1.500" /></svg>;
+export const SlowMark = () => <svg className="ui-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4.5 17.500a8.500 8.500 0 1 1 15 0M12 15.500 8 10.500" /><circle cx="12" cy="15.500" r="1.500" /></svg>;
 /** What to try next, above the picture so that it is seen at once: one thing at a time. Its syllable plays the voice's, then the
  *  owner's own. A syllable pressed in the picture says what was different in the line's place, so the picture stays where it is. */
 export function Summary({ said, syllables, picked, onPick }: { said: Said; syllables: string[]; picked: number | null; onPick: (i: number | null) => void }) {
@@ -57,6 +57,25 @@ type Props = {
   /** Inside practice: what is pressed there comes first in the bar, and listening is a part of that exercise, not a line of its own. */ foot?: ReactNode; practising?: boolean; /** Where the buttons go: a bar of their own, which stays where it is. */ bar: HTMLElement | null;
   onSaid?: (s: SaidNow) => void;
 };
+/** A recording, and what is kept of it: the sound, how it went, the day it was said well, and the speaker's own range. Words that are
+ *  no phrase of their own keep only their line in the log. */
+export function useKeptSaying(uid: string, p: Words, settings: Settings, sound: Sound | null, line: () => Doing | undefined, { onTake, onSaid }: { onTake?: (t: TakeDoc) => void; onSaid?: (s: SaidNow) => void }) {
+  const studies = useStudies(), now = useRef(studies); now.current = studies;
+  return useSaying(p, sound, settings.range, (s, take) => {
+    const hard = hardIn(s), checked = s.heard !== null, parts = hard.filter((h) => h.what !== 'stop'), clear = checked && !parts.length, result = !checked && !parts.length ? 'recorded' : parts.length ? 'some parts unclear' : 'clear';
+    const of = (w: string) => hard.filter((h) => h.what === w);
+    if (!p.other) {
+      void keepTake(uid, p, take).catch((e) => console.error(e)); onTake?.(take);
+      void change(uid, p.id, { tries: [{ at: s.at, clear, tones: of('tone').map((h) => ({ i: h.i, syllable: h.syllable, tone: h.tone!, as: h.as as number | undefined, sign: h.sign })), sounds: of('sound').map((h) => ({ i: h.i, syllable: h.syllable, as: h.as as string | undefined, part: h.part, ...(h.missing ? { missing: true } : {}) })), missed: of('missing').map((h) => h.i), stops: of('stop').map((h) => h.i) }, ...(p.tries ?? [])].slice(0, 5) }).catch((e) => console.error(e));
+      if (clear) now.current.say.putBack(p.id, saidWell(now.current.say.progress[p.id]));
+    }
+    line()?.end({ result, hard, unsure: unsureIn(s), side: 'say', ...(p.other ? {} : { level: sayLevel(now.current.say.progress[p.id]) }) });
+    // The speaker's own range, slowly, from every recording.
+    const r = s.melody.range, was = settings.range;
+    if (r) void setSettings(uid, { range: was ? { mid: was.mid * 0.8 + r.mid * 0.2, wide: was.wide * 0.8 + r.wide * 0.2 } : r }).catch(() => {});
+    onSaid?.({ clear, missed: parts.length > 0, hard });
+  });
+}
 /** Listen, say it, and see one over the other. */
 export function SayIt({ uid, p, settings, learn = p.learn, auto, front = null, onShow, foot, practising = false, bar, onSaid }: Props) {
   const { sound, problem, waiting, again, voice: voiceId, timed } = useVoice(uid, p, settings.voice), voiceKey = `${p.id}|${voiceId ?? ''}|${p.jyutping}`, player = usePlayer(), [slow, setSlow] = useState(false), [view, setView] = useState<'lined' | 'time'>('lined'), [part, setPart] = useState<Part | null>(null), picked = part && part[0] === part[1] ? part[0] : null, [repeat, setRepeat] = useState(false), [takes, setTakes] = useTakes(uid, p.id), [old, setOld] = useState(false), [fresh] = useState(() => told() < 3), sum = useRef<HTMLDivElement>(null);
@@ -67,18 +86,9 @@ export function SayIt({ uid, p, settings, learn = p.learn, auto, front = null, o
   const level = (did: Did) => (did === 'said' || did === 'listened-back' ? { level: sayLevel(studiesNow.current.say.progress[p.id]), side: 'say' as const } : { level: levelOf(studiesNow.current.hear.progress[p.id]), side: 'hear' as const }), studiesNow = useRef(studies); studiesNow.current = studies;
   useEffect(() => () => { for (const [did, d] of Object.entries(lines.current)) if (!d.ended) d.end(level(did as Did)); lines.current = {}; }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const saying = useSaying(p, sound, settings.range, (s, take) => {
-    const hard = hardIn(s), checked = s.heard !== null, parts = hard.filter((h) => h.what !== 'stop'), clear = checked && !parts.length, result = !checked && !parts.length ? 'recorded' : parts.length ? 'some parts unclear' : 'clear';
-    void keepTake(uid, p, take).catch((e) => console.error(e)); setTakes((t) => ({ first: t?.first ?? take, last: take }));
-    const of = (w: string) => hard.filter((h) => h.what === w);
-    void change(uid, p.id, { tries: [{ at: s.at, clear, tones: of('tone').map((h) => ({ i: h.i, syllable: h.syllable, tone: h.tone!, as: h.as as number | undefined, sign: h.sign })), sounds: of('sound').map((h) => ({ i: h.i, syllable: h.syllable, as: h.as as string | undefined, part: h.part, ...(h.missing ? { missing: true } : {}) })), missed: of('missing').map((h) => h.i), stops: of('stop').map((h) => h.i) }, ...(p.tries ?? [])].slice(0, 5) }).catch((e) => console.error(e));
-    if (clear) studiesNow.current.say.putBack(p.id, saidWell(studiesNow.current.say.progress[p.id]));
-    lines.current.said?.end({ result, hard, unsure: unsureIn(s), ...level('said') });
-    // The speaker's own range, slowly, from every recording.
-    const r = s.melody.range, was = settings.range;
-    if (r) void setSettings(uid, { range: was ? { mid: was.mid * 0.8 + r.mid * 0.2, wide: was.wide * 0.8 + r.wide * 0.2 } : r }).catch(() => {});
-    try { localStorage.setItem(TOLD, String(told() + 1)); } catch { /* it is said once more */ }
-    onSaid?.({ clear, missed: parts.length > 0, hard });
+  const saying = useKeptSaying(uid, p, settings, sound, () => lines.current.said, {
+    onTake: (take) => setTakes((t) => ({ first: t?.first ?? take, last: take })),
+    onSaid: (s) => { try { localStorage.setItem(TOLD, String(told() + 1)); } catch { /* it is said once more */ } onSaid?.(s); },
   });
   const { said, setSaid, state } = saying, recording = state === 'on' || state === 'asking', busy = state === 'working';
   useEffect(() => { if (busy) onShow?.(); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps

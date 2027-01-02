@@ -5,7 +5,7 @@ import type { HeardSyllable } from '../../functions/cantonese/heard.js';
 import { settle, type Part as SoundPart } from '../../functions/cantonese/sounds.js';
 import { POOR, useRecorder } from '../pronunciation/record';
 import { quietSounds } from '../lib/oneSound';
-import { hear, sorry, type Hard, type Phrase, type Settings, type TakeDoc } from './data';
+import { hear, sorry, type Hard, type Phrase, type Settings, type TakeDoc, type Words } from './data';
 import { likenessOf } from './likeness';
 import { melodyOf, type Melody, type Sign } from './melody';
 import { pieceIn, type Part } from './piece';
@@ -71,7 +71,7 @@ export function saidFrom(take: TakeDoc, p: Phrase, voice: Sound, own?: Settings[
 /** Long enough for any phrase, and short enough to keep in one saved record. */
 const MOST = Math.min(18, LONGEST);
 
-export function useSaying(p: Phrase, voice: Sound | null, own: Settings['range'], onSaid: (said: Said, take: TakeDoc) => void) {
+export function useSaying(p: Words, voice: Sound | null, own: Settings['range'], onSaid: (said: Said, take: TakeDoc) => void) {
   const [said, setSaid] = useState<Said | null>(null), [problem, setProblem] = useState(''), live = useRef<Live | null>(null), ears = useRef<AnalyserNode | null>(null), run = useRef(0);
   const given = useRef({ p, voice, own, onSaid }); given.current = { p, voice, own, onSaid };
   const syllables = syllablesOf(p.jyutping);
@@ -84,7 +84,7 @@ export function useSaying(p: Phrase, voice: Sound | null, own: Settings['range']
     const first = compare(voice, x, want, null, own), audio = pack(x);
     const made = (heard: HeardSyllable[] | null, text: string, checking: boolean, problem = ''): Said => { const melody = heard ? compare(voice, x, want, heard, own) : first; heard = heard && settled(heard, voice, x, want, melody); return { at, sound: soundFrom(got, melody.mine), melody, heard, text, checking, problem }; };
     setSaid(made(null, '', true));
-    void hear({ phrase: p.id, audio }).then(({ data }) => made(data.heard, data.text, false), (e) => made(null, '', false, sorry(e, 'We couldn’t check the words just now. The melody is still here.'))).then((s) => {
+    void hear({ phrase: p.id, audio, ...(p.other ? { other: { text: p.text, jyutping: p.jyutping } } : {}) }).then(({ data }) => made(data.heard, data.text, false), (e) => made(null, '', false, sorry(e, 'We couldn’t check the words just now. The melody is still here.'))).then((s) => {
       if (run.current === mine) setSaid(s);
       onSaid(s, { phrase: p.id, at, audio, seconds: x.length / RATE, jyutping: p.jyutping, heard: s.heard, text: s.text });
     });

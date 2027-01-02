@@ -4,6 +4,7 @@
 //   Writing   only empty cells, and cells that still hold exactly what we wrote there. Rows are never deleted or moved.
 import { bareText, hasHan, isJyutping, pairUp, syllablesOf, tidyJyutping } from './jyutping.js';
 import { bothLevel, didWords, LEVELS, levelOf, sayLevel } from './levels.js';
+import { hardForms, KIND_WORDS, KINDS, levelIn as numberLevel, rangeWords } from './numbers.js';
 import { soundWords } from './sounds.js';
 
 const words = v => String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -13,7 +14,7 @@ export const blank = v => v === undefined || v === null || v === '';
 /* ---- Where things are ------------------------------------------------------------------------------------------- */
 export const THREE = ['cantonese', 'jyutping', 'english'];
 /** Our own columns, in the order they are added: a new one goes last, so that none of the others moves. Tags and Characters are shared with the owner; the rest only we fill. */
-export const OURS = { tags: 'Tags', characters: 'Characters', known: 'How well I know it', last: 'Last practised', next: 'Next practice', times: 'Times practised', clear: 'Clear out of last 5', trouble: 'Trouble with', reading: 'Reading the characters', saying: 'Saying it', hearing: 'Following it by ear' };
+export const OURS = { tags: 'Tags', characters: 'Characters', known: 'How well I know it', last: 'Last practised', next: 'Next practice', times: 'Times practised', clear: 'Clear out of last 5', trouble: 'Trouble with', reading: 'Reading the characters', saying: 'Saying it', hearing: 'Following it by ear', replies: 'Replies people give', used: 'Used with someone' };
 const SHARED = ['tags', 'characters'], PROGRESS = Object.keys(OURS).filter(k => !SHARED.includes(k)), DATES = ['last', 'next'];
 
 export function linkParts(link) {
@@ -128,6 +129,13 @@ export function troubleWith(p) {
   for (const t of tries) for (const x of troubles(t)) { const key = x.all ?? `${x.syllable ?? all[x.i] ?? ''} ${x.words}`; count.set(key, (count.get(key) ?? 0) + 1); }
   return [...count].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k} (${n} of ${tries.length})`).join('; ');
 }
+/** When the owner said it to somebody, the last time first: “3 times, last on 5 January 2027: She understood”. */
+export function usedWords(p, zone) {
+  const all = [...(p.used ?? [])].sort((a, b) => b.at - a.at); if (!all.length) return '';
+  const note = words(all.find(u => u.note)?.note);
+  return `${all.length === 1 ? 'Once, on' : `${all.length} times, last on`} ${dateWords(momentIn(all[0].at, zone).day)}${note ? `: ${note}` : ''}`;
+}
+const dateWords = day => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${day}T00:00:00Z`));
 /** What stands in our columns for a phrase. Empty for one that was never practised. */
 export function progressOf(p, { say, hear, read, zone }) {
   const tries = (p.tries ?? []).slice(0, 5), last = Math.max(say?.last ?? 0, hear?.last ?? 0, read?.last ?? 0, tries[0]?.at ?? 0), day = at => (at ? daySerial(momentIn(at, zone).day) : ''), due = [say, hear].filter(x => x?.seen).map(x => x.due);
@@ -135,6 +143,7 @@ export function progressOf(p, { say, hear, read, zone }) {
     known: say?.seen || hear?.seen || tries.length ? LEVELS[Math.max(1, bothLevel(say, hear))] : '', last: day(last), next: due.length ? day(Math.min(...due)) : '', times: (say?.seen || 0) + (hear?.seen || 0) || '',
     clear: tries.length ? `${tries.filter(t => t.clear).length} of ${tries.length}` : '', trouble: troubleWith(p), reading: read?.seen ? LEVELS[levelOf(read)] : '',
     saying: say?.seen || tries.length ? LEVELS[Math.max(1, sayLevel(say))] : '', hearing: hear?.seen ? LEVELS[levelOf(hear)] : '',
+    replies: (p.replies ?? []).map(r => `${r.text} (${r.jyutping}): ${r.english}`).join('; '), used: usedWords(p, zone),
   };
 }
 /** Everything that is kept about one phrase's practice. */
@@ -214,7 +223,7 @@ const LOG_CELL = { date: 'd mmm yyyy', time: 'hh:mm' };
 export function logRow(e, session) {
   const { day, time } = momentIn(Number(e.at) || 0, e.zone), t = Number(e.times) > 1 ? ` ${Math.round(e.times)} times` : '', v = s => (s === '' || s === undefined ? {} : { userEnteredValue: typeof s === 'number' ? { numberValue: s } : { stringValue: String(s) } });
   const as = (n, type, pattern) => ({ userEnteredValue: { numberValue: n }, userEnteredFormat: { numberFormat: { type, pattern } } });
-  return { values: [as(daySerial(day), 'DATE', LOG_CELL.date), as(time, 'TIME', LOG_CELL.time), v(session), v(words(e.text)), v(words(e.jyutping)), v(words(e.english)), v(didWords(e) + t), v(resultWords(e)), v((e.hard ?? []).map(hardWords).slice(0, 6).join('; ')), v(Math.max(0, Math.round(Number(e.seconds) || 0))), v(e.phrase && Number.isInteger(e.level) ? (SIDE[e.side ?? (e.read ? 'read' : '')] ?? '') + (LEVELS[e.level] ?? '') : '')] };
+  return { values: [as(daySerial(day), 'DATE', LOG_CELL.date), as(time, 'TIME', LOG_CELL.time), v(session), v(words(e.text)), v(words(e.jyutping)), v(words(e.english)), v(didWords(e) + t), v(resultWords(e)), v(e.number?.given ? `I heard ${words(e.number.given)}` : (e.hard ?? []).map(hardWords).slice(0, 6).join('; ')), v(Math.max(0, Math.round(Number(e.seconds) || 0))), v(e.phrase && Number.isInteger(e.level) ? (SIDE[e.side ?? (e.read ? 'read' : '')] ?? '') + (LEVELS[e.level] ?? '') : '')] };
 }
 export const logHead = () => ({ values: LOG_HEAD.map(h => ({ userEnteredValue: { stringValue: h }, userEnteredFormat: { textFormat: { bold: true } } })) });
 
@@ -224,13 +233,13 @@ const long = secs => { const m = Math.round(secs / 60); return m < 1 ? 'less tha
 const show = p => `${p.text} (${p.jyutping}): ${p.english}`, when = p => { const notes = [p.mine, p.note].map(words).filter(Boolean).map(n => (/[.?。？]$/.test(n) ? n : n + '.')); return notes.length ? `${/[.?)]$/.test(p.english) ? '' : '.'} ${notes.join(' ')}` : ''; };
 /** What was done since `from`, from the app's own record. */
 export function sumUp(events, from) {
-  const all = events.filter(e => e.at >= from), done = all.filter(e => e.phrase), kinds = new Map(), levels = new Map();
+  const all = events.filter(e => e.at >= from), done = all.filter(e => e.phrase || e.did === 'number'), kinds = new Map(), levels = new Map();
   // A finished session's own line holds the same seconds again, so only the lines of phrases and visits are added up.
   const seconds = all.filter(e => e.did !== 'session').reduce((n, e) => n + (Number(e.seconds) || 0), 0);
   for (const e of done) { const w = didWords(e); kinds.set(w, (kinds.get(w) ?? 0) + (Number(e.times) || 1)); }
-  for (const e of [...done].sort((a, b) => a.at - b.at)) if (Number.isInteger(e.level) && !e.read && e.side !== 'read') { const key = `${e.phrase} ${e.side ?? ''}`, l = levels.get(key); if (l) l.to = e.level; else levels.set(key, { from: e.level, to: e.level, e }); }
+  for (const e of done.filter(e => e.phrase).sort((a, b) => a.at - b.at)) if (Number.isInteger(e.level) && !e.read && e.side !== 'read') { const key = `${e.phrase} ${e.reply ?? ''} ${e.side ?? ''}`, l = levels.get(key); if (l) l.to = e.level; else levels.set(key, { from: e.level, to: e.level, e }); }
   const moved = way => [...levels.values()].filter(l => Math.sign(l.to - l.from) === way).map(l => `${l.e.text} (${{ say: 'saying, ', hear: 'following by ear, ' }[l.e.side] ?? ''}${LEVELS[l.from]} to ${LEVELS[l.to]})`);
-  return { seconds, sessions: new Set(done.map(e => e.session)).size, days: new Set(done.map(e => momentIn(e.at, e.zone).day)).size, phrases: new Set(done.map(e => e.phrase)).size, kinds: [...kinds].sort((a, b) => b[1] - a[1]), better: moved(1), worse: moved(-1) };
+  return { seconds, sessions: new Set(done.map(e => e.session)).size, days: new Set(done.map(e => momentIn(e.at, e.zone).day)).size, phrases: new Set(done.map(e => e.phrase).filter(Boolean)).size, kinds: [...kinds].sort((a, b) => b[1] - a[1]), better: moved(1), worse: moved(-1) };
 }
 const some = (list, n = 8) => list.slice(0, n).join('; ') + (list.length > n ? `; and ${list.length - n} more` : '');
 /** The page for an AI the owner talks with, line by line. Every figure comes from the app's own record. */
@@ -246,10 +255,11 @@ export function partnerLines({ phrases, study, events, zone, now, log, most = 25
     for (const i of (t.missed ?? []).filter(i => !(t.sounds ?? []).some(x => x.i === i))) { const s = syllablesOf(p.jyutping)[i]; if (s) { const o = unclear.get(s) ?? { n: 0, like: new Set() }; o.n++; o.like.add(p.text); unclear.set(s, o); } }
   }
   const top = (m, n) => [...m].sort((a, b) => b[1].n - a[1].n).slice(0, n), hard = list.filter(p => troubleWith(p)).sort((a, b) => (a.tries.filter(t => t.clear).length / a.tries.length) - (b.tries.filter(t => t.clear).length / b.tries.length));
-  const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${day}T00:00:00Z`));
+  const date = dateWords(day), used = list.filter(p => p.used?.length).sort((a, b) => Math.max(...b.used.map(u => u.at)) - Math.max(...a.used.map(u => u.at))), answered = [...can, ...learning].filter(p => p.replies?.length);
+  const numbers = study.numbers ?? {}, hardNow = hardForms(numbers), kinds = KINDS.filter(k => numbers.kinds?.[k]?.seen), missed = [...new Set(events.filter(e => e.did === 'number' && e.result === 'wrong' && e.at > now - 30 * DAY).sort((a, b) => b.at - a.at).map(e => `${e.english} (${e.jyutping})${e.number?.given ? `, which I took for ${e.number.given}` : ''}`))];
   const spell = (name, days) => {
     const s = sumUp(events, now - days * DAY);
-    return ['', name, ...(s.phrases ? [`${long(s.seconds)} in ${many(s.sessions, 'session')} on ${many(s.days, 'day')}, with ${many(s.phrases, 'phrase')}.`, `What I did: ${s.kinds.map(([k, n]) => `${k}, ${n === 1 ? 'once' : `${n} times`}`).join('; ')}.`, ...(s.better.length ? [`Got better: ${some(s.better)}.`] : []), ...(s.worse.length ? [`Got harder: ${some(s.worse)}.`] : [])] : ['No practice.'])];
+    return ['', name, ...(s.kinds.length ? [`${long(s.seconds)} in ${many(s.sessions, 'session')} on ${many(s.days, 'day')}${s.phrases ? `, with ${many(s.phrases, 'phrase')}` : ''}.`, `What I did: ${s.kinds.map(([k, n]) => `${k}, ${n === 1 ? 'once' : `${n} times`}`).join('; ')}.`, ...(s.better.length ? [`Got better: ${some(s.better)}.`] : []), ...(s.worse.length ? [`Got harder: ${some(s.worse)}.`] : [])] : ['No practice.'])];
   };
   return [
     'For my AI partner', `Updated ${date} at ${clock} (${zone}). ELT Suite writes column A again after each practice. Anything in other columns stays.`,
@@ -266,6 +276,9 @@ export function partnerLines({ phrases, study, events, zone, now, log, most = 25
     ...(follow.length ? ['', 'What I can follow by ear but not say well yet', ...follow.slice(0, most).map(show)] : []),
     ...(learning.length ? ['', 'What I’m learning to say now', ...learning.slice(0, most).map(p => show(p) + when(p))] : []),
     ...(tones.size + sounds.size + unclear.size + hard.length ? ['', 'What gives me trouble', ...top(tones, 5).map(([k, o]) => `${k}: ${some([...o.like], 3)}.`), ...top(sounds, 5).map(([k, o]) => `${k[0].toUpperCase()}${k.slice(1)}, in ${some([...o.like], 3)}.`), ...top(unclear, 5).map(([s, o]) => `${s} isn’t clear yet, for example in ${some([...o.like], 3)}.`), ...hard.slice(0, 10).map(p => `${p.text} (${p.jyutping}): ${troubleWith(p)}`)] : []),
+    ...(used.length ? ['', 'What I have said to somebody', 'I said these to real people. Help me use them again, in other situations.', ...used.slice(0, most).map(p => `${p.text} (${p.jyutping}): ${usedWords(p, zone)}`)] : []),
+    ...(answered.length ? ['', 'What people say back to me', 'After I say one of these, answer as a person in Hong Kong would, in Cantonese only. See whether I followed it, and let me say something back.', ...answered.slice(0, most).map(p => `${p.text} (${p.jyutping}): ${p.replies.map(r => `${r.text} (${r.jyutping}), ${r.english}`).join('; ')}`)] : []),
+    ...(kinds.length ? ['', 'Numbers I hear', `What I can follow now: ${kinds.map(k => `${KIND_WORDS[k].toLowerCase()} ${rangeWords(k, numberLevel(numbers, k))}`).join('; ')}.`, ...(hardNow.length ? [`Hard for me: ${hardNow.slice(0, 5).map(h => h.words).join('; ')}.`] : []), ...(missed.length ? [`Missed lately: ${some(missed, 6)}.`] : []), 'Put prices, times and numbers in what you say, and ask me what I heard.'] : []),
     ...spell('The last 7 days', 7), ...spell('The last 30 days', 30),
     '', 'The practice log', `The tab “${log}” has one line for everything I do, the newest at the end.`, `Its columns are: ${LOG_HEAD.join(', ')}.`, 'A session is one sitting. Seconds count only while I’m really practising. Lines with no phrase are visits to the app and finished sessions.', 'In my list, an empty “How well I know it” means I haven’t practised that phrase yet. “Saying it” and “Following it by ear” have their own levels, and “How well I know it” is the lower of the two.',
   ];

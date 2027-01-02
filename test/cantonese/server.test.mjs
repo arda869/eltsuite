@@ -48,6 +48,7 @@ test('Jyutping is checked character by character', () => {
   assert.match(checkJyutping('你好', 'nei5').issues[0], /2 characters but 1 syllable/);
   assert.match(checkJyutping('你好', 'ni hao').issues[0], /not Jyutping/);
   assert.match(checkJyutping('你好', 'nei5 hao3').issues[0], /not Jyutping/);
+  for (const [han, jyutping] of [['幾多錢呀', 'gei2 do1 cin2 aa3'], ['好呀', 'hou2 aa1'], ['揾到', 'wan2 dou2'], ['係咁先', 'hai6 gam2 sin1']]) assert.deepEqual(checkJyutping(han, jyutping).issues, [], `${han}: as people really say it`);
   assert.deepEqual(checkJyutping('食飯', 'sik6 min6').unsure, [1]);
   assert.deepEqual(checkJyutping('等一陣', 'dang2 jat1 zap6').odd.map(o => [o.char, o.said, o.usual.includes('zan6')]), [['陣', 'zap6', true]]);
   assert.match(checkJyutping('食飯', 'sik6 min6').issues[0], /飯.*faan6/);

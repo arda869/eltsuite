@@ -3,7 +3,7 @@ import { syllablesOf } from '../../functions/cantonese/jyutping.js';
 import { UiIcon } from '../components/UiIcon';
 import { ask } from '../lib/ask';
 import { dayAndTime } from '../lib/days';
-import { setSettings, sheetWork, soundDocOf, sorry, voicesNow, type Book } from './data';
+import { secondOf, setSettings, sheetWork, soundDocOf, sorry, voicesNow, type Book } from './data';
 import { Choice } from './parts';
 import type { Sheet } from './sheet';
 import { usePlayer, voiceFrom } from './sound';
@@ -54,6 +54,7 @@ function Voices({ uid, book }: { uid: string; book: Book }) {
           <span><b>{v.name}</b><small>{[v.service, v.about].filter(Boolean).join(' · ')}</small></span>
           <button type="button" className={mine ? 'cy-mine' : 'btn'} aria-pressed={mine} aria-label={mine ? `${v.name} is your voice` : `Use ${v.name}`} onClick={() => { if (!mine) void setSettings(uid, { voice: v.id }); }}>{mine ? <><UiIcon name="check" size={18} />Your voice</> : 'Use'}</button>
         </li>); })}</ul>
+      {voices && voices.length > 1 && <label className="cy-second"><span>Who answers you</span><select value={voices.some((v) => v.id === secondOf(settings)) ? settings.voice2 : ''} onChange={(e) => void setSettings(uid, { voice2: e.target.value })}>{!voices.some((v) => v.id === secondOf(settings)) && <option value="">We’ll choose one</option>}{voices.filter((v) => v.id !== (settings.voice ?? voices[0].id)).map((v) => <option key={v.id} value={v.id}>{[v.name, v.about ?? v.service].filter(Boolean).join(', ')}</option>)}</select></label>}
       {says.map((x) => <p key={x} className="cy-note">{x}</p>)}
     </section>
   );

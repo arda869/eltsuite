@@ -7,6 +7,7 @@ import { trackedFetch } from '../costs/fetch.js';
 import { readWav } from '../pronunciation/measure.js';
 import { askMicrosoft } from '../pronunciation/service.js';
 import { transcribeAudio } from '../speech/transcribe.js';
+import { besideOf } from './speak.js';
 import { compareHeard, heardChars } from './heard.js';
 import { isHan, isJyutping, pairUp } from './jyutping.js';
 import { okId, say, useOne } from './owner.js';
@@ -55,7 +56,9 @@ async function second({ bytes, seconds }, text, { fetchImpl, readKey = readProvi
 
 export async function hearPhrase(db, uid, data, deps = {}) {
   if (!okId(data?.phrase)) throw say('invalid-argument', 'Choose a phrase to say.');
-  const sound = recordingIn(data.audio), p = (await db.doc(`cantonese/${uid}/phrases/${data.phrase}`).get()).data();
+  const sound = recordingIn(data.audio), at = (await db.doc(`cantonese/${uid}/phrases/${data.phrase}`).get()).data();
+  // What is said back to a reply may be no phrase of its own yet.
+  const p = at && data.other ? besideOf(data.other) : at;
   if (!p?.text || !isJyutping(p.jyutping) || !pairUp(p.text, p.jyutping).fits) throw say('failed-precondition', 'This phrase isn’t ready yet. It needs its Cantonese and its Jyutping first.');
   await useOne(db, uid, 'hear', { now: (deps.now ?? Date.now)() });
   const [words, marks] = await Promise.allSettled([scribes(sound, deps), second(sound, p.text, deps)]);

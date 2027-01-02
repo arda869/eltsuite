@@ -9,6 +9,8 @@ import { trackedFetch } from '../costs/fetch.js';
 import { isHan, pairUp } from './jyutping.js';
 import { say } from './owner.js';
 
+export { otherVoice } from './voice-choice.js';
+
 const GOOGLE = 'https://texttospeech.googleapis.com/v1';
 const ELEVEN_MODEL = 'eleven_v4'; // the one ElevenLabs lists Cantonese for
 const SERVICES = { google: 'Google', elevenlabs: 'ElevenLabs', azure: 'Microsoft' };
