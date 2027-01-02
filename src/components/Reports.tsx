@@ -92,7 +92,7 @@ function Cell({ v, now, late, status, toMark, game }: { /** What a minigame's sc
   return <span className={'rp-cell' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%{now != null && <small>now {now}%</small>}{late && <small>late</small>}</span>;
 }
 
-export function Reports({ c, items: given, learners, moved = [], topics = [], initialItem, start, onLearner, onInside }: { /** On a phone: what is open over the class's tabs. */ onInside?: (x: Inside | null) => void; /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; /** Set work in a hidden or locked topic is closed too. */ topics?: Topic[]; learners: Learner[]; /** Moved to another class since: their work is still here, outside the averages. */ moved?: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
+export function Reports({ c, items: given, learners, moved = [], topics = [], initialItem, start, piece = '', onLearner, onInside }: { /** One piece of it, opened at once (from Home): `pieceId`. */ piece?: string; /** On a phone: what is open over the class's tabs. */ onInside?: (x: Inside | null) => void; /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; /** Set work in a hidden or locked topic is closed too. */ topics?: Topic[]; learners: Learner[]; /** Moved to another class since: their work is still here, outside the averages. */ moved?: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
   const { user } = useAuth();
   const kept = useClassAnswers(c.id);
   const attendance = useAttendance(c.id);
@@ -126,6 +126,12 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
   useWaitingInStep(c.id, kept, all, canMark);
   const pieces = useMemo(() => (canMark ? piecesToMark(kept, all, everyone) : []), [canMark, kept, all, everyone]);
   const [marking, setMarking] = useState<Piece | null>(null);
+  // It opens once. Marked meanwhile, it isn't in the list any more, and the list is what there is to see.
+  const asked = useRef(start ? piece : '');
+  useEffect(() => {
+    const p = asked.current && (pieces.find((x) => pieceId(x) === asked.current) ?? pieces.find((x) => x.group && asked.current.startsWith(x.taskId + '_')));
+    if (p) { asked.current = ''; setMarking(p); }
+  }, [pieces]);
   // Tests that are handed in and all marked: their results can go to the learners from here.
   const ready = useMemo(() => (canMark ? all.filter((i) => i.type === 'exam' && !i.examReleased && !pieces.some((p) => p.item.id === i.id) && heldCount(itemNeeds(kept, i)) > 0) : []), [canMark, all, kept, pieces]);
   const release = (i: Item, main: boolean) => <ReleaseResults classId={c.id} item={i} main={main} again={kept.filter((a) => a.itemId === i.id && a.taskId === EXAM_MARKER && a.examSubmittedMs && a.examHeld).length} />;

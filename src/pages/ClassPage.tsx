@@ -308,7 +308,7 @@ export function ClassPage() {
             <LearnersTab c={c} learners={learners} moved={moved} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={openLearner} from={cameFrom === 'reports' ? 'Reports' : tr('Learners')} onInside={phone ? setInside : undefined} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
           ) : tab === 'reports' ? (
             <>
-              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} topics={topics} learners={learners} moved={moved} initialItem={resultsItem} start={params.get('view') === 'mark' && edits ? 'mark' : undefined} onLearner={(id) => (goLearners(), setLearnerOpen(id), setCameFrom('reports'))} onInside={phone ? setInside : undefined} />
+              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} topics={topics} learners={learners} moved={moved} initialItem={resultsItem} start={params.get('view') === 'mark' && edits ? 'mark' : undefined} piece={params.get('piece') ?? ''} onLearner={(id) => (goLearners(), setLearnerOpen(id), setCameFrom('reports'))} onInside={phone ? setInside : undefined} />
               {!over && <ClassRecordings classId={c.id} />}
             </>
           ) : tab === 'discussion' ? (

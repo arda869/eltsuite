@@ -3,7 +3,7 @@
 import type { AnswerDoc, Correction, Mark } from './tasks';
 import type { Item } from './classes';
 
-export type NeedsAnswer = Pick<AnswerDoc, 'taskId' | 'itemId' | 'learnerId' | 'checked' | 'examSubmittedMs' | 'examHeld'> & {
+export type NeedsAnswer = Pick<AnswerDoc, 'taskId' | 'itemId' | 'learnerId' | 'checked' | 'examSubmittedMs' | 'examHeld'> & { learnerUid?: string;
   marks?: Record<string, Partial<Mark> | null | undefined>;
   corrections?: Record<string, Partial<Correction> | null | undefined>;
   // Long answers to read, kept by the assessment service when the learner checks.
