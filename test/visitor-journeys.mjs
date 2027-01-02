@@ -1,6 +1,7 @@
 // A class's video opened to anyone with the link, from the calendar to the video: the teacher invites by email, a visitor
 // waits, is let in and is taken out, and the link stops. The server's own code runs in the page (test/mock/functions.ts);
 // emails are kept in a list.
+import assert from 'node:assert/strict';
 import { call, here, lesson, need, teach } from './rooms-journeys.mjs';
 
 const mails = (p) => p.evaluate(() => JSON.parse(localStorage.mockMail || '[]'));
@@ -94,7 +95,8 @@ export const visitorJourneys = ({ session, axe, BASE, out }) => ({
     const kept = await p.evaluate(() => ({ ...localStorage })); delete kept.mockuid;
     const ctx = await b.newContext({ timezoneId: 'Asia/Tokyo', viewport: { width: 1280, height: 800 }, permissions: ['camera', 'microphone'] }); await ctx.addInitScript((l) => { if (sessionStorage.copied) return; sessionStorage.copied = '1'; for (const k in l) localStorage.setItem(k, l[k]); }, kept);
     const g = await ctx.newPage(), day = (t) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Tokyo' }).format(t).replace(',', '');
-    await g.goto(`${BASE}/call/${code}`); await g.getByRole('heading', { name: 'Parents’ evening' }).waitFor(); await g.getByText(`${day(+start)}, 00:00 to 00:45 your time · with Arda`).waitFor(); await g.getByText('Starts in 9 days').waitFor();
+    await g.goto(`${BASE}/call/${code}`); await g.getByRole('heading', { name: 'Parents’ evening' }).waitFor(); await g.getByText(`${day(+start)}, 00:00 to 00:45 your time · with Arda`).waitFor(); const inTokyo = (t) => Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(t)), away = Math.round((inTokyo(+start) - inTokyo(Date.now())) / 864e5); // the guest’s own days
+    assert.ok(away === 9 || away === 10); await g.getByText(`Starts in ${away} days`).waitFor();
     await g.getByLabel('Your name').fill('Sam Carter'); await g.getByRole('button', { name: 'Join when the meeting starts' }).click(); await g.getByText('Come back then. You’ll join when Arda starts the meeting.').waitFor(); await axe(g, 'A meeting’s link: days before', out); if (process.env.SMOKE_SHOTS) await g.screenshot({ path: `${process.env.SMOKE_SHOTS}/guest-days-before.png` });
     // Soon: then it is worth staying. Over: it says so.
     const at = (t) => g.evaluate(({ code, t }) => { const fs = JSON.parse(localStorage.mockfs); fs[`callLinks/${code}`].when[0].start = t; localStorage.mockfs = JSON.stringify(fs); }, { code, t });

@@ -13,7 +13,7 @@ import { serverNow } from '../../lib/serverTime';
 import { CLASS_OVER, classIsOver, type ClassDoc, type Item } from '../../lib/classes';
 import { strongAccent } from '../../lib/lessonStyle';
 import { isProxyTab } from '../../lib/proxy';
-import { answeredOf } from '../../lib/questionNames';
+import { answeredOf, questionNames } from '../../lib/questionNames';
 import { textOf, type AnswerKey, type Responses } from '../../lib/questions';
 import { ResponseSaveQueue } from '../../lib/responseSaveQueue';
 import { answerRef, saveChanged, taskRef, type AnswerDoc, type Task } from '../../lib/tasks';
@@ -113,6 +113,8 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
       setError((e as { code?: string }).code?.endsWith('failed-precondition') ? 'There is nothing to hand in yet. Write an answer first.' : 'We couldn’t hand in your work. Your answers are saved. Check your connection and try again.');
     } finally { setBusy(false); }
   };
+  // The mark and the comment for what they wrote: the page itself has only the pen.
+  const wrote = useMemo(() => { const names = questionNames(task?.content ?? null); return Object.entries(work?.marks ?? {}).flatMap(([id, m]) => (id !== PEN && m && (m.score != null || m.comment?.trim()) ? [{ id, m, name: names[id]?.long ?? 'Your writing' }] : [])); }, [task, work]);
   const th = theme(c?.themeColor), shut = item.locked || task?.locked, classOver = classIsOver(c), closed = shut || classOver;
   const pick = (k: 'write' | 'mark' | 'pen') => setHand((h) => (k === 'write' ? { ...h, tool: null } : { tool: k, colour: k === 'mark' ? 'yellow' : 'blue', thick: 1 }));
   const at = hand.tool === null ? 'write' : hand.tool === 'erase' ? 'erase' : hand.tool;
@@ -134,7 +136,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
   // Page Down, Space and End move the page at once, without a click on it first.
   const page = useRef<HTMLDivElement>(null);
   useEffect(() => { if (loaded && !phone && document.activeElement === document.body) page.current?.focus({ preventScroll: true }); }, [loaded, phone]);
-  const say = classOver && !done ? `${CLASS_OVER}. You can read the PDF, but you can’t hand it in any more.` : item.givenPdf!.say || (of ? 'Write your answers on the page.' : 'Read the PDF. You can highlight words and draw on the pages.'), by = item.due && !done && !classOver ? `Hand in by ${day(item.due)}` : '', late = !!item.due && item.due < serverNow();
+  const say = classOver && !done ? `${CLASS_OVER}. You can read the PDF, but you can’t hand it in any more.` : item.givenPdf!.say || (done ? (phone ? 'You’ve handed this in.' : '') : of ? 'Write your answers on the page.' : 'Read the PDF. You can highlight words and draw on the pages.'), by = item.due && !done && !classOver ? `Hand in by ${day(item.due)}` : '', late = !!item.due && item.due < serverNow();
   return (
     <div ref={page} tabIndex={-1} className="shell wide lesson-shell gv-learner" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       <LearnerBar classId={classId} c={c} title={item.title} inside back={{ label: 'Home', to: '/' }} />
@@ -149,7 +151,8 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
         </header>
         {!phone && more}
         {(error || stuck) && <p className="gv-say" role="alert">{error || (status === 'waiting' ? 'You’re offline. Your answers are kept on this device.' : 'We couldn’t save your answers. They’re still here.')} {stuck && <button type="button" className="btn small-btn" onClick={() => void saves.retry(taskId)}>Try again</button>}</p>}
-        {done && given?.there && <p className="gv-say ok" role="status">Your teacher has given back your PDF, with marks on the page.</p>}
+        {done && given?.there && <p className="gv-say ok" role="status">Your teacher has given back your PDF{given.lines.length ? ', with marks on the page' : ''}.</p>}
+        {done && wrote.length > 0 && <section className="gv-back" aria-label="From your teacher"><h2>From your teacher</h2>{wrote.map(({ id, m, name }) => <p key={id}><b>{name}{m.score != null ? ` · ${m.score} out of ${m.max ?? 5}` : ''}</b>{m.comment.trim() ? `\n${m.comment.trim()}` : ''}</p>)}</section>}
         {shut ? <div className="ma-empty"><strong>This PDF is closed for now</strong><span className="hint">You can go on when your teacher opens the PDF again. Your answers are saved.</span></div>
           : task === null ? <div className="ma-empty"><strong>We couldn’t open this PDF</strong><span className="hint">Go back to Home and open the PDF again.</span></div>
           : !loaded ? <Loader label="Opening your PDF" />

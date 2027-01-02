@@ -32,7 +32,7 @@ export function IdentityMark({ identity, onClick }: { identity?: ActivityIdentit
   if (!identity) return null;
   const body = <>{identity.icon && <Svg icon={identity.icon} size="1.15em" stroke={2} />}<span>{identity.name}</span></>;
   return onClick ? (
-    <button type="button" className="aid-mark" style={{ ['--aid' as string]: identity.colour }} onClick={onClick} title="Change the label">{body}</button>
+    <button type="button" className="aid-mark" style={{ ['--aid' as string]: identity.colour }} onClick={onClick} title="Change the tag">{body}</button>
   ) : (
     <span className="aid-mark" style={{ ['--aid' as string]: identity.colour }}>{body}</span>
   );
@@ -89,7 +89,7 @@ type DialogProps = {
 };
 
 /** A task's label. It opens on the labels that are ready and the ones this lesson has: one press puts one on.
- * “Make a label” and “Change this label” open the name, the colour and the icon in the same window. */
+ * “Make a tag” and “Change this tag” open the name, the colour and the icon in the same window. */
 export function IdentityDialog({ value, used, title = '', count = 1, onSave, onClose }: DialogProps) {
   const [making, setMaking] = useState<'new' | 'change' | null>(null);
   const [name, setName] = useState(''), [colour, setColour] = useState(IDENTITY_COLOURS[4].v), [icon, setIcon] = useState(''), [q, setQ] = useState('');
@@ -102,7 +102,7 @@ export function IdentityDialog({ value, used, title = '', count = 1, onSave, onC
     const v = cleanIdentity({ id: change && (scope === 'all' || count < 2) ? change.id : newIdentityId(), name, colour, icon });
     if (v) onSave(v, change ? scope : 'here');
   };
-  const takeOff = () => { onSave(null, 'here'); if (value) showUndo('Label removed.', () => onSave(value, 'here')); };
+  const takeOff = () => { onSave(null, 'here'); if (value) showUndo('Tag removed.', () => onSave(value, 'here')); };
   const own = used.filter((u) => !READY.some((r) => r.id === u.id));
   const ready = READY.filter((r) => !own.some((u) => sameName(u.name, r.name))).map((r) => used.find((u) => u.id === r.id) ?? r);
   const row = (labels: ActivityIdentity[]) => labels.map((u) => {
@@ -111,22 +111,22 @@ export function IdentityDialog({ value, used, title = '', count = 1, onSave, onC
   });
 
   if (!making) return (
-    <Window key="aid" steady title="Label" className="aid-dialog" contained="keys" onClose={onClose}
-      note={value && <button type="button" className="btn" onClick={takeOff}>Remove the label</button>}
+    <Window key="aid" steady title="Tag" className="aid-dialog" contained="keys" onClose={onClose}
+      note={value && <button type="button" className="btn" onClick={takeOff}>Remove the tag</button>}
       actions={value && <button type="button" className="btn" onClick={() => open(value)}>Change “{value.name}”…</button>}>
-      <p className="aid-lead">Choose what kind of task this is. The label shows beside its title.</p>
+      <p className="aid-lead">Choose what kind of task this is. The tag shows beside its title.</p>
       {own.length > 0 && <section className="aid-set" aria-label="In this lesson"><h3>In this lesson</h3><div className="aid-picks">{row(own)}</div></section>}
       <section className="aid-set" aria-label="Ready to use">{own.length > 0 && <h3>Ready to use</h3>}<div className="aid-picks">{row(ready)}
-        <button type="button" className="aid-pick is-new" onClick={() => open(null)}><span>+ Make a label</span></button></div></section>
+        <button type="button" className="aid-pick is-new" onClick={() => open(null)}><span>+ Make a tag</span></button></div></section>
     </Window>
   );
-  const preview = cleanIdentity({ id: 'preview', name: name || 'Your label', colour, icon });
+  const preview = cleanIdentity({ id: 'preview', name: name || 'Your tag', colour, icon });
   return (
-    <Window key="aid" steady title={change ? 'Change this label' : 'Make a label'} className="aid-dialog" contained="keys" onClose={onClose} onSubmit={() => save('all')}
+    <Window key="aid" steady title={change ? 'Change this tag' : 'Make a tag'} className="aid-dialog" contained="keys" onClose={onClose} onSubmit={() => save('all')}
       note={<button type="button" className="btn" onClick={() => setMaking(null)}>Back</button>}
       actions={<>
         {change && count > 1 && <button type="button" className="btn" disabled={!name.trim()} onClick={() => save('here')}>Only on this task</button>}
-        <button type="submit" className="btn primary" disabled={!name.trim()}>{!change ? 'Use this label' : count > 1 ? `Change it on all ${count} tasks` : 'Change the label'}</button>
+        <button type="submit" className="btn primary" disabled={!name.trim()}>{!change ? 'Use this tag' : count > 1 ? `Change it on all ${count} tasks` : 'Change the tag'}</button>
       </>}>
       <div className="aid-preview" aria-label="Preview"><b>{title.trim() || 'Task title'}</b>{preview && <IdentityMark identity={preview} />}</div>
       <label className="aid-field">

@@ -9,6 +9,7 @@ import { quizApi, saveSeat, type Seat } from '../quiz/live';
 import { LEARNER_NAME_MAX } from '../lib/joining';
 import { BAD_CODE, CodeChip, CodeStep, JoinFrame, NO_PIN, NameField, NameStep, PinBoxes, codeKind, codeWords, joinProblem, nameGap, noMatch, readCode, secretGap } from './JoinParts';
 import { buzz } from '../lib/buzz';
+import { PasswordBox } from '../components/PasswordBox';
 
 function lastCode() {
   try {
@@ -101,7 +102,7 @@ export function LearnerJoin(_: { home?: boolean }) {
         <fieldset className="jn-field">
           <legend>{usePassword ? 'Your password' : 'Your PIN'}</legend>
           <div className="jn-pin-row">
-            {usePassword ? <input ref={passwordRef} type="password" aria-label="Your password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} {...wrong('secret')} /> : <PinBoxes value={pin} onChange={setPin} boxes={pinRefs} wrong={wrong('secret')} />}
+            {usePassword ? <PasswordBox ref={passwordRef} label="Your password" wrong={error} value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} {...wrong('secret')} /> : <PinBoxes value={pin} onChange={setPin} boxes={pinRefs} wrong={wrong('secret')} />}
             <button type="button" className="jn-link" onClick={() => (setUsePassword((v) => !v), setError(''))}>{usePassword ? 'Use my PIN' : 'I use a password'}</button>
           </div>
           {missing.secret ? <p id="lj-secret" className="jn-error">{missing.secret}</p> : <p>Forgot your {usePassword ? 'password' : 'PIN'}? Your teacher can give you a new PIN.</p>}

@@ -6,6 +6,7 @@ import { CantOpen } from '../components/CantOpen';
 import { usePreview } from '../components/JoinPreview';
 import { leaveCall, openCall, useOpenCall } from '../lib/calls';
 import { callMe, DOOR, setCallMe, type Me } from '../lib/callEngine';
+import { dayDiff } from '../lib/days';
 import { serverNow } from '../lib/serverTime';
 import { localZone } from '../lib/tz';
 import { visitorDoor, VISIT, type Door, type DoorInfo } from '../lib/visitors';
@@ -153,8 +154,9 @@ function statusText(i: DoorInfo) {
 }
 /** Not time to wait on the page yet: it starts in more than half an hour. */
 export const comeBack = (start?: number | null) => !!start && start - serverNow() > 30 * 60000;
+/** Days are the reader's own, as in a calendar: from Saturday evening to Monday week is 9 days at any hour. */
 export function startsIn(start: number | null | undefined, what: string) {
   if (!start) return `The ${what} hasn’t started yet`;
   const mins = Math.ceil((start - serverNow()) / 60000);
-  return mins <= 0 ? `The ${what} hasn’t started yet` : mins < 60 ? `Starts in ${many(mins, 'minute')}` : mins < 1440 ? `Starts in ${many(Math.round(mins / 60), 'hour')}` : `Starts in ${many(Math.round(mins / 1440), 'day')}`;
+  return mins <= 0 ? `The ${what} hasn’t started yet` : mins < 60 ? `Starts in ${many(mins, 'minute')}` : mins < 1440 ? `Starts in ${many(Math.round(mins / 60), 'hour')}` : `Starts in ${many(dayDiff(serverNow(), start), 'day')}`;
 }

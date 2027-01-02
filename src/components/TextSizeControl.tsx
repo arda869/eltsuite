@@ -3,6 +3,7 @@ import { byTouch } from '../lib/touch';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePhone } from '../lib/useMedia';
 import { useAuth, type Reading, type TextSize } from '../lib/auth';
+import { isMac } from '../lib/keys';
 import { MySupportNote } from './LearnerSupport';
 import { IconBtn } from './UiIcon';
 
@@ -39,6 +40,11 @@ export function TextSizes() {
   );
 }
 
+/** What the sizes change, and how to make the rest bigger: a browser does that, with keys on a computer. */
+export function TextSizeSays() {
+  return <span className="ts-says">{byTouch() ? 'This changes the tasks in lessons. Menus and lists stay the same size.' : <>This changes the tasks in lessons. To make everything bigger, press <kbd>{isMac ? '⌘' : 'Ctrl'}</kbd> and <kbd>+</kbd>.</>}</span>;
+}
+
 // The panel itself: in the Text size button's pop-up, or inside your menu. `more` leads to the rest in
 // Settings, so your menu has only the sizes.
 export function TextSizePanel({ inline = false, more }: { inline?: boolean; more?: ReactNode }) {
@@ -46,8 +52,9 @@ export function TextSizePanel({ inline = false, more }: { inline?: boolean; more
   const r: Reading = profile?.reading ?? {}, phone = usePhone();
   return (
         <span className={'ts-pop' + (inline ? ' ts-inline' : '')} role={inline ? 'group' : 'dialog'} aria-label="Text size and reading">
-          <span className="rd-title">{profile?.role === 'learner' ? 'Text size' : 'Text size for tasks'}</span>
+          <span className="rd-title">{profile?.role === 'learner' ? 'Text size' : 'Text size in lessons'}</span>
           <TextSizes />
+          {profile?.role !== 'learner' && <TextSizeSays />}
           {more ?? <span className="rd-opts">
             <span className="rd-title">Reading comfort</span>
             <label className="pop-check">

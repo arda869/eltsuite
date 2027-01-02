@@ -332,7 +332,8 @@ export function HomePage() {
         {/* The first Home already says the first step: the rest of them follow the first class. The demo class ticks nothing. */}
         {ready && !first && withClasses && <GetStarted classAt={addTo && `/class/${addTo.id}`} auto={{
           class: !!classes?.some((c) => !isDemo(c)),
-          learners: active.some((c) => !isDemo(c) && (c.learnerCount ?? 0) > 0),
+          // Learners are learners, in the demo class too: nobody is asked for one when there are some.
+          learners: active.some((c) => (c.learnerCount ?? 0) > 0),
           lesson: active.some((c) => !isDemo(c) && !!items[c.id]?.some((i) => i.type === 'lesson')),
         }} />}
 

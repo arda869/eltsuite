@@ -11,7 +11,7 @@ export function RichAnswer({ value, onChange, disabled, spellcheck, label }: { v
     extensions: [StarterKit.configure({ heading: false, codeBlock: false, code: false, blockquote: false, horizontalRule: false }), Underline, EmojiText],
     content: value ?? '',
     editable: !disabled,
-    editorProps: { attributes: { ...(spellcheck===undefined?{}:{spellcheck:spellcheck ? 'true' : 'false'}), 'aria-label': label, class: 'rich-answer-doc' } },
+    editorProps: { attributes: { ...(spellcheck === undefined ? {} : { spellcheck: String(spellcheck), autocapitalize: spellcheck ? 'sentences' : 'none' }), autocorrect: 'off', 'aria-label': label, class: 'rich-answer-doc' } },
     onUpdate: ({ editor }) => { const next = editor.getJSON(); said.current = JSON.stringify(next); onChange(next); },
   });
   useEffect(() => {

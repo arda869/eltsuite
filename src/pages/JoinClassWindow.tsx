@@ -12,6 +12,7 @@ import { CodeBoxes, PinBoxes, codeWords } from './JoinParts';
 import { useJoinClass } from './useJoinClass';
 import './join.css';
 import './join-class.css';
+import { PasswordBox } from '../components/PasswordBox';
 
 const HEADS = { code: 'Join a class', who: 'Who’s joining?', in: 'You’re in' };
 // Drawn faces, never the real learners of the class.
@@ -74,7 +75,7 @@ export function JoinClassWindow({ classes, given, onClose }: { classes: ClassDoc
           <div className="jw-field jw-secret" role="group" aria-labelledby="jw-secret">
             <span id="jw-secret">{j.usePassword ? 'Your password' : 'Your PIN'}</span>
             <button type="button" className="jw-other" onClick={j.otherSecret}>{j.usePassword ? 'Use my PIN' : 'I use a password'}</button>
-            {j.usePassword ? <input ref={j.passwordBox} type="password" aria-label="Your password" value={j.password} autoComplete="off" onChange={(e) => j.setPassword(e.target.value)} {...wrong('secret')} />
+            {j.usePassword ? <PasswordBox ref={j.passwordBox} label="Your password" wrong={j.error} value={j.password} autoComplete="off" onChange={(e) => j.setPassword(e.target.value)} {...wrong('secret')} />
               : <PinBoxes value={j.pin} onChange={j.setPin} boxes={j.boxes} wrong={wrong('secret')} />}
           </div>
         </div>}

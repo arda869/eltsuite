@@ -142,7 +142,7 @@ export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string)
   const tasksTotal = work ? work.of || Math.max(ended, 1) : item.taskCount ?? Math.max(mine.filter((a) => a.taskId !== '__exam__').length, 1);
   const allIn = work?.of ? work.done >= work.of : ended > 0 && ended >= tasksTotal;
   const toMark = examSubmittedAt ? checked.filter((a) => answerNeeds(a, item).mark).length : 0;
-  const marked = !toMark && allIn && checked.some((a) => Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).some((m) => m.score !== null) || Object.values(a.marks ?? {}).some((m) => m.given && m.fields));
+  const marked = !toMark && allIn && checked.some((a) => Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).some((m) => m.score !== null) || Object.values(a.marks ?? {}).some((m) => m.given && (m.fields || m.at)));
   const status: Status = again ? 'in-progress' : examSubmittedAt ? (marked ? 'marked' : 'submitted') : !started ? 'not-started' : allIn ? (marked ? 'marked' : 'submitted') : 'in-progress';
   const outOf = total + blank;
   const pct = outOf > 0 && !toMark && !again ? percent({ score, total: outOf }) : null;

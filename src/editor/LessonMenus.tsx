@@ -68,7 +68,6 @@ export type LessonMenuContext = {
   insights?: () => void;
   lessonWords: () => number;
   versionHistory?: () => void;
-  /** Tasks deleted from this lesson. */ deletedTasks?: () => void;
   deleteTask?: () => void;
   /** The last task deleted or moved, while Undo can take it back. */
   taskUndo?: { label: string; back: () => Promise<void> } | null;
@@ -98,6 +97,7 @@ const fullScreen = () => {
 
 // Other words a teacher may look for, in the menus' own search.
 const WORDS: Partial<Record<LessonDo, string[]>> = {
+  bin: ['deleted tasks', 'restore', 'bring back', 'bin', 'undo delete'],
   show: ['publish', 'visible'], hide: ['unpublish'], setDate: ['calendar', 'schedule'], changeDate: ['calendar', 'schedule'], share: ['share with a colleague', 'send'], learnersLink: ['address'], rename: ['title', 'lesson details'],
   type: ['lesson type', 'lesson mode', 'kind', 'online', 'face-to-face', 'homework', 'self-practice'], copy: ['duplicate'], toOtherClass: ['move to another class'], toClass: ['copy to a class'], recap: ['one page per learner'],
   print: ['worksheet', 'answer key', 'paper', 'download', 'pdf', 'word'], plan: ['observation', 'procedure', 'aims', 'download', 'pdf', 'word'], slides: ['download', 'slides', 'pptx', 'presentation', 'projector'], offline: ['html', 'without internet'],
@@ -146,7 +146,6 @@ export function LessonMenus(c: LessonMenuContext) {
   const menus: { label: string; items: DocumentMenuItem[] }[] = [
     { label: 'File', items: [
       { label: 'New task', icon: 'add', disabled: !c.canEdit, run: c.newTask },
-      ...(c.deletedTasks ? [{ label: 'Recently deleted…', icon: 'trash', keys: ['restore', 'bring back', 'bin', 'undo delete'], run: c.deletedTasks }] : []),
       ...(c.versionHistory ? [{ label: 'Earlier versions of this task…', icon: 'history', keys: ['version history', 'restore'], disabled: !c.hasTask, run: c.versionHistory }] : []),
       'sep',
       ...lessonRows(c.lesson).map(asCommand),

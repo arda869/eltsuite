@@ -13,8 +13,8 @@ const ROWS = {
   // A file goes into a class; a class's lesson goes into another one.
   toMine: ['Copy to My Files', 'copyall'], toClass: ['Add to a class…', 'classes'], toOtherClass: ['Copy to another class…', 'classes'],
   topic: ['Move to topic…', 'folder'], folder: ['Move to…', 'folder'], inFiles: ['Show in My Files', 'folder'], up: ['Move up', 'moveUp'], down: ['Move down', 'moveDown'],
-  results: ['Results', 'answers'], recap: ['Lesson recap…', 'notebook'], print: ['Print…', 'print'], plan: ['Print the lesson plan…', 'board'], slides: ['PowerPoint…', 'present'], offline: ['Download offline lesson', 'import'],
-  remove: ['Delete', 'trash'],
+  results: ['Results', 'answers'], recap: ['Lesson recap…', 'notebook'], print: ['Print…', 'print'], plan: ['Print the lesson plan…', 'board'], slides: ['PowerPoint…', 'present'], offline: ['Download to use without the internet', 'import'],
+  bin: ['Recently deleted…', 'trash'], remove: ['Delete', 'trash'],
 } as const;
 export type LessonDo = keyof typeof ROWS;
 const GROUPS: LessonDo[][] = [
@@ -24,7 +24,7 @@ const GROUPS: LessonDo[][] = [
   ['rename', 'type', 'copy', 'copyAs', 'toMine', 'toClass', 'toOtherClass'],
   ['topic', 'folder', 'inFiles', 'up', 'down'],
   ['results', 'recap', 'print', 'plan', 'slides', 'offline'],
-  ['remove'],
+  ['bin', 'remove'],
 ];
 /** Every name, in order (test/one-lesson.mjs). */
 export const ALL_ROWS: string[] = GROUPS.flat().map((id) => ROWS[id][0]);

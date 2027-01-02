@@ -53,3 +53,8 @@ test('with no time set, the class with the newest lesson that has no date comes 
   const at = (n) => ({ toMillis: () => n }), les = (id, n, more) => ({ id, type: 'lesson', order: 0, createdAt: at(n), ...more });
   assert.equal(m.classWithNext([{ id: 'a' }, { id: 'b' }, { id: 'c' }], { a: [les('1', 5)], b: [les('2', 9)], c: [les('3', 99, { schedule: { at: 1 } })] }).id, 'b'); assert.equal(m.classWithNext([{ id: 'a' }], { a: [] }), undefined);
 });
+
+test('a PDF given back is news, and given back again is news again; older marks read as before', () => {
+  const copy = (at) => m.partsOf({ marks: { _pen: { score: null, comment: '', given: true, at } }, updatedAt: { toMillis: () => Date.UTC(2027, 0, 1) } });
+  assert.equal(copy(1).length, 1); assert.notEqual(copy(1)[0].is, copy(2)[0].is);
+});

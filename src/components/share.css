@@ -66,3 +66,5 @@ html:root .s2-gen-sel .nsel > .sel { font-weight: 600; color: var(--ink); }
   .s2 .wn-acts:has(.s2-copy) .btn.primary { flex: 1 0 100%; }
   .s2 .wn-acts:has(.s2-copy) .s2-cancel { display: none; }
 }
+.s2-learner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.s2-learner > span { flex: 1 1 240px; }

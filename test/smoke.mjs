@@ -1,3 +1,4 @@
+import { unsureJourneys } from './unsure-ui.mjs';
 import { predictJourneys } from './predict-journeys.mjs';
 import { onDevice } from './as-learner.mjs';
 import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
@@ -64,6 +65,7 @@ import { changeWhatIsMade, halfUpload, pagesByKeyboard, pagesShown, takenOutStay
 import { firstClickStays, keysKeepPages, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
 import { layoutAndSignature } from './pdf-layout-journey.mjs';
 import { givenToClass } from './pdf-class-journey.mjs';
+import { followInPdf, teachersPages } from './pdf-fixes-journey.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import { answersHidden, longerParagraph, questionSettings, searchMovesPages } from './pdf-questions.mjs';
 import { boxDrawn } from './pdf-box-drawn.mjs';
@@ -1744,7 +1746,7 @@ const J = {
     return s;
   },
   ...Object.fromEntries(Object.entries({ ...cantoneseJourneys, ...schoolJourneys, ...whoWasThereJourneys, ...classTimesJourneys, ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...interactionJourneys, ...closedJourneys, ...uxFaultJourneys, ...learnerFaultJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneFeelJourneys, ...calendarStripJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phonePhotoJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...lighterPhoneJourneys, ...coverTeacherJourneys, ...taskLineJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
-  ...Object.fromEntries(Object.entries({ ...myFilesAgainJourneys, ...childrenJourneys, ...publicHolidayJourneys, ...paperLessonJourneys, ...offDaysJourneys, ...tellClassJourneys, ...firstHomeJourneys, ...emptyFileJourneys, ...oneLessonJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...materialFaultJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, n) => axe(p, n, A11Y_FOUND)); await axe(s.p, name, A11Y_FOUND); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...myFilesAgainJourneys, ...unsureJourneys, ...childrenJourneys, ...publicHolidayJourneys, ...paperLessonJourneys, ...offDaysJourneys, ...tellClassJourneys, ...firstHomeJourneys, ...emptyFileJourneys, ...oneLessonJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...materialFaultJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, n) => axe(p, n, A11Y_FOUND)); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -2245,6 +2247,8 @@ const J = {
   'PDF answers: a click on a printed gap makes a box that fits it, and a drag makes one to write in': async b => { const s = await session(b); return boxesOnGaps(s, BASE); },
   'PDF answers: two learners answer their own copies, hand in, and the teacher sees who wrote what': async b => { const s = await session(b); return learnersOnPdf(s, BASE); },
   'PDF: tools and settings at the right, pages at the left, and a signature with the date': async b => { const s = await session(b); return layoutAndSignature(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: an Undo undoes what it says, a turned page is whole on the board, and long answers, highlights and new questions keep their places': async b => { const s = await session(b); return teachersPages(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: with Follow me a learner goes to the teacher’s page, and stays while they write': async b => { const s = await session(b); return followInPdf(s, BASE); },
   'PDF: given to a class, each learner answers a copy, and the red pen is given back': async b => { const s = await session(b); return givenToClass(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF answers: gaps made in a PDF are boxes to write in once it is in a lesson': async b => { const s = await session(b); return gapsToLesson(s, BASE); },
   'PDF: no key or paste takes the pages out, and a file that lost them finds them again': async b => { const s = await session(b); return keysKeepPages(s, BASE); },
@@ -3206,8 +3210,8 @@ const J = {
     const cdp = await c.newCDPSession(f), sheet = f.locator('.ctx-menu.ctx-sheet');
     const hold = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sheet.waitFor({ timeout: 10000 }); await f.waitForTimeout(300); /* the finger stays until the menu is there: a busy computer is slow to open it */ await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(400); return sheet.locator('.ctx-l').allInnerTexts(); };
     // A phone starts on the schedule: the hours are one press away.
-    await f.goto(`${BASE}/timetable`); await calendarView(f, 'Day'); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
-    const r = await block.boundingBox();
+    await f.goto(`${BASE}/timetable`); await calendarView(f, 'Day'); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.evaluate((e) => e.scrollIntoView({ block: 'center' })); /* the day opens at the hour it is: at night the lesson would be at the very bottom, with the app's bar over the time after it */ await f.waitForTimeout(500);
+    const r = await block.boundingBox(); if (await f.evaluate(([x, y]) => !document.elementFromPoint(x, y)?.closest('.ttb-grid, .ttb-col, .ttb-scroll'), [r.x + 40, r.y + r.height + 40])) throw Error('The empty time under the session isn’t in view.');
     same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'How long…', 'Cancel this lesson', 'Remove'], 'A long press on a session');
     await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
     same(await hold(r.x + 40, r.y + r.height + 40), ['New session here'], 'A long press on an empty time');
@@ -3658,9 +3662,9 @@ const J = {
     if(await s.p.getByRole('textbox',{name:'Task title',exact:true}).inputValue()!=='A memorable day')throw Error('AI edit did not persist');
     if(await s.p.locator('.task-row').count()!==1)throw Error('AI edit appended a task');
     await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'File',exact:true}).click();
-    await s.p.getByRole('menuitem',{name:'Download offline lesson'}).waitFor();
+    await s.p.getByRole('menuitem',{name:'Download to use without the internet'}).waitFor();
     if(await s.p.getByRole('menuitem',{name:/Lesson text|Full copy/}).count())throw Error('Legacy exports still in Classes menu');
-    const [download]=await Promise.all([s.p.waitForEvent('download'),s.p.getByRole('menuitem',{name:'Download offline lesson'}).click()]);
+    const [download]=await Promise.all([s.p.waitForEvent('download'),s.p.getByRole('menuitem',{name:'Download to use without the internet'}).click()]);
     if(!download.suggestedFilename().endsWith('.html')||await download.failure())throw Error('Offline lesson download failed');
     await axe(s.p,'Edited lesson',A11Y_FOUND);return s;
   },
@@ -8979,7 +8983,7 @@ const J = {
   'Windows keep one size: tabs, searches and folds in a lesson and a class': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
-    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Label', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
+    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Tag', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
     // A message about what was done goes beside the window. Where there is no room, it goes on the window's
     // title row, clear of Close, and never on its page or buttons.
     for (const [width, beside] of [[1720, true], [1280, false]]) {

@@ -3,6 +3,7 @@ import type { JSONContent } from '@tiptap/react';
 import { Window } from '../../components/Window';
 import type { Thread } from '../Comments';
 import './files.css';
+import { PasswordBox } from '../../components/PasswordBox';
 
 export type Review = { comments: number; suggestions: number };
 export type FileChoice = { kind: 'word' | 'pdf'; keep: boolean; password: string };
@@ -52,8 +53,8 @@ export function DownloadWindow({ start, review, keepFirst, onDownload, onClose }
         {pick('wf-keep', !keep || kind === 'pdf', () => setKeep(false), 'A clean copy', 'No comments, and every suggestion accepted.')}
       </fieldset>}
       <fieldset className="wf-lock"><legend>Password (optional)</legend>
-        <label className="field"><span>Password</span><input type="password" value={password} autoComplete="new-password" maxLength={120} onChange={(e) => { setPassword(e.target.value); setError(''); }} /></label>
-        <label className="field"><span>The same again</span><input type="password" value={again} autoComplete="new-password" maxLength={120} aria-invalid={!!error && password !== again} onChange={(e) => { setAgain(e.target.value); setError(''); }} /></label>
+        <label className="field"><span>Password</span><PasswordBox label="Password" value={password} autoComplete="new-password" maxLength={120} onChange={(e) => { setPassword(e.target.value); setError(''); }} /></label>
+        <label className="field"><span>The same again</span><PasswordBox label="The same again" value={again} autoComplete="new-password" maxLength={120} aria-invalid={!!error && password !== again} onChange={(e) => { setAgain(e.target.value); setError(''); }} /></label>
         <p className={error ? 'wf-wrong' : 'hint'} role={error ? 'alert' : undefined}>{error || 'No one can open the file without the password. We don’t keep it, so we can’t find it for you later.'}</p>
       </fieldset>
     </Window>

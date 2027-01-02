@@ -12,37 +12,29 @@ const clear = () => { for (const p of [...pictures]) { pictures.delete(p); p.rem
 if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown', 'dragenter', 'drop'] as const) window.addEventListener(type, clear, true);
 
 // A phone's sheet went under a finger. The second of two quick taps on it would land on what it covered (the bar at the bottom,
-// a button of the page), so for the time of a double tap nothing there takes one. Only a tap in the same place, after one on
-// the very sheet that has gone: a tap somewhere else, a swipe or a scroll goes on as ever, and so does a sheet that is still on its way down, which can be caught as before.
-const TWICE = 600;
-const SAME = 24; // px: two taps of one finger land closer than this, and the button beside it starts further away
+// a button of the page), so there it does nothing. Only the second tap of a double tap, in the same place, after one on the very
+// sheet that has gone: a later tap, one somewhere else, a swipe or a scroll goes on as ever, and so does a sheet that can be caught.
+const TWICE = 600, SAME = 24; // ms from tap to tap, and px apart: the button beside it starts further away
 const SHEETS = '.pho-over, .wn-back, .ctx-sheet, .ctx-scrim';
+type Press = { x: number; y: number; at: number; sheet: Element; /** Every sheet there was then: a newer one takes taps at once. */ open: Set<Element> };
 const sheetAt = (e: Event) => (e.target as Element).closest?.(SHEETS) ?? null;
-let first: { x: number; y: number; sheet: Element } | null = null; // the last press, when it was on a sheet
-let gone: number | undefined, second = false;
-let onSheet: Element | null = null; // the press itself can come just before the sheet is gone, and its click after
-/** What was open when the sheet closed. Anything newer takes taps at once. */
-const under = new WeakSet<Element>();
-const over = (e: Event) => { const top = sheetAt(e); return !!top && !under.has(top); };
+let last: Press | null = null, before: Press | null = null; // the last press, when it was on a sheet; and the one this press repeats
 if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', (e) => {
-    const sheet = sheetAt(e), same = !!first && Math.hypot(e.clientX - first.x, e.clientY - first.y) < SAME;
-    second = same && gone !== undefined && !first!.sheet.isConnected; onSheet = same ? sheet : null;
-    first = sheet && { x: e.clientX, y: e.clientY, sheet };
+    const sheet = onPhone() ? sheetAt(e) : null;
+    before = last && e.timeStamp - last.at < TWICE && Math.hypot(e.clientX - last.x, e.clientY - last.y) < SAME ? last : null;
+    last = sheet && { x: e.clientX, y: e.clientY, at: e.timeStamp, sheet, open: new Set(document.querySelectorAll(SHEETS)) };
   }, true);
   for (const type of ['mousedown', 'click'] as const) window.addEventListener(type, (e) => {
-    if (!(second || (onSheet && !onSheet.isConnected && onPhone())) || !e.isTrusted || over(e)) return;
+    const here = sheetAt(e);
+    if (!before || before.sheet.isConnected || !e.isTrusted || (here && !before.open.has(here))) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (type === 'click') { second = false; onSheet = null; }
+    if (type === 'click') before = null;
   }, true);
 }
+
 /** The phone's Back was pressed (backStep.ts): no double tap has that in the middle, so the next tap is a new one wherever it lands. */
-export function tapIsOver() { first = null; onSheet = null; second = false; }
-export const sheetsOpen = () => [...document.querySelectorAll('.pho-over, .wn-back')];
-export function noTapThrough(below = sheetsOpen()) {
-  for (const el of below) under.add(el);
-  window.clearTimeout(gone); gone = window.setTimeout(() => { gone = undefined; }, TWICE);
-}
+export function tapIsOver() { last = before = null; }
 
 // `data-at-once` on something: it goes without a fade. The rest load or play again when copied, or are too long to copy for a fade.
 const NOT = 'iframe, video, audio, object, embed';
@@ -112,7 +104,7 @@ export function useLeaving(ref: RefObject<HTMLElement | null>, open: unknown, be
     const el = ref.current;
     if (!open || !el) return;
     if (!beside) { clear(); shown += 1; }
-    const host = el.parentElement, sheet = onPhone() && el.matches('.pho-over, .wn-back');
+    const host = el.parentElement;
     // Once it has gone it no longer says how far it was scrolled.
     const scrolled: At = new Map();
     const scroll = (e: Event) => { if (e.target instanceof Element) scrolled.set(e.target, [e.target.scrollTop, e.target.scrollLeft]); };
@@ -124,7 +116,6 @@ export function useLeaving(ref: RefObject<HTMLElement | null>, open: unknown, be
       queueMicrotask(() => {
         // Still there (only its contents changed), its page has gone too, or something else opened in its place.
         if (el.isConnected || !host.isConnected || (!beside && shown !== at)) return;
-        if (sheet) noTapThrough();
         const picture = pictureOf(el, scrolled);
         if (!picture) return;
         put(picture, host);

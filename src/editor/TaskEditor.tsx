@@ -1,3 +1,5 @@
+import { closeHistory } from '@tiptap/pm/history';
+import { tidyMail } from './mailText';
 import { Predict } from '../predict/ghost';
 import { onPhone } from '../lib/useMedia';
 import type { Writer } from '../predict/live';
@@ -983,6 +985,8 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
         }
         // Text with elements in curly brackets, from an AI chat or from “Copy as text”.
         if (teacherRef.current && editorRef.current && !textOnlyPaste(view) && pastePlain(editorRef.current, plain, html, { space: classRef.current, message: classRef.current.startsWith('chat:') })) { e.preventDefault(); return true; }
+        // Plain text from an email: as it came, then tidied as a step of its own, so one Undo brings back what was pasted.
+        if (teacherRef.current && plain && !html && !e.clipboardData?.files.length && !(view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey && !textOnlyPaste(view) && pasteMail(view, plain)) { e.preventDefault(); return true; }
         // Cells copied from a spreadsheet come with a picture of themselves: the table is what was meant.
         if (/<table[\s>]/i.test(html)) return false;
         const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
@@ -1043,6 +1047,18 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     }
     if (!clip.open || !(clip.open[0] || clip.open[1])) return void ed.chain().focus().insertContent(content.map(freshIds)).run();
     ed.chain().focus().command(({ tr, state }) => { tr.replaceSelection(new Slice(Fragment.fromJSON(state.schema, content.map(freshIds)), ...clip.open!)).scrollIntoView(); return true; }).run();
+  }
+  function pasteMail(view: EditorView, plain: string) {
+    const blocks = tidyMail(plain), { bulletList, listItem, paragraph } = view.state.schema.nodes;
+    if (!blocks || !bulletList || !listItem) return false;
+    const from = view.state.selection.from;
+    if (!view.pasteText(plain)) return false;
+    const words = (t: string) => paragraph.create(null, view.state.schema.text(t));
+    const nodes = blocks.map((b) => ('list' in b ? bulletList.create(null, b.list.map((t) => listItem.create(null, words(t)))) : words(b.text)));
+    const open = (b: (typeof blocks)[number]) => ('list' in b ? 0 : 1), tr = closeHistory(view.state.tr);
+    tr.replaceRange(from, view.state.selection.to, new Slice(Fragment.from(nodes), open(blocks[0]), open(blocks[blocks.length - 1])));
+    view.dispatch(tr.scrollIntoView());
+    return true;
   }
   const pastePictures = (files: File[], at?: number) => { if (editorRef.current) addPictureFiles(editorRef.current, classRef.current, files, { at }); };
   async function copyText() {

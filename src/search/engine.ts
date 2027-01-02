@@ -5,7 +5,7 @@ import type { FileKind } from '../components/FileIcon';
 // word), in the name first. Names count more than text, whole names more than parts, and newer
 // things a little more. Accents and case do not matter.
 
-export type Group = 'This lesson' | 'Apps' | 'Files' | 'Messages' | 'Chats' | 'Classes' | 'Lessons' | 'Class notebooks' | 'Learners' | 'Colleagues' | 'Discussions' | 'Resource Hub' | 'Settings' | 'Admin';
+export type Group = 'This lesson' | 'Help' | 'Apps' | 'Files' | 'Messages' | 'Chats' | 'Classes' | 'Lessons' | 'Class notebooks' | 'Learners' | 'Colleagues' | 'Discussions' | 'Resource Hub' | 'Settings' | 'Admin';
 export type Entry = { key: string; group: Group; title: string; sub?: string; text?: string; to: string; at?: number; icon: string; external?: boolean; /** Something the open page does, instead of a place to go. */ run?: () => void; keys?: string; /** A lesson’s text has a line for each task: the tasks, in the same order. */ places?: string[]; picture?: PictureFile; file?: { kind: FileKind; sub?: string } }; // keys: words that find it but aren’t shown; picture: opens over the page; file: whose icon it shows
 export type Indexed = Entry & { nt: string; nx: string };
 export type Hit = { e: Indexed; score: number; snippet?: { before: string; match: string; after: string }; /** The task of a lesson the words are in. */ task?: string };

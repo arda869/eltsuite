@@ -130,7 +130,9 @@ export async function readPicture(c: HTMLCanvasElement, stop?: AbortSignal): Pro
   job = read.catch(() => {});
   const { data } = await Promise.race([read, left]);
   const words = (data.words ?? [])
-    .filter((w) => w.text.trim() && w.confidence > 30)
+    // Specks read as a letter or two are left out. Whole words run together (“tothebeach”) are in no dictionary, so they
+    // come with little confidence too, and those are kept: what is found in the page's text has its place on the page.
+    .filter((w) => w.text.trim() && (w.confidence > 30 || /^\p{L}[\p{L}’'-]{3,}[.,;:?!]?$/u.test(w.text.trim())))
     .map((w) => ({ t: w.text, x: w.bbox.x0 / c.width, y: w.bbox.y0 / c.height, w: (w.bbox.x1 - w.bbox.x0) / c.width, h: (w.bbox.y1 - w.bbox.y0) / c.height, ...(w.confidence < 80 ? { c: Math.round(w.confidence) } : {}) }));
   const round = (v: number) => Math.round(v * 10000) / 10000;
   return { text: data.text.trim(), conf: Math.round(data.confidence), words: words.map((w) => ({ t: w.t, x: round(w.x), y: round(w.y), w: round(w.w), h: round(w.h), ...(w.c === undefined ? {} : { c: w.c }) })) };

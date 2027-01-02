@@ -36,6 +36,17 @@ export const heldCount = (n: Pick<Needs, 'exams' | 'tests'>) => (n.exams ?? 0) +
 
 export const EXAM_MARKER = '__exam__';
 
+/** Where a whole copy is marked rather than one answer: the pen's own place among a learner's answers (src/pdf/given). */
+export const COPY = '_pen';
+/** When a learner's copy of a PDF was given back with the teacher's pen on it, or 0. */
+export const copyBackAt = (a: { marks?: Record<string, Partial<Mark> | null | undefined> } | null | undefined) => a?.marks?.[COPY]?.at ?? 0;
+/** The marks once a copy has been given back: everything on it counts as looked at, and a mark or comment already there stays. */
+export function copyBackMarks(marks: Record<string, Mark>, toMark: string[] | undefined, by: { by?: string }, at: number): Record<string, Mark> {
+  const out = { ...marks };
+  for (const id of toMark ?? []) if (!isMarked(out[id])) out[id] = { ...(out[id] ?? { score: null, comment: '' }), given: true, ...by };
+  return { ...out, [COPY]: { score: null, comment: '', given: true, at, ...by } };
+}
+
 export const isMarked = (m: Partial<Mark> | null | undefined) => m?.score != null || !!m?.given;
 
 const resubmitted = (a: Pick<NeedsAnswer, 'corrections'>) =>

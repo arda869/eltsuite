@@ -64,6 +64,8 @@ import { namesOf, type Group } from '../lib/markWork';
 import { shortName } from '../lib/shortNames';
 import { notesNow, versionOf, versionsOf } from '../lib/versions';
 import { EarlierVersions } from './EarlierVersions';
+import { BarIcon } from './barIcons';
+import { CopyPages, MarkTools, useMarking, type Copy as PdfCopy } from '../pdf/given/Learners';
 import './class-tools.css';
 
 type Props = {
@@ -529,8 +531,10 @@ function MarkInput({ out, score, readOnly, onChange }: { out: number; score: num
   return <input inputMode="decimal" aria-label={`Mark, out of ${out}`} value={markShown(typed, score, out)} placeholder="–" readOnly={readOnly} onBlur={() => setTyped('')} onChange={(e) => { const v = e.target.value.replace(/[^0-9.,]/g, ''); setTyped(v); onChange(markFrom(v, out)); }} />;
 }
 
+const Copied = ({ c, m, children }: { c: PdfCopy | null; m: ReturnType<typeof useMarking>; children: React.ReactNode }) => (c ? <CopyPages c={c} m={m} drawing={m.on && m.out}>{children}</CopyPages> : <>{children}</>);
+
 // One learner's answers for the task, with marking for long answers: while teaching, and from what waits to be marked (MarkWork.tsx).
-export function AnswerWindow({ classId, taskId, learner, group, answer: savedAnswer, content: saved, answerKey: savedKey, onClose, onSpotlight, codes, annotations, about, task, note, actions, pages }: { /** Work before and after this one, a swipe away. */ pages?: { can: (to: 1 | -1) => boolean; go: (to: 1 | -1) => void }; about?: string; task?: string; /** `unmarked`: there is work to mark here, and nothing has been written about it yet. */ note?: (unmarked: boolean, /** Some of it has no mark yet, with a comment or not. */ open: boolean) => React.ReactNode; /** `send` gives the learner the marks written here: for Done and Next. */ actions?: (send: () => void, unmarked: boolean) => React.ReactNode; classId: string; taskId: string; learner: Learner; /** The work of a whole group: marks, comments and codes go to each of them. */ group?: Group; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
+export function AnswerWindow({ classId, taskId, learner, group, answer: savedAnswer, content: saved, answerKey: savedKey, onClose, onSpotlight, codes, annotations, about, task, note, actions, pages, pdf }: { /** A PDF given to the class: what is drawn on it shows, and the red pen is here. */ pdf?: boolean; /** Work before and after this one, a swipe away. */ pages?: { can: (to: 1 | -1) => boolean; go: (to: 1 | -1) => void }; about?: string; task?: string; /** `unmarked`: there is work to mark here, and nothing has been written about it yet. */ note?: (unmarked: boolean, /** Some of it has no mark yet, with a comment or not. */ open: boolean) => React.ReactNode; /** `send` gives the learner the marks written here: for Done and Next. */ actions?: (send: () => void, unmarked: boolean) => React.ReactNode; classId: string; taskId: string; learner: Learner; /** The work of a whole group: marks, comments and codes go to each of them. */ group?: Group; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
   // Answers accepted from this window: right at once, before the key is read again.
   const [accepted, setAccepted] = useState<Record<string, string>>({});
   const keyNow = useMemo(() => Object.fromEntries(Object.entries(savedKey).map(([id, e]) => [id, e?.kind === 'gap' && accepted[id] ? { ...e, answers: [...e.answers, accepted[id]] } : e])) as AnswerKey, [savedKey, accepted]);
@@ -604,6 +608,9 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     const next = settled(notes.current, readNow), left = notIn(next.notes, annotations);
     if (left.length !== next.notes.length || next.notes.some((n, i) => n !== notes.current.notes[i])) changeNotes(() => ({ ...next, notes: left }));
   }, [versionsNow, annotations]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A learner's copy of a PDF: the same pages and the same pen as in the PDF's own Learners tab.
+  const copy = useMemo<PdfCopy | null>(() => (pdf && !group && savedAnswer ? { id: learner.id, name: learner.displayName, uid: savedAnswer.learnerUid, answer: savedAnswer } : null), [pdf, group, learner.id, learner.displayName, savedAnswer]);
+  const pen = useMarking({ open: copy, given: copy ? { id: taskId, classId, itemId: copy.answer!.itemId, taskId } : null }, me), drawn2 = pen.on && pen.ready && !pen.same && (pen.lines.length > 0 || pen.given);
   // Done, or Next: now the learner gets it. The draft goes once the mark is in, or is kept on this device to be sent.
   const send = () => {
     window.clearTimeout(timer.current); timer.current = 0;
@@ -611,6 +618,8 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     const again = forms.filter((id) => !unsaved.current.has(id) && answer?.marks?.[id]?.fields && !isMarked(answer.marks[id]));
     for (const id of again) was.current[id] = answer!.marks![id];
     const given = [...[...unsaved.current, ...again].map(save), ...sendNotes()];
+    // A copy goes back whole: the marks and comments first, then what is drawn on the pages.
+    if (pen.on && (given.length || drawn2)) void Promise.all(given).then(() => pen.give(true), () => {});
     if (given.length) void Promise.all(given).then(() => keepNow.current(), (e) => { console.error(e); void tell('We couldn’t save that mark. Check your connection, then open the work and mark it again.'); });
   };
   // Notes on words that have gone stay with the teacher. The rest go together.
@@ -635,9 +644,9 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     await giveMark(uids.map((learnerUid) => ({ classId, itemId: answer.itemId, taskId, learnerUid, qid, mark, was: was.current[qid] ?? null, about: who, version: read.current[qid] ?? versionOf(answer, qid) })));
   }
   const toMark = [...writing.map((q) => q.id), ...forms];
-  const unmarked = !!answer && toMark.length > 0 && !hasNotes(notes.current) && !toMark.some((id) => { const m = draft[id] ?? answer.marks?.[id]; return isMarked(m) || !!m?.comment.trim(); }) && !annotations.some((n) => n.target === 'answer' && uids.includes(n.learnerUid ?? '') && toMark.includes(n.qid ?? ''));
+  const unmarked = !!answer && toMark.length > 0 && !drawn2 && !hasNotes(notes.current) && !toMark.some((id) => { const m = draft[id] ?? answer.marks?.[id]; return isMarked(m) || !!m?.comment.trim(); }) && !annotations.some((n) => n.target === 'answer' && uids.includes(n.learnerUid ?? '') && toMark.includes(n.qid ?? ''));
   return (
-    <Window steady title={group?.name ?? learner.displayName} label={group?.name ?? learner.displayName} size="lg" className="detail-dialog" initial={startAt && answer ? '[data-mark-first]' : byTouch() ? 'window' : undefined} onClose={onClose} contained note={note?.(unmarked, !!answer && toMark.some((id) => !isMarked(draft[id] ?? answer.marks?.[id])))} actions={actions?.(send, unmarked)}
+    <Window steady title={group?.name ?? learner.displayName} label={group?.name ?? learner.displayName} size="lg" className="detail-dialog" initial={startAt && answer ? '[data-mark-first]' : byTouch() ? 'window' : undefined} onClose={onClose} contained note={note?.(unmarked, !!answer && !drawn2 && toMark.some((id) => !isMarked(draft[id] ?? answer.marks?.[id])))} actions={actions?.(send, unmarked)}
       sub={about && !result.max ? (group ? `${who} · ${about}` : about) : <>{group && `${who} · `}{about && `${about} · `}{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} right` : 'No automatic score'}${answer.checked ? answer.takenIn ? ' · sent when the lesson ended' : '' : ' · not checked yet'}`}</>}>
       {/* Away from a live lesson the writing shows once, in the box to mark, under what the task asked for. */}
       {pages && <PageSwipe within=".wn-body" id="" {...pages} />}
@@ -645,9 +654,10 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
       {!group && <MarkedBy classId={classId} taskId={taskId} uid={learner.authUid ?? answer?.learnerUid ?? ''} content={saved} />}
       {task && <p className="mark-task">{task}</p>}
       {!(about && writingOnly(content)) && <div ref={formBox} className={'detail-body' + (about ? ' is-marking' : '')}>
-          <KeepPlays.Provider value={null}><VisitedSpace.Provider value={learner.id}><TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled work teacherMarks={{ ...answer?.marks, ...Object.fromEntries(forms.filter((id) => draft[id]).map((id) => [id, draft[id]])) }} classId={classId}
+          {copy && pen.on && <div className={'gv-markbar' + (pen.out ? ' on' : '')} role="toolbar" aria-label="Marks on the page"><button type="button" className={'btn' + (pen.out ? ' gv-stamp on' : '')} aria-pressed={pen.out} onClick={() => pen.take(!pen.out)}><BarIcon icon="draw" size={16} /> Red pen</button>{pen.out ? <MarkTools m={pen} row /> : <span className="hint">Write on {who}’s page, or add ticks and crosses.</span>}</div>}
+          <KeepPlays.Provider value={null}><VisitedSpace.Provider value={learner.id}><Copied c={copy} m={pen}><TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled work teacherMarks={{ ...answer?.marks, ...Object.fromEntries(forms.filter((id) => draft[id]).map((id) => [id, draft[id]])) }} classId={classId}
             versions={forms.length && answer ? Object.fromEntries(forms.map((id) => [id, versionsOf({ ...answer, handedIn: undefined }, id, [])])) : undefined}
-            trainerSet={forms.length && answer ? (id, fields) => change((d) => ({ ...d, [id]: { score: null, comment: '', given: true, fields } }), id) : undefined} /></VisitedSpace.Provider></KeepPlays.Provider>
+            trainerSet={forms.length && answer ? (id, fields) => change((d) => ({ ...d, [id]: { score: null, comment: '', given: true, fields } }), id) : undefined} /></Copied></VisitedSpace.Provider></KeepPlays.Provider>
         </div>}
         {answer?.checked && wrongGaps.length > 0 && (
           <div className="spot-pick is-accept">
