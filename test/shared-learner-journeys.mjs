@@ -69,8 +69,17 @@ export const sharedLearnerJourneys = ({ session, BASE }) => ({
     await l.locator('.task-frame input').first().waitFor({ timeout: 20000 }); await shows(l); await plays(l, '.task-frame'); await shot(l, 'learner-lesson');
     // The script opens as its teacher chose, and comes from the server.
     await l.locator('.task-frame').getByRole('button', { name: 'Show the script' }).first().click(); await l.getByText('The train now standing').first().waitFor(); await shot(l, 'learner-lesson-script');
-    // No answer anywhere in what the page holds, before the learner has given theirs.
-    const holds = () => l.evaluate(() => { const seen = new Set(); let found = ''; const look = (v, at, deep) => { if (found || deep > 40 || !v || typeof v !== 'object' || seen.has(v)) return; seen.add(v); if (Array.isArray(v.answers) && v.answers.includes('four')) { found = at; return; } for (const k of ['memoizedProps', 'memoizedState', 'child', 'sibling', 'baseState', 'next', 'current', 'content', 'attrs', 't', 'key', 'data', 'results', 'tasks', 'g1', 'value', 'children', 'props', ...(Array.isArray(v) ? v.keys() : [])]) { const x = Object.getOwnPropertyDescriptor(v, k)?.value; look(x, at + '.' + k, deep + (k === 'sibling' || k === 'child' ? 0 : 1)); } }; const root = document.getElementById('root'), r = root[Object.keys(root).find((k) => k.startsWith('__reactContainer'))]; look(r, 'page', 0); return found; });
+    // No answer anywhere in what the page holds, before the learner has given theirs: everything that can be reached from
+    // React's tree is looked at, whatever it is called and however deep it is.
+    const holds = () => l.evaluate(() => {
+      const root = document.getElementById('root'), seen = new Set(), next = [[root[Object.keys(root).find((k) => k.startsWith('__reactContainer'))], 'page']];
+      while (next.length) {
+        const [v, at] = next.pop(); if (!v || !['object', 'function'].includes(typeof v) || seen.has(v) || v instanceof Node || v === window) continue; seen.add(v);
+        const inside = v instanceof Map ? [...v] : v instanceof Set ? [...v].map((x, n) => [n, x]) : Object.entries(Object.getOwnPropertyDescriptors(v)).map(([k, d]) => [k, d.value]);
+        for (const [k, x] of inside) { if (x === 'four') return `${at}.${String(k)}`.slice(-300); next.push([x, `${at}.${String(k)}`]); }
+      }
+      return seen.size > 1000 ? '' : `only ${seen.size} things looked at`;
+    });
     need(!await holds(), 'The answer is in the page: ' + await holds());
     await l.locator('.task-frame input').first().fill('five'); await l.getByRole('button', { name: 'Check answers' }).click(); await l.getByRole('button', { name: 'Try again' }).waitFor(); await l.locator('.task-frame').getByText('four', { exact: true }).first().waitFor(); need(await holds(), 'This check can’t find an answer that is there'); await shot(l, 'learner-lesson-checked');
     // An activity for a class is done there.
