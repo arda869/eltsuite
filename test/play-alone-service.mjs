@@ -44,7 +44,7 @@ try {
   await live(true); for (const u of ['mia', 'leo', 'ada']) await here(u); assert.equal((await open(d, 'mia')).alone, undefined); assert.equal((await run('mia', { ...d, op: 'alone' })).alone, false);
   let s = (await rooms(d)).g1.state; const turn = s.fish.seats[s.fish.turn].id, other = s.fish.seats.find((x) => x.id !== turn).id;
   // They may ask only for a card of a set they hold one of, so the card depends on what they were dealt.
-  const fish = communicativeFixture('goFish').attrs.config.items, hand = s.fish.hands[turn], setOf = (id) => fish.find((x) => x.id === id).match, wanted = fish.find((x) => !hand.includes(x.id) && hand.some((id) => setOf(id) === x.match)).id;
+  const fish = communicativeFixture('goFish').content.map((x) => ({ id: x.attrs.activityItemId, match: x.attrs.match })), hand = s.fish.hands[turn], setOf = (id) => fish.find((x) => x.id === id).match, wanted = fish.find((x) => !hand.includes(x.id) && hand.some((id) => setOf(id) === x.match)).id;
   await run(turn, { ...d, op: 'command', roomId: 'g1', expectedSeq: s.seq, command: { type: 'fishAsk', to: other, card: wanted } });
   const played = (await rooms(d)).g1.state; await live(false); assert.equal((await open(d, 'mia')).alone, undefined, 'the others are still here');
   await gone('leo'); await gone('ada'); assert.equal((await open(d, 'mia')).alone, true); check('Nobody else is here and the lesson is over: a game of their own is offered, and not before');
