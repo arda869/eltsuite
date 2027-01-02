@@ -10,12 +10,15 @@ const atHome = async (p) => { await p.locator('.hm-hello').waitFor(); await p.wa
 async function make(p, name) {
   await atHome(p); const was = p.url(), button = p.getByRole('button', { name: 'Make', exact: true });
   await button.click(); await p.getByRole('menuitem', { name, exact: true }).click();
+  // A minigame's game is chosen on the Minigames page, by its picture.
+  if (name === 'Minigame') { await p.waitForURL(/\/minigames$/); await p.getByRole('button', { name: 'New minigame' }).click(); await p.getByRole('menuitem', { name: 'Word bridge', exact: true }).click(); }
   await p.waitForURL((u) => u.href !== was && /\/doc\//.test(u.pathname)); await p.locator('.dp-main > *').last().waitFor(); await p.waitForTimeout(900);
   return idOf(p);
 }
 const goes = async (p, id, what) => { await until(p, `${what} stayed: ${JSON.stringify(await read(p, id))}`, async () => (await read(p, id)).tidied === true, 9000); };
 const stays = async (p, id, what) => { await p.waitForTimeout(1900); const d = await read(p, id); assert.ok(d && !d.tidied && !d.deletedAt, `${what} went`); return d; };
-const leave = async (p) => { await p.goBack(); await atHome(p); };
+/** Back on Home: a minigame is two steps from there. */
+const leave = async (p) => { await p.goBack(); if (new URL(p.url()).pathname === '/minigames') { await p.getByRole('button', { name: 'New minigame' }).waitFor(); await p.goBack(); } await atHome(p); };
 const KINDS = ['Online lesson', 'Face-to-face, with devices', 'Face-to-face, with printouts', 'Collab document', 'Survey', 'Flashcards', 'Minigame', 'Writing task', 'AI conversation', 'Pronunciation practice', 'Reading Journal'];
 const names = (p, sel) => p.locator(sel).allInnerTexts();
 /** Files the teacher had before. */

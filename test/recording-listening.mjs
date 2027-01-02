@@ -94,15 +94,16 @@ export async function learnerStops(s, base, axe, out) {
   await p.setViewportSize({ width: 390, height: 844 });
   const open = async (title) => { await p.goto(`${base}/learn/${demo.itemId}?task=listen-${encodeURIComponent(title)}`); /* the address opens the task; on a phone the list stays closed */ await p.locator('.mp-title', { hasText: title }).waitFor({ timeout: 60000 }); };
   await open('Stop here'); const card = p.locator('.pp-card'), play = p.locator('.mp-play');
-  assert.match(await p.locator('.mp-plays').innerText(), /2 plays left/);
-  await play.click(); await card.waitFor(); await p.locator('.pp-tick').nth(1).waitFor(); near(await pos(p), 1.5, 0.2, 'it stops at the pause point'); assert.match(await p.locator('.mp-plays').innerText(), /2 plays left/, 'a stop isn’t a play');
+  // It counts once it is heard, so loading the page again at a stop never gives a play back.
+  const left = async (n, what) => assert.match(await p.locator('.mp-plays').innerText(), new RegExp(`^${n}$`), what); await left('2 plays left', 'nothing is heard yet');
+  await play.click(); await card.waitFor(); await p.locator('.pp-tick').nth(1).waitFor(); near(await pos(p), 1.5, 0.2, 'it stops at the pause point'); await left('1 play left', 'what was heard is one play');
   assert.equal(await play.getAttribute('aria-label'), 'Play Stop here'); assert.match(await card.innerText(), /Stop and think · Question 1\s*What does Tom buy\?\s*Write your answer, then press Play on\./);
   await axe(p, 'As a learner: Stop and think', out); await inside(p, card, 'the card on a phone');
   await card.getByRole('textbox').fill('Two oranges'); await card.getByRole('button', { name: 'Play on' }).click(); await card.waitFor({ state: 'detached' });
   await p.waitForFunction(() => /^Pause/.test(document.querySelector('.mp-play').getAttribute('aria-label'))); assert((await pos(p)) >= 1.45, 'it carries on from the same place');
   // The second waits ten seconds, then plays on by itself.
-  await card.waitFor(); near(await pos(p), 3, 0.2, 'the second stop'); const from = Date.now(); await p.getByText('Playing in 10…').waitFor(); await card.waitFor({ state: 'detached', timeout: 15000 }); near((Date.now() - from) / 1000, 10, 1.2, 'it waits');
-  // Half of it has been heard, so it is a play now: one, with both stops and its end.
+  await card.waitFor(); near(await pos(p), 3, 0.2, 'the second stop'); await left('1 play left', 'a stop isn’t a play'); const from = Date.now(); await p.getByText('Playing in 10…').waitFor(); await card.waitFor({ state: 'detached', timeout: 15000 }); near((Date.now() - from) / 1000, 10, 1.2, 'it waits');
+  // One play, with both stops and its end.
   const one = () => p.waitForFunction(() => /^1 play left$/.test(document.querySelector('.mp-plays').textContent), null, { timeout: 15000 }); await one();
   // With a number of plays it can’t be moved: everyone hears it from start to end, and the end is one play.
   const wave = p.locator('.mp .wv[role=slider]'), r = await wave.boundingBox(); await wave.click({ position: { x: r.width * 0.05, y: 15 }, force: true }); assert(await pos(p) >= 2.95, 'it was moved back'); assert.equal(await p.getByRole('button', { name: 'Back 5 seconds' }).count(), 0);
