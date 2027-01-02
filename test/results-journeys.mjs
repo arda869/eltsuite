@@ -96,6 +96,20 @@ export const resultsJourneys = ({ session, BASE, axe = async () => {}, A11Y_FOUN
       await until(p, 'the left arrow doesn’t go out before the gap', async () => /^Have you +ever +\[gap\] +Rome\?$/.test(await line()) && (await key())?.join() === 'visited');
       return s;
     },
+    'Writing a task: words typed under the last question have a line of their own, wherever the click under it was': async (b) => {
+      const s = await session(b), { p, demo: d } = s, long = para(text('Rosa decided to live without plastic for a year. '.repeat(9))), at = `classes/${d.classId}/items/typed/tasks/typed-0`;
+      await p.setViewportSize({ width: 1366, height: 768 }); await clear(p, d, [{ id: 'typed', title: 'Typed', tasks: [{ title: 'True or false', content: [long, para(text('Her husband liked the plan.'))] }] }]);
+      await p.goto(`${BASE}/class/${d.classId}/lesson/typed`); const body = p.locator('.frame-body .task-editor .ProseMirror').first(), ask = p.locator('.frame-body .task-editor .ask-here').last(); await body.waitFor({ timeout: 60000 }); await body.locator('p').last().click(); await p.locator('.frame-body .task-editor .ProseMirror-focused').waitFor();
+      const question = async () => { await p.keyboard.type('/not given', { delay: 30 }); await p.locator('.slash-float').first().waitFor(); await p.waitForTimeout(600); await p.keyboard.press('Enter'); await ask.waitFor(); await p.waitForTimeout(800); };
+      const lines = async () => (await store(p, at)).content.content.map((x) => (x.content ?? []).map((n) => n.text ?? `[${n.type}]`).join('')).slice(1);
+      // In the space under the options, which is still the question's own.
+      await question(); let box = await ask.boundingBox(); await p.mouse.click(box.x + 300, box.y + box.height - 4); await p.keyboard.type('She told her friends.');
+      await until(p, 'the words join the question’s line, or are lost', async () => (await lines()).slice(0, 3).join('|') === 'Her husband liked the plan.|[choice]|She told her friends.');
+      // In the card's empty space, under its last line.
+      await p.keyboard.press('Enter'); await question(); await shot(p, 'under-the-last-question'); const card = await p.locator('.frame-body').first().boundingBox(); await p.mouse.click(card.x + 300, card.y + card.height - 3); await p.keyboard.type('They laughed.');
+      await until(p, 'the words in the empty space are lost: ' + JSON.stringify(await lines()), async () => (await lines()).slice(-3).join('|') === '[choice]|They laughed.|');
+      if (s.errors.length) throw Error(s.errors.join('; ')); return s;
+    },
     'Marking: short and long forms are both right in a gap, what was marked before stays, and a teacher can turn it off': async (b) => {
       const s = await session(b), { p, demo: d } = s, C = `classes/${d.classId}`, FORMS = { title: 'At home', content: [para(gap('g0'), text(' been to Rome.')), para(text('I '), gap('g1'), text(' like it.'))], key: { g0: { kind: 'gap', answers: ['She has'] }, g1: { kind: 'gap', answers: ['don’t'] } } };
       const [mia, ana] = await clear(p, d, [{ id: 'forms', title: 'Short forms', tasks: [FORMS] }]), answer = (l) => store(p, `${C}/answers/forms-0_${l.uid}`);

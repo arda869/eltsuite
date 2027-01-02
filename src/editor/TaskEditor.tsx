@@ -641,6 +641,51 @@ export const TrailingLine = Extension.create({
           if (last && last.type.name === 'paragraph' && last.content.size === 0) return null;
           return state.tr.insert(state.doc.content.size, state.schema.nodes.paragraph.create()).setMeta('addToHistory', false);
         },
+        props: {
+          // The space beside and under a question that stands on its own, with its options in a list, belongs to the next line: words typed there never join its line.
+          handleClick(view, pos, e) {
+            const $at = view.state.doc.resolve(pos), line = $at.parent, asked = line.firstChild;
+            if (!line.isTextblock || line.childCount !== 1 || asked?.type.name !== 'choice' || asked.attrs.display !== 'radio' || pos !== $at.end()) return false;
+            const dom = view.nodeDOM($at.start());
+            if (!(dom instanceof HTMLElement) || e.clientY < dom.getBoundingClientRect().top) return false;
+            const after = $at.after(), next = view.state.doc.nodeAt(after), tr = view.state.tr;
+            if (!next?.isTextblock || next.content.size) tr.insert(after, view.state.schema.nodes.paragraph.create());
+            view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView());
+            return true;
+          },
+        },
+        // The line can be seen under what was just added, and a click anywhere empty under it in the card is a click on it:
+        // what is typed next always has a place.
+        view: (view) => {
+          // Found when they are needed: the editor is made before it is on the page.
+          const boxOf = () => view.dom.closest<HTMLElement>('.frame-body');
+          const show = (most: number) => { const box = boxOf(), line = view.dom.lastElementChild; if (box && line) box.scrollTop += Math.max(0, Math.min(line.getBoundingClientRect().bottom + 8 - box.getBoundingClientRect().bottom, most)); };
+          const down = (e: MouseEvent) => {
+            const box = boxOf(), at = e.target as HTMLElement;
+            if (!box || e.button || e.defaultPrevented || !view.editable || !box.closest('.frame-inner')?.contains(at) || !at.matches('.frame-inner, .frame-body, .lesson-task-surface, .lesson-task-surface__editor, .task-editor, .editor-host, .frame-foot, .task-line')) return;
+            const line = view.dom.lastElementChild;
+            if (!line || e.clientY < Math.min(box.getBoundingClientRect().bottom, line.getBoundingClientRect().bottom)) return;
+            e.preventDefault();
+            view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc))); view.focus(); show(Infinity);
+          };
+          document.addEventListener('mousedown', down);
+          return {
+            update(v, was) {
+              const { doc, selection } = v.state, n = doc.childCount;
+              if (doc === was.doc || n < 2 || !v.hasFocus() || selection.$from.index(0) !== n - 2) return;
+              // Something other than words was added just above the last line: a question, a picture, a box.
+              const things = (d: typeof doc) => { let k = 0; if (d.childCount > n - 2) d.child(n - 2).descendants((x) => { if (!x.isText) k++; }); return k; };
+              if (things(doc) <= things(was.doc)) return;
+              // Once it is drawn.
+              setTimeout(() => {
+                if (v.isDestroyed) return;
+                const now = v.state.doc, box = boxOf(), made = now.childCount > 1 ? v.nodeDOM(now.content.size - now.child(now.childCount - 1).nodeSize - now.child(now.childCount - 2).nodeSize) : null;
+                if (box && made instanceof HTMLElement) show(made.getBoundingClientRect().top - box.getBoundingClientRect().top - 8);
+              }, 80);
+            },
+            destroy: () => document.removeEventListener('mousedown', down),
+          };
+        },
       }),
     ];
   },
