@@ -643,11 +643,12 @@ export const TrailingLine = Extension.create({
         },
         props: {
           // The space beside and under a question that stands on its own, with its options in a list, belongs to the next line: words typed there never join its line.
-          handleClick(view, pos, e) {
-            const $at = view.state.doc.resolve(pos), line = $at.parent, asked = line.firstChild;
-            if (!line.isTextblock || line.childCount !== 1 || asked?.type.name !== 'choice' || asked.attrs.display !== 'radio' || pos !== $at.end()) return false;
-            const dom = view.nodeDOM($at.start());
-            if (!(dom instanceof HTMLElement) || e.clientY < dom.getBoundingClientRect().top) return false;
+          handleClick(view, _pos, e) {
+            // By the line that was clicked: where the place nearest to an empty space is counted from, before or after the question, varies.
+            const dom = e.target as HTMLElement;
+            if (dom.tagName !== 'P' || dom.parentElement !== view.dom) return false;
+            const $at = view.state.doc.resolve(view.posAtDOM(dom, 0)), line = $at.parent, asked = line.firstChild, list = asked && view.nodeDOM($at.start());
+            if (line.childCount !== 1 || asked?.type.name !== 'choice' || asked.attrs.display !== 'radio' || !(list instanceof HTMLElement) || e.clientY < list.getBoundingClientRect().top) return false;
             const after = $at.after(), next = view.state.doc.nodeAt(after), tr = view.state.tr;
             if (!next?.isTextblock || next.content.size) tr.insert(after, view.state.schema.nodes.paragraph.create());
             view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView());
@@ -676,12 +677,13 @@ export const TrailingLine = Extension.create({
               // Something other than words was added just above the last line: a question, a picture, a box.
               const things = (d: typeof doc) => { let k = 0; if (d.childCount > n - 2) d.child(n - 2).descendants((x) => { if (!x.isText) k++; }); return k; };
               if (things(doc) <= things(was.doc)) return;
-              // Once it is drawn.
-              setTimeout(() => {
-                if (v.isDestroyed) return;
-                const now = v.state.doc, box = boxOf(), made = now.childCount > 1 ? v.nodeDOM(now.content.size - now.child(now.childCount - 1).nodeSize - now.child(now.childCount - 2).nodeSize) : null;
+              // Once it is drawn, which a busy device does a moment later.
+              const here = () => {
+                if (v.isDestroyed || v.state.selection.$from.index(0) !== v.state.doc.childCount - 2) return;
+                const now = v.state.doc, box = boxOf(), made = v.nodeDOM(now.content.size - now.lastChild!.nodeSize - now.child(now.childCount - 2).nodeSize);
                 if (box && made instanceof HTMLElement) show(made.getBoundingClientRect().top - box.getBoundingClientRect().top - 8);
-              }, 80);
+              };
+              setTimeout(here, 80); setTimeout(here, 400);
             },
             destroy: () => document.removeEventListener('mousedown', down),
           };
