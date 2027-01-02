@@ -35,7 +35,7 @@ async function newPin(s, BASE, axe) {
   // A phone with the class as it is now: the old PIN is refused, and the new one opens the class.
   const ctx = await s.ctx.browser().newContext({ storageState: await T.context().storageState(), ...PHONE }), f = await ctx.newPage(); f.setDefaultTimeout(30000); await T.context().close();
   await f.goto(`${BASE}/join?code=${code}`); await f.getByLabel('Your name').fill('Mia Chan'); await f.getByLabel('PIN digit 1').fill('4826'); await f.getByRole('button', { name: 'Join', exact: true }).tap();
-  await f.getByRole('alert').getByText('We couldn’t sign you in.').waitFor(); await f.reload(); await f.getByLabel('Your name').fill('Mia Chan'); await f.getByLabel('PIN digit 1').fill(pin); await pic(f, 'pin-4-sign-in'); await f.getByRole('button', { name: 'Join', exact: true }).tap();
+  await f.getByRole('alert').getByText('That didn’t work.').waitFor(); await f.reload(); await f.getByLabel('Your name').fill('Mia Chan'); await f.getByLabel('PIN digit 1').fill(pin); await pic(f, 'pin-4-sign-in'); await f.getByRole('button', { name: 'Join', exact: true }).tap();
   const line = f.locator('.new-pin'); await line.getByText('Your teacher gave you a new PIN.').waitFor(); await calm(f); await axe(f, 'A learner with a new PIN from the teacher'); await pic(f, 'pin-5-learner-told');
   assert.ok(await f.evaluate(() => document.documentElement.scrollWidth) <= 391, 'the line is too wide for a phone');
   await line.getByRole('button', { name: 'Choose my own PIN' }).tap(); const w = f.getByRole('dialog', { name: 'Change how I sign in' }); await w.getByText('If you forget it, your teacher can give you a new PIN.', { exact: false }).waitFor();
@@ -144,9 +144,9 @@ async function teacherSide(s, BASE, axe) {
 async function fullName(s, BASE, axe) {
   const { p, demo: d } = s, { code, pin } = await p.evaluate((c) => { const fs = JSON.parse(localStorage.mockfs), mia = Object.values(fs).find((v) => v.role === 'learner' && v.displayName === 'Mia Chan'); return { code: fs[`classes/${c}`].classCode, pin: fs[`classes/${c}/secrets/${mia.learnerId}`].pin }; }, d.classId);
   const ctx = await s.ctx.browser().newContext({ storageState: await s.ctx.storageState(), ...PHONE }), f = await ctx.newPage(); f.setDefaultTimeout(30000); const said = [];
-  await f.goto(`${BASE}/join?code=${code}`); await f.getByText('Type your full name, as your teacher writes it.', { exact: false }).waitFor(); await f.getByLabel('PIN digit 1').fill(pin);
-  for (const name of ['Mia', 'Nobody']) { await f.getByLabel('Your name').fill(name); await f.getByRole('button', { name: 'Join', exact: true }).tap(); await f.waitForTimeout(800); const a = f.getByRole('alert').filter({ hasText: 'We couldn’t sign you in.' }); await a.waitFor(); said.push(await a.innerText()); assert.equal((await Promise.all([1, 2, 3, 4].map((n) => f.getByLabel(`PIN digit ${n}`).inputValue()))).join(''), pin, 'the PIN is gone'); }
-  assert.equal(said[0], said[1], 'the answer tells whether a name is in the class'); assert.match(said[0], /Type your full name: your first name and your family name\./); await axe(f, 'Signing in with a first name');
+  await f.goto(`${BASE}/join?code=${code}`); await f.getByText('Type your name as your teacher writes it.', { exact: false }).waitFor(); await f.getByLabel('PIN digit 1').fill(pin);
+  for (const name of ['Mia', 'Nobody']) { await f.getByLabel('Your name').fill(name); await f.getByRole('button', { name: 'Join', exact: true }).tap(); await f.waitForTimeout(800); const a = f.getByRole('alert').filter({ hasText: 'That didn’t work.' }); await a.waitFor(); said.push(await a.innerText()); assert.equal((await Promise.all([1, 2, 3, 4].map((n) => f.getByLabel(`PIN digit ${n}`).inputValue()))).join(''), pin, 'the PIN is gone'); }
+  assert.equal(said[0], said[1], 'the answer tells whether a name is in the class'); assert.match(said[0], /Type your name the same as on your card/); await axe(f, 'Signing in with a first name');
   await f.getByLabel('Your name').fill('Mia Chan'); await f.getByRole('button', { name: 'Join', exact: true }).tap(); await f.getByText('Hello, Mia').waitFor(); await ctx.close();
 }
 

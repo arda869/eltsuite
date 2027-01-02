@@ -13,6 +13,20 @@ const codes = (list) => { const kept = {}; return { kept, doc: (path) => ({
   set: async (v) => { kept[path] = { ...v, count: (kept[path]?.count ?? 0) + v.count.operand }; },
 }) }; };
 const roster = (...names) => names.map((name, i) => ({ id: `l${i}`, name }));
+test('a name with a nickname in brackets: either works, when it fits one learner only', () => {
+  const list = roster('Elif Yıldız (Elfy)', 'Can Demir', 'Alexandra (Sasha) Petrova', 'Ali Kaya [Aliş]');
+  for (const name of ['Elif Yıldız (Elfy)', 'Elif Yildiz', 'elif yıldız', 'Elfy', 'ELFY', 'Elfy Yıldız']) assert.equal(learnerNamed(list, name)?.id, 'l0', name);
+  for (const name of ['Alexandra Petrova', 'sasha', 'Sasha Petrova']) assert.equal(learnerNamed(list, name)?.id, 'l2', name);
+  assert.equal(learnerNamed(list, 'alis')?.id, 'l3');
+  for (const name of ['Elif', 'Yıldız', 'Petrova', '()', '', '(']) assert.equal(learnerNamed(list, name), null, name);
+  assert.equal(learnerNamed(roster('Elif Yıldız (Elfy)', 'Elif Kaya (Elfy)'), 'Elfy'), null, 'two with one nickname');
+  assert.equal(learnerNamed(roster('Elif Yıldız (Elfy)', 'Elif Kaya (Elfy)'), 'Elif Kaya')?.id, 'l1');
+  assert.equal(learnerNamed(roster('Elif Yıldız (A)', 'Elif Yıldız (B)'), 'Elif Yıldız'), null, 'two with one name');
+  assert.equal(learnerNamed(roster('Elif Yıldız (A)', 'Elif Yıldız (B)'), 'Elif Yıldız (B)')?.id, 'l1');
+  assert.equal(learnerNamed(roster('Deniz (Can)', 'Can'), 'Can')?.id, 'l1', 'a whole name comes before a nickname');
+  assert.equal(learnerNamed(roster('Ada ()', 'Bo (   )'), 'Ada'), null);
+});
+
 test('a class code takes a name however the phone writes it', () => {
   const list = roster('Sean O’Brien', 'Anne-Marie Le Roux', 'Işıl Demir', 'José Ruiz');
   for (const name of ["Sean O'Brien", 'sean o’brien', 'Sean  O`Brien ', 'Sean Oʼbrien', 'SEAN O´BRIEN']) assert.equal(learnerNamed(list, name)?.id, 'l0', name);
