@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import * as lib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { initializeApp, deleteApp } from 'firebase/app';
-import { getFirestore, collection, connectFirestoreEmulator, doc, getDoc, getDocs, query, setDoc, terminate, where } from 'firebase/firestore';
+import { getFirestore, collection, connectFirestoreEmulator, doc, getDoc, getDocs, query, setDoc, terminate, updateDoc, where } from 'firebase/firestore';
 import { assessTaskForLearner } from '../functions/learning/assessment.js';
 import { givePdf } from '../functions/learning/give-pdf-core.js';
 import { readPdfWith } from '../functions/learning/read-pdf.js';
@@ -57,6 +57,12 @@ try {
   const got = await assessTaskForLearner(db, { uid: 'mia', token: {} }, { classId: 'c1', itemId, taskId, action: 'check' });
   assert.equal(got.key, null); assert.deepEqual(got.right, { q1: true });
   assert.ok(!/walks/.test(JSON.stringify(got)), 'handing in tells right or wrong, never the answer');
+  assert.equal((await db.doc(`classes/c1/answers/${taskId}_mia`).get()).data().score, 1);
+  // No checking: the class's teacher chooses it, and then nobody tells the learner what is right. The teacher keeps the score.
+  const item = `classes/c1/items/${itemId}`, quiet = { givenPdf: { ...(await db.doc(item).get()).data().givenPdf, quiet: true } };
+  await denied('a learner changes the checking', () => updateDoc(doc(mia, item), quiet)); await denied('a teacher who only views changes the checking', () => updateDoc(doc(viewer, item), quiet));
+  await updateDoc(doc(teacher, item), quiet);
+  assert.deepEqual(await assessTaskForLearner(db, { uid: 'mia', token: {} }, { classId: 'c1', itemId, taskId, action: 'check' }), { key: null, checked: true });
   assert.equal((await db.doc(`classes/c1/answers/${taskId}_mia`).get()).data().score, 1);
   await denied('a learner reads the answers after handing in', () => getDoc(doc(mia, `${task}/private/key`)));
 

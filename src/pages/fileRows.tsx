@@ -8,8 +8,9 @@ import { useAppOn } from '../lib/admin';
 import { leafOf, useArchive, useFolders } from '../lib/archive';
 import { tell } from '../lib/ask';
 import { copyBeside } from '../lib/copyFile';
+import { movedWords } from '../lib/folderAccess';
 import { fileLinkRows } from '../lib/shareLink';
-import { newSharedDoc, removeSharedDoc, restoreSharedDoc, setDocPath, useMyDocs, type SharedDoc } from '../lib/sharedDocs';
+import { moveBack, moveToFolder, newSharedDoc, removeSharedDoc, restoreSharedDoc, setDocPath, useMyDocs, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
 
 // What the File menu of an open document or PDF does with the file itself: the same things as its menu in
 // My Files. `first` goes at the top of File and `last` at its end; `windows` is drawn by the page.
@@ -55,6 +56,10 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
       await moved.catch((e) => { dismissUndo(); throw e; });
     }, `We couldn’t move “${d.title}”. It’s still where it was. Check your connection and try again.`);
   };
+  const moveIn = (to: SharedFolder) => {
+    setMoving(false);
+    work(() => moveToFolder(d, to).then(() => showUndo(movedWords(d, null, to), () => moveBack(d))), `We couldn’t move “${d.title}”. It’s still where it was. Check your connection and try again.`);
+  };
   // The name is changed where it shows: in the bar.
   const rename = () => window.setTimeout(() => document.querySelector<HTMLInputElement>('.dp-bar .file-name')?.focus(), 0);
   const first: DocumentMenuItem[] = [
@@ -68,11 +73,11 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
     ...(owner && !d.folder ? [{ label: 'Move to…', icon: 'folder', keys: ['folder'], disabled: busy, run: () => setMoving(true) }] : []),
   ];
   const last: DocumentMenuItem[] = owner ? [{ label: 'Move to Recently deleted', icon: 'trash', danger: true, keys: ['delete', 'remove'], disabled: busy, run: bin }] : [];
-  return { rows: first.length > 1 || last.length ? { first, last } : undefined, windows: moving ? <MoveFile d={d} uid={me.uid} onClose={() => setMoving(false)} onMove={move} /> : null };
+  return { rows: first.length > 1 || last.length ? { first, last } : undefined, windows: moving ? <MoveFile d={d} uid={me.uid} onClose={() => setMoving(false)} onMove={move} onShare={moveIn} /> : null };
 }
 
 // Move to a folder, with the teacher's folders read only once it is open.
-function MoveFile({ d, uid, onClose, onMove }: { d: SharedDoc; uid: string; onClose: () => void; onMove: (to: string) => void }) {
+function MoveFile({ d, uid, onClose, onMove, onShare }: { d: SharedDoc; uid: string; onClose: () => void; onMove: (to: string) => void; onShare: (to: SharedFolder) => void }) {
   const marks = useFolders(uid), { mine } = useMyDocs(uid), items = useArchive(uid);
   const folders = useMemo(() => {
     const all = new Set<string>();
@@ -80,5 +85,5 @@ function MoveFile({ d, uid, onClose, onMove }: { d: SharedDoc; uid: string; onCl
     // The folders of classes follow the classes.
     return [...all].filter((f) => f && f !== 'Classes' && !f.startsWith('Classes/')).sort((a, b) => a.localeCompare(b));
   }, [marks, mine, items]);
-  return <MoveDialog uid={uid} folders={folders} names={[d.title]} count={1} from={d.path ?? ''} onClose={onClose} onMove={onMove} />;
+  return <MoveDialog uid={uid} folders={folders} names={[d.title]} count={1} from={d.path ?? ''} kinds={[d.kind]} onClose={onClose} onMove={onMove} onShare={onShare} />;
 }

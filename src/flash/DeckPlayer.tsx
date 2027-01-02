@@ -14,6 +14,7 @@ import { DeckUseSettings } from './DeckUseSettings';
 import HowUsed from './HowUsed';
 import { bothSides } from './sides';
 import { PictureCredits } from './SetPage';
+import { SetPick } from './SetPick';
 import './modes.css';
 
 // One setup and one player for a flashcard set brought into a lesson (an element) or into a class
@@ -91,17 +92,6 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse, onDraft }: { deck: 
       setBusy('');
     }
   }
-  // The organisation's sets come after the teacher's own, under its name.
-  const ofSchool = new Set(school?.files.map((d) => d.id)), mine = (sets ?? []).filter((s) => !ofSchool.has(s.id)), theirs = (sets ?? []).filter((s) => ofSchool.has(s.id));
-  const choice = (s: SetChoice) => (
-    <li key={s.id}>
-      <button type="button" className="deck-pick-b" disabled={!!busy} onClick={() => void bring(s.id)}>
-        <span className="deck-mini" aria-hidden="true"><i /><i /><i /></span>
-        <span>{s.title}</span>
-        <span className="hint">{busy === s.id ? 'Adding the set…' : 'Add'}</span>
-      </button>
-    </li>
-  );
   return (
     <div className="deck-setup">
       {deck && !choosing && (
@@ -142,14 +132,7 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse, onDraft }: { deck: 
             </div>
           ) : !sets ? <span className="hint">One moment…</span>
             : !sets.length ? <span className="hint">No flashcard sets yet. Make one here, and it’s saved in My Files too.</span>
-            : (
-              <ul className="deck-pick-l">
-                {theirs.length > 0 && mine.length > 0 && <li className="deck-from">My Files</li>}
-                {mine.map(choice)}
-                {theirs.length > 0 && <li className="deck-from">{school!.name}</li>}
-                {theirs.map(choice)}
-              </ul>
-            )}
+            : <SetPick sets={sets} school={school} busy={busy} onPick={(id) => void bring(id)} />}
           {deck && <button type="button" className="btn link small" onClick={() => setChoosing(false)}>Keep {deck.title}</button>}
         </div>
       )}

@@ -33,6 +33,17 @@ test('who a learner can write to and call', () => {
   assert.deepEqual([withTeacher, group, mates, room].map((c) => mayCall(messageRules({}), c)), [true, true, true, false]);
   assert.equal(whyNot(messageRules({ messaging: { mode: 'off' } }), dm('learner'), { now: 0 }), '', 'notes to themselves are theirs');
 });
+test('learners never call somebody they can’t write to, and a class of under 13s starts with its teachers', () => {
+  const calls = (c, org) => { const r = messageRules(c, org); return [withTeacher, group, mates].map((x) => mayCall(r, x)); };
+  assert.deepEqual(calls({ messaging: { chat: false, calls: 'free' } }), [true, false, false], 'no class chat');
+  assert.deepEqual(calls({}, { messages: { chats: false } }), [true, false, false], 'class chats are off in the school');
+  assert.deepEqual(calls({ messaging: { mode: 'teacher', calls: 'free' } }), [true, false, false], 'messages to teachers only');
+  assert.deepEqual(calls({ messaging: { mode: 'groups', calls: 'free' } }), [true, true, false], 'groups, not classmates');
+  for (const c of [{ ages: 'under13' }, { learningProfile: { ageGroup: 'Young learners' } }]) assert.deepEqual(calls(c), [true, false, false], 'nobody chose, and they are under 13');
+  assert.deepEqual(calls({ ages: 'teens', learningProfile: { ageGroup: 'Young learners' } }), [true, true, true], 'the teacher’s answer wins');
+  assert.deepEqual(calls({ ages: 'under13', messaging: { calls: 'free' } }), [true, true, true], 'a teacher’s own choice stays: the owner decides about it');
+  assert.deepEqual(calls({ ages: 'under13', messaging: { calls: 'off' } }), [false, false, false]);
+});
 test('the class chat: who writes, and what an online lesson changes', () => {
   const quiet = messageRules({ messaging: { write: 'teachers', hours: hoursIn(420, 421, 'UTC', at('2026-06-01T00:00Z')) } }), noon = at('2026-06-01T12:00Z');
   assert.equal(whyNot(quiet, room, { now: noon }), 'teachers');

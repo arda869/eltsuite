@@ -21,6 +21,7 @@ import type { Me, Page } from './data';
 import { isMac } from '../lib/keys';
 import { pinch } from '../lib/touch';
 import { within } from '../lib/buzz';
+import { isProgram, PROGRAM_WHY } from '../lib/programFile';
 
 const sizeKeys = isMac ? 'Command and Shift' : 'Ctrl and Shift';
 
@@ -193,6 +194,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   const addFile = useCallback(async (f: File, to?: { x: number; y: number }) => {
     if (!writes || !me.teacher) return;
     if (f.size > FILE_MAX) return void tell(`“${f.name}” is ${sizeText(f.size)}. Files in a notebook can be up to ${sizeText(FILE_MAX)}. Put it in My Files and share it with your class instead.`);
+    if (await isProgram(f)) return void tell(`We can’t add “${f.name}”: ${PROGRAM_WHY}`);
     const spot = to ?? nextSpot(320, 56);
     onUploading(1);
     try {

@@ -187,7 +187,7 @@ button.gf-seat:hover:not(:disabled) .gf-tag { border-color: var(--accent-text); 
 .gf-pane-seats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .gf-pane-seats > li { padding: 8px 12px 10px; border: 1px solid var(--hair); border-radius: 12px; }
 .gf-pane-seats > li.now { border-color: var(--accent-text); }
-.gf-pane-who { display: flex; align-items: center; gap: 8px; font: 500 14px/1.3 var(--sans); } .gf-pane-who b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gf-pane-who small { font-size: 12px; color: var(--muted); }
+.gf-pane-who { display: flex; align-items: center; gap: 8px; font: 500 14px/1.3 var(--sans); } .gf-pane-who b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gf-pane-who small { font-size: 12px; color: var(--muted); } .gf-pane-who.gone { flex-wrap: wrap; } .gf-pane-who.gone small { order: 1; flex: 0 0 100%; padding-left: 32px; }
 .gf-pane-turn { margin-left: auto; font: 700 12px/1.3 var(--sans); color: var(--accent-text); white-space: nowrap; } .gf-pane-who .gf-wins { margin-left: auto; } .gf-pane-turn + .gf-wins { margin-left: 0; }
 .gf-pane dl { margin: 6px 0 0; display: grid; gap: 4px; } .gf-pane dl > div { display: grid; grid-template-columns: minmax(0, 1fr); padding-left: 32px; }
 .gf-pane dt { display: flex; justify-content: space-between; gap: 8px; font: 700 13px/1.35 var(--sans); } .gf-pane dt span { font-weight: 500; color: var(--muted); white-space: nowrap; }

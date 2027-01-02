@@ -50,6 +50,14 @@
 .ma-toolwrap > .ma-selbar, .ma-main > .ma-toolwrap > .ma-selbar { min-height: 36px; height: auto; max-height: none; }
 .ma-toolwrap.ftile-heading > .ma-selbar { height: 100%; }
 a.ftile-main:hover, a.ftile-main:hover .ftile-name { color: var(--ink); }
+/* My Files' tools are on two lines beside the details, the order beside the box that finds. What is chosen takes both,
+   with its words: nothing below moves, and there is no gap. */
+html:root:not([data-phone]) .ma-toolline > .ma-toolwrap > .ma-selbar { height: 100%; }
+@container (max-width: 728px) {
+  html:root:not([data-phone]) .ma-toolline .ma-tools > :not(.af-q, .af-order) { order: 1; }
+  html:root:not([data-phone]) .ma-toolline > .ma-toolwrap > .ma-selbar { flex-wrap: wrap; align-content: center; gap: 6px 8px; padding: 0 12px; }
+  html:root:not([data-phone]) .ma-toolline > .ma-toolwrap > .ma-selbar .btn.small-btn:not(.link) { width: auto; gap: 6px; padding: 0 10px; font-size: 13px; }
+}
 /* On a phone every action stays in reach, on a second line when there are many. */
 @container (max-width: 640px) { .ma-toolwrap > .ma-selbar, .ma-main > .ma-toolwrap > .ma-selbar { flex-wrap: wrap; row-gap: 8px; height: auto; padding: 6px 8px; } }
 

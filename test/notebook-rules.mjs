@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
-import { get, ref, remove, set } from 'firebase/database';
+import { get, ref, remove, set, update } from 'firebase/database';
 
 const at = (v) => { const [host, port] = v.split(':'); return { host, port: Number(port) }; };
 const projectId = 'demo-notebook';
@@ -131,16 +131,40 @@ try {
   await assertFails(set(R(mia, 'notebookFlags/c1/p/p4'), { s: 'l-i1', by: 'mia' }));
   await assertSucceeds(set(R(teacher, 'notebookFlags/c1/s/l-i1/h'), null));
 
-  // ---- a learner puts their own page in the bin, and can't take it out again
+  // ---- a lesson's first page is the class's, also when a learner opened the notebook first
+  await assertSucceeds(set(R(mia, 'notebookFlags/c1/p/l-i1-1'), { s: 'l-i1', by: 'mia' }));
+  await assertSucceeds(setDoc(P(mia, 'l-i1-1'), page('mia', 'l-i1', { title: 'Class notes' })));
+  await assertFails(set(R(mia, 'notebookFlags/c1/p/l-i1-1/d'), true));
+  await assertFails(updateDoc(P(mia, 'l-i1-1'), { deletedAt: Date.now(), deletedBy: 'mia', shown: false }));
+  await assertFails(updateDoc(P(mia, 'l-i1-1'), { title: 'Mine' }));
+  await assertSucceeds(updateDoc(P(teacher, 'l-i1-1'), { deletedAt: Date.now(), deletedBy: 'teacher', deletedByName: 'Arda', shown: false }));
+  await assertSucceeds(deleteDoc(P(teacher, 'l-i1-1'))); await assertSucceeds(set(R(teacher, 'notebookFlags/c1/p/l-i1-1'), null));
+
+  // ---- a learner puts their own page in the bin, and takes it out again only with Undo
   await assertFails(set(R(leo, 'notebookFlags/c1/p/p1/d'), true));
   await assertSucceeds(set(R(mia, 'notebookFlags/c1/p/p1/d'), true));
   await assertFails(updateDoc(P(mia, 'p1'), { deletedAt: 5, deletedBy: 'mia', shown: false })); // an old date would skip the bin
   await assertSucceeds(updateDoc(P(mia, 'p1'), { deletedAt: Date.now(), deletedBy: 'mia', shown: false }));
   await assertFails(get(R(leo, p1)));
   await assertFails(set(R(mia, 'notebookFlags/c1/p/p1/d'), null));
-  await assertFails(updateDoc(P(mia, 'p1'), { deletedAt: null, shown: true }));
+  await assertFails(updateDoc(P(leo, 'p1'), { deletedAt: null, shown: true }));
   await assertSucceeds(updateDoc(P(teacher, 'p1'), { deletedAt: null, shown: true }));
   await assertSucceeds(set(R(teacher, 'notebookFlags/c1/p/p1/d'), null));
+  await assertFails(update(R(mia, 'notebookFlags/c1/p/p1'), { d: true, w: 'leo' }));
+  await assertSucceeds(update(R(mia, 'notebookFlags/c1/p/p1'), { d: true, w: 'mia' }));
+  await assertSucceeds(updateDoc(P(mia, 'p1'), { deletedAt: Date.now(), deletedBy: 'mia', shown: false }));
+  await assertFails(updateDoc(P(mia, 'p1'), { deletedAt: null, shown: true, locked: false, title: 'More' })); // as it was, and nothing else
+  await assertFails(update(R(leo, 'notebookFlags/c1/p/p1'), { d: null, w: null }));
+  await assertSucceeds(updateDoc(P(mia, 'p1'), { deletedAt: null, shown: true }));
+  await assertSucceeds(update(R(mia, 'notebookFlags/c1/p/p1'), { d: null, w: null }));
+  await assertSucceeds(get(R(leo, p1)));
+  // Later, or when a teacher deleted it or asked for it to go for good, the bin is the teacher's.
+  for (const gone of [{ deletedAt: Date.now() - 3600e3, deletedBy: 'mia' }, { deletedAt: Date.now(), deletedBy: 'teacher' }, { deletedAt: Date.now(), deletedBy: 'mia', purgeRequestedAt: Date.now() }]) {
+    await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'classes/c1/nbPages/p1'), { ...gone, shown: false }));
+    await assertFails(updateDoc(P(mia, 'p1'), { deletedAt: null, shown: true }));
+  }
+  await assertSucceeds(set(R(teacher, 'notebookFlags/c1/p/p1/d'), true)); await assertFails(update(R(mia, 'notebookFlags/c1/p/p1'), { d: null, w: null })); await assertSucceeds(set(R(teacher, 'notebookFlags/c1/p/p1/d'), null));
+  await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'classes/c1/nbPages/p1'), page('mia', 'l-i1', { title: 'Mia’s notes' })));
 
   // ---- pictures
   const pic = (by, more = {}) => ({ by, page: 'p1', type: 'image/jpeg', size: 100, data: 'data:image/jpeg;base64,AAAA', at: 1, ...more });

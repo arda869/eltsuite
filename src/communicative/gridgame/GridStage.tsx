@@ -8,12 +8,13 @@ import { isMiniLook } from '../../minigames/model';
 import type { Sound } from '../../minigames/sound';
 import { MiniStyle } from '../../minigames/together';
 import { computerNumber } from '../computerPlayer';
+import { useBack } from '../PlayOn';
 import type { ActivityConfig } from '../model';
 import { useCalled, usePinned } from '../players';
 import type { ActivityAction, ActivityState } from '../state';
 import { useComputerTurn } from '../useComputerTurn';
 import { useRoom } from '../useRoom';
-import { across, againstComputer, GRID_WAIT, gridSpoken, moverOf, sameWords, saidBy, sideOf, speakerOf, type SideId } from './game';
+import { across, againstComputer, GRID_WAIT, SIDES, gridSpoken, moverOf, sameWords, saidBy, sideOf, speakerOf, waitsFor, type SideId } from './game';
 import type { GridPress } from './GridTable';
 import { slipText } from './hear';
 import './grid-plan.css';
@@ -48,6 +49,9 @@ export function GridStage(p: Props) {
   const [cell, setCell] = useState<string | null>(null), [flip, setFlip] = useState(false), [typing, setTyping] = useState(false), [typed, setTyped] = useState(''), [guessing, setGuessing] = useState(false), [slow, setSlow] = useState(false), [tell, setTell] = useState(''), [closed, setClosed] = useState('');
   const turnKey = `${g?.round}:${g?.step}:${g?.turn}:${g?.slip?.cell ?? ''}`, wasTurn = useRef(turnKey);
   useEffect(() => { setSlow(false); setTell(''); setTyped(''); setFlip(false); if (wasTurn.current !== turnKey) { wasTurn.current = turnKey; setGuessing(false); if (!g?.slip) setCell(null); } const t = window.setTimeout(() => setSlow(true), GRID_WAIT + 1000); return () => window.clearTimeout(t); }, [key, turnKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Opened again after the others carried on without them: they play their own part from here.
+  useBack(!!g && canAct && s.phase === 'running', !!g && !teacher && SIDES.some((id) => g.sides[id].gone?.includes(selfId)), () => send({ type: 'gridBack' }));
 
   // The computer's voice.
   const aloud = useRef<SayAloud | null>(null), talking = useRef(0), spoken = useRef(key);
@@ -95,7 +99,7 @@ export function GridStage(p: Props) {
   useEffect(() => { if (drawing) { setPoints([]); setName(''); } }, [drawing]);
 
   if (!g) return null;
-  const nameOf = (id: SideId) => (id === me && !watching ? 'You' : g.sides[id].who.length > 1 || g.sides[id].name.length < 14 ? g.sides[id].name : called.name(g.sides[id].name)), who = (id: SideId) => { const p2 = s.people.find((x) => x.id === speakerOf(g, id)); return g.sides[id].who.length > 1 && p2 ? called.name(p2.name) : nameOf(id); };
+  const nameOf = (id: SideId) => (id === me && !watching ? 'You' : g.sides[id].who.length > 1 || g.sides[id].name.length < 14 ? g.sides[id].name : called.name(g.sides[id].name)), who = (id: SideId) => { const p2 = s.people.find((x) => x.id === speakerOf(g, id)); return g.sides[id].who.length > 1 && p2 ? called.name(p2.name) : nameOf(id); }, shortOf = (id: SideId) => called.name(s.people.find((x) => x.id === speakerOf(g, id))?.name ?? g.sides[id].name);
   const ended = g.step === 'won' || s.phase === 'revealed';
   // Which board matters now: theirs to fire at, to mark and to guess, yours to answer and to tell.
   const canGuess = !ships && g.step === 'tell' && !watching && !g.secret!.done[them] && g.secret!.marks[them].length > 1 && !g.secret!.waits[me] && !(c.settings.gridWhole && g.turn === me);
@@ -161,7 +165,10 @@ export function GridStage(p: Props) {
   const say = (by: string, words: ReactNode, hear?: string[]) => <div className="gg-said"><div><small>{by}</small><p>{words}</p></div>{hear && drive && soundOn && again(hear)}</div>;
   /** What the partner has just said is what there is to answer, so it stands in the line at the top. */
   const heard = (words: string, hear?: string[]) => { says = words; isHeard = true; return <span className="gg-heard"><span><small>{turnName}</small>{words}</span>{hear && drive && soundOn && again(hear)}</span>; };
-  const help = slow && !watching && !mine && mover && !g.sides[mover].computer ? <button type="button" className="gg-link" onClick={() => send({ type: 'gridHelp', n: g.n })}>{`Carry on without ${who(mover)}`}</button> : null;
+  // Somebody has gone: whoever waited carries on, and the computer plays for them (or a team-mate does) until they are back.
+  const waits = watching ? null : waitsFor(g, selfId), gone = g.sides[them].gone && g.sides[them].computer ? shortOf(them) : '', away = !watching && !!g.sides[me].gone?.includes(selfId), playsFor = `The computer is playing for ${gone}.`;
+  const without = (side: SideId, className: string) => <button type="button" className={className} disabled={!canAct} onClick={() => send({ type: 'gridHelp', n: g.n })}>{`Carry on without ${shortOf(side)}`}</button>;
+  const help = slow && waits && !away ? without(waits, 'gg-link') : null;
   const result = last && last.n === g.n ? say(last.by === me && !watching ? other : nameOf(across(last.by)), answerFor(w, last.cell, last.is), robot && last.by !== robot ? [answerFor(w, last.cell, last.is)] : undefined) : null;
   const shown = g.shown && g.shown.n === g.n ? say('The sentence is', text(g.shown.cell), [text(g.shown.cell)]) : null;
   if (g.step === 'place') {
@@ -172,7 +179,7 @@ export function GridStage(p: Props) {
       const bad = badDrawing(c, points, name || 'x');
       plate = 'Draw your secret picture';
       acts = <><p className="gg-tell" role="status">{tell || (points.length < SECRET.points ? 'Tap the points in order. One line makes the picture.' : 'What is it? Then start.')}</p>{points.length >= SECRET.points && <input className="gg-name" value={name} maxLength={SECRET.name} placeholder="It’s a…" aria-label="What your picture is" onChange={(e) => setName(e.target.value)} />}<div className="gg-two"><button type="button" className="mini-other" disabled={!points.length} onClick={() => setPoints(points.slice(0, -1))}>Undo</button><button type="button" className="mini-go" disabled={!canAct || !!bad || !name.trim()} onClick={() => { warm(); send({ type: 'gridDraw', name: name.trim(), cells: points }); }}>Start</button></div></>;
-    } else { plate = watching ? (ships ? 'They’re hiding their ships' : 'They’re drawing') : `Waiting for ${other}`; acts = slow || watching ? <button type="button" className="mini-other" disabled={!canAct} onClick={() => send({ type: 'gridHelp', n: g.n })}>{ships ? 'Place their ships' : 'Give them a picture'}</button> : <p className="gg-tell">{ships ? 'Your ships are ready.' : 'Your picture is ready.'}</p>; }
+    } else { plate = watching ? (ships ? 'They’re hiding their ships' : 'They’re drawing') : `Waiting for ${other}`; acts = watching ? <button type="button" className="mini-other" disabled={!canAct} onClick={() => send({ type: 'gridHelp', n: g.n })}>{ships ? 'Place their ships' : 'Give them a picture'}</button> : slow ? without(them, 'mini-other') : <p className="gg-tell">{ships ? 'Your ships are ready.' : 'Your picture is ready.'}</p>; }
   } else if (ended) {
     const won = g.winner === me && !watching;
     plate = s.phase === 'revealed' && g.step !== 'won' ? (ships ? 'Both seas' : 'Both pictures') : g.winner === 'none' ? 'It’s a draw' : won ? 'You win' : `${nameOf(g.winner ?? 'a')} ${g.sides[g.winner ?? 'a'].who.length > 1 ? 'win' : 'wins'}`;
@@ -185,14 +192,14 @@ export function GridStage(p: Props) {
       plate = cell ? <span className="gg-pair">{plus(cell)}</span> : 'Choose a square';
       const hint = g.slip && cell === g.slip.cell ? slipText(g.slip) : '', form = wantedForm(w);
       acts = cell && big === 'theirs' ? <><p className={`gg-tell${hint ? ' is-slip' : ''}`} role="status">{tell || hint || (w.form === 'ask' ? 'Ask the whole question.' : 'Say the whole sentence.')}{!hint && !tell && form && <small>{form}</small>}</p>{speakBox(w.form === 'ask' ? 'Ask the question' : 'Say the sentence', w.form === 'ask' ? 'Type the question' : 'Type the sentence')}</> : <p className="gg-tell" role="status">{tell || 'Your turn. Tap a square on their sea.'}</p>;
-    } else { plate = `${turnName}’s turn`; acts = <p className="gg-tell">{g.sides[g.turn].computer ? `${turnName} is thinking.` : team ? `${turnName} speaks for your team.` : watching ? `${turnName} chooses a square and says its sentence.` : `Listen to ${turnName}.`}</p>; }
+    } else { plate = `${turnName}’s turn`; acts = <p className="gg-tell">{g.sides[g.turn].computer ? (gone && g.turn === them ? playsFor : `${turnName} is thinking.`) : team ? `${turnName} speaks for your team.` : watching ? `${turnName} chooses a square and says its sentence.` : `Listen to ${turnName}.`}</p>; }
   } else if (ships) {
     const at2 = g.ships!.pending!, short = shortAnswer(w, ...cellAt(at2.cell), true), sentence = text(at2.cell);
     plate = heard(sentence, robot === g.turn ? [sentence] : undefined);
     if (mine) {
       const answer = (is: ShotIs) => { const truth = shotAt(c, g.ships!, me, at2.cell).is; if (is !== truth && !(short && truth === 'sunk' && is === 'hit')) { setTell(truth === 'miss' ? 'Look at your sea again. There’s no ship there.' : truth === 'sunk' && is === 'hit' ? 'Look again. That was the last part of this ship.' : 'Look at your sea again. There’s a ship there.'); play.current?.('wrong'); return; } warm(); send({ type: 'gridAnswer', is }); };
       acts = <><p className="gg-tell" role="status">{tell || 'Look at your sea, and answer.'}</p><div className="gg-answers" data-keys="">{short ? <><button type="button" className="mini-go" disabled={!canAct} onClick={() => answer('hit')}>{short}</button><button type="button" className="mini-other" disabled={!canAct} onClick={() => answer('miss')}>{shortAnswer(w, ...cellAt(at2.cell), false)}</button></> : (['miss', 'hit', 'sunk'] as const).map((is) => <button type="button" key={is} className={is === 'miss' ? 'mini-other' : 'mini-go'} disabled={!canAct} onClick={() => answer(is)}>{SHOT_WORDS[is].replace(/\.$/, '')}</button>)}</div></>;
-    } else { acts = <p className="gg-tell">{`${who(across(g.turn))} ${g.sides[across(g.turn)].computer ? 'is looking' : 'answers'}.`}</p>; }
+    } else { acts = <p className="gg-tell">{gone && across(g.turn) === them ? playsFor : `${who(across(g.turn))} ${g.sides[across(g.turn)].computer ? 'is looking' : 'answers'}.`}</p>; }
   } else {
     const wrong = g.secret!.wrong, told = g.secret!.told, listener = who(across(g.turn)), guessed = guess && guess.n === g.n ? say(guess.by === me && !watching ? 'You' : nameOf(guess.by), <>{`Is it ${/^(?:a|an|the) /i.test(guess.name) ? guess.name : `a ${guess.name}`}?`} <b>{guess.right ? 'Yes, it is.' : 'No, it isn’t.'}</b></>) : null;
     bubble = guessed;
@@ -208,10 +215,13 @@ export function GridStage(p: Props) {
     else {
       plate = marking ? 'Mark what you hear' : `${turnName} is thinking`;
       if (told && robot === g.turn) plate = heard(g.tries > 1 || !soundOn ? text(told.cell) : 'Listen and mark the point.', [text(told.cell)]);
-      acts = <><p className={`gg-tell${wrong ? ' is-slip' : ''}`} role="status">{wrong ? 'Not there. Listen again.' : marking ? 'Tap the point on their picture.' : `Wait for ${turnName}.`}</p>{!robot && <p className="gg-useful">“Can you say that again, please?”</p>}{guessLink}</>;
+      acts = <><p className={`gg-tell${wrong ? ' is-slip' : ''}`} role="status">{wrong ? 'Not there. Listen again.' : marking ? 'Tap the point on their picture.' : gone ? playsFor : `Wait for ${turnName}.`}</p>{!robot && <p className="gg-useful">“Can you say that again, please?”</p>}{guessLink}</>;
     }
   }
   if (watching && !ended && g.step !== 'place' && mover && !g.sides[mover].computer) acts = <>{acts}<button type="button" className="gg-link" onClick={() => send({ type: 'gridHelp', n: g.n })}>Move on</button></>;
+
+  // The others thought this learner had gone. Opening the page is being back; otherwise one press is.
+  if (away && !ended) acts = <><p className="gg-tell" role="status">{g.sides[me].computer ? 'The computer is playing for you.' : 'Your team is playing without you.'}</p><button type="button" className="mini-go" disabled={!canAct} onClick={() => { warm(); send({ type: 'gridBack' }); }}>I’m back</button></>;
 
   // The end: who won, and the sentences worth another look.
   const mineSaid = saidBy(g, selfId), practise = mineSaid.again.slice(0, 5);

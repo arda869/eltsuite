@@ -45,6 +45,7 @@ import { GridStage } from './gridgame/GridStage';
 import { useImageSrc } from '../lib/imageSrc';
 import { ACTIVITY_LABELS, boardMoverOf, boardStyleOf, boardSpecialLabel, configFromNode, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
 import { GameBox, GameBoxOpening, GameBoxWaiting, useOpening } from './GameBox';
+import { CarryOn } from './PlayOn';
 import { currentPerson, learnerCallVisibility, nextRoller, opinionsShown, surveyCounts, type ActivityAction, type ActivityState } from './state';
 
 export type ActivityStageProps = {
@@ -296,6 +297,8 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   const takesTurns = ['memory', 'taboo', 'snap', 'counters'].includes(c.kind) || (c.kind === 'dominoes' && c.settings.dominoPlay === 'hands');
 
   let inner: ReactNode;
+  // Beside whose turn it is: carrying on without somebody who has gone.
+  const without = !teacher && !teams ? <CarryOn key={`carry:${s.startedAt ?? 0}`} c={c} s={s} selfId={selfId} canAct={canAct} send={send} /> : undefined;
   switch (c.kind) {
     case 'board': {
       const style = boardStyleOf(c.settings.boardStyle);
@@ -326,7 +329,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       inner = <div className={`ca-board-wrap bg bg-${style}`}>
         <div className="bg-board"><BoardDrawing c={c} people={s.people} positions={positions} colours={colours} activeId={active?.id} landedAt={landedAt}
           openAt={running && !moving && s.die !== null ? shown.at : -1} words={(item, text) => <MainWords item={item} text={text} classId={classId} />} picture={item => <Picture item={item} />} /></div>
-        <ActivitySide label="This turn" players={<PlayersRow people={s.people} colours={colours} activeId={running ? active?.id : undefined} selfId={teacher ? undefined : selfId} />} card={card} action={action}
+        <ActivitySide label="This turn" players={<PlayersRow people={s.people} colours={colours} activeId={running ? active?.id : undefined} selfId={teacher ? undefined : selfId} />} card={card} action={action} carry={without}
           turn={{ who: turnOf, name: turnOf && called.player(turnOf), colour: turnOf && colours[turnOf.id], self: !teacher && turnOf?.id === selfId, said: teams && teacher && canRoll }} />
       </div>;
       break;
@@ -515,7 +518,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   const sideTime = remaining !== null && running ? <span className="as-time" role="timer" aria-label={`${remaining} seconds remaining`}>{remaining}s</span> : null;
   const sideGo = !teacher && c.kind === 'cue' && running ? <button type="button" className="btn primary as-go" disabled={busy || finished} onClick={() => send({ type: 'finishResponse' })}>{finished ? 'Finished' : 'I’ve finished'}</button> : null;
   const sideAction = sideRest || sideTime || sideGo ? <MainAction rest={sideRest}>{sideTime}{sideGo}</MainAction> : undefined;
-  const stageSide = withSide && what ? <ActivitySide label="Your activity" brief begun={begun}
+  const stageSide = withSide && what ? <ActivitySide label="Your activity" brief begun={begun} carry={without}
     players={<PlayersRow people={s.people} colours={colours} activeId={takesTurns && running ? active?.id : undefined} selfId={selfId} />}
     card={<PromptCard kicker={what.kicker} quiet guide changeKey={what.text}><span>{what.text}</span>{running && !phone && KEYS_SAY[c.kind] && (teacher || !teams) && <small className="ca-keys" id={`keys-${c.id}`}>With a keyboard: {teams && c.kind === 'snap' ? 'Press the number of the team that calls Snap, and T to turn a card.' : KEYS_SAY[c.kind]}</small>}{showScores && <ul className="as-scores" aria-label="Scores">{Object.entries(s.scores).map(([id, score]) => <li key={id}><span>{s.people.find(p => p.id === id)?.name ?? c.settings.teamNames?.[id] ?? id}</span><b>{score}</b></li>)}</ul>}</PromptCard>}
     said={phone ? sideRest : undefined} action={phone ? (sideTime || sideGo ? <MainAction>{sideTime}{sideGo}</MainAction> : undefined) : sideAction} /> : null;

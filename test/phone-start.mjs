@@ -30,7 +30,10 @@ async function starts(s, BASE, axe) {
     await swipe('Term plan'); await act('Delete').tap(); await row('Term plan').waitFor({ state: 'detached' }); await d.getByRole('button', { name: 'Undo' }).tap(); await row('Term plan').waitFor();
     // Hold one, tap another: what to do is at the foot, each with its name. Back clears.
     // Holding opens the file's menu, as in every list; “Choose several” is in it.
-    const b = await row('Term plan').boundingBox(); await hold(d, 140, b.y + b.height / 2); const several = d.getByRole('menuitem', { name: 'Choose several' }); await several.waitFor(); assert.match(d.url(), /\/collab$/, `holding opens the file ${at}`); await axe(d, `A file held ${at}`); await pic(d, `held-${w}`); await several.tap(); const bar = d.locator('.pho-picks'); await bar.waitFor(); await row('Book list').locator('.af-open').tap(); await bar.getByText('2 selected').waitFor();
+    // The row has just come back with Undo: it is held where it stands once the list is still, in the middle of the screen.
+    const stands = async () => { await row('Term plan').evaluate((x) => x.scrollIntoView({ block: 'center' })); return row('Term plan').boundingBox(); };
+    let b = await stands(); for (let n = 0, still = 0; n < 40 && still < 3; n++) { await d.waitForTimeout(100); const next = await stands(); still = Math.abs(next.y - b.y) < 1 ? still + 1 : 0; b = next; }
+    await hold(d, 140, b.y + b.height / 2); const several = d.getByRole('menuitem', { name: 'Choose several' }); await several.waitFor(); assert.match(d.url(), /\/collab$/, `holding opens the file ${at}`); await axe(d, `A file held ${at}`); await pic(d, `held-${w}`); await several.tap(); const bar = d.locator('.pho-picks'); await bar.waitFor(); await row('Book list').locator('.af-open').tap(); await bar.getByText('2 selected').waitFor();
     assert.deepEqual(await bar.locator('.pho-picks-acts button').allInnerTexts(), ['Star', 'Delete']); await fingers(d, '.pho-picks', `the bar ${at}`); assert.equal(await make.isVisible(), false); await axe(d, `Files chosen ${at}`); await pic(d, `chosen-${w}`);
     await d.goBack(); await bar.waitFor({ state: 'detached' }); assert.match(d.url(), /\/collab$/);
     // The star is in the menu, and marks the row.

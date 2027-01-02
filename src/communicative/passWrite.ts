@@ -3,6 +3,7 @@
 // writer. The whole story appears when the teacher shows the stories.
 import type { ActivityConfig, ActivityIssue } from './model';
 import type { ActivityState } from './state';
+import { writersLeft } from './carryOn';
 
 export type PassLine = { by: string; text: string };
 /** A story: its opening line (blank when the teacher gave none) and the lines written so far, in order. */
@@ -59,7 +60,11 @@ export function writeLine(c: ActivityConfig, s: ActivityState, actorId: string, 
   const story = heldStory(s, actorId)!;
   story.lines.push({ by: actorId, text: line });
   s.passed = [...(s.passed ?? []), actorId];
-  if (s.passOrder.every(id => s.passed!.includes(id))) nextRound(c, s);
+  passIfAll(c, s);
+}
+/** The stories move on when everyone who is here has written. */
+export function passIfAll(c: ActivityConfig, s: ActivityState): void {
+  if (s.passOrder?.every(id => s.passed?.includes(id) || s.gone?.includes(id))) nextRound(c, s);
 }
 
 export function passStoriesOn(c: ActivityConfig, s: ActivityState): void {
@@ -73,6 +78,7 @@ export function passStoriesOn(c: ActivityConfig, s: ActivityState): void {
  * learner, and only its last line (without its writer). Earlier lines are counted, never sent.
  */
 export function passWriteForLearner(c: ActivityConfig, s: ActivityState, out: ActivityState, learnerId: string): void {
+  out.waits = passWriteFinished(c, s) ? [] : writersLeft(s);
   out.passed = (s.passed ?? []).filter(id => id === learnerId);
   if (s.phase === 'revealed') return;
   const held = !passWriteFinished(c, s) ? heldStory(s, learnerId) : undefined;

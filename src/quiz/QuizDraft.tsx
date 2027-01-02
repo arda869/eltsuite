@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { plural } from '../lib/count';
 import { ClassSelect, type PickClass } from '../components/ClassPick';
 import { teacherPanel } from '../ai/teacherPanel';
@@ -43,7 +44,7 @@ function QuizDraftPanel({ gameId, existingCount = 0, onApply }: { gameId: string
       const r = await live.run(writeQuestions, { id: gameId, type, description, classId, lessonId, requestId: crypto.randomUUID() });
       setDraft(r.data.rounds);
     } catch (e) {
-      if (!wasStopped(e)) setError((e as Error).message || 'We couldn’t write the questions. Try again in a moment.');
+      if (!wasStopped(e)) setError(saidOr(e, 'We couldn’t write the questions. Try again in a moment.'));
     } finally { setBusy(false); }
   };
   const use = (append: boolean) => {

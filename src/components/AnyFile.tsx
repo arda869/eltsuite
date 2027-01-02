@@ -5,6 +5,7 @@ import { downloadAnyFile, extOf, fileKindName, sizeText } from '../lib/fileStore
 import { isImageFile, openPictures, pictureOfDoc } from '../lib/pictures';
 import { FileIcon } from './FileIcon';
 import { UiIcon } from './UiIcon';
+import { saidOr } from '../lib/saidOr';
 
 // A file ELT Suite doesn't open itself: what it is, and a button to download it. A picture shows, for
 // someone who comes to it by its link; in a list it opens over the page instead (lib/pictures.ts).
@@ -29,7 +30,7 @@ export function AnyFile({ d }: { d: SharedDoc }) {
     try {
       await downloadAnyFile(d.id, { ...f, name }, name);
     } catch (error) {
-      setErr(error instanceof Error ? error.message : 'We couldn’t download the file. Check your connection and try again.');
+      setErr(saidOr(error, 'We couldn’t download the file. Check your connection and try again.'));
     } finally {
       setBusy(false);
     }

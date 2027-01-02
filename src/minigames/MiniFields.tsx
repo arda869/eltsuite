@@ -3,6 +3,7 @@ import { CardField } from '../editor/RichAttrField';
 import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
+import { showToast } from '../components/Window';
 import { changeGame, changeSays, meant, unmeant } from './change';
 import { ClassicOptions, ComputerFields, OddMarks, PictureOf, ReadySets } from './ClassicFields';
 import { docWords, keptDoc, partsIn, pictureIn, shortDoc, UNFAIR, unfair, withWords, type Side } from './dress';
@@ -11,18 +12,20 @@ import { kindOf } from './kinds';
 import { MiniSentenceFields, MiniSentenceNotes } from './MiniSentenceFields';
 import { PlayWays } from '../components/PlayWays';
 import { waysOfMini } from '../lib/playWays';
-import { MINI_GAMES, MINI_LOOKS, lookOf, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
+import { FromSet, useCardsIn, useSetPaste, type Fit } from './FromSet';
+import { outSays } from './fromCards';
+import { lineMost, MINI_GAMES, MINI_LOOKS, MOST_WORDS, lookOf, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
 import { pastedRows, useOneStep } from './pasted';
 import { cleared, isSample, samplesLeft, theirs, typedOver } from './samples';
 import { MiniStyle } from './together';
 import { pictureOf } from './worlds';
+import { markedCards } from '../things/gamePaste';
 import './mini-fields.css';
 
 // Everything a teacher sets for a minigame, on the right wherever one is made: its words and clues, then
 // which game they play in and how. Both take a whole game and hand back a whole game.
 
 type Fields = { game: MiniGame; onChange: (g: MiniGame) => void };
-export const MOST_WORDS = 40;
 
 /** Lines that are begun but can't be played as they are, in words; or ''. */
 export function leftOut({ game, items }: Pick<MiniGame, 'game' | 'items'>): string {
@@ -36,7 +39,17 @@ export function leftOut({ game, items }: Pick<MiniGame, 'game' | 'items'>): stri
 
 /** space: where the game's pictures are kept (media.ts). Without it, none can be added. */
 export function MiniWords(p: Fields & { space?: string }) {
-  return <><SampleNote {...p} />{kindOf(p.game.game).card ? <QuizFields {...p} most={MOST_WORDS} left={leftOut(p.game)} /> : <WordList key={p.game.sample ? 'sample' : 'own'} {...p} />}</>;
+  const [fit, setFit] = useState<Fit | null>(null), at = useRef<HTMLDivElement>(null), take = useCardsIn({ ...p, tell: setFit }), put = useSetPaste(at, p.game, take);
+  // Lines pasted that are longer than this game's: they are named, and never cut without a word.
+  const long = (lines: string[], most: number) => setFit(lines.length ? { title: lines.length === 1 ? 'One line didn’t go in.' : `${lines.length} lines didn’t go in.`, lines: outSays(lines.map((name) => ({ name, why: [`is longer than ${most} letters`, `are longer than ${most} letters`] }))) } : null);
+  return (
+    <div className="mini-all" ref={at} onPasteCapture={(e) => { const c = markedCards(e.clipboardData.getData('text/html')); if (c) { e.preventDefault(); e.stopPropagation(); put(c.setId, c.ids); } }}>
+      <SampleNote {...p} />
+      <FromSet take={take} game={p.game} />
+      {fit && <div className="mini-fit" role="status"><p><b>{fit.title}</b><button type="button" className="mini-x" aria-label="Close this note" data-tip="Close" onClick={() => setFit(null)}><UiIcon name="close" size={16} /></button></p>{fit.lines.length > 0 && <ul>{fit.lines.map((l) => <li key={l}>{l}</li>)}</ul>}</div>}
+      {kindOf(p.game.game).card ? <QuizFields {...p} most={MOST_WORDS} left={leftOut(p.game)} long={long} /> : <WordList key={p.game.sample ? 'sample' : 'own'} {...p} long={long} />}
+    </div>
+  );
 }
 /** Says which lines are samples, for as long as there are any. */
 function SampleNote({ game, onChange }: Fields) {
@@ -55,7 +68,7 @@ const chooseAll = (el: EventTarget) => window.setTimeout(() => {
   const box = (el as HTMLElement).closest?.('.mini-box') ?? document.activeElement?.closest('.mini-box'), field = document.activeElement as HTMLElement | null;
   if (field?.isContentEditable && (!box || box.contains(field))) window.getSelection()?.selectAllChildren(field);
 }, 60);
-function WordList({ game: given, onChange, space }: Fields & { space?: string }) {
+function WordList({ game: given, onChange, space, long: tooLong }: Fields & { space?: string; long: (lines: string[], most: number) => void }) {
   // Lines saved for another game are shown as they are meant. What is typed here now stays as it is typed.
   const [old] = useState(() => new Set(given.items.filter((i) => unmeant(i, given.game)).map((i) => i.w)));
   const game = old.size && given.items.some((i) => old.has(i.w)) ? { ...given, items: given.items.flatMap((i) => (old.has(i.w) ? meant([i], given.game) : [i])) } : given;
@@ -63,7 +76,7 @@ function WordList({ game: given, onChange, space }: Fields & { space?: string })
   const [word, clue] = miniLabels(game.game), low = word.toLowerCase();
   // A sentence needs more room than a word.
   const { one } = MINI_GAMES.find((g) => g.k === game.game)!, odd = game.game === 'odd', prompts = game.game === 'noughts', track = game.game === 'track';
-  const long = miniGroup(game.game) === 'sentences' || odd || prompts || track, most = long ? 160 : 40;
+  const { w: most } = lineMost(game.game), long = most > 40;
   const list = useRef<HTMLOListElement>(null);
   const now = useRef(game);
   now.current = game;
@@ -101,7 +114,10 @@ function WordList({ game: given, onChange, space }: Fields & { space?: string })
     return true;
   };
   // Rows from a spreadsheet, or a list of lines, fill the words from here on.
-  const fill = (rows: string[][], i: number, part: 'w' | 'c') => {
+  const fill = (given: string[][], i: number, part: 'w' | 'c') => {
+    const over = (r: string[]) => r[0].length > (part === 'w' ? most : 160) || (part === 'w' && !one && (r[1]?.length ?? 0) > 160), rows = given.filter((r) => !over(r)), out = given.filter(over);
+    tooLong(out.map((r) => r[0]), out.some((r) => r[0].length > (part === 'w' ? most : 160)) ? (part === 'w' ? most : 160) : 160);
+    if (!rows.length) return;
     // A list of words pasted into the samples takes their place.
     const next = part === 'w' && samplesLeft(game) === items.length ? [] : [...items];
     if (!next.length) i = 0;
@@ -117,6 +133,7 @@ function WordList({ game: given, onChange, space }: Fields & { space?: string })
     if (rows.length < 2 && (one || (rows[0]?.length ?? 0) < 2)) return;
     e.preventDefault();
     fill(rows, i, part);
+    if (i + rows.length > MOST_WORDS) showToast(`A game can have ${MOST_WORDS} ${long ? 'sentences' : 'words'}, so the last ones didn’t go in.`, true);
   };
   // Where each of its parts can have a picture (went | goed | gone), they stand under the field; else the field has one button.
   const many = (x: MiniItem, part: Side) => { const all = partsIn(game.game, part, x); return all.length > 1 ? all : null; };
@@ -166,32 +183,43 @@ function WordList({ game: given, onChange, space }: Fields & { space?: string })
 
 const TIMES: [number, string][] = [[0, 'No time limit'], [60, '1 minute'], [120, '2 minutes'], [180, '3 minutes'], [300, '5 minutes'], [600, '10 minutes']];
 
+/** Which game it is. The same in a file and in a lesson. */
+export function MiniPick({ game, onChange }: Fields) {
+  const line = useId(), usual = useContext(MiniStyle);
+  return (
+    <fieldset className="mini-pick">
+      <legend>Game</legend>
+      {miniGroups().map((s, _, all) => (
+        <div key={s.k} role="group" aria-label={s.name}>
+          {all.length > 1 && <h4>{s.name}</h4>}
+          <div className="mini-games">
+            {s.games.map((g) => (
+              <label key={g.k} className={game.game === g.k ? 'on' : ''}>
+                <input type="radio" name="mini-game" checked={game.game === g.k} aria-describedby={game.game === g.k ? line : undefined} onChange={() => { const next = changeGame(game, g.k), said = changeSays(game, next); onChange(next); if (said) showUndo(said, () => onChange(game)); }} />
+                <img src={pictureOf(g.k, game.look ?? usual)} alt="" />
+                <b>{g.name}</b>
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="mini-line" id={line}><PlayWays ways={waysOfMini(game.game)} /><p className="hint">{MINI_GAMES.find((g) => g.k === game.game)?.line}</p></div>
+    </fieldset>
+  );
+}
+
 /** Which game, and how it is played. `first` goes above it, for a file's title. */
 export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactNode }) {
+  return <div className="mini-opts">{first}<MiniPick game={game} onChange={onChange} /><MiniPlayed game={game} onChange={onChange} /></div>;
+}
+
+/** How it is played: its look, its time and its switches. */
+export function MiniPlayed({ game, onChange }: Fields) {
   const s = game.settings, line = useId(), usual = useContext(MiniStyle), { rush, hide, plain, each } = kindOf(game.game), long = miniGroup(game.game) === 'sentences';
   const set = (patch: Partial<MiniGame['settings']>) => onChange({ ...game, settings: { ...s, ...patch } });
   const listed = (all: [number, string][], v: number, say: (n: number) => string) => (all.some(([n]) => n === v) ? all : [...all, [v, say(v)] as [number, string]]);
   return (
-    <div className="mini-opts">
-      {first}
-      <fieldset className="mini-pick">
-        <legend>Game</legend>
-        {miniGroups().map((s, _, all) => (
-          <div key={s.k} role="group" aria-label={s.name}>
-            {all.length > 1 && <h4>{s.name}</h4>}
-            <div className="mini-games">
-              {s.games.map((g) => (
-                <label key={g.k} className={game.game === g.k ? 'on' : ''}>
-                  <input type="radio" name="mini-game" checked={game.game === g.k} aria-describedby={game.game === g.k ? line : undefined} onChange={() => { const next = changeGame(game, g.k), said = changeSays(game, next); onChange(next); if (said) showUndo(said, () => onChange(game)); }} />
-                  <img src={pictureOf(g.k, game.look ?? usual)} alt="" />
-                  <b>{g.name}</b>
-                </label>
-              ))}
-            </div>
-          </div>
-        ))}
-        <div className="mini-line" id={line}><PlayWays ways={waysOfMini(game.game)} /><p className="hint">{MINI_GAMES.find((g) => g.k === game.game)?.line}</p></div>
-      </fieldset>
+    <>
       {MINI_GAMES.find((g) => g.k === game.game)?.looks && <label className="field"><span>Look</span>
         <NSelect aria-label="Look" value={game.look ?? ''} onChange={(e) => { const { look, ...rest } = game; onChange(e.target.value ? { ...rest, look: e.target.value as MiniLook } : rest); }}><option value="">The same as the class</option>{MINI_LOOKS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}</NSelect>
       </label>}
@@ -206,6 +234,6 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
       <MiniSentenceFields game={game} onChange={onChange} />
       {!hide?.includes('shuffle') && <label className="switch-row"><span>{game.game === 'odd' ? 'Shuffle the sets' : game.game === 'track' || kindOf(game.game).card ? 'Shuffle the questions' : `Shuffle the ${long ? 'sentences' : 'words'}`}</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>}
       <label className="switch-row"><span>Sound</span><input type="checkbox" role="switch" checked={s.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>
-    </div>
+    </>
   );
 }

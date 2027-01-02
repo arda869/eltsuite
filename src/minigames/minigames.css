@@ -182,7 +182,7 @@ html:root .mini-scene img { position: absolute; inset: 0; width: 100%; height: 1
 .mini-ask { display: grid; justify-items: center; gap: 8px; width: 100%; max-width: 680px; max-height: 100%; overflow: auto; padding: 12px; border-radius: 20px; pointer-events: auto; color: var(--m-ink); background: linear-gradient(#fffef8, #ffeecb); box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #f0c98a, 0 12px 30px #0b1f2e59; }
 .mini .mini-ask p, .mini .mini-note { margin: 0; font-family: Karla, sans-serif; font-size: 16px; font-weight: 700; letter-spacing: 0; line-height: 1.25; text-align: center; }
 .mini .mini-ask .mini-show { font-size: 18px; }
-.mini-ask.is-type { width: fit-content; }
+.mini-ask.is-type { width: fit-content; grid-template-columns: minmax(0, 1fr); } /* the box gives way, so Check is always whole */
 .mini-ask .mini-choices { display: flex; flex-wrap: wrap; justify-content: center; }
 .mini-ask .mini-choices button { flex: 1 1 28%; min-width: 96px; min-height: 48px; font-size: 18px; background: #fff; box-shadow: inset 0 0 0 2px #e6cfa4, inset 0 -5px 0 #e6cfa4; }
 .mini-ask .mini-choices:not(.is-long) > button:is(:first-child:nth-last-child(4), :first-child:nth-last-child(4) ~ *) { flex-basis: 40%; }
@@ -191,7 +191,7 @@ html:root .mini-scene img { position: absolute; inset: 0; width: 100%; height: 1
 .mini-ask .mini-choices.is-long button { min-height: 44px; padding: 4px 12px 8px; font-family: Karla, sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0; }
 .mini-ask form { display: flex; gap: 8px; align-items: center; justify-content: center; width: 100%; }
 .mini-ask label { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; min-width: 0; margin: 0; flex: 0 1 auto; color: inherit; font-family: Karla, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0; }
-.mini .mini-ask input { width: 240px; max-width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 2px solid #8a6b8c; border-radius: 14px; color: var(--m-ink); background: #fff; font: 700 18px Karla, sans-serif; letter-spacing: 0; }
+.mini .mini-ask input { flex: 0 1 auto; text-overflow: ellipsis; width: 240px; min-width: 88px; height: 44px; margin: 0; padding: 0 12px; border: 2px solid #8a6b8c; border-radius: 14px; color: var(--m-ink); background: #fff; font: 700 18px Karla, sans-serif; letter-spacing: 0; }
 .mini .mini-ask input:focus { outline: 3px solid #17334a; outline-offset: 1px; }
 .mini-ask .mini-go { flex: none; height: 44px; font-size: 18px; padding: 0 18px; }
 .mini-ask .mini-row { margin: 0; gap: 8px; }

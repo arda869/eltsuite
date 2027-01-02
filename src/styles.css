@@ -3436,7 +3436,7 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
    In a lesson task it takes the place of the task's own bar while you write the instruction, so there is
    only ever one bar (InstrEditor sets --instr-bar-top to the task bar's row). */
 .instr-bar { position: absolute; left: -4px; top: 100%; z-index: 30; display: none; flex-wrap: wrap; align-items: center; gap: 2px; width: max-content; max-width: min(100%, 640px); margin-top: 4px; padding: 3px 4px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); box-shadow: 0 4px 16px rgba(30, 26, 20, .12); font-weight: 400; }
-.instr-wrap:focus-within .instr-bar { display: flex; }
+.instr-wrap:is(:focus-within, [data-bar]:not([data-over-toolbar])) .instr-bar { display: flex; }
 .instr-wrap[data-over-toolbar] .instr-bar { top: var(--instr-bar-top, 100%); margin-top: 0; }
 .frame-inner:has(.frame-head .instr-wrap[data-over-toolbar]:focus-within) .frame-body .task-editor > .toolbar { visibility: hidden; }
 /* A field inside the task (an option, a note) takes its task's bar row the same way. */
@@ -5275,8 +5275,11 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 .ma-lthumb { width: 30px; height: 26px; border-radius: 5px; object-fit: cover; flex: none; box-shadow: 0 0 0 1px var(--hair); }
 .ma-lname .file-ic { margin: 0 4px; }
 .ma-ltag { flex: none; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); color: var(--accent); font-size: 12px; }
-.ma-lrow .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 760px) { .ma-lrow { grid-template-columns: minmax(0, 1fr) 80px; } .ma-lrow > :nth-child(n+3) { display: none; } }
+.ma-lrow .hint, .ma-main .ma-lrow .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Inside a folder, or with the details open (they say where it is), the Folder column would only repeat itself. */
+.ma-list.no-place:not([style*='--resource-columns']) .ma-lrow { grid-template-columns: minmax(0, 1fr) 110px 80px 80px; }
+.ma-list.no-place:not([style*='--resource-columns']) .ma-lrow > .ma-lplace { display: none; }
+@media (max-width: 760px) { .ma-lrow { grid-template-columns: minmax(0, 1fr) 80px; } }
 .ma-time { position: relative; display: flex; flex-direction: column; gap: 26px; padding-left: 22px; }
 .ma-time::before { content: ''; position: absolute; left: 5px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent) 10%, transparent)); }
 .ma-tm { display: flex; flex-direction: column; gap: 12px; }
@@ -5838,12 +5841,14 @@ html:root .sx-bar .sx-yours .avatar { background: var(--studio-edge); color: var
 .set-tb-intro { display: block; padding: 12px 16px 4px; line-height: 1.5; }
 /* Languages a learner speaks */
 .lang-chips { position: relative; display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; max-width: 260px; }
+.lang-chips:has(.lang-pop), li.lr-row .lang-chips:has(.lang-pop) { z-index: 30; } /* over the rows below */
 .lang-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--accent-text); font: 600 12px var(--sans); }
 .lang-chip button { border: 0; background: none; color: inherit; opacity: 0.6; cursor: pointer; font-size: 14px; padding: 0 4px; line-height: 1; }
 .lang-chip button:hover { opacity: 1; }
 .lang-add { width: 24px; height: 24px; border-radius: 999px; border: 1px dashed var(--hair-strong, var(--hair)); background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; }
 .lang-add:hover { border-color: var(--accent); color: var(--accent-text); }
 .lang-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 260px; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--paper); border-radius: 12px; box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.28), 0 0 0 1px var(--hair); }
+.set-row .lang-pop { left: auto; right: 0; }
 .lang-pop input { padding: 7px 9px; border: 1px solid var(--hair); border-radius: 8px; font: 14px var(--sans); }
 .lang-opts { display: flex; flex-wrap: wrap; gap: 4px; }
 .lang-opts button { padding: 4px 9px; border-radius: 999px; border: 1px solid var(--hair); background: var(--paper); font: 12.5px var(--sans); cursor: pointer; color: inherit; }
@@ -6388,8 +6393,9 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 .sx-count strong { font: 500 88px/1 var(--serif); color: var(--studio-ink); font-variant-numeric: tabular-nums; }
 .sx-count span:last-child { color: var(--studio-dim); font-size: 13.5px; }
 .sx-level { display: inline-flex; align-items: center; gap: 12px; min-height: 24px; }
-.sx-level b { font: 600 12.5px var(--sans); color: var(--accent-text); }
+.sx-level b { font: 600 12.5px var(--sans); color: var(--muted); }
 .sx-level b.good { color: var(--right); }
+.sx-level b.loud { color: var(--wrong); }
 .sx-armed { height: 20px; padding: 0 8px; border-radius: 10px; background: #8d2f25; color: #fff; font: 600 12px/20px var(--sans); }
 .sx-takehead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sx-takehead h4 { margin: 0; }

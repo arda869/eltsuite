@@ -41,7 +41,7 @@ import { canPrint, canTeachLive, modeOfItem, type LessonMode } from '../lib/less
 import { newFileRows } from '../lib/newFileMenu';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, answerNeeds, filesWaiting, groupKey, sayPage } from '../lib/needs';
-import { isLive, taughtInEach } from '../lib/live';
+import { isLive, hadInEach, taughtInEach } from '../lib/live';
 import { teacherSaid } from '../lib/teacherName';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { readNamesAhead } from '../lib/fileNames';
@@ -137,11 +137,11 @@ export function HomePage() {
   const sessions = useMemo(() => (withCalendar ? planned.filter((x) => withClasses || !x.classId) : []), [planned, withCalendar, withClasses]);
   const coming = useMemo(() => {
     const mine = Object.fromEntries(active.map((c) => [c.id, items[c.id] ?? []]));
-    return comingUp(sessions, mine).map((x): Coming => {
+    return comingUp(sessions, mine, undefined, undefined, hadInEach(live)).map((x): Coming => {
       const c = active.find((k) => k.id === x.classId);
       return { ...x, c, title: x.item?.title ?? (x.o ? titleOf(x.o, mine[x.classId ?? ''], c?.name) : '') };
     });
-  }, [active, items, sessions]);
+  }, [active, items, sessions, live]);
   const next = coming[0] as Coming | undefined;
   // A time without a lesson, or no time at all, offers the next one in the class's list. It is only offered: nothing is saved.
   const { c: teachIn, item: offered, loaded: offeredIn } = useNextToTeach(active, items, next, taughtInEach(live));
@@ -215,7 +215,7 @@ export function HomePage() {
       // Its name, once we have it: the task’s, or the lesson’s for a task without one.
       if (!h || (w.say && named === undefined)) return [];
       const what = w.say ? `“${named || item.title}”` : w.files.length > 1 ? `${w.files.length} files` : h.name;
-      return [{ at: h.at, key: 'h' + c.id + h.id, icon: w.say ? 'mic' : 'upload', title: `${h.learner} ${w.say ? 'recorded' : 'handed in'} ${what}${w.again ? ' again' : ''}`, sub: `${c.name} · ${ago(h.at)}`, to: w.say ? sayPage(c.id, a, w.qid) : `/class/${c.id}` }];
+      return [{ at: h.at, key: 'h' + c.id + h.id, icon: w.say ? 'mic' : 'upload', title: `${h.learner} ${w.say ? 'recorded' : 'handed in'} ${what}${w.again ? ' again' : ''}`, sub: `${c.name} · ${ago(h.at)}`, to: w.say ? sayPage(c.id, a, w.qid) : `/class/${c.id}?tab=reports&view=mark&piece=${encodeURIComponent(`${a.taskId}_${a.learnerUid ?? ''}`)}` }];
     });
     return [
       ...(reports ? [{ key: 'reports', icon: 'flag', title: reports === 1 ? 'A report to read' : `${reports} reports to read`, sub: reports === 1 ? 'About a learner in your class' : 'About learners in your classes', to: '/people?reports' }] : []),
@@ -312,7 +312,7 @@ export function HomePage() {
     return waits.length ? <span className="hm-pill">{waits[0].text}</span> : toCheck ? <span className="hm-pill">{waitingWords(toCheck)}</span> : null;
   };
 
-  const making = (e: MouseEvent<HTMLButtonElement>) => openMenuAt(e.currentTarget, [...(withClasses ? [{ label: 'Class', drawn: <AppLogo k="classes" size={22} />, onClick: () => setNewClass(true) }, 'sep' as const] : []), ...newFileRows((k, mode) => void make(k, mode), { on: appOn, own: { recording: () => navigate('/media/recording/new'), video: () => navigate('/media/video/new'), pdf: () => navigate('/pdf') } })]);
+  const making = (e: MouseEvent<HTMLButtonElement>) => openMenuAt(e.currentTarget, [...(withClasses ? [{ label: 'Class', drawn: <AppLogo k="classes" size={22} />, onClick: () => setNewClass(true) }, 'sep' as const] : []), ...newFileRows((k, mode) => void make(k, mode), { on: appOn, own: { /* There its game is chosen by its picture, as New minigame asks. */ minigame: phone ? undefined : () => navigate('/minigames'), recording: () => navigate('/media/recording/new'), video: () => navigate('/media/video/new'), pdf: () => navigate('/pdf') } })]);
   return (
     <div className="shell hm-shell">
       <TopBar>

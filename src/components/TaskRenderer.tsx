@@ -122,7 +122,7 @@ import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
 import { picOnly } from '../lib/picOnly';
 import { heldAt, shownAnswers, shownContent, shownKeyOf, turner } from '../lib/keptPlaces';
 import { useSteadyKeys, useKeepWriting } from './steady';
-import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
+import { drawnCards, isAnswered, keyAnswers, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { rightSay } from '../lib/rightSay';
 import { gapWords } from '../lib/gapWords';
@@ -501,7 +501,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     const options: string[] = node.attrs?.options ?? [];
     switch (e.kind) {
       case 'gap':
-        return e.answers.join(' / ');
+        return keyAnswers(e).join(' / ');
       case 'mcq':
         return options[e.correct] ?? null;
       case 'multi':
@@ -1030,6 +1030,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     const wLocked = lockedId(id) && !fixing, handedIn = checkedId(id) && !fixing;
     // While they write again, what they wrote last time opens beside it (under it on a phone), and only when they ask.
     const olds = versions?.[id] ?? [], beside = again && !wLocked, lastId = `last-${id}`, showLast = beside && lastOpen.includes(id);
+    // What the teacher gave comes first. Their notes are written in the learner's own words, so a plain text isn't there a second time.
+    const gaveBack = !again && handedIn && isMarked(teacherMarks?.[id]), inNotes = wLocked && handedIn && !rich && !corr && myAnns.length > 0;
     return (
       <div key={key} className="writing-q">
         {!leads.following.has(id) && num(id)}
@@ -1044,6 +1046,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             {hasComments(olds.at(-1)) ? 'Last time, with your teacher’s comments' : 'What you wrote last time'}<Chevron open={showLast} />
           </button>
         )}
+        {gaveBack && markOf(node)}
         {(myAnns.length > 0 || corr) && (
           <div className="wr-review">
             <span className="eyebrow">
@@ -1054,7 +1057,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             {fixing && <span className="hint">Correct your writing in the box below. Then press “Send my corrections” at the bottom.</span>}
           </div>
         )}
-        <div className={'wr-now' + (showLast ? ' has-last' : '')} data-writes={id}>
+        {!inNotes && <div className={'wr-now' + (showLast ? ' has-last' : '')} data-writes={id}>
         {rich ? (
           <RichAnswer
             value={raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as JSONContent) : null}
@@ -1078,12 +1081,12 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
           />
         )}
         {showLast && <WroteLastTime id={lastId} of={id} versions={olds} codes={writingReview?.codes ?? []} classId={classId ?? ''} mark={(m) => markOf(node, m)} />}
-        </div>
+        </div>}
         <span className={'word-count' + (!handedIn && (under || over) ? ' off' : '')}>
           {count} {count === 1 ? 'word' : 'words'}
           {handedIn ? (writingReview && !isMarked(teacherMarks?.[id]) ? '. Your teacher has it.' : '') : <>{aim ? ` · ${aim}` : ''}{under ? ' · keep going' : over ? ' · too long' : ''}</>}
         </span>
-        {again ? stillThere(id) : markOf(node)}
+        {again ? stillThere(id) : !gaveBack && markOf(node)}
       </div>
     );
   };
@@ -1243,7 +1246,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         const said2 = asked.filter((q) => q.type === 'writing' && (markOf(q) || versions?.[q.attrs!.id]?.length || writingReview?.corrections?.[q.attrs!.id] || writingReview?.anns.some((x) => x.target === 'answer' && x.qid === q.attrs!.id)));
         return (
           <div key={key} className={'pdf-block' + (hasAnswers(node) ? ' answers' : '')} data-bk={key}>
-            <PhonePages lesson><PdfStack src={String(node.attrs?.src ?? '')} pics={node.attrs?.pics as string[] | undefined} classId={classId ?? ''} pages={pages} first={Number(node.attrs?.first) || 0}>
+            <PhonePages lesson><PdfStack src={String(node.attrs?.src ?? '')} pics={node.attrs?.pics as string[] | undefined} classId={classId ?? ''} pages={pages} first={Number(node.attrs?.first) || 0} begins={Number(node.attrs?.begins) || 0}>
               <div className="pdf-layer">
                 {(node.content ?? []).map((c, i) => {
                   const a = c.attrs ?? {};

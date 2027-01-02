@@ -124,7 +124,7 @@ html:root[data-still-page] { touch-action:pan-x pan-y; }
 :root:has(.dock-bar) .shell { padding-bottom:12px; }
 /* One launcher for every app: readable names on desktop and a touch-friendly sheet on phones. */
 .apps-scrim { display:none; position:fixed; inset:0; z-index:79; border:0; background:#17130f70; cursor:default; }
-:root .suite-topbar:has(.apps-pop) { z-index:10001; }
+:root .suite-topbar:has(.apps-pop), html:root .dp-bar.dp-bar:has(.apps-grid-menu, .account-menu) { z-index:10001; }
 :root .shell.shell.wide:has(> .lesson-layout) { gap:8px; padding-bottom:12px; }
 :root .shell.wide .task-row { width:100%; position:relative; }
 :root .shell.wide .task-row .task-pick { width:100%; min-width:0; flex:1 1 auto; }

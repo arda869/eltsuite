@@ -57,6 +57,8 @@ test('Dominoes: however long the line is, every tile is on the table', () => {
   for (let width = 240; width <= 1000; width += 7) for (let count = 2; count <= 40; count++) for (const k of [1, 0.8]) {
     const { slots, wide, L } = E.layLine(count, width, k); assert.ok(wide <= width && slots.every(x => x.x >= 0) && L > 60, `${count} tiles on ${width}: ${wide}, ${L}`);
   }
+  // Not shown yet, a table has no width: the tiles still have a place.
+  for (const width of [-32, 0]) for (let count = 2; count <= 40; count++) assert.ok(E.layLine(count, width).slots.every(x => Number.isFinite(x.x) && Number.isFinite(x.y)), `${count} tiles on a table that isn’t shown`);
 });
 test('Reports leaves teams out', async () => {
   const { readFile } = await import('node:fs/promises');

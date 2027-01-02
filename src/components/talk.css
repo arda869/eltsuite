@@ -16,5 +16,13 @@
 .talk-ask ~ :is(button, div, p, span, form, input, a) { display: none !important; }
 .talk-ask span { display: flex; flex-wrap: wrap; gap: 8px; }
 :is(.gf, .gft, .gg) .talk-ask span { justify-content: center; align-self: stretch; }
+/* On a game's board the notice keeps the board's own colours, whatever the page's are: light or dark, every button on it can be read. */
+:is(.gft, .gg) .talk-ask .btn.btn { height: auto; min-height: 44px; padding: 4px 14px; font-size: 15px; color: #262420; background: #fffdf8; border: 1px solid #8a7d69; text-shadow: none; }
+:is(.gft, .gg) .talk-ask .btn.primary.primary, :is(.gft, .gg) .talk-ask .btn.primary.primary:hover { color: #fff; background: #18743d; border-color: #18743d; }
+:is(.gft, .gg) .talk-ask .btn.btn:hover { background: #f1e9d8; }
+/* The notice is solid, and the line it lies over waits behind it: no words show through or beside it. */
+:is(.gft, .gg) .talk.talk-ask.talk-ask { background: #fffdf8; }
+:is(.gft, .gg)[data-look='adult'] .talk.talk-ask.talk-ask { background: #0e1018; }
+.gg-acts:has(.talk-ask) { visibility: hidden; } .gg-acts .talk-ask { visibility: visible; }
 @media (prefers-reduced-motion: reduce) { .talk.on .talk-mic { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-text) 24%, transparent); } }
 :root[data-theme='dark'] .talk-mic { color: #191816; }

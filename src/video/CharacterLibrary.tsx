@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { NSelect } from '../components/Select';
 import { useAiActivity } from '../components/AiActivity';
 import { AiLive, AiLiveLine } from '../ai/live/AiLive';
@@ -99,7 +100,7 @@ export function CharacterLibrary({
       setSelected(id);
       onReady(id);
     } catch (e) {
-      onError((e as Error).message);
+      onError(saidOr(e));
     } finally {
       setBusy("");
     }
@@ -128,7 +129,7 @@ export function CharacterLibrary({
       setSelected(r.assetId);
       onReady(r.assetId);
     } catch (e) {
-      onError((e as Error).message);
+      onError(saidOr(e));
     } finally {
       live.settle();
       setBusy("");
@@ -222,7 +223,7 @@ export function CharacterLibrary({
                 });
                 onReady(chosen.id);
               } catch (e) {
-                onError((e as Error).message);
+                onError(saidOr(e));
               } finally {
                 setBusy("");
               }
@@ -337,7 +338,7 @@ export function CharacterLibrary({
                   );
                   setSharing(null);
                 } catch (e) {
-                  onError((e as Error).message);
+                  onError(saidOr(e));
                 } finally {
                   setBusy("");
                 }

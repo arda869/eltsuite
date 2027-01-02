@@ -16,8 +16,6 @@ html:root input.fd-rename { field-sizing: content; min-width: 6ch; max-width: 10
 .fd .ftile-heading:not(:has(h2)):not(:has(.ma-selbar)) { min-height: 0; }
 .ma-empty.fd-empty { padding: 88px 24px; gap: 8px; }
 .ma-empty.fd-empty strong { font: 600 20px/1.3 var(--serif); }
-/* While something is chosen the tools under the bar keep one row, so no empty band opens below it. */
-.ma-bar-row.ma-tools.under { flex-wrap: nowrap; overflow: hidden; }
 
 /* Details of a file (FileFacts.tsx) */
 .ff { display: flex; flex-direction: column; gap: 16px; }
@@ -34,3 +32,4 @@ html:root input.fd-rename { field-sizing: content; min-width: 6ch; max-width: 10
 .ff-people small { margin-left: auto; font-size: 13px; color: var(--soft); }
 .ff dd .btn.link { font-size: 15px; }
 .lib-shell :is(.ff-acts, .fd-acts) .btn { height: 36px; }
+.fd > .fd-cut { position: static; margin: 0 0 12px; }

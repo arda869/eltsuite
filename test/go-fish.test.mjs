@@ -91,17 +91,69 @@ test('a look at the pictures first, when the teacher wants it', () => {
   s = act(c, s, { type: 'fishDeal' }, as('p2')); assert.equal(s.fish.step, 'ask'); assert.equal(m.configForLearner(c, s, 'p1').items.length < 20 || new Set(s.fish.hands.p1.map(x => x.slice(0, 2))).size === 5, true);
 });
 
-test('nobody is stuck: after a while anyone moves the game on, the teacher at once, and somebody can sit out', () => {
+test('nobody is stuck: after a while anyone can carry on without somebody, the teacher moves one step at once, and somebody can sit out', () => {
   const c = game(5); let s = start(c, people(4)); const need = m.fishNeeds(c, s.fish.hands.p1)[0];
   s = act(c, s, { type: 'fishAsk', to: 'p2', card: need.id }, as('p1'), 10_000);
   assert.throws(() => act(c, s, { type: 'fishHelp', n: s.fish.n }, as('p3'), 20_000), /little longer/);
-  const helped = act(c, s, { type: 'fishHelp', n: s.fish.n }, as('p3'), 60_000), taught = act(c, s, { type: 'fishHelp', n: s.fish.n }, teacher, 10_001);
+  const on = act(c, s, { type: 'fishHelp', n: s.fish.n }, as('p3'), 60_000), helped = act(c, on, { type: 'fishComputer', n: on.fish.n }, as('p1'), 61_000), taught = act(c, s, { type: 'fishHelp', n: s.fish.n }, teacher, 10_001);
   assert.equal(helped.fish.last.yes, s.fish.hands.p2.includes(need.id)); assert.equal(taught.fish.last.yes, helped.fish.last.yes, 'the answer is still the true one');
   assert.throws(() => act(c, taught, { type: 'fishHelp', n: s.fish.n }, teacher), /moved on/);
   const out = act(c, s, { type: 'fishOut', id: 'p2', out: true }, teacher);
   assert.deepEqual(out.fish.seats.map(x => x.id), ['p1', 'p3', 'p4']); assert.deepEqual(Object.values(out.fish.sizes).sort(), [6, 7, 7]);
   assert.throws(() => act(c, s, { type: 'fishOut', id: 'p2', out: true }, as('p1')), /teacher/);
   assert.equal(act(c, out, { type: 'fishOut', id: 'p2', out: false }, teacher).fish.seats.length, 4);
+});
+
+/** How many of a card’s family somebody holds. */
+const many = (f, x, card) => f.hands[x.id].filter(id => id.slice(0, 2) === card.slice(0, 2)).length;
+/** Plays on with the people who are here, the computer moving for anyone else, until `done`. Nobody helps. */
+const playOn = (c, s, here, done, most = 400) => {
+  for (let n = 0; n < most && !done(s); n++) {
+    const f = s.fish, x = m.fishMover(f), me = x && x.who.find(id => here.includes(id)), random = rng(n + 7);
+    if (f.step === 'won') s = act(c, s, { type: 'fishDeal' }, as(here[0]), 70_000 + n, random);
+    else if (x.computer) s = act(c, s, { type: 'fishComputer', n: f.n }, as(here[n % here.length]), 70_000 + n, random);
+    else if (f.step === 'answer') s = act(c, s, { type: 'fishAnswer' }, as(me), 70_000 + n);
+    else if (f.step === 'please') s = act(c, s, { type: 'fishPlease' }, as(me), 70_000 + n);
+    else if (f.step === 'give') s = act(c, s, { type: 'fishGive', card: f.hands[x.id].filter(id => id !== f.last.card).sort((a, b) => many(f, x, a) - many(f, x, b))[0] }, as(me), 70_000 + n);
+    else { const others = f.seats.filter(y => y.id !== x.id), need = m.fishNeeds(c, f.hands[x.id]).sort((a, b) => many(f, x, b.id) - many(f, x, a.id)), card = need.find(i => others.some(y => f.hands[y.id].includes(i.id))) ?? need[0]; s = act(c, s, { type: 'fishAsk', to: (others.find(y => f.hands[y.id].includes(card.id)) ?? others[0]).id, card: card.id }, as(me), 70_000 + n); }
+  }
+  assert.ok(done(s), 'the game goes on'); return s;
+};
+test('a player has gone: one wait, and then the computer plays for them, for two, three and four', () => {
+  for (const many of [2, 3, 4]) {
+    const c = game(5); let s = start(c, people(many)); const hand = s.fish.hands.p1, here = people(many).slice(1).map(p => p.id);
+    assert.equal(s.fish.seats[s.fish.turn].id, 'p1');
+    assert.throws(() => act(c, s, { type: 'fishHelp', n: s.fish.n }, as('p2'), 20_000), /Give Mia a little longer/);
+    assert.throws(() => act(c, s, { type: 'fishComputer', n: s.fish.n }, as('p2'), 60_000), /next turn/, 'nobody can play for somebody who is waited for');
+    s = act(c, s, { type: 'fishHelp', n: s.fish.n }, as('p2'), 60_000);
+    assert.deepEqual(s.fish.seats[0], { id: 'p1', name: 'Mia', who: ['p1'], computer: true, gone: true }); assert.deepEqual(s.fish.hands.p1, hand, 'with the same cards'); assert.equal(s.fish.step, 'ask');
+    for (const id of here) { const v = m.stateForLearner(c, s, id); assert.deepEqual(Object.keys(v.fish.hands), [id], 'and nobody sees them'); assert.deepEqual(v.fish.log, []); }
+    // Two more rounds: still gone after the next deal, and nobody waits again.
+    s = playOn(c, s, here, x => x.fish.round === 3); assert.ok(s.fish.seats.find(x => x.id === 'p1').gone); assert.equal(s.fish.seats.length, many);
+    assert.ok(Object.keys(s.fish.wins).every(id => /^p\d$/.test(id)), 'a round won is the learner’s');
+    // Back: their own hand, from here.
+    const n = s.fish.n; s = act(c, s, { type: 'fishBack' }, as('p1'), 80_000); assert.equal(s.fish.seats.find(x => x.id === 'p1').computer, undefined); assert.equal(s.fish.n, n + 1); assert.deepEqual(s.fish.gone, []);
+    assert.equal(act(c, s, { type: 'fishBack' }, as('p1'), 80_001).fish.n, s.fish.n, 'being back twice changes nothing');
+    s = playOn(c, s, people(many).map(p => p.id), x => x.fish.round === 4);
+  }
+});
+test('doing anything is being back, somebody new waits for the next deal, and the teacher can take a seat away', () => {
+  const c = game(5); let s = start(c, people(3)); s = act(c, s, { type: 'fishHelp', n: s.fish.n }, as('p2'), 60_000);
+  const asks = act(c, s, { type: 'fishAsk', to: 'p2', card: m.fishNeeds(c, s.fish.hands.p1)[0].id }, as('p1'), 61_000); assert.equal(asks.fish.step, 'answer'); assert.equal(asks.fish.seats[0].computer, undefined);
+  const more = structuredClone(s); more.people.push({ id: 'p9', name: 'Zoe' }); m.joinFish(c, more, 61_000); assert.deepEqual(more.fish.hands, s.fish.hands, 'the cards stay as they are');
+  const next = playOn(c, more, ['p2', 'p3', 'p9'], x => x.fish.round === 2); assert.deepEqual(next.fish.seats.map(x => [x.id, !!x.gone]), [['p1', true], ['p2', false], ['p3', false], ['p9', false]]);
+  const out = act(c, s, { type: 'fishOut', id: 'p1', out: true }, teacher, 61_000); assert.deepEqual(out.fish.seats.map(x => x.id), ['p2', 'p3']); assert.equal(act(c, out, { type: 'fishOut', id: 'p1', out: false }, teacher, 62_000).fish.seats.some(x => x.computer), false);
+  assert.ok(!JSON.stringify([s, next, out]).includes('undefined') && [s, next, out].every(x => !Object.values(x.fish).includes(undefined)), 'nothing that can’t be saved');
+});
+test('a team goes as one, and is back with the first of them', () => {
+  const c = game(5); let s = start(c, people(10)); const [a] = s.fish.seats; assert.equal(a.who.length, 2);
+  s = act(c, s, { type: 'fishHelp', n: s.fish.n }, as('p5'), 60_000); assert.ok(s.fish.seats[0].gone); assert.deepEqual(s.fish.gone, a.who);
+  s = playOn(c, s, people(10).slice(2).map(p => p.id), x => x.fish.round === 2); assert.ok(s.fish.seats[0].gone);
+  s = act(c, s, { type: 'fishBack' }, as(a.who[1]), 80_000); assert.equal(s.fish.seats[0].gone, undefined); assert.equal(s.fish.seats[0].computer, undefined); assert.equal(s.fish.seats[0].name, a.name);
+});
+test('on your own nothing is different: the computer players are not people who have gone', () => {
+  const c = game(5), s = start(c, people(1)); assert.ok(s.fish.seats.slice(1).every(x => x.computer && !x.gone && !x.who.length)); assert.equal(s.fish.gone, undefined);
+  assert.throws(() => act(c, s, { type: 'fishHelp', n: s.fish.n }, as('p1'), 90_000), /your turn/);
 });
 
 test('a learner’s device gets its own hand and what was said aloud, and nothing else', () => {

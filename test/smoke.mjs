@@ -26,6 +26,9 @@ import { liveNotesJourneys } from './live-notes-journeys.mjs';
 import { oneToOneJourneys } from './one-to-one-journeys.mjs';
 import { chatAgainJourneys } from './chat-again-journeys.mjs';
 import { sharedLearnerJourneys } from './shared-learner-journeys.mjs';
+import { settingsTypingJourneys } from './settings-typing-journeys.mjs';
+import { unsentWorkJourneys } from './unsent-work-journeys.mjs';
+import { learnerWeekJourneys } from './learner-week-journeys.mjs';
 import { secondDayJourneys } from './second-day-journeys.mjs';
 import { collabMendedJourneys } from './collab-mended-journeys.mjs';
 import { resultsJourneys } from './results-journeys.mjs';
@@ -53,6 +56,7 @@ import { beforePlay, manyBefore, sampleWords } from './minigame-before-play.mjs'
 import { ownMinigames } from './minigame-from-files.mjs';
 import { typingAhead } from './typing-ahead.mjs';
 import { playWaysUi } from './play-ways-ui.mjs';
+import { setGameJourneys } from './minigame-set-play.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
 import { filesSelect, filesSure, filesTold } from './files-select.mjs';
 import { lessonOpens, taskOpens } from './lesson-opens-ui.mjs';
@@ -142,6 +146,7 @@ import { firstLessonJourneys } from './first-lesson.mjs';
 import { afterLessonJourneys } from './after-lesson.mjs';
 import { whoWasThereJourneys } from './who-was-there-journeys.mjs';
 import { childrenJourneys } from './children-journeys.mjs';
+import { myFilesAgainJourneys } from './my-files-again-journeys.mjs';
 import { paperLessonJourneys } from './paper-lesson-journeys.mjs';
 import { coverTeacherJourneys } from './cover-teacher-ui.mjs';
 import { schoolJourneys } from './school-journeys.mjs';
@@ -428,6 +433,7 @@ const J = {
   ...phoneCameraJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...clipRowJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...pasteThingsJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
+  ...setGameJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...readingLooksJourneys((...a) => session(...a), BASE, slash),
   'Wishes: deleting a Hub resource preserves its editions and other number claims': async b => {
     const s = await session(b, {owner:true}); await deleteHubResource(s.p); return s;
@@ -1745,7 +1751,7 @@ const J = {
     return s;
   },
   ...Object.fromEntries(Object.entries({ ...cantoneseJourneys, ...schoolJourneys, ...whoWasThereJourneys, ...classTimesJourneys, ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...interactionJourneys, ...closedJourneys, ...uxFaultJourneys, ...learnerFaultJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneFeelJourneys, ...calendarStripJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phonePhotoJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...lighterPhoneJourneys, ...coverTeacherJourneys, ...taskLineJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
-  ...Object.fromEntries(Object.entries({ ...superAdminJourneys, ...unsureJourneys, ...childrenJourneys, ...publicHolidayJourneys, ...paperLessonJourneys, ...offDaysJourneys, ...tellClassJourneys, ...firstHomeJourneys, ...emptyFileJourneys, ...oneLessonJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...materialFaultJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, n) => axe(p, n, A11Y_FOUND)); await axe(s.p, name, A11Y_FOUND); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...superAdminJourneys, ...myFilesAgainJourneys, ...unsureJourneys, ...childrenJourneys, ...publicHolidayJourneys, ...paperLessonJourneys, ...offDaysJourneys, ...tellClassJourneys, ...firstHomeJourneys, ...emptyFileJourneys, ...oneLessonJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...materialFaultJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, n) => axe(p, n, A11Y_FOUND)); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -2246,8 +2252,21 @@ const J = {
   'PDF answers: a click on a printed gap makes a box that fits it, and a drag makes one to write in': async b => { const s = await session(b); return boxesOnGaps(s, BASE); },
   'PDF answers: two learners answer their own copies, hand in, and the teacher sees who wrote what': async b => { const s = await session(b); return learnersOnPdf(s, BASE); },
   'PDF: tools and settings at the right, pages at the left, and a signature with the date': async b => { const s = await session(b); return layoutAndSignature(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'Earlier versions of a task: the newest is called Now while the task is still that, and has nothing to restore': async b => {
+    const s = await session(b), { p, demo } = s;
+    // The app keeps one itself when the task is changed; an older one is put there first.
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`); await p.locator('.task-list .task-pick').first().click(); const title = p.locator('.frame-head .task-title').first(); await title.waitFor();
+    const kept = () => p.evaluate(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => k.includes('/versions/')));
+    await title.click(); await p.keyboard.press('End'); await p.keyboard.type(' today'); for (let n = 0; !(await kept()).length; n++) { if (n > 60) throw Error('No version was kept'); await p.waitForTimeout(250); }
+    await p.evaluate(async () => { const { doc, setDoc, Timestamp } = await import('/test/mock/firestore.ts'), f = JSON.parse(localStorage.mockfs), at = Object.keys(f).find((k) => k.includes('/versions/')), { at: _, ...v } = f[at]; await setDoc(doc({}, at.replace(/[^/]+$/, 'old')), { ...v, title: 'How it began', at: Timestamp.fromMillis(Date.now() - 3600e3) }); });
+    await menuPick(p, 'File', /^Earlier versions of this task/); const w = p.getByRole('dialog', { name: /^Earlier versions/ }), rows = w.locator('.versions-list button'), back = w.getByRole('button', { name: 'Restore this version' });
+    await rows.nth(1).waitFor(); if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/versions-now.png` });
+    if (!/^Now/.test(await rows.first().innerText())) throw Error('The newest version is not called Now: ' + await rows.first().innerText()); if (/^Now/.test(await rows.nth(1).innerText())) throw Error('An older version is called Now');
+    if (!await back.isDisabled()) throw Error('Now can be restored'); await rows.nth(1).click(); if (await back.isDisabled()) throw Error('An older version can’t be restored'); if (A11Y) await axe(p, 'Earlier versions of a task', A11Y_FOUND);
+    return s;
+  },
   'PDF: an Undo undoes what it says, a turned page is whole on the board, and long answers, highlights and new questions keep their places': async b => { const s = await session(b); return teachersPages(s, BASE, A11Y && axe, A11Y_FOUND); },
-  'PDF: with Follow me a learner goes to the teacher’s page, and stays while they write': async b => { const s = await session(b); return followInPdf(s, BASE); },
+  'PDF: with Follow me a learner goes to the teacher’s page, and stays while they write': async b => { const s = await session(b); return followInPdf(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: given to a class, each learner answers a copy, and the red pen is given back': async b => { const s = await session(b); return givenToClass(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF answers: gaps made in a PDF are boxes to write in once it is in a lesson': async b => { const s = await session(b); return gapsToLesson(s, BASE); },
   'PDF: no key or paste takes the pages out, and a file that lost them finds them again': async b => { const s = await session(b); return keysKeepPages(s, BASE); },
@@ -3313,10 +3332,10 @@ const J = {
     const editor=s.p.locator('.frame-inner .ProseMirror').first();
     await editor.click();
     await s.p.waitForFunction(()=>document.querySelector('.frame-inner .ProseMirror')?.getAttribute('spellcheck')==='true');
-    // The spelling row says what the class does; Its own spelling opens the questions.
+    // The spelling row says what the class does; Choose by question opens the questions.
     const pane=s.p.getByRole('complementary',{name:'Task settings',exact:true});
     await pane.getByRole('button',{name:'Spelling: Spelling isn’t checked',exact:true}).click();
-    await pane.getByRole('option',{name:/^Its own spelling/}).click();
+    await pane.getByRole('option',{name:/^Choose by question/}).click();
     await pane.locator('.tp-spell:has-text("Your class doesn’t check spelling.")').waitFor();
     const exception=s.p.getByRole('checkbox',{name:'Override class spelling for question 1'});
     await exception.check();
@@ -3646,7 +3665,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.locator('.task-list').first().waitFor().then(()=>s.p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('button',{name:/^Spelling:/}).click();
-    await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('option',{name:/^Its own spelling/}).click();
+    await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('option',{name:/^Choose by question/}).click();
     if(await s.p.locator('.question-spelling-toggle').count()!==1)throw Error('Choice question has an irrelevant spelling setting');
     await openPlanning(s.p);await aiJob(s.p,'Edit with AI').click();
     const dialog=s.p.getByRole('dialog',{name:'Edit with AI',exact:true});
@@ -4899,6 +4918,11 @@ const J = {
     if(cards.join('|')!=='Expressing opinions|Weekend plans|Have you ever…?')throw Error('New in the Resource Hub: '+cards.join('|'));
     await p.locator('#hub a.hp-sheet-link').first().getByText('Added 3 December').waitFor();
     if(await p.locator('#hub a.hp-sheet-link').first().getAttribute('href')!=='/resources/pub-opinions')throw Error('A new activity does not open its page');
+    await p.locator('#hub').getByText('Open one and see what’s in it.').waitFor();
+    if(await p.locator('#hub a.hp-sheet-link').first().getByText('With an account').count()||await p.locator('#hub a.hp-sheet-link').getByText('With an account').count()!==2)throw Error('The homepage doesn’t say which lessons need an account');
+    // A newer one that needs an account doesn't go before the one anybody can open.
+    await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const k=Object.keys(fs).find(k=>k.startsWith('resourceHubPublic/')&&fs[k].title==='Weekend plans');fs[k]={...fs[k],homeAt:Date.now()+1000};localStorage.setItem('mockfs',JSON.stringify(fs));});
+    await p.reload();await p.locator('#hub a.hp-sheet-link > strong').first().getByText('Expressing opinions').waitFor();
     await axe(p,'Public homepage sections',A11Y_FOUND);
     // 2.12: open activities first; filters win over keywords; level codes work; one click removes the last filter.
     await p.goto(BASE+'/resources');
@@ -8624,14 +8648,18 @@ const J = {
       await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length < n, count);
     };
     const back = async (how) => { await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length === n, count, { timeout: 10000 }).catch(() => { throw Error(`The task should come back ${how}.`); }); if (await list() !== before) throw Error(`The task came back ${how}, but not as it was.`); };
-    await picks.nth(1).click({ position: NAME }); await p.waitForTimeout(500);
+    // The one opened has its interaction chosen for the teacher a moment later: everything is compared from then on.
+    await picks.nth(1).click({ position: NAME });
+    await p.waitForFunction(({ classId, itemId }) => { const id = document.querySelectorAll('.task-pick')[1].closest('.task-row').dataset.task, t = JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${id}`]; return t && t.interactionBy !== 'open'; }, s.demo, { timeout: 20000 });
     const count = await picks.count(), before = await list(), docs = await saved();
     if (docs === '[]') throw Error('The test found no saved tasks to compare.');
     await remove();
     await p.getByRole('status').filter({ hasText: 'Deleted' }).getByRole('button', { name: 'Undo' }).click();
     await back('from the notice');
     if (await saved() !== docs) throw Error('The task, its answers and its notes should be saved again exactly as they were.');
-    await remove(); await p.keyboard.press('Control+z'); await back('with Ctrl+Z');
+    // The next task comes up in its place. Nobody opened it, so nothing is chosen for it, however long it is there.
+    await remove(); await p.waitForTimeout(5500); await p.keyboard.press('Control+z'); await back('with Ctrl+Z');
+    if (await saved() !== docs) throw Error('Deleting a task and bringing it back should change no other task.');
     await remove();
     await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Edit' }).click();
     await p.getByRole('menuitem', { name: /^Restore “/ }).click();
@@ -10052,10 +10080,10 @@ const J = {
     await s.p.getByRole('button', { name: 'Later', exact: true }).click();
     await s.p.getByRole('button', { name: 'Account', exact: true }).click(); await s.p.getByRole('menuitem', { name: 'Change my PIN or password', exact: true }).click();
     const win = s.p.getByRole('dialog', { name: 'Change how I sign in' });
-    const change = async (now) => { await win.getByLabel('Your current PIN or password').fill(now); await win.getByLabel('New PIN (4 numbers)').fill('4321'); await win.getByLabel('Type it again').fill('4321'); await win.getByRole('button', { name: 'Save', exact: true }).click(); };
+    const change = async (now, enter) => { await win.getByLabel('Your current PIN or password').fill(now); await win.getByLabel('New PIN (4 numbers)').fill('4321'); await win.getByLabel('Type it again').fill('4321'); if (enter) await s.p.keyboard.press('Enter'); else await win.getByRole('button', { name: 'Save', exact: true }).click(); };
     await change('0000'); await win.getByText('That’s not your current PIN or password.', { exact: true }).waitFor();
     await drop('set', `classes/${s.demo.classId}/secrets/`); await change(l.pin); await win.getByText('We couldn’t save your new PIN or password. Check your internet and try again. Your old one still works.', { exact: true }).waitFor();
-    await change(l.pin); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
+    await change(l.pin, true); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
     return s;
   },
   'Minigames: every card says how the game can be played': async (b) => { const s = await session(b); await playWaysUi(s, BASE, axe, A11Y_FOUND); return s; },
@@ -12730,6 +12758,9 @@ const J = {
   ...oneToOneJourneys({ session, BASE }),
   ...chatAgainJourneys({ session, BASE }),
   ...sharedLearnerJourneys({ session, BASE }),
+  ...settingsTypingJourneys({ session, BASE }),
+  ...unsentWorkJourneys({ session, axe, BASE, out: A11Y_FOUND }),
+  ...learnerWeekJourneys({ session, BASE, axe }),
   ...secondDayJourneys({ session, BASE }),
   ...collabMendedJourneys({ session, BASE }),
   ...resultsJourneys({ session, BASE, axe, A11Y_FOUND }),

@@ -68,6 +68,38 @@ async function sayAgain(s, base, axe) {
   await note(p, 'The new sentence').getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await starts(p), was); assert.equal(await long(p), len);
 }
 
+// A mistake cut out of a sentence first, then that sentence made again with a real voice: a recorded one, through the microphone.
+async function cutThenAgain(s, base) {
+  const { p } = s; await p.setViewportSize({ width: 1300, height: 900 }); await clean(p); const id = await open(p, base), was = await starts(p);
+  await p.evaluate(async () => {
+    const ctx = new AudioContext(), to = ctx.createMediaStreamDestination(); void ctx.resume();
+    const voice = await ctx.decodeAudioData(await (await fetch('/test/fixtures/landing/line1.wav')).arrayBuffer());
+    window.speak = () => new Promise((done) => { const s = ctx.createBufferSource(); s.buffer = voice; s.connect(to); s.onended = () => done(voice.duration); s.start(); });
+    navigator.mediaDevices.getUserMedia = async () => to.stream.clone();
+  });
+  // A second cut out of the middle sentence, dragging along the times.
+  const clip = await p.locator('.sx-clip').first().boundingBox(), ruler = await p.locator('.sx-ruler, .tl-ruler').first().boundingBox(), at = (t) => clip.x + (clip.width * t) / 15, y = ruler.y + ruler.height / 2;
+  await p.mouse.move(at(7), y); await p.mouse.down(); await p.mouse.move(at(8), y, { steps: 8 }); await p.mouse.up(); await button(p, 'Cut this part').click();
+  await until(p, 'the mistake isn’t cut', async () => Math.abs((await long(p)) - 14) < 0.2); const cut = await starts(p), len = await long(p); assert.deepEqual(cut.slice(0, 2), was.slice(0, 2)); assert.ok(Math.abs(was[2] - cut[2] - 1) < 0.2, `the third line is at ${cut[2]}`);
+  // The sentence again. Two parts of the old one are left, and both of them go.
+  const win = p.getByRole('dialog', { name: 'Record this sentence again' }); await tab(p, 'Script').click(); await button(p, 'Record this sentence again').nth(1).click(); await win.getByText('The tour starts at half past ten by the main door.').waitFor();
+  await button(win, 'Record the sentence').click(); await button(win, 'Stop recording').waitFor({ timeout: 30000 }); const said = await p.evaluate(() => window.speak()); await p.waitForTimeout(500); await button(win, 'Stop recording').click();
+  await button(win, 'Keep the new one').click({ timeout: 30000 }); await note(p, 'The new sentence is in the recording.').waitFor();
+  const now = await starts(p), by = (await long(p)) - len; assert.deepEqual(now.slice(0, 2), cut.slice(0, 2)); assert.ok(Math.abs(now[2] - cut[2] - by) < 0.15, `the third line moved by ${now[2] - cut[2]}, not ${by}`);
+  // What is saved: the first and the third sentence as they were, and only the new voice between them.
+  const whole = await long(p); await until(p, 'the new sentence isn’t in My Files', async () => Math.abs((await row(p, id)).duration - whole) < 0.2, 60000);
+  const heard = await p.evaluate(async (file) => {
+    const { archiveGet, loadManifest, soundUrl } = await import('/src/lib/archive.ts'), f = await archiveGet('teacher1', file), m = await loadManifest(f.home.classId, f.home.mediaId);
+    const ctx = new AudioContext(), b = await ctx.decodeAudioData(await (await fetch(await soundUrl(f.home.classId, f.home.mediaId, m))).arrayBuffer()), x = b.getChannelData(0), r = b.sampleRate; await ctx.close();
+    // How loud each tenth of a second is, and how much of it is the old tone.
+    return Array.from({ length: Math.floor((x.length / r) * 10) }, (_, k) => { const n = Math.round(r / 10), from = k * n; let all = 0, c = 0, d = 0; for (let i = 0; i < n; i++) { const v = x[from + i], a = (2 * Math.PI * 220 * i) / r; all += v * v; c += v * Math.cos(a); d += v * Math.sin(a); } return { rms: Math.sqrt(all / n), tone: all ? (2 * (c * c + d * d)) / (n * all) : 0 }; });
+  }, id);
+  const part = (a, b) => heard.slice(Math.ceil(a * 10), Math.floor(b * 10)), old = (l) => l.filter((h) => h.rms > 0.02 && h.tone > 0.9).length, loud = (l) => l.filter((h) => h.rms > 0.01).length;
+  const first = part(2.6, 5), middle = part(5.4, now[2] - 0.2), third = part(now[2] + 0.3, now[2] + 2.2);
+  assert.ok(old(first) > first.length * 0.9, 'the first sentence has changed'); assert.ok(old(third) > third.length * 0.9, 'the third sentence has changed');
+  assert.equal(old(middle), 0, 'some of the old sentence is left'); assert.ok(loud(middle) > said * 4, `the new voice isn’t there: ${loud(middle)} tenths of ${said} s`);
+}
+
 async function whichPart(s, base) {
   const { p } = s; await p.setViewportSize({ width: 1300, height: 900 }); await clean(p);
   // No times in the script: the teacher is told to choose the words on the wave, and that part is what is recorded.
@@ -161,6 +193,7 @@ async function laterOnAPhone(s, base, axe) {
 export const betterRecordings = {
   'Better recordings: Tidy up cuts the silence and evens the volume, and one Undo puts everything back': tidy,
   'Better recordings: one sentence is recorded again, in one window, and the rest moves to fit': sayAgain,
+  'Better recordings: a mistake is cut out, and the sentence is made again with a real voice': cutThenAgain,
   'Better recordings: without times a part of the wave is recorded again, and an AI voice makes its line again': whichPart,
   'Better recordings: a new recording is named after its words or its task, and a typed name stays': names,
   'Better recordings: Tidy up, a sentence again and the name on a phone, by touch': onAPhone,

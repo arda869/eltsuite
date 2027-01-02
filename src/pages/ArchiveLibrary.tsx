@@ -1,3 +1,4 @@
+import { pressed } from '../lib/shortcuts';
 import { siteOrigin } from '../lib/site';
 import { hasTabs, usePhone } from '../lib/useMedia';
 import { copyLink } from '../lib/shareLink';
@@ -16,11 +17,13 @@ import { useOpenFile, type Click } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
 import { copyText } from '../lib/copyText';
 import { NSelect } from '../components/Select';
-import { ask, tell } from '../lib/ask';
+import { ask, askText, tell } from '../lib/ask';
 import { showUndo } from '../components/UndoToast';
 import { useAuth } from '../lib/auth';
-import { learnersGet, lostNames, movedMembers, movedWords } from '../lib/folderAccess';
-import { KIND_LABEL, rolesFor, moveBack, moveToFolder, newDocInFolder, setFolderRole, newFolder, removeFolder, restoreFolder, removeSharedDoc, restoreSharedDoc, renameFolder, sendFolderInChat, shareFolder, unshareFolder, useFolderDocs, useFolders, useMyDocs, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
+import { lostNames, madeByOther, movedMembers, movedWords, whoWillSee } from '../lib/folderAccess';
+import { uploadToFolder } from '../lib/uploadToFolder';
+import { nameFailed } from '../lib/fileNames';
+import { canAddTo, KIND_LABEL, renameDoc, rolesFor, moveBack, moveToFolder, newDocInFolder, setFolderRole, newFolder, removeFolder, restoreFolder, removeSharedDoc, restoreSharedDoc, renameFolder, sendFolderInChat, shareFolder, unshareFolder, useFolderDocs, useFolders, useMyDocs, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
 import { SharePeople } from '../components/SharePeople';
 import { exportLesson } from '../lib/textformat';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
@@ -32,7 +35,7 @@ import { usePicks } from '../lib/filePicks';
 import { firstIn } from '../lib/flash';
 import { FilePreview } from './FilesHome';
 import { pageOfFile, pageOfLesson } from '../components/LessonPage';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -184,66 +187,97 @@ export function ArchiveTasks({ uid }: { uid: string }) {
 }
 
 // Documents, slides, flashcards and reading in the teacher's own files, and shared folders.
-function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid: string; from: string; folders?: SharedFolder[]; heading?: ReactNode }) {
+function DocGrid({ docs, uid, from, f, folders, heading }: { docs: SharedDoc[]; uid: string; from: string; /** The shared folder they are in. */ f: SharedFolder; /** Every folder this person may put files in. */ folders: SharedFolder[]; heading?: ReactNode }) {
   const open = useOpenFile(from), phone = usePhone();
   const [moving, setMoving] = useState<SharedDoc | null>(null);
+  const maker = (d: SharedDoc) => madeByOther(d);
   // What the move changed for the people in the folder, with Undo.
-  const move = (d: SharedDoc, to: SharedFolder | null) => (rowsWillMove('[data-sel]'), void moveToFolder(d, to).then(() => showUndo(movedWords(d, folders?.find((f) => f.id === d.folder) ?? null, to), () => moveBack(d)), () => tell(`We couldn’t move “${d.title}”. It’s still where it was. Check your connection and try again.`)));
+  const move = (d: SharedDoc, to: SharedFolder | null) => (rowsWillMove('[data-sel]'), void moveToFolder(d, to).then(() => showUndo(movedWords(d, f, to), () => moveBack(d)), () => tell(`We couldn’t move “${d.title}”. It’s still where it was. Check your connection and try again.`)));
+  // A colleague's file goes back to them, and only they can put it in a folder again: asked first, because there is no Undo.
+  const giveBack = async (d: SharedDoc) => {
+    const who = d.ownerName || 'the colleague who made it';
+    if (!(await ask(`Take “${d.title}” out of “${f.name}”? It goes back to ${who}, and the people in this folder can’t open it any more. Only ${who} can put it back.`, { ok: 'Take it out' }))) return;
+    rowsWillMove('[data-sel]');
+    await moveToFolder(d, null).catch(() => tell(`We couldn’t move “${d.title}”. It’s still where it was. Check your connection and try again.`));
+  };
+  const rename = (d: SharedDoc) => void askText('New name', d.title, { ok: 'Rename' }).then((v) => typeof v === 'string' && v.trim() && v.trim() !== d.title && void renameDoc(d.id, v).catch((e) => void tell(nameFailed(e))));
   const menuFor = (d: SharedDoc): MenuItem[] => {
-    const shared = d.owner !== uid;
+    const mine = d.owner === uid, canName = mine || d.members?.[uid]?.role === 'edit';
     return [
       { label: 'Open', icon: 'fullscreen', onClick: () => { if (!openDocPicture(d, docs)) open(`/doc/${d.id}`); } },
       ...(!phone && hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') }] : []),
       { label: 'Copy the link', icon: 'link', onClick: () => void copyLink(`${siteOrigin()}/doc/${d.id}`) },
       'sep',
-      ...(!shared && folders?.some((f) => f.id !== d.folder) ? [{ label: 'Move to…', icon: 'folder', onClick: () => setMoving(d) } as MenuItem] : []),
-      ...(!shared && d.folder ? [{ label: 'Move out of the folder', icon: 'moveOut', onClick: () => move(d, null) } as MenuItem] : []),
-      ...(!shared ? ['sep' as MenuItem, { label: 'Delete', icon: 'trash', danger: true, onClick: () => (rowsWillMove('[data-sel]'), void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), () => tell('We couldn’t delete the document. Check your connection and try again.'))) } as MenuItem] : []),
+      ...(canName ? [{ label: 'Rename', icon: 'rename', onClick: () => rename(d) } as MenuItem] : []),
+      ...(mine && folders.some((x) => x.id !== f.id) ? [{ label: 'Move to…', icon: 'folder', onClick: () => setMoving(d) } as MenuItem] : []),
+      ...(mine ? [{ label: 'Move out of the folder', icon: 'moveOut', onClick: () => move(d, null) } as MenuItem] : f.owner === uid ? [{ label: 'Take out of the folder…', icon: 'moveOut', onClick: () => void giveBack(d) } as MenuItem] : []),
+      ...(mine ? ['sep' as MenuItem, { label: 'Delete', icon: 'trash', danger: true, onClick: () => (rowsWillMove('[data-sel]'), void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), () => tell('We couldn’t delete the document. Check your connection and try again.'))) } as MenuItem] : []),
     ];
   };
+  // Who made it. In a shared folder everyone in it can open it, so that is not said again beside each file.
+  const whose = (d: SharedDoc) => { const by = maker(d); return by?.uid === uid || (!by && d.owner === uid) ? 'You made it' : `Made by ${by ? by.name || 'a colleague' : d.ownerName || 'a colleague'}`; };
   return (
     <>
     <TileGrid from={from} heading={heading} items={docs.map((d) => ({
       id: 'd:' + d.id, name: d.title, to: `/doc/${d.id}`, menu: () => tidy(menuFor(d)),
       icon: <FileIcon kind={d.kind as FileKind} size={20} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />,
       preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d), word: firstIn(d), page: pageOfFile(d) }} />,
-      note: [KIND_LABEL[d.kind], d.owner !== uid ? `From ${d.ownerName}` : Object.keys(d.members ?? {}).length ? `Shared with ${Object.keys(d.members).length}` : 'Only you', Object.values(d.classes ?? {}).map((c) => c.name).join(', ')].filter(Boolean).join(' · '),
+      note: [KIND_LABEL[d.kind], whose(d), Object.values(d.classes ?? {}).map((c) => c.name).join(', ')].filter(Boolean).join(' · '),
       open: (e) => { if (!openDocPicture(d, docs, e)) open(`/doc/${d.id}`, e); },
     }))} />
-    {moving && <MoveToShared d={moving} folders={(folders ?? []).filter((f) => f.id !== moving.folder)} onClose={() => setMoving(null)} onMove={(f) => move(moving, f)} />}
+    {moving && <MoveToShared d={moving} uid={uid} folders={folders.filter((x) => x.id !== f.id)} onClose={() => setMoving(null)} onMove={(to) => move(moving, to)} />}
     </>
   );
 }
-// Into one of the teacher's shared folders.
-function MoveToShared({ d, folders, onClose, onMove }: { d: SharedDoc; folders: SharedFolder[]; onClose: () => void; onMove: (f: SharedFolder) => void }) {
-  const [to, setTo] = useState(folders[0]?.id ?? '');
+// Into another shared folder.
+function MoveToShared({ d, uid, folders, onClose, onMove }: { d: SharedDoc; uid: string; folders: SharedFolder[]; onClose: () => void; onMove: (f: SharedFolder) => void }) {
+  const [to, setTo] = useState(folders[0]?.id ?? ''), f = folders.find((x) => x.id === to);
   const move = () => {
-    const f = folders.find((x) => x.id === to);
     onClose();
     if (f) onMove(f);
   };
   return (
     <Window title="Move to a shared folder" label="Move" onClose={onClose} size="md" steady className="wn-dest"
-      head={<span className="wn-chip ma-move-chip">{d.title}</span>} note={learnersGet(d.kind) ? 'Everyone in the folder can open it.' : 'The teachers in the folder can open it. Learners get Collab documents only.'}
+      head={<span className="wn-chip ma-move-chip">{d.title}</span>} note={f && <span aria-live="polite">{whoWillSee(f, [d.kind], uid)}</span>}
       actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!to} onClick={move}>Move here</button></>}>
-      <DestinationPicker label="Shared folders" items={folders.map((f) => ({ id: f.id, label: f.name, icon: 'folder' }))} selected={to} onSelect={setTo} />
+      <DestinationPicker label="Shared folders" items={folders.map((x) => ({ id: x.id, label: x.name, detail: x.owner === uid ? 'Your shared folder' : `${x.ownerName}’s shared folder`, icon: 'groups' }))} selected={to} onSelect={setTo} />
     </Window>
   );
 }
 // No line at the end of a menu, or two together.
 const tidy = (items: MenuItem[]) => items.filter((it, i, a) => it !== 'sep' || (i > 0 && i < a.length - 1 && a[i + 1] !== 'sep'));
 
-function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string; onBack: () => void; folders: SharedFolder[] }) {
+/** Files cut in My Files, waiting to be pasted. */
+type Cut = { n: number; paste: (f: SharedFolder) => void; cancel: () => void };
+function FolderView({ f, uid, cut, onBack, folders }: { f: SharedFolder; uid: string; cut?: Cut; onBack: () => void; folders: SharedFolder[] }) {
   const { user } = useAuth();
   const docs = useFolderDocs(f, uid);
   const [sharing, setSharing] = useState(false);
   const own = f.owner === uid;
   const canAdd = own || f.members?.[uid]?.role === 'edit';
   const others = Object.keys(f.members ?? {}).length;
-  const makeFile = useMakeFile(f.name), appOn = useAppOn();
-  const add = (k: DocKind, mode?: LessonMode) => void makeFile({ ...makingFile(k, mode), where: `“${f.name}”` }, () => newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k, { mode, toOpen: true }));
+  const makeFile = useMakeFile(f.name), appOn = useAppOn(), openFile = useOpenFile(f.name);
+  const add = (k: DocKind, mode?: LessonMode) => void makeFile({ ...makingFile(k, mode), where: `“${f.name}”` }, () => newDocInFolder(f, me, k, { mode, toOpen: true }));
   const people = Object.entries(f.members ?? {});
-  const drop = () => { const inside = docs ?? []; void Promise.all(inside.map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(() => (onBack(), showUndo(`Deleted the folder “${f.name}”. Its files are still in My Files.${inside.some((d) => lostNames(movedMembers(d, null), d.members).length) ? ' People in the folder can’t open them now, except files you shared with them by name.' : ''}`, () => restoreFolder(f, inside))), () => tell('We couldn’t delete the folder. Check your connection and try again.')); };
+  const paste = useRef<(() => void) | undefined>(undefined);
+  paste.current = cut && canAdd ? () => cut.paste(f) : undefined;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || !paste.current || !pressed(e, 'paste') || (e.target as HTMLElement).closest('input, textarea, select, [contenteditable=true], .wn-back')) return;
+      e.preventDefault();
+      paste.current();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+  const me = { uid, name: user?.displayName || 'Teacher' }, picker = useRef<HTMLInputElement>(null);
+  const drop = async () => {
+    const inside = docs ?? [], theirs = inside.filter((d) => d.owner !== uid), n = theirs.length;
+    if (n && !(await ask(`Delete the folder “${f.name}”? No files are deleted. ${n === 1 ? 'One file here belongs to a colleague. It goes back to them, and only they can share it again.' : `${n} files here belong to colleagues. They go back to them, and only they can share them again.`}`, { ok: 'Delete folder' }))) return;
+    const lost = inside.some((d) => lostNames(movedMembers(d, null), d.members).length);
+    const words = `Deleted the folder “${f.name}”. ${n ? 'Its files are back with the people they belong to.' : 'Its files are still in My Files.'}${lost ? ' People in the folder can’t open them now, except files shared with them by name.' : ''}`;
+    await Promise.all(inside.map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(() => (onBack(), showUndo(words, () => restoreFolder(f, inside))), () => tell('We couldn’t delete the folder. Check your connection and try again.'));
+  };
   return (
     <section className="fd">
       <div className="ma-head">
@@ -257,18 +291,21 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
             <span>{own ? (others ? `Shared with ${others} ${others === 1 ? 'person' : 'people'}` : 'Not shared with anyone yet') : `${f.ownerName}’s folder`}</span>
           </span>
           {own && <button type="button" className="btn" onClick={() => setSharing(true)}>Share</button>}
-          {canAdd && <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(add, { on: appOn }))}>+ New</button>}
-          {own && <MoreButton label="Folder actions" items={() => [{ label: 'Delete', icon: 'trash', danger: true, onClick: drop }]} />}
+          {canAdd && <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(add, { on: appOn, upload: () => picker.current?.click() }))}>+ New</button>}
+          {canAdd && <input ref={picker} type="file" multiple hidden aria-label={`Upload files to ${f.name}`} onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ''; if (l.length) void uploadToFolder(l, f, me, (id) => openFile(`/doc/${id}`)); }} />}
+          {own && <MoreButton label="Folder actions" items={() => [{ label: 'Rename', icon: 'rename', onClick: () => window.setTimeout(() => document.querySelector<HTMLInputElement>('.fd-rename')?.focus()) }, 'sep', { label: 'Delete', icon: 'trash', danger: true, onClick: () => void drop() }]} />}
         </span>
       </div>
+      {cut && <div className="ma-selbar fd-cut" role="status"><span>{cut.n} {cut.n === 1 ? 'item is' : 'items are'} ready to move.{canAdd ? '' : ' You can’t add files to this folder.'}</span><button type="button" className="btn small-btn" disabled={!canAdd} onClick={() => cut.paste(f)}>Paste items here</button><button type="button" className="btn small-btn" onClick={cut.cancel}>Cancel cut</button></div>}
       <div className="ma-files fd-panel">
-      {docs && docs.length > 0 ? <DocGrid docs={docs} uid={uid} from="Shared" folders={folders} /> : docs && (
-        <div className="ma-empty fd-empty"><FolderIcon size={56} open /><strong>Nothing in here yet</strong><span className="hint">{canAdd ? 'Make something with + New. Everyone in the folder can open it.' : `What ${f.ownerName.split(' ')[0]} adds appears here.`}</span></div>
+      {docs && docs.length > 0 ? <DocGrid docs={docs} uid={uid} from="Shared" f={f} folders={folders} /> : docs && (
+        <div className="ma-empty fd-empty"><FolderIcon size={56} open /><strong>Nothing in here yet</strong><span className="hint">{canAdd ? 'Make something or upload files with + New, or choose Move to… on a file in My Files. Everyone in the folder can open what you add.' : `What ${f.ownerName.split(' ')[0]} adds appears here.`}</span></div>
       )}
       </div>
       {sharing && (
         <SharePeople
           roles={rolesFor('folder')}
+          says={{ edit: 'They can open everything in this folder, and add to it.', comment: 'They can open everything in this folder and add comments. They can’t change it.', view: 'They can open everything in this folder. They can’t change it.' }}
           itemName={f.name}
           ownerId={f.owner}
           ownerName={f.ownerName}
@@ -281,7 +318,7 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
             link: async (people) => { const fresh = people.filter((p) => !f.members?.[p.key]); if (fresh.length) await shareFolder(f, fresh, 'view', docs ?? []); return { type: 'folder', id: f.id }; },
           }}
           onRole={(k, role) => void setFolderRole(f, k, role, docs ?? []).then((left) => { if (left.length) void tell(`${f.members[k].name}’s role in the folder is changed, but not in these files, which were added before folder roles covered files. To change the role in a file, open the file and choose Share.`, { list: left }); }, () => tell('We couldn’t change the role. Check your connection and try again.'))}
-          onRemove={(k) => void unshareFolder(f, k, docs ?? []).then((still) => { if (still.length) void tell(`${f.members[k].name} is no longer in the folder but can still open these files. You shared them with ${f.members[k].name} by name. To stop sharing a file, open it and choose Share.`, { list: still }); }, () => tell('We couldn’t change who is in the folder. Check your connection and try again.'))}
+          onRemove={(k) => void unshareFolder(f, k, docs ?? []).then((still) => { if (still.length) void tell(`${f.members[k].name} is no longer in the folder but can still open these files. They made them, or you shared them by name. To stop sharing a file, open it and choose Share.`, { list: still }); }, () => tell('We couldn’t change who is in the folder. Check your connection and try again.'))}
           onClose={() => setSharing(false)}
         />
       )}
@@ -293,7 +330,7 @@ type ClassLesson = { classId: string; itemId: string; title: string; className: 
 const sharedOn = (t?: number) => (t ? when(t) : '');
 
 // Shared: what colleagues share with you, and what you share, in My Files’ own tiles. Folders first.
-export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lessons: ClassLesson[]; onOpenLesson: (l: ClassLesson, e?: Click) => void }) {
+export function SharedPlace({ uid, cut, lessons, onOpenLesson }: { uid: string; cut?: Cut; lessons: ClassLesson[]; onOpenLesson: (l: ClassLesson, e?: Click) => void }) {
   const { user } = useAuth();
   const { mine: myDocs, withMe: theirDocs } = useMyDocs(uid);
   const folders = useFolders(uid);
@@ -312,7 +349,7 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
   const setBy = (me: boolean) => setQs((q) => (me ? q.set('by', 'me') : q.delete('by'), q), { replace: true });
   const shown = real(byMe ? folders.mine : folders.withMe);
   const picks = usePicks(shown.map((f) => f.id), (k) => setOpen(k), !open);
-  if (open) return <FolderView f={open} uid={uid} onBack={() => setOpen('')} folders={folders.mine ?? []} />;
+  if (open) return <FolderView f={open} uid={uid} cut={cut} onBack={() => setOpen('')} folders={[...(folders.mine ?? []), ...(folders.withMe ?? [])].filter((x) => canAddTo(x, uid))} />;
 
   const docs = (byMe ? (myDocs ?? []).filter((d) => Object.keys(d.members ?? {}).length) : (theirDocs ?? []).filter((d) => d.owner !== uid)).filter((d) => !d.folder);
   const shares = (byMe ? outShares : inShares) ?? [];

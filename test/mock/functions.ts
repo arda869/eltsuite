@@ -375,6 +375,15 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   }
   if (name === 'mediaScriptAccess') {
     const script = (await getDoc(doc(db,'classes',d.classId,'mediaScripts',d.mediaId))).data()?.script ?? [];
+    // Who sees it, and when: the server’s own rules (functions/media/media-mode.js).
+    const { getAuth } = await import('./auth'), uid = getAuth().currentUser?.uid ?? '-', me = (await getDoc(doc(db,'users',uid))).data();
+    const at = `classes/${d.classId}/items/${d.itemId}`, item = (await getDoc(doc(db, at))).data(), task = (await getDoc(doc(db, `${at}/tasks/${d.taskId}`))).data();
+    const { modeFor, savedMediaMode } = await import('../../functions/media/media-mode.js');
+    if (me?.role !== 'teacher') {
+      const helps = me && !!(await getDoc(doc(db, `classes/${d.classId}/support/${me.learnerId}`))).data()?.script, run = (await getDoc(doc(db, `classes/${d.classId}/examRuns/${item?.type === 'exam' ? 'i_' + d.itemId : 't_' + d.taskId}_${uid}`))).data();
+      const mode = modeFor(savedMediaMode(task?.content, d.mediaId), { item, task, run, helps });
+      if (mode === 'none' || (mode === 'after' && d.action !== 'start' && !d.session)) return {data:{mode,script:[]}};
+    }
     if (d.action === 'start') {
       const duration = (await getDoc(doc(db,'classes',d.classId,'media',d.mediaId))).data()?.duration ?? 4;
       const waitMs = Number(duration)*1000;
@@ -385,14 +394,6 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (d.session) {
       const waitMs = Math.max(0,(mediaScriptSessions.get(d.session) ?? Infinity)-Date.now());
       return {data:{mode:'after',script:waitMs?[]:script,waitMs}};
-    }
-    // A hidden script is for the learners whose teacher keeps it on for them (functions/media/script-access.js).
-    const { getAuth } = await import('./auth'), me = (await getDoc(doc(db,'users',getAuth().currentUser?.uid ?? '-'))).data();
-    const at = `classes/${d.classId}/items/${d.itemId}`, item = (await getDoc(doc(db, at))).data(), task = (await getDoc(doc(db, `${at}/tasks/${d.taskId}`))).data();
-    const { savedMediaMode } = await import('../../functions/media/media-mode.js'), mode = savedMediaMode(task?.content, d.mediaId);
-    if (me?.role === 'learner' && (mode === 'none' || mode === 'after')) {
-      const exam = item?.type === 'exam' ? item.exam ?? {} : task?.exam, helps = (await getDoc(doc(db, `classes/${d.classId}/support/${me.learnerId}`))).data()?.script;
-      if (!helps || (exam && !exam.scripts)) return {data:{mode,script:[]}};
     }
     return {data:{mode:'button',script}};
   }
@@ -1158,7 +1159,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
         await setDoc(ref,{status:'complete',feedbackState:'waiting'},{merge:true});return {waiting:true};
       };
       const ref=doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions',d.sessionId),kept=(await getDoc(ref)).data(),{cleanFeedback}=await import('../../functions/ai/feedback-choice.js'),choice=cleanFeedback(kept?.config?.feedback);
-      if(!(d.turns??kept?.turns??[]).some((t:{role:string;text:string})=>t.role==='learner'&&t.text.trim())){await setDoc(ref,{status:'complete',feedbackState:'silent'},{merge:true});return {data:{silent:true}};}
+      if(!(d.turns??kept?.turns??[]).some((t:{role:string;text:string})=>t.role==='learner'&&t.text.trim())){await setDoc(ref,{status:'complete',feedbackState:'silent',...(d.unopened?{unopened:true}:{})},{merge:true});return {data:{silent:true}};}
       if(choice){const {checkChoice,readCriteria}=await import('../../functions/speaking/feedback.js'),said=(d.turns?.length?d.turns:kept?.turns??[]).filter((t:{role:string})=>t.role==='learner').map((t:{text:string})=>t.text),turns=d.turns?.length?d.turns:kept?.turns??[];
         const feedback=checkChoice({mistakes:[],well:'You gave a clear reason for your choice.',quotes:said.slice(0,1),fix:null,next:'Give a second reason next time.',nextUse:'',situation:'',task:{parts:[{asks:'Give a reason',done:'yes',quote:said[0]??''}],tip:''},checked:(choice.areas??[]).map((area:string)=>({area,uses:said.slice(0,1).map((quote:string)=>({quote,right:true,better:'',why:''}))})),criteria:readCriteria(choice.guide).map((c:{name:string;max:number})=>({name:c.name,mark:Math.round(c.max*.66),why:'You explained your choice.'}))},turns,choice,kept?.config?.seconds??0);
         return {data:await hold(feedback)};}

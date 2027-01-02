@@ -112,13 +112,14 @@ const SHEETS: [title: string, line: string, page: Picture][] = [
 ];
 function Hub() {
   const [cards, setCards] = useState<PublicHubCard[]>([]);
-  useEffect(() => { let live = true; homeCards().then((c) => { if (live) setCards(c.slice(0, 3)); }, () => { /* The worksheets stay. */ }); return () => { live = false; }; }, []);
+  // The ones anyone can look through come first.
+  useEffect(() => { let live = true; homeCards().then((c) => { if (live) setCards([...c].sort((a, b) => Number(!!b.open) - Number(!!a.open)).slice(0, 3)); }, () => { /* The worksheets stay. */ }); return () => { live = false; }; }, []);
   const pageOf = (title: string) => SHEETS.find(([t]) => t === title)?.[2];
   return (
     <section id="hub" className="hp-hub" aria-labelledby="hp-hub">
       <div className="hp-wide">
         <div className="hp-row">
-          <div className="hp-head"><h2 id="hp-hub">Start with a ready-made lesson.</h2><p className="hp-lede">Open one and see what’s in it. Then change what you like.</p></div>
+          <div className="hp-head"><h2 id="hp-hub">Start with a ready-made lesson.</h2><p className="hp-lede">{cards.some((c) => c.open) ? 'Open one and see what’s in it. Then change what you like.' : 'Change what you like, then teach it or print it.'}</p></div>
           <Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link>
         </div>
         {/* On a phone the list scrolls sideways. Without links in it, the keyboard needs to reach the list itself. */}
@@ -130,6 +131,7 @@ function Hub() {
                 <li key={c.id}><Link className="hp-sheet-link" to={`/resources/${c.id}`}>
                   <span className="hp-sheet"><HubPagePreview card={c} meanwhile={page && <Pic of={page} />} /></span>
                   <strong>{c.title}</strong><small>{cardMeta(c).join(' · ')}</small>
+                  {cards.some((x) => x.open) && !c.open && <small>With an account</small>}
                   {!!c.homeAt && <small>Added {new Date(c.homeAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</small>}
                 </Link></li>
               );

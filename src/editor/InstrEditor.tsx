@@ -46,11 +46,13 @@ import { MarkClicks, useMarkPanels } from './markClicks';
 import type { InstrPictures } from './instrPictures';
 export { InstrView } from './InstrView';
 import { spellingAt } from '../spelling/offer';
+import { textAround, undoKeyOf } from './undoKey';
 import { showUndo } from '../components/UndoToast';
 import { useQuickUnmount } from './quickUnmount';
 import { EmojiText } from '../emoji/EmojiText';
 import { Predict } from '../predict/ghost';
 import type { Writer } from '../predict/live';
+import { saidOr } from '../lib/saidOr';
 
 // The task instruction as rich text: bold, colour, highlight, a definition on a word, IPA, word stress.
 // One line (Shift + Enter for a new line). The plain text is kept beside it for exports and search.
@@ -94,6 +96,20 @@ function barKeys(e: React.KeyboardEvent<HTMLElement>, back: () => void) {
 // 'words' adds a definition and a link: the bar of every card field (src/communicative/CardEditor.tsx).
 // 'card' adds a Picture button too, for the fields that can hold a picture.
 // bar 'above' floats the bar over the field, as the cards and squares have it.
+// Leaving a field takes its bar away, and what is under it would move up from the pointer between the press and the
+// release, which would then land on something else. So its bar stays until the press is over.
+if (typeof window !== 'undefined') {
+  let held: HTMLElement | null = null;
+  const over = () => { const was = held; held = null; if (was) window.setTimeout(() => { delete was.dataset.bar; }); };
+  window.addEventListener('pointerdown', (e) => {
+    over();
+    const wrap = document.activeElement?.closest<HTMLElement>('.instr-wrap');
+    if (wrap && !wrap.contains(e.target as Node)) { held = wrap; wrap.dataset.bar = ''; }
+  }, true);
+  for (const on of ['pointerup', 'pointercancel', 'dragend'] as const) window.addEventListener(on, over, true);
+  window.addEventListener('blur', over);
+}
+
 export function InstrEditor({ places = [], doc, text, latest, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', onTasks, tools = 'all', label = 'Instruction', autoFocus = false, onBlur, onFocus, bar = 'below', fieldAttrs, onKey, onPicture, pictureOn = false, onPastePictures, className = '', pictures, ownUndo = false, predict }: { /** The teacher’s own words, with predictive typing (src/predict). null when nothing is predicted. */ predict?: () => Writer | null;  /** Words put in from outside are no step of this field's own undo. */ ownUndo?: boolean; /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; /** The instruction of a lesson’s task: a whole task pasted here goes to the lesson. True when it takes it. */ onTasks?: (text: string, html: string) => boolean; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; tools?: 'all' | 'marks' | 'words' | 'card'; label?: string; autoFocus?: boolean | 'all' | 'end'; onBlur?: () => void; onFocus?: () => void;
   bar?: 'below' | 'above';
   /** The words as they are now, where the page can be drawn a letter or two behind them. */
@@ -197,7 +213,7 @@ export function InstrEditor({ places = [], doc, text, latest, classId: givenClas
             const inline = instructionNodes(content).flatMap((node, index) => [...(index ? [{ type: 'hardBreak' }] : []), ...(node.content ?? [])]);
             inline.forEach((node) => view.state.schema.nodeFromJSON(node).check());
             editorRef.current?.chain().focus().insertContent(inline).run();
-          }).catch((error) => void tell(`We couldn’t paste that here. ${error instanceof Error ? error.message : ''}`));
+          }).catch((error) => void tell(`We couldn’t paste that here. ${saidOr(error, 'Try again.')}`));
           return true;
         }
         if (!editorRef.current || !pastePlain(editorRef.current, plain, html, { space, field: true })) return false;
@@ -208,6 +224,13 @@ export function InstrEditor({ places = [], doc, text, latest, classId: givenClas
       // to this field's own bar.
       handleKeyDown: (_view, e) => {
         if (editorRef.current && onKeyRef.current?.(e, editorRef.current)) return true;
+        const what = ownUndo ? null : undoKeyOf(e), around = what && textAround<Editor>(wrapRef.current);
+        if (what && around) {
+          around.commands[what]();
+          // The item can have gone with it: the cursor goes back to the text.
+          window.setTimeout(() => { if (!around.isDestroyed && (!document.activeElement || document.activeElement === document.body)) around.view.focus(); }, 60);
+          return true;
+        }
         const bar = barRef.current;
         if (bar && e.key === 'F10' && e.altKey) { barStops(bar)[0]?.focus(); return true; }
         if (bar && e.key === 'Tab' && !e.shiftKey && !e.isComposing) passBar(bar);

@@ -15,6 +15,8 @@ export type Column = 'clue' | 'quiz' | 'prompt' | 'group' | 'alike' | 'beats' | 
 /** Lists that have a word (or a sentence) in common, so a line can go from one to the other. */
 export type World = 'words' | 'sentences' | 'sets' | 'topics';
 const COLUMN: Record<MiniKind, Column> = { bridge: 'clue', popup: 'clue', maze: 'clue', balloon: 'clue', fruit: 'clue', track: 'quiz', ladder: 'quiz', double: 'quiz', noughts: 'prompt', sort: 'group', safari: 'alike', drums: 'beats', missing: 'thing', train: 'order', echo: 'order', bugs: 'mend', odd: 'set', potato: 'topic' };
+/** What the second column of a game is. */
+export const columnOf = (k: MiniKind): Column => COLUMN[k];
 const WORLD: Partial<Record<Column, World>> = { order: 'sentences', mend: 'sentences', set: 'sets', topic: 'topics' };
 const worldOf = (k: MiniKind): World => WORLD[COLUMN[k]] ?? 'words';
 export type Kept = Partial<Record<Column, MiniItem>>;

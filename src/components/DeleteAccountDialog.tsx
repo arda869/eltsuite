@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
 import { useOrgs, useSuper } from '../lib/admin';
 import { usePaid } from '../lib/payments';
+import { saidOr } from '../lib/saidOr';
 
 export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; target?: { uid: string; email: string } }) {
   const { user, signOutNow } = useAuth();
@@ -34,7 +35,7 @@ export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; 
         void tell('Your account, your classes and your files are being deleted. It can take a few minutes. You can close this page.');
       }
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'We couldn’t delete the account. Check your connection and try again.');
+      setErr(saidOr(e, 'We couldn’t delete the account. Check your connection and try again.'));
     } finally { setBusy(false); }
   }
   return <Window title={accepted ? 'Deleting the account' : self ? 'Delete your account?' : 'Delete this account?'} label="Delete account" size="sm" onClose={onClose} closeDisabled={busy} contained>

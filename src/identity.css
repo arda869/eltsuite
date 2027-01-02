@@ -182,6 +182,8 @@ html:root .apps-grid-anchor > .apps-grid-menu { padding: 12px; border-radius: 12
 html:root .menu-apps-list.is-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 0; margin: 0; border: 0; }
 html:root .menu-apps-list.is-tiles > .menu-app { flex-direction: column; justify-content: flex-start; gap: 8px; min-height: 104px; padding: 12px 4px 8px; border-radius: 8px; white-space: normal; text-align: center; font-size: 13px; line-height: 1.25; box-sizing: border-box; }
 html:root .menu-apps-list.is-tiles > .menu-app.is-here { background: color-mix(in srgb, var(--app-c, var(--accent)) 12%, transparent); color: var(--ink); font-weight: 600; }
+/* A tile is chosen with a ring, not only the grey of a row: several apart, it has to be seen from across. */
+html:root .menu-apps-list.is-tiles > .menu-app.menu-app.menu-app.menu-app:focus-visible { outline: 2px solid var(--app-deep, var(--accent)); outline-offset: -2px; }
 /* Extra tools: smaller tiles in the same three columns, under the apps. */
 html:root .menu-tools { margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--hair-strong); }
 html:root .menu-tools > p { margin: 0 12px 8px; color: var(--muted); font: 600 13px/20px var(--sans); }

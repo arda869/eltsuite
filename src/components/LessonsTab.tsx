@@ -1,3 +1,4 @@
+import { copyName } from '../lib/copyName';
 import { CoverCard, TaughtBefore } from './CoverCard';
 import { asHow, dateRow, lessonRows } from '../lib/lessonMenu';
 import { setSeen } from '../lib/lessonSeen';
@@ -20,7 +21,7 @@ import { NextBanner } from './NextBanner';
 import { ask, askText, tell } from '../lib/ask';
 import { askDelete } from '../lib/askDelete';
 import { mayClose } from '../lib/closingExam';
-import { isLive, liveRef, taughtIn, type LiveState } from '../lib/live';
+import { isLive, liveRef, hadIn, taughtIn, type LiveState } from '../lib/live';
 import { onSnapshot } from 'firebase/firestore';
 import { copyLesson } from '../lib/copy';
 import { copying, NOT_COPIED } from '../lib/fileJobs';
@@ -154,7 +155,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
       rename: named && !(given && tool === 'link') && (() => void askText(item.type === 'lesson' ? 'Name the lesson' : 'New name', item.title, { ok: 'Save' }).then((v) => { const title = v?.trim(); if (title && title !== item.title) save({ title }, 'rename it'); })),
       // What an app made has no lesson type.
       type: !alone && further(b, kindChoices(kind, (to) => void changeKind(c.id, item, to).catch(() => failed('change it')), true)),
-      copy: () => void copyAs(kind === 'exam' ? 'exam' : 'same', `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Copied'),
+      copy: () => void copyAs(kind === 'exam' ? 'exam' : 'same', copyName(item.title), kind === 'exam' ? 'Copied as self-practice' : 'Copied'),
       copyAs: !alone && further(b, kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).filter((x) => x === 'sep' || x.tone !== kind)),
       toOtherClass,
       topic: topics.length > 0 && further(b, [...topics.map((t) => ({ label: t.name, checked: item.topicId === t.id, onClick: () => item.topicId !== t.id && toTopic(t.id) })), { label: 'Not in a topic', checked: !topics.some((t) => t.id === item.topicId), onClick: () => item.topicId && toTopic(null) }]),
@@ -411,7 +412,7 @@ function FirstSteps({ c, learners, ready, topicNow, onLearners, onAdd }: { c: Cl
 // dates, offers the next one in the list. While a lesson is being taught, the way back to that one.
 function NextLesson({ c, live, items, topics, sessions, edits }: { live: LiveState | null; c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
   const [printing, setPrinting] = useState(false), phone = usePhone();
-  const coming = sessions ? comingUp(sessions, { [c.id]: items })[0] : undefined, next = coming?.item ?? suggested(items, topics, undefined, taughtIn(live)), blank = useNotWritten(c.id, next);
+  const coming = sessions ? comingUp(sessions, { [c.id]: items }, undefined, undefined, { [c.id]: hadIn(live) })[0] : undefined, next = coming?.item ?? suggested(items, topics, undefined, taughtIn(live)), blank = useNotWritten(c.id, next);
   const now = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   if (now) return <NextBanner c={c} live when="Teaching now" title={now.title} what={<><ItemTile item={now} size="sm" /><span>{kindLabel(now)}</span></>}
     acts={<Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}${edits ? '?teach=1' : ''}`}>{edits ? 'Back to the lesson' : 'Open the lesson'}</Link>} />;

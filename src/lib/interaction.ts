@@ -18,8 +18,14 @@ export const INTERACTION_WHAT: Record<Interaction, string> = {
 };
 
 export const interactionName = (w: Interaction) => INTERACTION_NAME[w];
+/** A minigame is played, not written in together. Noughts and crosses has two teams in every game. */
+const GAME_WHAT: Partial<Record<Interaction, string>> = { groups: 'Each group plays one game together.', class: 'The whole class plays one game together.' };
+const TEAMS_WHAT: Partial<Record<Interaction, string>> = { groups: 'Each group plays a game of its own, in two teams. Two learners play each other.', class: 'The class plays one game, in two teams.' };
+const gameIn = (n: JSONContent | null | undefined): string => (!n ? '' : n.type === 'miniGame' ? String((n.attrs?.mini as { game?: string } | null)?.game ?? 'bridge') : n.content?.reduce((f, c) => f || gameIn(c), '') ?? '');
+const gameWhat = (content: JSONContent | null | undefined, w: Interaction) => { const game = questionIds(content ?? null).length > 1 ? '' : gameIn(content); return game ? (game === 'noughts' ? TEAMS_WHAT : GAME_WHAT)[w] : undefined; };
+
 /** One line on what learners experience this way in this task. */
-export const interactionWhat = (content: JSONContent | null | undefined, w: Interaction, pairs?: boolean) => interactionRule(content).what?.[w] ?? (w === 'groups' && pairs ? 'Each pair shares one copy, and they see each other typing.' : INTERACTION_WHAT[w]);
+export const interactionWhat = (content: JSONContent | null | undefined, w: Interaction, pairs?: boolean) => interactionRule(content).what?.[w] ?? gameWhat(content, w) ?? (w === 'groups' && pairs ? 'Each pair shares one copy, and they see each other typing.' : INTERACTION_WHAT[w]);
 
 /** What an instruction asks for in so many words: “Work in pairs”, “In small groups, …”. */
 export function togetherIn(instruction: string): 'pairs' | 'groups' | '' {

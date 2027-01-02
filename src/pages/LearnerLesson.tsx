@@ -88,8 +88,8 @@ import { isGame, isHandedIn, isMarkedByHand, mergeKey } from '../lib/questions';
 import { outcomeSays } from '../lib/outcomeSay';
 import { lookAt, rightSay, type LookAt } from '../lib/rightSay';
 import { TICK } from '../components/TheAnswer';
-import { handsIn, taskEnd } from '../lib/lessonEnd';
-import { lessonWork, stillDone, tasksSay, unitDone } from '../lib/lessonWork';
+import { handsIn, taskEnd, workWord } from '../lib/lessonEnd';
+import { forOthers, lessonWork, stillDone, tasksSay, unitDone } from '../lib/lessonWork';
 import type { ExportTask } from '../lib/textformat';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -152,6 +152,7 @@ import { TaskRenderer, type Sides } from '../components/TaskRenderer';
 import { PictureCredits } from '../components/PictureCredits';
 import { creditedIn } from '../lib/pictureCredits';
 import { SayLesson } from '../pronunciation/SayActivity';
+import { unsentTries } from '../pronunciation/keptTries';
 import { subTasksOf } from '../editor/SubTask';
 import { checkSubTask } from '../lib/subtaskCheck';
 import { assessCopy, assessTask, resubmitCorrection, sendAtEnd } from '../lib/assessment';
@@ -379,7 +380,7 @@ export function LearnerLesson() {
   // Taught live, a learner who reloads or comes back is in the task they were in (keptPlace), until the lesson ends.
   useEffect(() => {
     if (liveKnown && user && itemId && (current || !liveHere)) keepPlace(user.uid, itemId, liveHere ? current : '');
-    // On their own, a reload does the same. An exam opens as it always has.
+    // On their own, a reload does the same. A test has its own rule, where its state is known (below).
     if (liveKnown && user && itemId && current && !liveHere && item && item.type !== 'exam') keepOwnPlace(user.uid, itemId, current);
   }, [liveKnown, liveHere, current, itemId, user?.uid, item?.type]); // eslint-disable-line react-hooks/exhaustive-deps
   // A Flashcards race the teacher started in this live lesson: the questions come to this screen.
@@ -680,7 +681,8 @@ export function LearnerLesson() {
     }
     if (!base || !answerReady || task?.locked || classOver || checkingPart || examLockedRef.current || (checkedQuestionIds?.includes(id) && corrections[id]?.status !== 'open') || (checked && corrections[id]?.status !== 'open')) return;
     const next = { ...(saves.hasUnsaved(base.taskId) ? saves.latest(base.taskId) ?? responses : responses), [id]: v };
-    setResponses(next);
+    // A file can come back after they have gone on to another task: it belongs to the one it was sent in.
+    if (stillOn(base.taskId)) setResponses(next);
     saves.update(base, next, [id]);
     sendPeerFeedback(id, v);
   }
@@ -739,6 +741,11 @@ export function LearnerLesson() {
     const short = shortWriting(of ?? null, responses);
     return !short || ask(`You wrote ${short.words} ${short.words === 1 ? 'word' : 'words'}. Your teacher asked for ${short.min} or more. Hand it in now?`, { ok: 'Hand in now', cancel: 'Keep writing', danger: false, stay: true });
   }
+  // A recording that was made and not sent (src/pronunciation/keptTries.ts): handing in without it is theirs to say.
+  async function handInWithoutIt(ids: string[]) {
+    const left = (await unsentTries(user?.uid ?? '', classId, itemId)).filter((x) => ids.includes(x.taskId));
+    return !left.length || ask('You have a recording you didn’t send. Hand in without it?', { ok: 'Hand in without it', cancel: 'Go back', danger: false, stay: true });
+  }
   /** The answers can't go now. Said beside the button, and it is done when they can. */
   function checkLater(part?: string) {
     if (!base || !stillOn(base.taskId)) return;
@@ -761,7 +768,7 @@ export function LearnerLesson() {
   /** False when the learner chose to go on writing, so nothing was sent. */
   async function check(released?: unknown, waited = false): Promise<boolean> {
     if (!base || busy) return false;
-    if (released !== true && !waited && !(await handInShort(task?.content))) return false;
+    if (released !== true && !waited && !((await handInShort(task?.content)) && (await handInWithoutIt([base.taskId])))) return false;
     setBusy(true);setCheckError('');checkWaits.current = null;pressedCheck.current = current;answerDue.current = released === true ? '' : current;
     if (copies.shared) {
       // Checking closes the copy for the whole group; the key comes to each of them (useLearnCopies).
@@ -871,7 +878,7 @@ export function LearnerLesson() {
   // The foot says the teacher has a learner's work only when there is some.
   const theyHave = qs.filter((q) => (isMarkedByHand(q) || q.type === 'reflect') && isAnswered(responses[q.id])), result = { ...scored, hasWriting: theyHave.length > 0 };
   // “Your teacher has your writing”, until they have looked at all of it.
-  const looked = theyHave.length > 0 && theyHave.every((q) => isMarked(marks[q.id])), theirWork = theyHave.some((q) => q.type === 'pronunciation') ? 'recording' : 'writing', markers = [...new Set(theyHave.map((q) => marks[q.id]?.by ?? ''))], marker = looked && markers.length === 1 ? markers[0] : '', hasIt = `${looked ? 'has looked at' : 'has'} your ${theirWork}`;
+  const looked = theyHave.length > 0 && theyHave.every((q) => isMarked(marks[q.id])), theirWork = workWord(theyHave, responses), markers = [...new Set(theyHave.map((q) => marks[q.id]?.by ?? ''))], marker = looked && markers.length === 1 ? markers[0] : '', hasIt = `${looked ? 'has looked at' : 'has'} your ${theirWork}`;
   const neutralResult = checked && key && result.total === 0 && qs.some(q => key[q.id]?.ungraded || q.type === 'miniGame' || openQuestionIds.has(q.id));
   const score = result.score;
   const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload', 'pronunciation', 'miniGame'].includes(q.type) && !key[q.id]?.ungraded && !allUnheard(responses[q.id]) && isAnswered(standing(task?.content, responses)[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
@@ -917,6 +924,9 @@ export function LearnerLesson() {
   const examState = !scope ? 'none' : run === undefined ? 'loading' : run === null || (run.waits && scope.minutes && !run.submittedMs) ? 'before' : run.submittedMs ? (examShared ? 'released' : 'submitted') : 'running';
   const lessonChat = useLearnerLessonChat(classId, live, liveHere && !session && examState !== 'running');
   examStateNow.current = examState;
+  // A reload in the middle of a test goes back to the part they were in. Once it is handed in, its results start at the first.
+  const testPlace = item?.type !== 'exam' || liveHere ? null : examState === 'running' ? current : examState === 'submitted' ? '' : null;
+  useEffect(() => { if (user && itemId && testPlace !== null && current) keepOwnPlace(user.uid, itemId, testPlace); }, [testPlace, current, itemId, user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   // The clock doesn't wait, so one press of a phone's Back is never enough to leave (as while teaching live).
   useBackCloses(examState === 'running', () => showToast(left === null ? 'Press Back again to leave. Your answers are kept.' : 'Press Back again to leave. Your time keeps running.', true), 3000);
   const examIn = scope?.kind === 'item' && (examState === 'submitted' || examState === 'released');
@@ -988,9 +998,10 @@ export function LearnerLesson() {
       const empty = await emptyInExam(), question = scope.kind === 'item' ? `Hand in the whole ${sitting}?` : 'Hand in this exam?', last = 'You can’t change your answers after you hand in.';
       // With answers empty, the main button goes to the first of them, as Check does in a lesson.
       const said = empty?.n ? await askChoice(`${question} ${empty.n === 1 ? '1 answer is' : `${empty.n} answers are`} empty. ${last}`, { ok: 'Answer the rest', alt: 'Hand in anyway', cancel: '' }) : (await ask(`${question} ${last}`, { ok: 'Hand in' })) ? 'alt' : 'cancel';
+      const going = said === 'alt' && (await handInWithoutIt((scope.kind === 'item' ? tasks : task ? [task] : []).map((t) => t.id)));
       askingExam.current = false;
       if (said === 'ok') { restFirst.current = empty!.first; setAnswerRest(true); if (empty!.first !== current) go(empty!.first); else setRestTurn((n) => n + 1); }
-      if (said !== 'alt' || submittingExamRef.current) return;
+      if (!going || submittingExamRef.current) return;
     }
     submittingExamRef.current = true;
     setSubmittingExam(true);
@@ -1182,7 +1193,14 @@ export function LearnerLesson() {
   // What the teacher wrote on this task is read once it is on the screen. A PDF shows all of its tasks at once.
   const feedback = useNewFeedback(!sessionOver && item && !onPaper ? classId : '', user?.uid, myWork);
   const onShow = feedback.list.find((f) => (item?.givenPdf ? true : f.taskId === current && answerReady && !sealed && !copies.shared && !ended && !examEnd && !nb.open))?.taskId;
-  useEffect(() => { if (onShow) feedback.read(onShow); }, [onShow, feedback.list]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Left open behind another window or on a phone in a pocket, nobody has read it.
+  useEffect(() => {
+    if (!onShow) return;
+    const see = () => { if (document.visibilityState === 'visible') feedback.read(onShow); };
+    see();
+    document.addEventListener('visibilitychange', see);
+    return () => document.removeEventListener('visibilitychange', see);
+  }, [onShow, feedback.list]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!answerReady || !seeAnswer.current) return;
     const id = seeAnswer.current;
@@ -1494,7 +1512,7 @@ export function LearnerLesson() {
                   </div>
                 ) : (
                 <>{(task.family || task.variants?.length) && <LearnerVersionComparison classId={classId} itemId={itemId} taskId={task.family ?? task.id} />}
-                <ClassOver.Provider value={classOver}><MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><TeacherPlays.Provider value={liveHere && teacherPlays}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><HearAlike.Provider value={!!scope && examState !== 'released'}><KeepPlays.Provider value={user?.uid ?? ''}><AnswersIn.Provider value={!scope && (checked || !qs.length)}><MiniFlow.Provider value={flow}><OpensWhole.Provider value={wholeDoc}><HandInHere.Provider value={wholeDoc === true && task ? { off: !answerReady || !!task.locked || answered === 0 || !!task.needsLevel, busy, run: checkFirst } : null}><TaskRenderer
+                <ClassOver.Provider value={classOver}><MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><TeacherPlays.Provider value={liveHere && teacherPlays}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><HearAlike.Provider value={!!scope && examState !== 'released'}><KeepPlays.Provider value={user?.uid ?? ''}><AnswersIn.Provider value={!scope && (qs.length ? checked : 'none')}><MiniFlow.Provider value={flow}><OpensWhole.Provider value={wholeDoc}><HandInHere.Provider value={wholeDoc === true && task ? { off: !answerReady || !!task.locked || answered === 0 || !!task.needsLevel, busy, run: checkFirst } : null}><TaskRenderer
                   content={task.content}
                   responses={responses}
                   onChange={change}
@@ -1628,7 +1646,7 @@ export function LearnerLesson() {
               <p className="placeholder" style={{ padding: 24 }}>We couldn’t load the tasks. Check your internet, then open the page again.</p>
             ) : item?.locked ? null : tasks.length === 0 ? (
               <p className="placeholder" style={{ padding: 24 }}>
-                Your teacher hasn’t added tasks to this lesson yet.
+                {item && forOthers(item, learnerId) ? 'There is nothing for you to do here.' : 'Your teacher hasn’t added tasks to this lesson yet.'}
               </p>
             ) : (
               <div className="frame-loading">

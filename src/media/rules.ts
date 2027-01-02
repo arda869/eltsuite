@@ -20,7 +20,7 @@ export class Rules {
   loop = false;
   /** Played from outside, up to here, once. */ until: number | null = null;
   /** The teacher’s own player: its name, while the class follows it. */ tells = '';
-  /** Learners can mark what they didn’t catch, so they are told the moment also when only the teacher’s device plays. */ quietly = false;
+  /** Learners can mark what they didn’t catch, so they are told the moment whoever’s devices play. */ quietly = false;
   private passed = new Set<string>();
   private last: { t: number; at: number } | null = null;
   private nextLine: number | null = null;

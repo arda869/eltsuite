@@ -146,20 +146,20 @@ try {
   // Read only, then hidden.
   const menuOf = async (name) => { const row = t.locator('.cnb-pages li').first(); await row.hover(); await row.getByRole('button', { name: /more$/ }).click(); await t.getByRole('menuitem', { name }).click(); };
   await menuOf('Learners can only read');
-  await m.locator('.cnb-note-line').waitFor();
+  await m.locator('.cnb-note-line', { hasText: 'You can read this page. Your teacher writes on it.' }).waitFor();
   assert.equal(await m.locator('.cnb-note .ProseMirror').first().getAttribute('contenteditable'), 'false');
   await menuOf('Let learners write');
-  await m.locator('.cnb-note-line').waitFor({ state: 'detached' });
+  await m.locator('.cnb-note-line', { hasText: 'Your teacher writes on it.' }).waitFor({ state: 'detached' }); await m.locator('.cnb-note-line', { hasText: 'Everyone in your class can see and change this.' }).waitFor();
   await menuOf('Hide from learners');
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 1);
   await menuOf('Show to learners');
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
 
-  // A line the learner tags “Flashcard” is in My words on their Home, with its meaning, ready to practise.
+  // A line the learner tags “Practise this word” is in My words on their Home, with its meaning, ready to practise.
   await m.locator('.cnb-page').first().click();
   { const b = await m.locator('.cnb-sheet').boundingBox(); await m.mouse.click(b.x + 80, b.y + 560); }
   await m.keyboard.type('achievement - something you did well');
-  await m.getByRole('button', { name: 'Flashcard', exact: true }).click();
+  await m.getByRole('button', { name: 'Practise this word', exact: true }).click();
   await m.locator('.cnb-note [data-cnb-tag="word"]', { hasText: 'achievement' }).waitFor();
   await m.waitForTimeout(900); // it is saved
   const home = await open(context, '/?as=Mia');
@@ -272,7 +272,7 @@ try {
   // Delete, and put back.
   await menuOf('Delete page');
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 1);
-  await t.getByRole('button', { name: 'Restore' }).click();
+  await t.getByRole('button', { name: 'Undo' }).click();
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
   // The bin: put back later from there, or gone for good.
   await menuOf('Delete page');

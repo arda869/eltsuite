@@ -6,13 +6,16 @@ import type { Engine } from './engine';
 import { KeepPlays } from './HearAlike';
 
 // A recording with a number of plays. One play is from its beginning to its end: pausing, or looking at another task,
-// is still the same play. It counts once five seconds have been heard (half of it, when it is shorter than ten), so a
-// slip of the finger, or a recording that never starts, costs nothing. What the teacher plays for the class doesn’t count.
+// is still the same play. It counts as soon as it is heard, so loading the page again, or leaving it, never gives a play
+// back. A recording that never starts costs nothing, and one the connection cut off in its first five seconds goes on as
+// the same play when it starts again. What the teacher plays for the class doesn’t count.
 //
 // The count is kept in the class (classes/{id}/plays), so it is the same after a reload and on another device. A learner
 // can only add one to their own; a teacher can give more. Without a connection it waits on the device and is sent later.
 
-/** Seconds that have to be heard before a play counts. */
+/** Seconds of sound before a play counts: it has really started. */
+export const STARTED = 0.3;
+/** Seconds that are enough to have played it: for what the class plays again (replays.ts), and for a play that was cut off. */
 export const heardEnough = (long: number) => (long > 0 ? Math.min(5, long / 2) : 5);
 export const playsRef = (classId: string, taskId: string, media: string, uid: string) => doc(db, 'classes', classId, 'plays', `${taskId}_${media}_${uid}`);
 /** Plays counted, and the ones a teacher gave on top. */
@@ -26,6 +29,7 @@ export class PlayCount {
   allowed = 0;
   private heard = 0;
   private last = 0;
+  private cutOff = false;
   private told = new Set<() => void>();
   constructor(private where?: Where) {}
   subscribe = (f: () => void) => { this.told.add(f); return () => void this.told.delete(f); };
@@ -37,14 +41,18 @@ export class PlayCount {
   hear = (t: number) => {
     const step = t - this.last;
     this.last = t;
-    if (step < -1) { this.heard = 0; if (this.st.on) this.set({ on: false }); } // from the beginning again
-    if (step <= 0 || step > 1.5 || this.st.on || !learnerMayPlay()) return;
+    // From the beginning again: another play, unless the connection ended this one before it was heard.
+    if (step < -1) { if (this.cutOff) this.cutOff = false; else { this.heard = 0; if (this.st.on) this.set({ on: false }); } }
+    if (step <= 0 || step > 1.5 || !learnerMayPlay()) return;
     this.heard += step;
-    if (this.heard >= heardEnough(this.long)) this.count();
+    if (this.heard >= heardEnough(this.long)) this.cutOff = false;
+    if (!this.st.on && this.heard >= Math.min(STARTED, this.long > 0 ? this.long / 2 : STARTED)) this.count();
   };
+  /** The sound couldn’t be loaded, or not any further. */
+  broke = () => { if (this.st.on && this.heard < heardEnough(this.long)) this.cutOff = true; };
   /** A part heard on its own is no play. */
   skip = (t: number) => { this.last = t; };
-  over = () => { if (!this.st.on && this.heard > 0 && learnerMayPlay()) this.count(); this.heard = 0; this.set({ on: false }); };
+  over = () => { if (!this.st.on && this.heard > 0 && learnerMayPlay()) this.count(); this.heard = 0; this.cutOff = false; this.set({ on: false }); };
   private count() {
     if (this.left <= 0) return this.stop();
     this.set({ n: this.st.n + 1, on: true });
@@ -84,11 +92,12 @@ export function usePlays(e: Engine, allowed: number, itemId = '', taskId = '', c
     if (!sound) return on(c.hear);
     if (sound.memo.plays === c) return;
     (sound.memo.playsOff as (() => void) | undefined)?.();
-    let ends = sound.st.ends;
-    const offs = [sound.on((t) => (sound.apart ? c.skip(t) : c.hear(t))), sound.subscribe(() => { if (sound.st.ends !== ends) { ends = sound.st.ends; c.over(); } })];
+    let ends = sound.st.ends, broken = sound.st.broken;
+    const offs = [sound.on((t) => (sound.apart ? c.skip(t) : c.hear(t))), sound.subscribe(() => { if (sound.st.broken !== broken) { broken = sound.st.broken; if (broken) c.broke(); } if (sound.st.ends !== ends) { ends = sound.st.ends; c.over(); } })];
     Object.assign(sound.memo, { plays: c, playsOff: () => offs.forEach((f) => f()) });
   }, [c, sound, on, allowed]);
   useEffect(() => { if (!sound && e.ends !== film.current) c.over(); film.current = e.ends; }, [c, sound, e.ends]);
+  useEffect(() => { if (!sound && e.broken) c.broke(); }, [c, sound, e.broken]);
   return c;
 }
 

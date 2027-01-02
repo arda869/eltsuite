@@ -22,6 +22,7 @@ import { ClassInvite } from '../components/ClassInvite';
 import { coverOver, endedCover } from '../lib/cover';
 import { canEdit, emailKey, keepsClass, roleIn } from '../lib/coteach';
 import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
+import { keepClassLangs } from '../lib/langs';
 import type { Learner, MovedLearner } from '../lib/learners';
 import { theme } from '../lib/themes';
 import { TopBar } from '../components/TopBar';
@@ -198,6 +199,8 @@ export function ClassPage() {
   // One item's results, from the item itself (?item=).
   const wantsItem = params.get('item') ?? '', found = wantsItem ? items.find((i) => i.id === wantsItem) : undefined;
   useEffect(() => { if (found) setResultsItem((was) => was ?? found); }, [!!found]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A language a learner chose for themselves joins the class's, so its dictionary can have a translation in it.
+  useEffect(() => { if (learnerState.loaded && c && canEdit(c, user?.uid)) void keepClassLangs(classId!, c.langs ?? [], learners).catch((e) => console.warn('The class’s languages were not saved', e)); }, [learnerState.loaded, learners, c?.langs?.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const contentReady = topicState.loaded && itemState.loaded && learnerState.loaded && (tab !== 'learners' || !keeps || secretState.loaded);
   // A phone's row of tabs scrolls: the open one is brought into view.
   const tabRow = useRef<HTMLElement>(null);
@@ -308,7 +311,7 @@ export function ClassPage() {
             <LearnersTab c={c} learners={learners} moved={moved} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={openLearner} from={cameFrom === 'reports' ? 'Reports' : tr('Learners')} onInside={phone ? setInside : undefined} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
           ) : tab === 'reports' ? (
             <>
-              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} topics={topics} learners={learners} moved={moved} initialItem={resultsItem} start={params.get('view') === 'mark' && edits ? 'mark' : undefined} onLearner={(id) => (goLearners(), setLearnerOpen(id), setCameFrom('reports'))} onInside={phone ? setInside : undefined} />
+              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} topics={topics} learners={learners} moved={moved} initialItem={resultsItem} start={params.get('view') === 'mark' && edits ? 'mark' : undefined} piece={params.get('piece') ?? ''} onLearner={(id) => (goLearners(), setLearnerOpen(id), setCameFrom('reports'))} onInside={phone ? setInside : undefined} />
               {!over && <ClassRecordings classId={c.id} />}
             </>
           ) : tab === 'discussion' ? (

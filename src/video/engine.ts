@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import {
   active,
   duration,
@@ -69,7 +70,7 @@ export class VideoEngine {
     if (!this.view) this.frame();
     void this.prepare()
       .then(() => this.draw(this.t))
-      .catch((e) => !this.disposed && this.onError(e.message));
+      .catch((e) => !this.disposed && this.onError(saidOr(e)));
   }
   private frame() {
     const { width, height } = this.view ?? this.project;

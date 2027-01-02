@@ -130,6 +130,12 @@ const CHECKS: Choice<'reveal' | 'retry' | 'none'>[] = [
   { v: 'none', name: 'No checking', what: 'Answers are saved for you to see. Learners don’t check them.', icon: ICON.none },
 ];
 
+/** A PDF given to the class is checked once, when it is handed in, and the right answers are never shown (src/pdf/given). */
+const GIVEN_CHECKS: Choice<'told' | 'quiet'>[] = [
+  { v: 'told', name: 'Show what’s right', what: 'When learners hand in, they see which of their answers are right. They don’t see the correct answers.', icon: ICON.show },
+  { v: 'quiet', name: 'No checking', what: 'When learners hand in, they don’t see which of their answers are right. You do.', icon: ICON.none },
+];
+
 export type TaskPaneProps = {
   parts: PaneParts;
   /** A lesson that is taught live: the pane is “Teach live”. */
@@ -161,6 +167,8 @@ export type TaskPaneProps = {
   /** Saves the task's content with a question's spelling setting changed. */
   onContent: (content: JSONContent) => void;
   exam?: ReactNode;
+  /** A PDF given to the class: whether learners are told which of their answers are right. */
+  given?: { quiet: boolean; set: (quiet: boolean) => void };
   /** The whole self-practice is a test: there is no Checking to choose, only whether the score shows with the results. */
   isTest?: boolean;
   /** About how long the task takes (editor/LessonTime.tsx). */
@@ -175,7 +183,7 @@ export type TaskPaneProps = {
   instruction?: string;
 };
 
-export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, here, onOpenGroups, onMakeVersion, onOneVersion, onOpenVersion, easier, classChecksSpelling, onContent, exam, isTest, time, paper, before, title, instruction, teaching }: TaskPaneProps) {
+export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, here, onOpenGroups, onMakeVersion, onOneVersion, onOpenVersion, easier, classChecksSpelling, onContent, exam, given, isTest, time, paper, before, title, instruction, teaching }: TaskPaneProps) {
   const fam = familyOf(tasks, task);
   const main = fam[0] ?? task;
   const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
@@ -336,7 +344,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
         if (v === 'class' && changed) onContent(typed.reduce((c, q) => withQuestionSpellingOverride(c, q.id, false), content));
       }} options={[
         { v: 'class', name: classChecksSpelling ? 'Spelling is checked' : 'Spelling isn’t checked', what: 'The same as the rest of your class.' },
-        { v: 'own', name: 'Its own spelling', what: changed ? `${changed === typed.length ? (typed.length === 1 ? 'This task’s question' : 'All the questions here') : `${changed} of ${typed.length} questions here`} ${classChecksSpelling ? (changed === 1 && typed.length === 1 ? 'doesn’t' : 'don’t') : (changed === 1 && typed.length === 1 ? 'does' : 'do')} check spelling.` : 'Choose for each question.' },
+        { v: 'own', name: 'Choose by question', what: changed ? `${changed === typed.length ? (typed.length === 1 ? 'This task’s question' : 'All the questions here') : `${changed} of ${typed.length} questions here`} ${classChecksSpelling ? (changed === 1 && typed.length === 1 ? 'doesn’t' : 'don’t') : (changed === 1 && typed.length === 1 ? 'does' : 'do')} check spelling.` : 'Tick the questions that are different from your class.' },
       ]} />
       {spellOwn && (
         <div className="tp-spell">
@@ -427,8 +435,9 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
         {(parts.checking || parts.test) && (
           <section className="lesson-setting" data-setting="check">
             <h3>Checking</h3>
-            {parts.checking && !isTest && <ChoicePicker label="Checking" value={task.afterCheck ?? 'reveal'} onChange={(afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }).catch(failed)} options={CHECKS.map((c) => ({ ...c, what: tr(c.what) }))} />}
-            {parts.checking && (isTest || task.afterCheck !== 'none') && (
+            {parts.checking && given && <ChoicePicker label="Checking" value={given.quiet ? 'quiet' : 'told'} onChange={(v) => given.set(v === 'quiet')} options={GIVEN_CHECKS} />}
+            {parts.checking && !isTest && !given && <ChoicePicker label="Checking" value={task.afterCheck ?? 'reveal'} onChange={(afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }).catch(failed)} options={CHECKS.map((c) => ({ ...c, what: tr(c.what) }))} />}
+            {parts.checking && !given && (isTest || task.afterCheck !== 'none') && (
               <label className="tp-row tp-switch">
                 <span className="tp-tile" aria-hidden="true"><span className="tp-tile-text">4/5</span></span>
                 <span className="tp-main">

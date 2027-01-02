@@ -6,7 +6,8 @@
 .lesson-style-option:hover { background: var(--menu-hover); }
 .lesson-style-option.selected { border-color: transparent; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
 .lesson-style-option:focus-within:has(:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
-.lesson-style-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+/* It covers the whole card: the browser brings what was chosen into view, and a small one at the top of the card moved the window. */
+.lesson-style-option input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .lesson-style-option__label { padding: 12px 8px 8px; font: 600 14px/1.3 var(--sans); }
 .lesson-style-option.selected .lesson-style-option__label { color: var(--accent-text); }
 /* One task, drawn small by the lesson's own parts; what doesn't fit fades out at the foot. */

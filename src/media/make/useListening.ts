@@ -1,3 +1,4 @@
+import { saidOr } from '../../lib/saidOr';
 import { useSoundTurn } from '../../lib/useSoundTurn';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -62,7 +63,7 @@ export function useListening({ keep, step }: { keep: KeptWork; step: (s: Step) =
       setVoiceState('ready');
       const suits = (people: Person[]) => people.map((p, i) => ({ ...p, voice: next.voices.some((v) => v.id === p.voice) ? p.voice : next.voices[i % next.voices.length].id, accent: next.supportsAccent ? p.accent : '' }));
       setWork((w) => { const people = suits(w.people); return people.every((p, i) => p.voice === w.people[i].voice && p.accent === w.people[i].accent) ? w : { ...w, people, back: undefined }; });
-    } catch (e) { if (mounted.current && request === asked.current) setVoiceState((e as Error).message || 'We couldn’t get the voices.'); }
+    } catch (e) { if (mounted.current && request === asked.current) setVoiceState(saidOr(e, 'We couldn’t get the voices.')); }
   }, []);
   useEffect(() => {
     mounted.current = true;
@@ -93,7 +94,7 @@ export function useListening({ keep, step }: { keep: KeptWork; step: (s: Step) =
       n.buffer = bufferOf(take.samples, take.rate); n.connect(c.destination); n.start();
       n.onended = () => { if (node.current === n) stop(); };
       node.current = n;
-    } catch (e) { stop(); if (mounted.current) setError((e as Error).message || 'We couldn’t play the voice. Try again.'); }
+    } catch (e) { stop(); if (mounted.current) setError(saidOr(e, 'We couldn’t play the voice. Try again.')); }
   };
   const playLine = (l: SpokenLine) => { const t = all.current.get(keyOf(l, now.current)); if (t) void sound(l.id, () => t); };
   const sampleOf = (voice: string) => voices.find((v) => v.id === voice)?.previewURL;

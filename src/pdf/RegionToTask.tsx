@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import type { JSONContent } from '@tiptap/react';
 import { useAuth } from '../lib/auth';
 import { addTask } from '../lib/tasks';
+import { mayAddTask } from '../lib/testChoice';
 import { uploadPicture } from '../lib/uploadPicture';
 import { fromStack, getPdf } from './PdfStack';
 import { ocrWordsOf } from './ocr';
@@ -134,7 +135,7 @@ export function RegionToTaskDialog({ region, src, rev, first, title, exercise, o
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [src, rev, first, region]);
   const make = async () => {
-    if (!preview || !classId || !itemId) return;
+    if (!preview || !classId || !itemId || !(await mayAddTask(classId, itemId))) return;
     setBusy('Adding the task…');
     setError('');
     try {

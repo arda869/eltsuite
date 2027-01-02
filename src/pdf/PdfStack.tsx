@@ -141,7 +141,7 @@ export async function pageText(src: string, classId: string, n: number, rev = 0)
   return (tc.items as { str?: string; hasEOL?: boolean }[]).map((i) => (i.str ?? '') + (i.hasEOL ? '\n' : ' ')).join('').replace(/[ \t]+/g, ' ').trim();
 }
 
-function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocumentProxy; n: number; size: PageSize; words?: boolean; src: string; classId: string; rev: number }) {
+function Page({ pdf: whole, n, begins, size, words, src, classId, rev }: { pdf: PDFDocumentProxy; n: number; begins: number; size: PageSize; words?: boolean; src: string; classId: string; rev: number }) {
   const ocrWords = useOcrWords(src, n);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const ref = useRef<HTMLCanvasElement>(null);
@@ -211,7 +211,7 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
   // Always the same elements, so changing tool never throws away the drawn page.
   return (
     <span ref={wrapRef} className={'pdf-pagewrap' + (drawn || shut ? '' : ' wait')} style={{ aspectRatio: `${size.w} / ${size.h}` }}>
-      <canvas ref={ref} className="pdf-page" aria-label={`Page ${n + 1}`} />
+      <canvas ref={ref} className="pdf-page" aria-label={`Page ${n + begins + 1}`} />
       <div ref={textRef} className={'textLayer pdf-words' + (words ? '' : ' off')} />
       {!drawn && <span className="pdf-wait-say" role={n < 1 || shut ? 'status' : undefined}>{shut ? 'We couldn’t open this page. Open the PDF again.' : 'Opening the page…'}</span>}
     </span>
@@ -221,7 +221,7 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
 // Boxes are laid out as on a page this wide, then drawn at the size the page is shown at: zooming never
 // moves a line of their text. Boxes from before keep the look they had at this width.
 export { BOX_W };
-export function PdfStack({ src, pics, classId = '', pages, children, onDown, onPress, tool, first = 0, rev = 0 }: { src: string; /** The pages as pictures, where the PDF itself isn’t at hand (a downloaded lesson). */ pics?: string[]; classId?: string; pages: PageSize[]; children?: ReactNode; onDown?: (e: React.PointerEvent<HTMLDivElement>) => void; /** Select, in the PDF app: the pages take the press, and their words are chosen. */ onPress?: (e: React.MouseEvent<HTMLDivElement>) => void; tool?: string; first?: number; rev?: number }) {
+export function PdfStack({ src, pics, classId = '', pages, children, onDown, onPress, tool, first = 0, begins = 0, rev = 0 }: { /** Pages of the PDF these were taken from that came before them: for their numbers only. */ begins?: number; src: string; /** The pages as pictures, where the PDF itself isn’t at hand (a downloaded lesson). */ pics?: string[]; classId?: string; pages: PageSize[]; children?: ReactNode; onDown?: (e: React.PointerEvent<HTMLDivElement>) => void; /** Select, in the PDF app: the pages take the press, and their words are chosen. */ onPress?: (e: React.MouseEvent<HTMLDivElement>) => void; tool?: string; first?: number; rev?: number }) {
   const { pdf, error } = usePdf(src, classId, rev);
   const spread = useSpread();
   // How wide the pages are drawn, for boxes that keep their size on the page (PdfNodes, BOX_W).
@@ -240,7 +240,7 @@ export function PdfStack({ src, pics, classId = '', pages, children, onDown, onP
   return (
     <div ref={ref} className={'pdf-stack' + (tool ? ' tool-' + tool : '') + (words ? ' with-words' : '') + (spread ? ' spread' : '')} onPointerDown={onDown} onMouseDown={onPress}>
       <div className="pdf-pages" tabIndex={onPress ? -1 : undefined} contentEditable={false} suppressContentEditableWarning>
-        {pages.map((p, i) => (pics ? <img key={i} className="pdf-page" src={pics[i]} alt={`Page ${i + first + 1}`} style={{ aspectRatio: `${p.w} / ${p.h}` }} /> : pdf ? <Page key={i} pdf={pdf} n={i + first} size={p} words={words} src={src} classId={classId} rev={rev} /> : <span key={i} className="pdf-page pdf-wait" style={{ aspectRatio: `${p.w} / ${p.h}` }}>{!error && <span className="pdf-wait-say">Opening the page…</span>}</span>))}
+        {pages.map((p, i) => (pics ? <img key={i} className="pdf-page" src={pics[i]} alt={`Page ${i + first + begins + 1}`} style={{ aspectRatio: `${p.w} / ${p.h}` }} /> : pdf ? <Page key={i} pdf={pdf} n={i + first} begins={begins} size={p} words={words} src={src} classId={classId} rev={rev} /> : <span key={i} className="pdf-page pdf-wait" style={{ aspectRatio: `${p.w} / ${p.h}` }}>{!error && <span className="pdf-wait-say">Opening the page…</span>}</span>))}
         {error && <span className="pdf-err">{error}</span>}
       </div>
       {children}

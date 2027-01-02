@@ -52,6 +52,7 @@ import { SymbolTool } from '../editor/Symbols';
 import { ProsodyTool } from '../editor/Prosody';
 import { MyPlan } from '../components/MyPlan';
 import { TOOLS, resetTools, setToolPlace, useToolbarPrefs, type ToolPlace } from '../lib/toolbarPrefs';
+import { Languages, LangChips, SELF as LANG_SELF } from '../components/LangChips';
 import { BlockedPeople } from '../components/BlockedPeople';
 import { AiYesSettings } from '../components/AiYes';
 import { CalendarSettings } from './timetable/CalendarSettings';
@@ -303,6 +304,7 @@ export function SettingsPage() {
 
         <Section icon="textSize" title="Text size and reading">
           <ReadingRows />
+          {!teacher && profile?.role === 'learner' && profile.classId && <MyLanguages classId={profile.classId} learnerId={profile.learnerId} />}
           <MySupportNote />
         </Section>
 
@@ -600,6 +602,19 @@ function ToolbarSettings() {
         </div>
       </div>
     </Section>
+  );
+}
+
+// The languages a learner sees translations in. Their teacher can set them too, and sees the change.
+function MyLanguages({ classId, learnerId }: { classId: string; learnerId: string }) {
+  const phone = usePhone(), [me, setMe] = useState<{ id: string; displayName: string; langs?: string[] } | null>(null), [open, setOpen] = useState(false);
+  useEffect(() => onSnapshot(doc(db, 'classes', classId, 'learners', learnerId), (s) => setMe(s.exists() ? { id: s.id, displayName: String(s.data().displayName ?? ''), langs: s.data().langs ?? [] } : null), () => setMe(null)), [classId, learnerId]);
+  if (!me) return null;
+  return (
+    <Row title="Language for translations" hint={LANG_SELF}>
+      {phone ? <button type="button" className="btn small-btn" aria-label={`Change your languages${me.langs?.length ? `: ${me.langs.join(', ')}` : ''}`} onClick={() => setOpen(true)}>{me.langs?.length ? me.langs.join(', ') : 'Choose'}</button> : <LangChips classId={classId} learner={me} all={[me]} edits self />}
+      {open && <Languages classId={classId} learner={me} all={[me]} self onClose={() => setOpen(false)} />}
+    </Row>
   );
 }
 

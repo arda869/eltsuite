@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { STAYS_HIDDEN } from '../lib/lessonOpen';
 import { useWeekOn } from '../ai/week';
 import { ClassRows } from '../components/ClassPick';
@@ -100,7 +101,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
     } catch (cause) {
       if (wasStopped(cause)) { setRequestId(''); return; }
       const failure = cause as { message?: string; code?: string };
-      setError(failure.message || 'We couldn’t adapt the activity. The original is still here.');
+      setError(saidOr(failure, 'We couldn’t adapt the activity. The original is still here.'));
       // A completed request may have lost its response; reuse the same ID on retry.
       const recoverable = ['functions/unavailable', 'functions/deadline-exceeded', 'functions/internal'].includes(failure.code ?? '') || failure.message?.includes('still being prepared');
       if (!recoverable) setRequestId('');

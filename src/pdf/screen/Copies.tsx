@@ -14,21 +14,22 @@ import { isTeachersPage } from './exercises';
 import { Ic, Panel, Switch } from './ui';
 
 // Copies for learners: both copies side by side, made again whenever the PDF changes.
-export function useCopies(of: CopyOf | null, titles: Record<number, string>, ready: boolean, sig: string, edges: Edges | null) {
+export function useCopies(of: CopyOf | null, titles: Record<number, string>, ready: boolean, sig: string, edges: Edges | null, /** false: each copy only when it is asked for (Print or download). */ both = true) {
   const [name, setName] = useState<boolean | null>(null), [cls, setCls] = useState(true), [left, setLeft] = useState<number[] | null>(null);
   const count = of?.pages.length ?? 0, notes = useMemo(() => Array.from({ length: count }, (_, i) => i).filter((i) => isTeachersPage(titles[i] ?? '')), [titles, count]);
   const gone = left ?? notes, h = of?.header ?? {}, header = { ...h, name: name ?? !!h.name, ...(cls ? {} : { cls: '', unit: '', number: false }) };
-  const m = useMade(of && ready ? async () => { const keep = of.pages.map((_, i) => i).filter((i) => !gone.includes(i)); return { learner: await made(await learnersCopy({ ...of, header }, keep.length ? keep : [0])), teacher: await made(await teachersCopy(of)) }; } : null, JSON.stringify([gone, header, sig]));
+  const m = useMade(of && ready && both ? async () => { const keep = of.pages.map((_, i) => i).filter((i) => !gone.includes(i)); return { learner: await made(await learnersCopy({ ...of, header }, keep.length ? keep : [0])), teacher: await made(await teachersCopy(of)) }; } : null, JSON.stringify([gone, header, sig]));
   // Why a part of the header or footer isn’t on every page.
   const why = of && !header.over ? whyNot(noRoom({ ...header, pages: of.pages.map((_, i) => i).filter((i) => !gone.includes(i) && (!header.pages || header.pages.includes(i))) }, of.pages, edges), count - gone.length) : [];
   // In a lesson learners write on the page: each gap is an answer box, with the word that was there as its right answer.
   const kept = () => { const keep = of?.pages.map((_, i) => i).filter((i) => !gone.includes(i)) ?? []; return keep.length ? keep : [0]; };
+  const one = async (who: 'learner' | 'teacher') => { if (!of) throw new Error('no PDF'); return who === 'learner' ? learnersCopy({ ...of, header }, kept()) : teachersCopy(of); };
   const boxes = async () => {
     if (!of) return [];
     const pages = kept(), here = (of.editor.getJSON().content?.[0]?.content ?? []).filter((b) => answerIn(b) && pages.includes(Number(b.attrs?.page) || 0));
     return [...await gapBoxes(of.file, of.edits, pages, of.pages, newId), ...here.map((b) => ({ ...b, attrs: { ...b.attrs, page: pages.indexOf(Number(b.attrs?.page) || 0) } }))];
   };
-  return { ...m, boxes, kept, why, name: name ?? !!h.name, setName, cls, setCls, hasCls: !!(h.cls || h.unit || h.number), gone, setGone: setLeft, notes };
+  return { ...m, one, can: !!of && ready, boxes, kept, why, name: name ?? !!h.name, setName, cls, setCls, hasCls: !!(h.cls || h.unit || h.number), gone, setGone: setLeft, notes };
 }
 export type CopiesState = ReturnType<typeof useCopies>;
 

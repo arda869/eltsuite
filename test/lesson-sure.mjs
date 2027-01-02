@@ -49,7 +49,8 @@ export async function lessonSure(s, base) {
   }
   // An added task that couldn't be kept comes back with its words. It is refused once they are written.
   await writes({ code: 'unavailable', delay: 1500 });
-  await newTask(); await p.keyboard.type('Kept name'); await said(/We couldn’t add the task/); await list(now); await shows('Activity 1 (copy)'); await faults([]);
+  // N, T and a name in one go are a word, not a choice (ContextMenu.tsx): the name is typed once its box is there.
+  await newTask(); await shows('New task'); await p.waitForFunction(() => document.activeElement?.matches('input.task-title')); await p.keyboard.type('Kept name'); await said(/We couldn’t add the task/); await list(now); await shows('Activity 1 (copy)'); await faults([]);
   await p.getByRole('button', { name: 'Try again' }).click(); await shows('Kept name'); await p.waitForFunction((root) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith(root) && v.title === 'Kept name'), root, { timeout: 15000 });
   // Deleting the open task goes to the one that takes its place, not to the start; Undo brings it back.
   const at = (await names()).indexOf('Kept name'), after = (await names())[at + 1];
@@ -80,7 +81,9 @@ export async function lessonSeveral(s, base) {
     await f.setDoc(at('vb'), { ...all[2].data(), order: 4, family: ids[2], variant: 'B' }); await f.setDoc(f.doc({}, 'classes', classId, 'items', itemId, 'tasks', 'vb', 'private', 'key'), { b: { kind: 'text' } });
     await f.setDoc(at('head'), { kind: 'section', title: 'After reading', order: 7, hidden: false, locked: false, instructions: '', content: null });
     await f.setDoc(f.doc({}, 'classes', classId, 'items', itemId, 'tasks', ids[1], 'private', 'notes'), { text: 'Ask first' });
-    await f.setDoc(f.doc({}, 'classes', classId, 'answers', ids[1] + '_u9'), { learnerUid: 'u9', learnerId: 'l9', itemId, taskId: ids[1], responses: { q: 'went' }, checked: true, marks: { q: 2 }, corrections: { q: 'Well done' } });
+    // As Check leaves it, with its score: the key is marked with again when Undo brings the task back, and the same key gives the same score.
+    const gaps = []; (function find(n) { if (n?.attrs?.id && /gap|blank/i.test(n.type)) gaps.push(n.attrs.id); n?.content?.forEach(find); })(all[1].data().content); if (gaps.length !== 1) throw Error(`Task 2 has one gap, not ${gaps.length}`); const q = gaps[0];
+    await f.setDoc(f.doc({}, 'classes', classId, 'answers', ids[1] + '_u9'), { learnerUid: 'u9', learnerId: 'l9', itemId, taskId: ids[1], responses: { [q]: 'went' }, checked: true, score: 1, total: 1, ungradedIds: [], toMark: [], waiting: false, bothForms: true, attempts: 1, marks: { [q]: 2 }, corrections: { [q]: 'Well done' } });
     return { itemId, ids };
   }, classId);
   const root = `classes/${classId}/items/${itemId}/tasks/`, U = 'button.task-pick';
@@ -128,7 +131,9 @@ export async function lessonSeveral(s, base) {
   // Deleted: no question, and Undo brings all of it back, with the learner's answer, mark and comment.
   await row(ids[1]).locator(U).click(at); await row('head').locator('.section-input').click({ modifiers: ['Shift'] }); await is('1 *2 *3 *Version B *4 *After reading 5 6'); await oneWrite('deleting', () => p.keyboard.press('Delete')); await is('1 5 6'); assert.equal(await p.locator('[role=dialog], [role=alertdialog]').count(), 0);
   await p.getByText('Deleted 3 tasks and 1 section heading.').waitFor(); await p.waitForFunction(([root, id]) => !JSON.parse(localStorage.mockfs)[root + id], [root, ids[1]]); assert.ok((await kept()).includes('Well done'), 'the answer isn’t deleted with its task');
-  await undo(); await is(all); await same('the tasks, their answer keys, notes and versions, and the learner’s answer, are exactly as they were');
+  // Its answer key is back too, so our server marks the answer again: when that is done, the learner has what they had.
+  const marking = (on) => p.waitForFunction(([path, id, on]) => !!JSON.parse(localStorage.mockfs)[path].remarking?.[id] === on, [root.slice(0, -'/tasks/'.length), ids[1], on]), begun = marking(true);
+  await undo(); await begun; await marking(false); await is(all); await same('the tasks, their answer keys, notes and versions, and the learner’s answer, are exactly as they were');
   // Refused: they come back, and it says so.
   await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'batch', path: '', count: 1, delay: 300, code: 'unavailable' }]))); await row(ids[0]).locator('.ma-pick').click(); await row(ids[5]).locator('.ma-pick').click(); await bar.getByRole('button', { name: 'Delete' }).click(); await is('2 3 Version B 4 After reading 5'); await p.getByText('We couldn’t delete 2 tasks.').waitFor(); await is(all); await p.getByRole('button', { name: 'Got it' }).click(); await same('refused, nothing changed');
 

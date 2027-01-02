@@ -52,17 +52,18 @@ export function unread(answers: AnswerDoc[], notes: Note[], seen: Record<string,
 /** `answers`: the learner's own. `read` keeps that a task's feedback was read. */
 export function useNewFeedback(classId: string, uid: string | undefined, answers: AnswerDoc[]) {
   const who = classId && uid && !isProxyTab() ? uid : '';
-  const [seen, setSeen] = useState<Record<string, Seen> | null>(null), [notes, setNotes] = useState<Note[]>([]), [open, setOpen] = useState<Record<string, boolean>>({});
+  const [seen, setSeen] = useState<Record<string, Seen> | null>(null), [notes, setNotes] = useState<Note[] | null>(null), [open, setOpen] = useState<Record<string, boolean>>({});
   useEffect(() => {
-    setSeen(null); setNotes([]);
+    setSeen(null); setNotes(null);
     if (!who) return;
     const stops = [
       onSnapshot(doc(db, 'users', who), (s) => setSeen((s.data()?.workSeen as Record<string, Seen> | undefined) ?? {}), () => {}),
-      onSnapshot(query(collection(db, 'classes', classId, 'annotations'), where('learnerUid', '==', who)), (s) => setNotes(s.docs.map((d) => d.data() as Annotation).filter((n) => n.target === 'answer')), () => {}),
+      onSnapshot(query(collection(db, 'classes', classId, 'annotations'), where('learnerUid', '==', who)), (s) => setNotes(s.docs.map((d) => d.data() as Annotation).filter((n) => n.target === 'answer')), () => setNotes([])),
     ];
     return () => stops.forEach((stop) => stop());
   }, [classId, who]);
-  const found = useMemo(() => (seen && who ? unread(answers, notes, seen) : []), [answers, notes, seen, who]);
+  // What is new waits for the notes too: read without them, the work would be new again when they come.
+  const found = useMemo(() => (seen && notes && who ? unread(answers, notes, seen) : []), [answers, notes, seen, who]);
   // A task the learner can't open now, and an exam whose results aren't shared, say nothing.
   const ask = found.map((f) => `${f.itemId}/${f.taskId}`).join(' ');
   useEffect(() => {
@@ -76,7 +77,7 @@ export function useNewFeedback(classId: string, uid: string | undefined, answers
   const list = useMemo(() => found.filter((f) => open[f.taskId]), [found, open]);
   const read = (taskId: string) => {
     const a = answers.find((x) => x.taskId === taskId);
-    if (!who || !a) return;
+    if (!who || !a || !notes) return;
     const now = { m: partsOf(a).map((p) => p.is), n: notesAt(notes.filter((n) => n.taskId === taskId)) };
     setSeen((was) => ({ ...was, [taskId]: now }));
     void updateDoc(doc(db, 'users', who), { [`workSeen.${taskId}`]: now }).catch(() => {});

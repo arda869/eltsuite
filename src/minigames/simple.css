@@ -97,3 +97,4 @@ html:root .mini[data-look='simple'] .mini-back.is-soft img { filter: blur(16px);
 .mini[data-look='simple'] .mini-choices.is-words button.has-bug { box-shadow: inset 0 -4px 0 #e4694a; }
 .mini[data-look='simple'] .mini-choices.is-words button[aria-pressed='true'] { background: #f4bf4f; }
 .mini[data-look='simple'] .mini-listen { min-height: 48px; border-radius: 13px; color: #fffdf8; font: 800 18px Karla, sans-serif; background: var(--m-solid); box-shadow: var(--m-lie); }
+.mini.is-app[data-look='simple'] .mini-ask.is-type input { padding: 0 10px; font-size: 18px; }

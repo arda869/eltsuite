@@ -895,7 +895,9 @@ const cases = {
     await win.getByText('You can only race while you teach a lesson live. Add the cards to a lesson').waitFor();
     await shot(s.p, 'race-no-lesson');
     await win.getByRole('button', { name: 'Add to a lesson', exact: true }).click();
-    const add = s.p.getByRole('dialog', { name: 'Add to a class' }); await add.getByRole('radio', { name: 'In a lesson' }).click();
+    const add = s.p.getByRole('dialog', { name: 'Add to a class' });
+    // A race is in a lesson, so that is where it opens.
+    assert.equal(await add.getByRole('radio', { name: 'In a lesson' }).getAttribute('aria-checked'), 'true');
     await add.getByRole('radio', { name: /^New lesson/ }).click();
     await add.getByRole('button', { name: 'Add to lesson', exact: true }).click();
     await s.p.getByRole('button', { name: 'Open the lesson', exact: true }).waitFor();

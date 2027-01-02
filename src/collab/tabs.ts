@@ -1,3 +1,4 @@
+import { copyName } from '../lib/copyName';
 import { useEffect, useState } from 'react';
 import * as Y from 'yjs';
 
@@ -103,7 +104,7 @@ export function moveTab(doc: Y.Doc, id: string, by: number) {
 // A copy of a tab: its text, with every element cloned, under the original.
 export function duplicateTab(doc: Y.Doc, id: string): string {
   const src = readTabs(doc).find((t) => t.id === id);
-  const copy = addTab(doc, src ? `${src.title} (copy)` : undefined, id);
+  const copy = addTab(doc, src ? copyName(src.title, readTabs(doc).map((t) => t.title)) : undefined, id);
   doc.transact(() => {
     const from = doc.getXmlFragment(fieldOf(id));
     const to = doc.getXmlFragment(fieldOf(copy));

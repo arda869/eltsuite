@@ -1,3 +1,4 @@
+import { PictureWords } from '../messages/pictureWords';
 import { closeHistory } from '@tiptap/pm/history';
 import { tidyMail } from './mailText';
 import { Predict } from '../predict/ghost';
@@ -147,6 +148,7 @@ import { upgradeOldChoices } from './oldChoice';
 import { QuestionNumbering } from './questionNumbering';
 import { useQuickUnmount } from './quickUnmount';
 import './lesson-editor-shell.css';
+import { saidOr } from '../lib/saidOr';
 const InsertGallery = later(() => import('./InsertGallery').then((m) => m.InsertGallery));
 const OwnAiWindow = later(() => import('./OwnAiWindow').then((m) => m.OwnAiWindow));
 const MediaDialog = later(() => import('../media/MediaDialog').then((m) => m.MediaDialog));
@@ -167,7 +169,7 @@ function insertDropGap(e: Editor) {
   }
 }
 
-export type Cmd = { key: string; label: string; hint: string; group: 'Questions' | 'Text' | 'Blocks' | 'More' | 'Basic' | 'Media' | 'Writing' | 'Language' | 'Training'; run: (e: Editor) => void };
+export type Cmd = { key: string; label: string; hint: string; /** Its line for somebody who writes for themselves, in place of the one that tells a teacher what learners do. */ own?: string; group: 'Questions' | 'Text' | 'Blocks' | 'More' | 'Basic' | 'Media' | 'Writing' | 'Language' | 'Training'; run: (e: Editor) => void };
 
 // Adds an element and chooses it, so its settings, where it is filled in, open by themselves.
 function addChosen(e: Editor, node: { type: string; attrs: Record<string, unknown> }) {
@@ -413,7 +415,7 @@ setPdfQuestions(PDF_Q_KEYS.map((k) => COMMANDS.find((c) => c.key === k)).filter(
 const MORE: Cmd = { key: '__more', label: 'Everything you can add…', hint: 'Opens the Add window, with pictures and search', group: 'More', run: () => {} };
 // The names and lines teachers see come from the Add window's catalogue (addCatalogue.ts); the
 // command labels stay as they are, because text in the older form (oldScript.ts) reads them.
-const shownAs = (c: Cmd): Cmd => (cardOfKey(c.key) ? { ...c, label: addName(c.key, c.label), hint: addLine(c.key, c.hint) } : c);
+const shownAs = (c: Cmd): Cmd => (cardOfKey(c.key) ? { ...c, label: addName(c.key, c.label), hint: c.own ?? addLine(c.key, c.hint) } : c);
 // The order of the groups in every / menu (lessons show Questions, Text, Blocks; documents Basic to Training).
 const GROUP_RANK: Cmd['group'][] = ['Basic', 'Media', 'Writing', 'Language', 'Questions', 'Text', 'Blocks', 'Training', 'More'];
 const TEXT_ONLY = ['inline-video', 'stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow', 'heading', 'list', 'numbered', 'quote', 'table', 'textbox', ...READ_STYLES.map((s) => 'read-' + s), 'info', 'dialogue'];
@@ -643,6 +645,55 @@ export const TrailingLine = Extension.create({
           if (last && last.type.name === 'paragraph' && last.content.size === 0) return null;
           return state.tr.insert(state.doc.content.size, state.schema.nodes.paragraph.create()).setMeta('addToHistory', false);
         },
+        props: {
+          // The space beside and under a question that stands on its own, with its options in a list, belongs to the next line: words typed there never join its line.
+          handleClick(view, _pos, e) {
+            // By the line that was clicked: where the place nearest to an empty space is counted from, before or after the question, varies.
+            const dom = e.target as HTMLElement;
+            if (dom.tagName !== 'P' || dom.parentElement !== view.dom) return false;
+            const $at = view.state.doc.resolve(view.posAtDOM(dom, 0)), line = $at.parent, asked = line.firstChild, list = asked && view.nodeDOM($at.start());
+            if (line.childCount !== 1 || asked?.type.name !== 'choice' || asked.attrs.display !== 'radio' || !(list instanceof HTMLElement) || e.clientY < list.getBoundingClientRect().top) return false;
+            const after = $at.after(), next = view.state.doc.nodeAt(after), tr = view.state.tr;
+            if (!next?.isTextblock || next.content.size) tr.insert(after, view.state.schema.nodes.paragraph.create());
+            view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView());
+            return true;
+          },
+        },
+        // The line can be seen under what was just added, and a click anywhere empty under it in the card is a click on it:
+        // what is typed next always has a place.
+        view: (view) => {
+          // Found when they are needed: the editor is made before it is on the page.
+          const boxOf = () => view.dom.closest<HTMLElement>('.frame-body');
+          const show = (most: number) => { const box = boxOf(), line = view.dom.lastElementChild; if (box && line) box.scrollTop += Math.max(0, Math.min(line.getBoundingClientRect().bottom + 8 - box.getBoundingClientRect().bottom, most)); };
+          const down = (e: MouseEvent) => {
+            const box = boxOf(), at = e.target as HTMLElement;
+            if (!box || e.button || e.defaultPrevented || !view.editable || !box.closest('.frame-inner')?.contains(at) || !at.matches('.frame-inner, .frame-body, .lesson-task-surface, .lesson-task-surface__editor, .task-editor, .editor-host, .frame-foot, .task-line')) return;
+            const line = view.dom.lastElementChild;
+            if (!line || e.clientY < Math.min(box.getBoundingClientRect().bottom, line.getBoundingClientRect().bottom)) return;
+            e.preventDefault();
+            view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc))); view.focus(); show(Infinity);
+          };
+          document.addEventListener('mousedown', down);
+          return {
+            update(v, was) {
+              const { doc, selection } = v.state, n = doc.childCount;
+              if (doc === was.doc || n < 2 || !v.hasFocus() || selection.$from.index(0) !== n - 2) return;
+              // Something other than words was added just above the last line: a question, a picture, a box.
+              const things = (d: typeof doc) => { let k = 0; if (d.childCount > n - 2) d.child(n - 2).descendants((x) => { if (!x.isText) k++; }); return k; };
+              if (things(doc) <= things(was.doc)) return;
+              // Put on a page of a PDF that was there already: the page stays where it is, for the next place on it.
+              if (doc.child(n - 2).type.name === 'pdfBlock' && was.doc.childCount > n - 2 && was.doc.child(n - 2).type.name === 'pdfBlock') return;
+              // Once it is drawn, which a busy device does a moment later.
+              const here = () => {
+                if (v.isDestroyed || v.state.selection.$from.index(0) !== v.state.doc.childCount - 2) return;
+                const now = v.state.doc, box = boxOf(), made = v.nodeDOM(now.content.size - now.lastChild!.nodeSize - now.child(now.childCount - 2).nodeSize);
+                if (box && made instanceof HTMLElement) show(made.getBoundingClientRect().top - box.getBoundingClientRect().top - 8);
+              };
+              setTimeout(here, 80); setTimeout(here, 400);
+            },
+            destroy: () => document.removeEventListener('mousedown', down),
+          };
+        },
       }),
     ];
   },
@@ -681,7 +732,8 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
         <Glyph icon="add" size={14} />
         Add to task
       </button>
-    ), f]] as [string, React.ReactNode, boolean][]) : []),
+    // It adds to the task wherever the teacher is writing, so a press straight from the instruction works too.
+    ), false]] as [string, React.ReactNode, boolean][]) : []),
   ];
   return o.idle ? list.map(([k, n]) => [k, n, true]) : list;
 }
@@ -841,7 +893,7 @@ function copied(sel: Selection): Slice {
 // Ctrl+Shift+V pastes the text as it is, brackets and all.
 const textOnlyPaste = (view: EditorView) => { const input = (view as unknown as { input?: { shiftKey?: boolean; lastKeyCode?: number } }).input; return !!input?.shiftKey && input.lastKeyCode !== 45; };
 
-export function TaskEditor({ row = false, upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', lessonTitle = '', games, onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, asking = false, enterHint, label = 'Task', onTasks, onApi, paperKeys = false, predict }: { /** The teacher’s own words, with predictive typing (src/predict). null when nothing is predicted. */ predict?: () => Writer | null; /** A lesson task: its bar is the lesson's one row of tools, under the menus. */ row?: boolean; /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; /** One question by itself (the question window of Messages): its settings stay at the right, and the bar has only what a question needs. */ asking?: boolean; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; lessonTitle?: string; games?: EditorClass['games']; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; /** Whole tasks pasted here (a # title and what is under it). True when the lesson takes them. */ onTasks?: (text: string, html: string) => boolean }) {
+export function TaskEditor({ row = false, upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', lessonTitle = '', test, games, onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, asking = false, enterHint, label = 'Task', onTasks, onApi, paperKeys = false, predict }: { /** The teacher’s own words, with predictive typing (src/predict). null when nothing is predicted. */ predict?: () => Writer | null; /** A lesson task: its bar is the lesson's one row of tools, under the menus. */ row?: boolean; /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; /** One question by itself (the question window of Messages): its settings stay at the right, and the bar has only what a question needs. */ asking?: boolean; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; lessonTitle?: string; /** The word for the test or exam the task is in. */ test?: 'test' | 'exam'; games?: EditorClass['games']; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; /** Whole tasks pasted here (a # title and what is under it). True when the lesson takes them. */ onTasks?: (text: string, html: string) => boolean }) {
   // “Use your own AI” from the right-click menu: a lesson opens its own window; elsewhere it opens for this text.
   const [ownAi, setOwnAi] = useState(false);
   const [copyToast, setCopyToast] = useState('');
@@ -876,6 +928,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       ...TABLE_NODES,
       Image,
       Picture,
+      ...(classId.startsWith('chat:') ? [PictureWords] : []),
       jsonClip(Gap, 'span', 'data-gap'),
       jsonClip(Mcq, 'div', 'data-mcq'),
       jsonClip(Choice, 'span', 'data-choice'),
@@ -974,7 +1027,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
           void readOldScript(plain, SUITE_TYPES, classRef.current).then((content) => {
             content.forEach((item) => view.state.schema.nodeFromJSON(item).check());
             return pasteClip({ v: 1, space: '', content });
-          }).catch((error) => void tell(`We couldn’t paste that here. ${error instanceof Error ? error.message : ''}`));
+          }).catch((error) => void tell(`We couldn’t paste that here. ${saidOr(error, 'Try again.')}`));
           return true;
         }
         // Elements copied from a message or another task: with answers, pictures and sounds.
@@ -1161,7 +1214,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     setLinkOpen(true);
     return true;
   });
-  const classCtx = useMemo(() => ({ classmates, classId, lessonId, taskContext, taskTitle, lessonTitle, games, asking }), [classmates, classId, lessonId, taskContext, taskTitle, lessonTitle, games, asking]);
+  const classCtx = useMemo(() => ({ classmates, classId, lessonId, taskContext, taskTitle, lessonTitle, games, asking, test }), [classmates, classId, lessonId, taskContext, taskTitle, lessonTitle, games, asking, test]);
 
   // The lesson's menus reach this task's text and its toolbar's own windows (Add, link, definition, the tools' panels).
   const apiRef = useRef<TaskEditorApi | null>(null);

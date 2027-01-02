@@ -87,6 +87,7 @@ function useClassRecords(shared: SharedIn[]): ClassRecord[] {
 
 export function FlashSet({ d, canEdit, menuSlot, toolSlot, onSharePeople, into, adding: placing, setAdding: setPlacing, canAdd }: { d: SharedDoc & { flash?: Partial<FlashConfig> }; canEdit: boolean; menuSlot?: HTMLElement | null; toolSlot?: HTMLElement | null; onSharePeople?: () => void; into?: Into; /** Add to a class, chosen in the bar or here. */ adding: boolean; setAdding: (on: boolean) => void; canAdd: boolean }) {
   const weekOn = useWeekOn();
+  const [forRace, setForRace] = useState(false); // Add to a class, asked for by Race in class: a race is in a lesson
   const cards = useCards(d.id);
   const legacy = !!cards?.some((c) => ['pic', 'ipa', 'example', 'audio'].some((k) => c.f[k] !== undefined && c.f[k] !== null && c.f[k] !== ''));
   const cfg = configOf(d.flash, legacy);
@@ -485,7 +486,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, onSharePeople, into, 
             : !cards.length ? (
               <section className="fl-start" aria-labelledby="fl-start-h">
                 <h2 id="fl-start-h">No cards yet. Add your first words.</h2>
-                <CardList {...{ cfg: cur, cards: [], all: [], canEdit, sel, spot, stars, strength, drafted, fresh: fresh.current, group: null, act: actions, onOwner: owner, typing }} />
+                <CardList {...{ setId: d.id, cfg: cur, cards: [], all: [], canEdit, sel, spot, stars, strength, drafted, fresh: fresh.current, group: null, act: actions, onOwner: owner, typing }} />
                 <div className="fl-start-g">
                   <button type="button" onClick={() => setImporting('list')}><UiIcon name="paste" size={18} /><b>Paste a list</b><span>From a document or a spreadsheet, one word on each line.</span></button>
                   <button type="button" onClick={() => setImporting('quizlet')}><UiIcon name="import" size={18} /><b>Bring a Quizlet set</b><span>Export it from Quizlet, then paste the text here.</span></button>
@@ -494,7 +495,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, onSharePeople, into, 
               </section>
             ) : <>
               {q.trim() && !shown.length ? <div className="ma-empty"><strong>Nothing matches</strong><span className="hint">Try another search.</span></div> : (
-                <CardList {...{ cfg: cur, cards: shown, all: list, canEdit, sel, spot, stars, strength, drafted, fresh: fresh.current, group, act: actions, onOwner: owner, typing }}>
+                <CardList {...{ setId: d.id, cfg: cur, cards: shown, all: list, canEdit, sel, spot, stars, strength, drafted, fresh: fresh.current, group, act: actions, onOwner: owner, typing }}>
                   {canEdit && !q.trim() && (notes.size > 0 || (aiOn && missing.length > 0)) && (
                     <div className="fl-offer" role="group" aria-label="Suggestions">
                       {notes.size > 0 && <span><b>{notes.size === 1 ? '1 word' : `${notes.size} words`}</b> can have a pronunciation and a word class. <button type="button" className="btn small-btn" onClick={takeNotes}>Add {notes.size === 1 ? 'it' : 'them'}</button></span>}
@@ -523,8 +524,8 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, onSharePeople, into, 
       })()}
       {importing && <ImportCards set={d.id} cfg={cur} count={cards.length} quizlet={importing === 'quizlet'} onClose={() => setImporting('')} />}
       {ai && canEdit && <Suspense fallback={null}>{ai === 'ask' ? <AskAi setId={d.id} onClose={() => setAi('')} /> : <FillAi setId={d.id} cfg={cur} cards={cards} onClose={() => setAi('')} />}</Suspense>}
-      {open === 'race' && <RaceWhere d={d} onAdd={() => { setOpen(''); setPlacing(true); }} onClose={() => setOpen('')} />}
-      {placing && <AddToLesson d={d} into={into} lack={cards.length ? '' : 'Add some cards first. Then the set can go in a class.'} onClose={() => setPlacing(false)} />}
+      {open === 'race' && <RaceWhere d={d} onAdd={() => { setOpen(''); setForRace(true); setPlacing(true); }} onClose={() => setOpen('')} />}
+      {placing && <AddToLesson d={d} into={into} lesson={forRace} lack={cards.length ? '' : 'Add some cards first. Then the set can go in a class.'} onClose={() => { setPlacing(false); setForRace(false); }} />}
       {open === 'practise' && <PractiseSession standalone cfg={cur} cards={list} all={list} study={study} opts={opts} ways={MODES.map((m) => m.k)} title={title} onClose={() => setOpen('')} />}
       {open === 'wall' && <ClassWall cfg={cur} cards={shown.length ? shown : list} title={shared.length === 1 ? `${title} · ${shared[0].className}` : title} strength={records.length ? strength : new Map()} opts={opts} onClose={() => setOpen('')} />}
       {(open === 'learn' || open === 'write' || open === 'spell') && <StudyHub start={open} set={d.id} cfg={cur} cards={list} owner={false} onClose={() => setOpen('')} />}

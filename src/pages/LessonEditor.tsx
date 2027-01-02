@@ -1,4 +1,6 @@
+import { copyName } from '../lib/copyName';
 import { useLeadPdf } from '../lib/pdfPlace';
+import { saidOr } from '../lib/saidOr';
 import { lessonOpen, lessonSpace } from '../lib/media';
 import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
 import { firstSaid } from '../lib/teacherName';
@@ -15,6 +17,7 @@ import { asHow, dateRow, lessonRows, type LessonCan } from '../lib/lessonMenu';
 import { setHidden, setSeen } from '../lib/lessonSeen';
 import { LessonSeen } from '../components/LessonSeen';
 import { useWorkedAt } from '../lib/workedAt';
+import { useLessonWords } from '../search/lessonIndex';
 import { byTouch, PageSwipe, useBackCloses } from '../lib/touch';
 import { E, T, lessMotion } from '../lib/motion';
 import { useLeaving } from '../lib/leaving';
@@ -237,6 +240,7 @@ import { finder, lessonContent } from '../editor/plainPaste';
 import { showPasteNotes } from '../components/PasteNotes';
 import { withFormatting } from '../lib/plain/html';
 import { taskRef } from '../lib/tasks';
+import { mayAddTask } from '../lib/testChoice';
 import { DOTS } from '../editor/nodes';
 import { OPEN_TASK, setLessonTask } from '../comments/LessonNotes';
 import { TaskRenderer } from '../components/TaskRenderer';
@@ -412,7 +416,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [keptTasks, setTasks] = useState<Task[]>([]);
   const { steps, run } = useAhead<TaskStep>('.task-row');
   // What is done to a task that is itself still on its way goes after it.
-  const worked = useWorkedAt(classId, itemId, useAuth().user?.uid);
+  const noteWork = useWorkedAt(classId, itemId, useAuth().user?.uid), newWords = useRef(() => {}), worked = useCallback(() => { noteWork(); newWords.current(); }, [noteWork]);
   const keep = useCallback<Keep>((step, work, now) => { const done = run(step, work, now && ![...Object.keys(step.change ?? {}), ...(step.gone ?? [])].some((id) => making.current.has(id))); done.then(worked, () => {}); return done; }, [run, worked]);
   const rawTasks = useMemo(() => tasksAhead(keptTasks, steps), [keptTasks, steps]);
   useEffect(() => flagsShownBy((c, i, id, patch, write) => (c === classId && i === itemId ? keep({ change: { [id]: patch } }, write, true) : write())), [classId, itemId, keep]);
@@ -538,6 +542,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // Versions sit under their main task; restricted tasks get their content from private/body.
   const withBodies = useTaskBodies(classId, itemId, rawTasks, () => true);
+  // Its words, for Search everything.
+  newWords.current = useLessonWords({ classId, itemId }, withBodies, loadedTaskScope === `${classId}:${itemId}`, canEdit && !viewer && profile?.role === 'teacher', file ? file.searchAt ?? 0 : classItem?.id === itemId ? classItem.searchAt ?? 0 : undefined);
   const withBodiesRef = useRef(withBodies);
   withBodiesRef.current = withBodies;
   const tasks = useMemo(() => {
@@ -1364,12 +1370,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       if (teachingHere) await toggleTeaching();
       const done = await lessonSessionApi<{ fileId: string; learners: number; changed: number }>('end', { classId });
       if (done.changed && await ask(`You changed ${done.changed === 1 ? 'a task' : `${done.changed} tasks`} while teaching. Keep these changes in your lesson? You can go back to the earlier version in Version history.`, { ok: 'Keep these changes', cancel: 'Leave my lesson as it was' }))
-        await lessonSessionApi('keep', { classId }).catch((e) => tell(`${(e as Error).message} Your lesson hasn’t changed.`));
+        await lessonSessionApi('keep', { classId }).catch((e) => tell(`${saidOr(e, 'Check your connection and try again.')} Your lesson hasn’t changed.`));
       if (session.call && !(done.learners && done.fileId && c?.teacherId === user?.uid)) return navigate('/', { replace: true });
       navigate(done.learners ? `/lesson-file/${encodeURIComponent(done.fileId)}/history?lesson=${encodeURIComponent(classId)}` : `/doc/${encodeURIComponent(done.fileId)}`, { replace: true });
     } catch (e) {
       setEnding(false);
-      void tell(`We couldn’t end the lesson. ${(e as Error).message} Learners’ answers are safe.`);
+      void tell(`We couldn’t end the lesson. ${saidOr(e, 'Check your connection and try again.')} Learners’ answers are safe.`);
     }
   }
   // Opened again after it ended: its answers are in Teaching history.
@@ -1900,7 +1906,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!canPutText()) return false;
     const given = withFormatting(text.replace(/\r\n?/g, '\n'), html);
     if (!holdsTasks(given, list ? 'list' : isBlankContent ? 'blank' : 'task')) return false;
-    void putText(given).catch((e) => setCopyMsg(`We couldn’t paste the text. ${e instanceof Error ? e.message : 'Check your connection and try again.'}`));
+    void putText(given).catch((e) => setCopyMsg(`We couldn’t paste the text. ${saidOr(e, 'Check your connection and try again.')}`));
     return true;
   };
   const takeTasksRef = useRef(takeTasks); takeTasksRef.current = takeTasks;
@@ -2012,6 +2018,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     return()=>window.removeEventListener('ll:add-goto',go);
   });
   const insertAt=async(before:string|null,kind:InsertKind,photo=false)=>{
+    // The place an empty task keeps for what is made is asked about when that task is added.
+    if(!isFile&&item?.type==='exam'&&kind!=='section'&&!replaceBlank.current&&!(await mayAddTask(classId,itemId,item)))return;
     try {
       void flush(true);insertBefore.current=before;setPlanOpen(false);
       if(kind==='blank'||kind==='section'){insertBefore.current=null;addHere(before,kind==='section'?'section':'task');}else if(kind==='ai'&&isFile){aiPlace.current={before,blank:replaceBlank.current};insertBefore.current=replaceBlank.current=null;window.dispatchEvent(new Event(FILE_AI_NEXT));}else if(kind==='ai')setTaskStart(true);else if(kind==='import')setMaterialImport(photo?true:'page');else if(kind==='own-ai')setOwnAi('answer');else if(kind==='hub')setHubOpen(true);else setImporting(true);
@@ -2066,7 +2074,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     insertBefore.current = before;
     try {
       if (found.kind === 'hub') { await addFromHub(found.tasks); recordResourceMetric(found.activity.id, 'copy'); return; }
-      const id = await copyTaskIn(found.classId, found.itemId, found.taskId, classId, itemId, found.classId === classId && found.itemId === itemId ? ' (copy)' : '', 'copy');
+      const id = await copyTaskIn(found.classId, found.itemId, found.taskId, classId, itemId, found.classId === classId && found.itemId === itemId, 'copy');
       await finishInserted([id]);
       showToast(`Added “${found.title}”.`);
     } catch (e) { insertBefore.current = null; throw e; }
@@ -2128,8 +2136,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const picks = usePicks(rowIds, (id) => { copies.open(null); void select(id); }, canPick, { opens: true, from: task ? mainOf(tasks, task).id : '' });
   useEffect(() => {
     if (!canPick) picks.clear();
-    else if ([...picks.sel].some((id) => !rowIds.includes(id))) picks.setSel(new Set([...picks.sel].filter((id) => rowIds.includes(id))));
-  }, [canPick, rowIds, picks.sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canPick]); // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = tasks.filter((t) => picks.sel.has(t.id)), real = chosen.filter((t) => t.kind !== 'section');
   const withVersions = (list: Task[]) => list.flatMap((t) => (t.kind === 'section' ? [t] : familyOf(tasks, t)));
   /** “3 tasks”, “2 tasks and 1 section heading”; the name when it is one. */
@@ -2172,6 +2179,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // A copy right under the task, at once, with Undo. Several are copied together, after the last of them.
   async function duplicate(list: Task[]) {
+    if (!isFile && item?.type === 'exam' && list.some((x) => x.kind !== 'section') && !(await mayAddTask(classId, itemId, item))) return;
     const t = list[0], one = list.length === 1, fams = list.map((x) => (x.kind === 'section' ? [x] : familyOf(tasks, x))), ids = fams.flat().map((f) => f.id);
     const next = tasks.slice(Math.max(...fams.flat().map((f) => tasks.indexOf(f))) + 1).find((x) => !isVariant(x));
     const { orders: places, others } = placesFor(tasks.filter((x) => !isVariant(x)), next?.id ?? null, fams.length);
@@ -2185,7 +2193,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       if (split) keys[f.id] = withActivities({ ...split.key }, split.activities);
       return { ...f, title: d.title, instructions: d.instructions, instrDoc: d.instrDoc ?? null, content: split?.content ?? d.content };
     }));
-    const sets = now.map((fam, i) => copiesOf(classId, itemId, fam, places[i])), to = sets.flatMap((c) => c.to), opens = one && t.kind !== 'section' && !now.flat().some((f) => hasCollab(f.content));
+    const sets = now.map((fam, i) => copiesOf(classId, itemId, fam, places[i], rawTasks.map((x) => x.title ?? ''))), to = sets.flatMap((c) => c.to), opens = one && t.kind !== 'section' && !now.flat().some((f) => hasCollab(f.content));
     if (!isFile) ids.forEach((id, i) => keys[id] && rememberKey(classId, itemId, to[i], keys[id], {}));
     const work = keep({ add: sets.flatMap((c) => c.tasks), change: orders(others) }, async () => {
       for (const id of ids) if (!(await saveOne(id))) throw new Error('This task isn’t saved yet.');
@@ -2494,7 +2502,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const saved = put(place), forget = changedWithUndo(classId, itemId, 'Move the activity back', place === 'sheet' ? 'Moved to a worksheet.' : 'Moved back to the lesson.', () => put(was), () => put(place));
     void saved.catch(() => (forget(), setCopyMsg('We couldn’t save your changes. Check your connection and try again.')));
   };
-  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density, letter: lessonVersions.length > 1 ? lessonLetter : undefined }, sheet && mode === 'edit', () => { setSheetState(false); void tell('We couldn’t open the Paper view. Check your connection and try again. Your lesson is still here.'); });
+  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density, letter: lessonVersions.length > 1 ? lessonLetter : undefined, minutes: item?.type === 'exam' ? item.exam?.minutes : null }, sheet && mode === 'edit', () => { setSheetState(false); void tell('We couldn’t open the Paper view. Check your connection and try again. Your lesson is still here.'); });
   // In the Paper view, with a task selected and not while typing: Ctrl+Shift+Enter starts it in the
   // next column, Ctrl+Enter on a new page (again to take the break away). In a task's text the keys
   // keep doing what they do there.
@@ -2644,6 +2652,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     taskContext={draft.instructions}
                     taskTitle={draft.title}
                     lessonTitle={item?.title}
+                    test={examHere?.word}
                     games={gamesHere}
                     onNotebook={NOTEBOOK ? (word, sentence) => toNotebook({ type: 'vocab', word, example: sentence }) : undefined}
                     onFlashcards={viewer ? undefined : (sel) => setCardDrafts({ heading: 'Make cards from your selection', drafts: draftsFromSelection(sel.slice, sel.text, sel.block, sel.near, draft.title || task.title) })}
@@ -2744,7 +2753,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   </span>;
   const inClassHere = !isFile && !session && !viewer && !!c && !!item, own = inClassHere && canEdit;
   const copyHere = file ? () => void flush().then((ok) => { if (!ok) throw new Error('unsaved'); return copyBeside(file, { uid: user!.uid, name: user!.displayName || 'Teacher' }); }).then(() => showToast('The copy is in My Files.')).catch(() => setCopyMsg('We couldn’t make the copy. Try again. Your lesson is still here.'))
-    : () => void copyLesson(classId, itemId, classId, { title: `${item!.title} (copy)` }).then(() => setCopyMsg('The copy is in this class. Learners can’t see it until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy. Try again. Your lesson is still here.'));
+    : () => void copyLesson(classId, itemId, classId, { title: copyName(item!.title) }).then(() => setCopyMsg('The copy is in this class. Learners can’t see it until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy. Try again. Your lesson is still here.'));
   // The lesson's rows in every menu of this page: File, ••• and a phone's sheet (lib/lessonMenu.ts has their names and order).
   const binHere = keeps && canEdit && !viewer && !session;
   const lessonCan: LessonCan = !item ? {} : {
@@ -3018,6 +3027,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Test is for self-practice made here, not an activity on its own or a PDF given to the class.
   const canBeTest = !!item && !isFile && !viewer && task?.kind !== 'section' && (isTest(item) || (kindOfItem(item) === 'self' && !isAlone(item) && !item.givenPdf && !tasks.some((t) => t.exam)));
   // Not a hook: this is below the early returns above.
+  const givenCheck = item?.givenPdf && !isFile ? { quiet: !!item.givenPdf.quiet, set: (quiet: boolean) => void updateItem(classId, itemId, { givenPdf: { ...item.givenPdf!, quiet } }).catch(() => tell('We couldn’t save that just now. Check your connection and try again.')) } : undefined;
   const pane = paneParts({ live: item?.type === 'lesson' && canTeachLive(lessonMode), checks: checksAnswers(lessonMode), paper: paperView, content: task?.kind === 'section' ? null : paneContent, versions: fam.length, exam: !!item && !isTest(item) && task?.kind !== 'section' && (item.type === 'exam' || !!task?.exam), test: canBeTest });
   // Changing the lesson's type changes only what it offers and the view it opens in.
   const typeFailed = () => void tell('We couldn’t change the lesson. Check your connection and try again. Your lesson is still as it was.');
@@ -3081,7 +3091,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     openVersion={(id) => { const h = HALF_ID.exec(id); if (h) setLessonLetter(h[1]); else void select(id); }}
     whoSees={!isFile && task && task.kind !== 'section' ? () => setTaskDialog('who') : undefined}
     taskVersions={task && task.kind !== 'section' ? fam.length > 1 ? { label: 'Versions…', run: () => setTaskDialog('versions') } : { label: 'Make Version B', run: () => void newVersion('B') } : undefined}
-    afterCheck={task && task.kind !== 'section' && checksAnswers(lessonMode) && !isTest(item) ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setFlags(task.id, { afterCheck }) } : undefined}
+    afterCheck={givenCheck ? { given: true, value: givenCheck.quiet ? 'none' : 'reveal', set: (v) => givenCheck.set(v === 'none') } : task && task.kind !== 'section' && checksAnswers(lessonMode) && !isTest(item) ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setFlags(task.id, { afterCheck }) } : undefined}
     videoRoom={!isFile && videoHere && c?.video?.url && !c.video.paused && !noVideoUntil(c) ? () => void joinClassVideo(c, true) : undefined}
     videoNote={isFile || !videoHere ? undefined : c && !c.video?.url ? 'Video room: ready in a few minutes' : noVideoUntil(c) ? `${VIDEO_USED}. ${startsAgain(noVideoUntil(c)!)}.` : c?.video?.paused ? 'Video paused until next month' : undefined}
     ai={(isFile ? fileAiTiles : actionTiles.filter(t => t.id !== 'insights')).map(t => ({ label: /…$/.test(t.name) ? t.name : t.name + '…', icon: t.id === 'own-ai' || t.id === 'resume' ? t.icon as string : 'ai', keys: [t.what, 'ai', 'actions'], disabled: t.disabled, run: isFile && t.id === 'next' ? () => void insertAt(null, 'ai') : t.onClick }))}
@@ -3129,6 +3139,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       before={panels.compact && !phone && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
       // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
       isTest={isTest(item)}
+      given={givenCheck}
       exam={item && (pane.exam || pane.test) ? <ExamSettings classId={classId} item={item} task={task} roster={classmates} /> : undefined}
       time={paperView || task.kind === 'section' ? undefined : lessonTime.setting(fam[0]?.id ?? task.id)}
       paper={pane.paper && !noPaper ? <PaperSettings key={task.id} content={draft.content} look={task.print ?? {}} online={paperView ? sheetData?.byId[task.id]?.online : undefined} young={lessonStyleOf(c) === 'young'} onChange={(print) => void setFlags(task.id, { print }).catch(() => void tell('We couldn’t save your changes. Check your connection and try again.'))} onPlace={(place) => setPaperPlace(task.id, place)} /> : undefined}
@@ -3716,6 +3727,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           itemId={itemId}
           taskId={task.id}
           title={draft.title}
+          now={draft}
           onClose={() => setVersionsOpen(false)}
           onRestore={async (v) => {
             await addVersion(classId, itemId, task.id, { title: draft.title, instructions: draft.instructions, instrDoc: draft.instrDoc ?? null, content: draft.content, by: (user?.displayName || '') + ' (before restoring)' }).catch(() => {});

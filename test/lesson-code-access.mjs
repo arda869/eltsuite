@@ -103,6 +103,12 @@ try {
   await fails('permission-denied', script(page.items[3]));
   await fails('permission-denied', accessMediaScript(admin, null, { classId, itemId, taskId: 't2', mediaId: 'film', grant: page.items[0].grant }));
 
+  // In a test the page opens no script, with or without its code; after it is a lesson again, it does.
+  await admin.doc(`classes/${classId}/items/${itemId}`).update({ type: 'exam', exam: { minutes: null, test: true } });
+  for (const x of (await open()).items.slice(0, 4)) { assert.equal(x.mode, 'none', x.label); if (x.grant) assert.deepEqual((await script(x)).script, [], x.label); }
+  await admin.doc(`classes/${classId}/items/${itemId}`).update({ type: 'lesson', exam: null });
+  assert.deepEqual((await script(page.items[0])).script, words('rec1'));
+
   // The list stays as printed; each item is checked each time.
   await admin.doc(`${tasks}/t1`).update({ content: { type: 'doc', content: [media('rec1', 'none')] } });
   assert.equal((await open()).items[0].mode, 'none');

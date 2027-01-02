@@ -23,8 +23,11 @@ import { MicButton, VoiceAbove, VoiceBar, useVoiceNote } from '../messages/voice
 import { VoiceNote } from '../messages/voice/VoiceNote';
 import { forwardVoice, keepVoice, useMaySpeak, useOldWords, writeAgain } from '../messages/voice/voice';
 import '../messages/classChat/lesson-chat.css';
+import '../messages/chat-picture.css';
+import { withoutEmptyEnd } from '../messages/pictureWords';
 import { useTalk } from '../messages/classChat/useTalk';
 import { ChatFileCard, FILE_ACCEPT, fileStop, sendFile } from '../messages/files/chatFile';
+import { NotHere } from '../lib/uploadPlan';
 import { isClassChat, kindsIn, teacherAndLearner, type Kind } from '../lib/classRules';
 import { useVoiceList } from '../messages/voice/player';
 import { CallButtons } from '../components/Rooms';
@@ -69,6 +72,7 @@ import { keyWithSame } from '../lib/keptPlaces';
 import { mergeKey, questionIds, scoreTask, splitKey, withoutSealedBoxes, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
 import { addTask, tasksCol } from '../lib/tasks';
+import { mayAddTask } from '../lib/testChoice';
 import { ownClassIds } from '../lib/clip';
 import { ownDocuments } from '../lib/ownDocuments';
 import { carryMedia, remap } from '../lib/fullcopy';
@@ -425,7 +429,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     if (no.length) return `You can’t send ${no.map((k) => KIND_WORDS[k]).join(' or ')} in this class. Take ${no.length > 1 ? 'them' : `the ${KIND_WORDS[no[0]].replace(/s$/, '')}`} out, then send your message.`;
     return '';
   };
-  const messageOf = (content: JSONContent, share: boolean, before?: JSONContent) => {
+  const messageOf = (written: JSONContent, share: boolean, before?: JSONContent) => {
+    const content = withoutEmptyEnd(written);
     const { content: whole, key } = splitKey(content, false, before), body = withoutSealedBoxes(whole);
     return { text: plainOf(content).trim(), content: body, key, blocks: blocksIn(content) + questionIds(content).length, mentions: [...new Set(mentionsOf(content))], ...(questionIds(content).length ? { shareAnswers: share } : {}) };
   };
@@ -540,7 +545,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     if (stop) return setErr(stop);
     setErr('');
     setBusy(true);
-    try { nearBottom.current = true; await sendFile(c, me, f, { replyTo: quote() }); setReplyTo(null); } catch (e) { console.error(e); setErr('We couldn’t send the file. Check your connection and try again.'); } finally { setBusy(false); }
+    try { nearBottom.current = true; await sendFile(c, me, f, { replyTo: quote() }); setReplyTo(null); } catch (e) { if (e instanceof NotHere) return setErr(e.message); console.error(e); setErr('We couldn’t send the file. Check your connection and try again.'); } finally { setBusy(false); }
   };
   const startEdit = (m: Msg) => {
     if (!editing) before.current = content;
@@ -605,10 +610,11 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   const adds: MenuItem[] = [
     ...(!(teacher || talk.can('pictures')) ? [] : !phone ? [{ label: 'Picture…', icon: 'picture', onClick: () => inBox() }] : [
       ...photos.rows,
-      teacher ? { label: 'More pictures…', icon: 'search', onClick: () => inBox() } : { label: 'Picture from My Files…', icon: 'folder', onClick: () => inBox() },
+      teacher ? { label: 'More pictures…', icon: 'search', onClick: () => inBox() } : { label: 'Find a picture…', icon: 'search', onClick: () => inBox() },
     ]) as MenuItem[],
     ...(camera && (teacher || talk.can('gifs')) ? [{ label: 'GIF…', icon: 'play', onClick: () => (setEmojiOpen(false), setGifOpen(true)) } as MenuItem] : []),
-    ...((teacher ? !isSelf(c) : talk.can('files')) ? [{ label: 'File from this device…', icon: 'folder', onClick: () => filePick.current?.click() } as MenuItem] : []),
+    ...((teacher ? !isSelf(c) : talk.can('files')) ? [{ label: 'File from this device…', icon: 'folder', onClick: () => filePick.current?.click() } as MenuItem]
+      : !teacher && talk.can('pictures') ? [{ label: 'Files are off. Ask your teacher.', icon: 'folder', disabled: true, onClick: () => {} } as MenuItem] : []),
     ...(teacher && !isSelf(c) ? [{ label: 'File from My Files…', icon: 'folder', onClick: () => (plus(), setSharing(true)) } as MenuItem] : []),
     ...(elementsOk ? [{ label: 'Question to answer…', icon: 'task', onClick: () => (plus(), setAsking(true)) } as MenuItem] : []),
     ...(teacher && games ? [{ label: 'Minigame…', icon: 'minigames', onClick: () => (plus(), setGaming(true)) } as MenuItem] : []),
@@ -1134,7 +1140,7 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
     });
   }, [toClass]);
   const go = async () => {
-    if (!m.content || !toClass || !toItem) return;
+    if (!m.content || !toClass || !toItem || !(await mayAddTask(toClass, toItem))) return;
     setBusy(true);setError('');
     try {
       const [full] = await ownDocuments([mergeKey(m.content, m.key ?? {})]);

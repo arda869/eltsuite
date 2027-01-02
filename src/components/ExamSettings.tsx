@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { updateItem, type Item } from '../lib/classes';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { ask, tell } from '../lib/ask';
@@ -86,12 +87,12 @@ export function ExamSettings({ classId, item, task, roster }: { classId: string;
           <label className="switch-row">
             <span>
               Allow scripts as support
-              <span className="hint">Learners who have “Script with sound and video” in their support can open it in this {scope.word}. Leave this off if the {scope.word} checks listening.</span>
+              <span className="hint">Learners don’t see scripts in this {scope.word}. Turn this on and those with “Script with sound and video” in their support can open them.</span>
             </span>
             <input type="checkbox" checked={scripts} onChange={(e) => setScripts(e.target.checked)} />
           </label>
           <span className="hint">
-            {runs.length} started · {done} handed in. Each learner can take the {scope.word} once.
+            {runs.length} started · {done ? <Link to={`/class/${classId}?tab=reports&item=${item.id}`}>{done} handed in</Link> : '0 handed in'}. Each learner can take the {scope.word} once.
           </span>
           {minutes && <ExtraTimes classId={classId} scope={{ ...scope, minutes }} itemId={item.id} runs={runs} roster={roster} />}
           <ReleaseResults classId={classId} item={item} task={task} again={again} />

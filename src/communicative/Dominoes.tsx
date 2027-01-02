@@ -43,7 +43,8 @@ export function snake(count: number, width: number, L = 196, T = 86): { slots: S
 export function layLine(count: number, width: number, k = 1) {
   const base = tileSize(width);
   let L = Math.round(base.L * k), T = Math.round(base.T * k), laid = snake(count, Math.max(L + T + 2 * G, width), L, T);
-  for (let n = 0; n < 12 && laid.wide > width; n++) {
+  // A table that isn't shown has no width yet (less than none without its edges): there is nothing to fit the tiles to.
+  for (let n = 0; n < 12 && width > 0 && laid.wide > width; n++) {
     const less = Math.min(0.97, width / laid.wide); L = Math.floor(L * less); T = Math.floor(T * less);
     laid = snake(count, Math.max(L + T + 2 * G, width), L, T);
   }

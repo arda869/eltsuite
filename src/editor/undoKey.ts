@@ -12,6 +12,13 @@ export function undoesItself(t: Target): boolean {
   return !!t.closest?.('.ProseMirror, [contenteditable="true"], [contenteditable=""]');
 }
 
+/** The task (or the document) a field stands in, when it is part of an item there, such as an option: its words are part
+ *  of that text, so Undo and Redo are that text's, one list for everything typed in it. */
+export function textAround<E extends { isDestroyed: boolean; isEditable: boolean; commands: object }>(dom: HTMLElement | null | undefined): E | null {
+  const ed = (dom?.parentElement?.closest('.ProseMirror') as (HTMLElement & { editor?: E }) | null)?.editor;
+  return ed && !ed.isDestroyed && ed.isEditable && 'undo' in ed.commands ? ed : null;
+}
+
 type Key = { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean };
 /** What the keys ask for, if anything. */
 export function undoKeyOf(e: Key): 'undo' | 'redo' | null {

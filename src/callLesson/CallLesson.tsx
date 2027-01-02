@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { I } from '../components/CallScreen';
@@ -21,7 +22,7 @@ export async function stopTeaching(on: OnNow, way: CallTeaching['way'], open: ()
   if (!window.dispatchEvent(new Event('call-lesson-stop', { cancelable: true }))) return;
   if (way === 'class') return open(); // its End button is on the lesson's page
   if (!(await ask(`Stop teaching “${on.title}”? Everyone goes back to the call, and the call goes on. Learners can’t answer any more.`, { ok: 'Stop teaching' }))) return;
-  await lessonSessionApi('end', { classId: on.classId }).catch((e) => tell(`We couldn’t stop it. ${(e as Error).message}`));
+  await lessonSessionApi('end', { classId: on.classId }).catch((e) => tell(`We couldn’t stop it. ${saidOr(e, 'Check your connection and try again.')}`));
 }
 
 /** Choosing what to teach, from wherever the button is. */
@@ -64,7 +65,7 @@ export function TeachButton({ t, teach, compact, light }: { t: CallTeaching; tea
 export async function changePart(call: OpenCall, t: CallTeaching, x: Tile) {
   const now = !!t.teachers[x.key!], first = x.name.split(' ')[0];
   if (now && t.on?.by === x.key && !(await ask(`Make ${first} a learner? What ${first} is teaching, “${t.on!.title}”, stops for everyone. The call goes on.`, { ok: 'Make a learner' }))) return;
-  await setCallTeacher(call, x.key!, !now).catch((e) => tell(`We couldn’t change that. ${(e as Error).message}`));
+  await setCallTeacher(call, x.key!, !now).catch((e) => tell(`We couldn’t change that. ${saidOr(e, 'Check your connection and try again.')}`));
 }
 export function PartButton({ call, t, x }: { call: OpenCall; t: CallTeaching; x: Tile }) {
   const [busy, setBusy] = useState(false);
@@ -132,7 +133,7 @@ export function LessonFrame({ on }: { on: OnNow }) {
   useEffect(() => {
     let live = true;
     setError('');
-    void takeSeat(on, callMe().name || 'Learner').then(() => live && setAt(`/learn/${encodeURIComponent(on.itemId)}`), (e) => live && setError((e as Error).message));
+    void takeSeat(on, callMe().name || 'Learner').then(() => live && setAt(`/learn/${encodeURIComponent(on.itemId)}`), (e) => live && setError(saidOr(e)));
     return () => void (live = false);
   }, [on.classId, tries]); // eslint-disable-line react-hooks/exhaustive-deps
   return <section className="ks-lesson" aria-label={on.title}>

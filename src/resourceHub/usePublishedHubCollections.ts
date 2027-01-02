@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { useEffect, useState } from 'react';
 import { collection, getDocs, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '../lib/auth';
@@ -35,7 +36,7 @@ export function usePublishedHubCollections(): { items: PublishedCollectionOverri
     return onSnapshot(collection(db, 'resourceHubCollectionsPublished'), snapshot => {
       setItems(readCollections(snapshot.docs.map(item => item.data() as PublishedCollectionOverride)));
       setError(undefined);
-    }, cause => { setItems([]); setError(cause.message || 'We couldn’t load the published collections.'); });
+    }, cause => { setItems([]); setError(saidOr(cause, 'We couldn’t load the published collections.')); });
   }, [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   return { items, error };
 }

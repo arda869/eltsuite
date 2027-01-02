@@ -3,7 +3,7 @@ import { whoPicked } from './tagPicks';
 import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, increment, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { atOnce } from './atOnce';
 import { db } from './firebase';
-import { shownName, type ClassDoc } from './classes';
+import { CLASS_OVER, classIsOver, shownName, type ClassDoc } from './classes';
 import { serverNow } from './serverTime';
 import { discussionRules, fromWhen, isOpen, kindsInPost, opensAt, type ClassDiscussion, type Shown } from './classRules';
 
@@ -63,13 +63,14 @@ export function whoToTell(uids: string[], from: Me, people: { uid: string; learn
 }
 const paused = (c: ClassDoc | null | undefined, me: Me) => !me.teacher && discussionSettings(c).muted.includes(me.learnerId ?? '');
 const inTime = (c: ClassDoc | null | undefined, me: Me) => me.teacher || isOpen(discussionRules(c).hours, serverNow());
-export const canPost = (c: ClassDoc | null | undefined, me: Me) => !me.look && !paused(c, me) && inTime(c, me);
+export const canPost = (c: ClassDoc | null | undefined, me: Me) => !me.look && (me.teacher || !classIsOver(c)) && !paused(c, me) && inTime(c, me);
 export const canStart = (c: ClassDoc | null | undefined, me: Me) => canPost(c, me) && (me.teacher || discussionSettings(c).learnersStart);
 /** Learners answer a teacher's discussion and their own; one a classmate started, when the class allows it. */
 export const canReplyTo = (c: ClassDoc | null | undefined, me: Me, t: Pick<Thread, 'teacher' | 'by' | 'locked'>) => canPost(c, me) && (me.teacher || (!t.locked && (t.teacher || t.by === me.uid || discussionSettings(c).replies)));
 /** Why I can't post now, in a learner's words. */
 export const noPostWords = (c: ClassDoc | null | undefined, me: Me) => {
   if (me.look || canPost(c, me)) return '';
+  if (classIsOver(c)) return `${CLASS_OVER}. You can read the board, but you can’t write on it any more.`;
   if (paused(c, me)) return 'You can read the board, but your teacher has paused your posting for now.';
   const now = serverNow();
   return `You can read the board. ${fromWhen(opensAt(discussionRules(c).hours, now), now)}`;

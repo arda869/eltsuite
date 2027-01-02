@@ -66,6 +66,14 @@ try {
   await db.doc('users/ana/media/pic').delete(); await run(db, who('ana'), { docId: 'l1', op: 'media' });
   assert.equal((await at('users/ana/media/new')).script[0].text, 'Hi.'); assert.equal((await at('users/ana/media/new_p0')).data, 'n'); assert.equal(await at('users/ana/media/pic'), undefined); assert.ok(await at('sharedDocs/l1/media/pic'));
 
+  // A PDF: its pages come with it, in all their pieces, and a teacher's answer box on them only after the learner's own answer.
+  const pdf = { type: 'pdfBlock', attrs: { src: 'media:sheet', pages: [{ w: 595, h: 842 }], inLesson: true }, content: [{ type: 'pdfBox', attrs: { page: 0 }, content: [para(text('Write here.'))] }, { type: 'pdfBox', attrs: { page: 0, key: true }, content: [para(text('SECRET platform four'))] }, { type: 'pdfMark', attrs: { page: 0 } }] };
+  await put({ 'sharedDocs/l1/tasks/t6': { order: 6, kind: 'task', title: 'Worksheet', content: doc(pdf, para({ type: 'gap', attrs: { id: 'g6', answers: ['four'] } })) }, 'users/ana/media/sheet': { kind: 'pdf', title: 'Worksheet', parts: 3, bytes: 9, pages: [{ w: 595, h: 842 }] }, 'users/ana/media/sheet_p0': { part: 0, data: 'A' }, 'users/ana/media/sheet_p1': { part: 1, data: 'B' }, 'users/ana/media/sheet_p2': { part: 2, data: 'C' } });
+  await run(db, who('u-mia'), { docId: 'l1', op: 'media' });
+  assert.equal((await at('sharedDocs/l1/media/sheet')).parts, 3); assert.equal((await Promise.all([0, 1, 2].map((k) => at('sharedDocs/l1/media/sheet_p' + k)))).map((x) => x?.data).join(''), 'ABC');
+  const sheet = (await run(db, who('u-mia'), { docId: 'l1', op: 'tasks' })).rows.find((r) => r.id === 't6'); assert.ok(!JSON.stringify(sheet).includes('SECRET'), 'the answer box came with the PDF'); assert.ok(JSON.stringify(sheet).includes('Write here.'));
+  await db.doc('sharedDocs/l1/tasks/t6').delete();
+
   // ---- what is said in a sound, as each task says
   const words = (uid, mediaId, more = {}, now) => accessMediaScript(db, who(uid), { classId: 'lesson:l1', itemId: 'l1', taskId: 't2', mediaId, ...more }, now);
   assert.equal((await words('u-mia', 's2')).script[0].text, 'All aboard.'); assert.deepEqual((await words('u-mia', 's3')).script, []); assert.equal((await words('ben', 's3')).script.length, 1);

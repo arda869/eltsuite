@@ -293,7 +293,7 @@
         },
         "p": {
           "$page": {
-            ".write": "auth != null && root.child('notebookAccess').child($classId).child('archived').val() !== true && ((root.child('notebookAccess').child($classId).child('who').child(auth.uid).val() === 'teacher' || (root.child('notebookAccess').child($classId).child('who').child(auth.uid).isNumber() && root.child('notebookAccess').child($classId).child('who').child(auth.uid).val() > now)) || (root.child('notebookAccess').child($classId).child('who').child(auth.uid).val() === 'learner' && ((!data.exists() && newData.child('by').val() === auth.uid && !newData.child('h').exists() && !newData.child('l').exists() && !newData.child('d').exists() && root.child('notebookFlags').child($classId).child('s').child(newData.child('s').val()).exists() && root.child('notebookFlags').child($classId).child('s').child(newData.child('s').val()).child('h').val() !== true) || (data.child('by').val() === auth.uid && data.child('l').val() !== true && newData.child('d').val() === true && newData.child('by').val() === data.child('by').val() && newData.child('s').val() === data.child('s').val() && newData.child('h').val() === data.child('h').val() && newData.child('l').val() === data.child('l').val()))))",
+            ".write": "auth != null && root.child('notebookAccess').child($classId).child('archived').val() !== true && ((root.child('notebookAccess').child($classId).child('who').child(auth.uid).val() === 'teacher' || (root.child('notebookAccess').child($classId).child('who').child(auth.uid).isNumber() && root.child('notebookAccess').child($classId).child('who').child(auth.uid).val() > now)) || (root.child('notebookAccess').child($classId).child('who').child(auth.uid).val() === 'learner' && ((!data.exists() && newData.child('by').val() === auth.uid && !newData.child('h').exists() && !newData.child('l').exists() && !newData.child('d').exists() && !newData.child('w').exists() && root.child('notebookFlags').child($classId).child('s').child(newData.child('s').val()).exists() && root.child('notebookFlags').child($classId).child('s').child(newData.child('s').val()).child('h').val() !== true) || (data.child('by').val() === auth.uid && !$page.beginsWith('l-') && data.child('l').val() !== true && newData.child('by').val() === data.child('by').val() && newData.child('s').val() === data.child('s').val() && newData.child('h').val() === data.child('h').val() && newData.child('l').val() === data.child('l').val() && ((newData.child('d').val() === true && data.child('d').val() !== true && (!newData.child('w').exists() || newData.child('w').val() === auth.uid)) || (data.child('d').val() === true && data.child('w').val() === auth.uid && !newData.child('d').exists() && !newData.child('w').exists()))))))",
             ".validate": "newData.hasChildren(['s', 'by'])",
             "s": {
               ".validate": "newData.isString() && newData.val().length <= 200"
@@ -309,6 +309,9 @@
             },
             "d": {
               ".validate": "newData.val() === true"
+            },
+            "w": {
+              ".validate": "newData.isString() && newData.val().length <= 128"
             },
             "$other": {
               ".validate": false

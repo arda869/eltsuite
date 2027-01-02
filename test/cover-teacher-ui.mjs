@@ -12,10 +12,11 @@ const words = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day
 const WIDE = { width: 1440, height: 900 }, PHONE = { width: 390, height: 844 };
 const pic = async (p, name) => {
   if (!process.env.SMOKE_SHOT) return;
-  const v = p.viewportSize(), cdp = await p.context().newCDPSession(p);
-  if (v.width >= 500 && await p.evaluate(() => devicePixelRatio) < 2) await cdp.send('Emulation.setDeviceMetricsOverride', { width: v.width, height: v.height, deviceScaleFactor: 2, mobile: false });
-  await p.waitForTimeout(700);
-  const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(`${process.env.SMOKE_SHOT}${name}.png`, Buffer.from(data, 'base64'));
+  // Twice as sharp through the picture alone: the page keeps its size, or what closes when a window changes width (an open list) would close.
+  const { width, height } = p.viewportSize(), cdp = await p.context().newCDPSession(p), sharp = width >= 500 && await p.evaluate(() => devicePixelRatio) < 2 ? 2 : 1;
+  await p.waitForTimeout(700); const [was, x, y] = await p.evaluate(() => [innerWidth, scrollX, scrollY]);
+  const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', ...(sharp > 1 ? { clip: { x, y, width, height, scale: sharp } } : {}) }); writeFileSync(`${process.env.SMOKE_SHOT}${name}.png`, Buffer.from(data, 'base64'));
+  assert.deepEqual([was, await p.evaluate(() => innerWidth)], [width, width], `${name}: taking a picture changed the page`);
   await cdp.detach();
 };
 const fits = async (p, what) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${what}: the page is wider than the screen`);

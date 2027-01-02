@@ -171,6 +171,14 @@ test('an activity names a task nobody has named', () => {
   assert.equal(titleFromActivity('New task', doc(p), doc({ type: 'miniGame', attrs: { mini: { game: 'noughts' } } })), miniName('noughts'));
   assert.equal(titleFromActivity('Our game', doc(p), doc(act('bingo'))), undefined, 'a title the teacher typed is kept');
   assert.equal(titleFromActivity('', doc(act('bingo')), doc(act('bingo'), act('snap'))), undefined, 'a title cleared later stays cleared');
+  // The name the site gave goes with the game: another game, another name.
+  const mini = (game) => ({ type: 'miniGame', attrs: { mini: { game } } });
+  assert.equal(titleFromActivity(miniName('popup'), doc(mini('popup')), doc(mini('noughts'))), miniName('noughts'));
+  assert.equal(titleFromActivity(miniName('popup'), doc(mini('popup')), doc(p)), 'New task', 'taken out, the task waits for a name again');
+  assert.equal(titleFromActivity('New task', doc(p), doc(mini('ladder'))), miniName('ladder'));
+  assert.equal(titleFromActivity('Our game', doc(mini('popup')), doc(mini('noughts'))), undefined, 'a title the teacher typed is kept');
+  assert.equal(titleFromActivity('Our game', doc(mini('popup')), doc(p)), undefined);
+  assert.equal(titleFromActivity(miniName('popup'), doc(mini('popup')), doc(mini('popup'), mini('noughts'))), undefined, 'the first one names it');
   assert.equal(titleFromActivity('New task', doc(p), doc(act('speaking'))), undefined, 'a timer is a tool');
 });
 
