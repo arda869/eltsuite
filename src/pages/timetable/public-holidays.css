@@ -8,7 +8,7 @@ button.ttb-off-name:focus-visible { outline: 2px solid var(--accent-text); outli
 html[data-phone] :is(.ttb-pm-list h3, .ttb-sday-l, .ttb-top) > button.ttb-off-name { position: relative; text-align: start; overflow: visible; white-space: normal; }
 html[data-phone] :is(.ttb-pm-list h3, .ttb-sday-l, .ttb-top) > button.ttb-off-name::before { content: ''; position: absolute; inset-inline: 0; top: 50%; height: 44px; min-height: 100%; transform: translateY(-50%); } /* as tall as a finger needs */
 html[data-phone] .ttb-pm-days button.is-public .ttb-num, html[data-phone] .ttb-week-d.is-public .ttb-num { text-decoration: underline; text-decoration-color: var(--muted); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-html[data-phone] .ttb-grid[data-cols='7'] .ttb-off-name.is-public:not(.is-run) { visibility: visible; width: 100%; padding: 0 1px; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 11px; line-height: 13px; text-align: center; }
+html[data-phone] .ttb-grid[data-cols='7'] .ttb-off-name.is-public:not(.in-run) { visibility: visible; width: 100%; padding: 0 1px; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 11px; line-height: 13px; text-align: center; }
 /* The list */
 .pubh-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pubh-top > .btn { height: 36px; }

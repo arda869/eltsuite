@@ -26,7 +26,7 @@ export function OffName({ day, inside }: { day: number; /** It stands in the day
   let days = 1;
   while (first && new Date(addDays(day, days)).getDay() !== 1 && on(addDays(day, days)) === name) days++;
   // The teacher's own days open Days without lessons, also when the day is a public holiday too. The others open the public holidays.
-  const runs = own ? (first ? ' is-first' : '') : ' is-public' + (!inside || (first && days === 1) ? '' : first ? ' is-run is-first' : ' is-run');
+  const runs = own ? (first ? ' is-first' : '') : ' is-public' + (!inside || (first && days === 1) ? '' : first ? ' in-run is-first' : ' in-run');
   const look = { className: 'ttb-off-name' + runs, title: name, style: { ['--days' as string]: days } as CSSProperties, onClick: (e: MouseEvent) => { e.stopPropagation(); (own ? openOff : pub.open)(day); } };
   return inside ? <small {...look}>{name}</small> : <button type="button" aria-label={`${name}. Open ${own ? 'Days without lessons' : 'the public holidays'}`} {...look}>{name}</button>;
 }
