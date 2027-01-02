@@ -18,6 +18,8 @@ import { addLearners, changeProblem, giveLearnerPin, removeLearner, resetPin, ty
 import { MoveLearner, RenameLearner } from './LearnerChange';
 import { LANGUAGES, saveLearnerLangs } from '../lib/langs';
 import { isDemo, type ClassDoc } from '../lib/classes';
+import { theme } from '../lib/themes';
+import { pinCardsHtml } from '../lib/pinCards';
 import { canEdit, keepsClass } from '../lib/coteach';
 import { useNavigate } from 'react-router-dom';
 import { Avatar } from './avatars';
@@ -213,23 +215,12 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
   function printCards(list: Learner[] = sorted) { printPins(c, list.map((l) => ({ name: l.displayName, pin: pins[l.id] ?? '—' }))); }
   function printPins(c: ClassDoc, list: { name: string; pin: string }[]) {
     sentLink(c);
-    const rows = list
-      .map(
-        (l) =>
-          `<div class="pc"><div class="n">${l.name.replace(/</g, '&lt;')}</div><div class="k">Class code</div><div class="v">${c.classCode}</div><div class="k">PIN</div><div class="v">${l.pin}</div><div class="u">${classJoinLink(c.classCode).replace(/^https?:\/\//, '')}</div></div>`,
-      )
-      .join('');
+    // The window opens in the press itself, then it is filled.
     const w = window.open('', '_blank');
-    if (!w) return;
-    w.document.write(`<!doctype html><title>PIN cards · ${c.name}</title><style>
-      body{font-family:Karla,system-ui,sans-serif;margin:24px;color:#33302c}
-      h1{font:500 18px Georgia,serif;margin:0 0 16px}
-      .g{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-      .pc{border:1px dashed #bbb;border-radius:10px;padding:14px;break-inside:avoid}
-      .n{font:600 16px Georgia,serif;margin-bottom:8px}.k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#868686}
-      .v{font-size:18px;font-weight:600;letter-spacing:.12em;margin-bottom:6px}.u{font-size:11px;color:#737373}
-    </style><h1>${c.name.replace(/</g, '&lt;')} · ELT Suite sign-in</h1><div class="g">${rows}</div><script>window.onload=()=>window.print()</script>`);
-    w.document.close();
+    if (!w) return void tell('Your browser blocked the print window. Allow pop-ups for this site, then press Print PIN cards again.');
+    void pinCardsHtml({ title: c.name, code: c.classCode, link: classJoinLink(c.classCode), cards: list, origin: location.origin, accent: theme(c.themeColor).text })
+      .then((html) => { w.document.write(html); w.document.close(); w.focus(); })
+      .catch((e) => { console.error(e); w.close(); void tell('We couldn’t make the PIN cards. Check your connection and try again.'); });
   }
 
   const joinedIn = movedTo ?? c;
