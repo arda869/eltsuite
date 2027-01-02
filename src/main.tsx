@@ -364,7 +364,8 @@ function useKeepAddress(signedIn: boolean, ready: boolean) {
 // After signing out: the start page (for a learner, where learners sign in), instead of a page that now asks for a sign-in.
 function ToStart() {
   const navigate = useNavigate();
-  useEffect(() => { const to = learnerLeft() ? '/join' : '/'; leftDone(); navigate(to, { replace: true }); }, [navigate]);
+  const [to] = useState(() => (learnerLeft() ? '/join' : '/'));
+  useEffect(() => { leftDone(); navigate(to, { replace: true }); }, [navigate, to]);
   return <Boot />;
 }
 

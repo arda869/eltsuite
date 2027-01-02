@@ -112,10 +112,67 @@ async function writing(s, BASE, axe) {
   const mia = await person(s, BASE, `/learn/old?task=${more}`, 'Mia'); await mia.locator('[data-pic]').first().waitFor({ timeout: 60000 }); await axe(mia, 'Matching with pictures'); await pic(mia, 'matching-learner');
 }
 
+/** What a teacher of children meets while setting a class up, and a child while leaving. */
+async function settingUp(s, BASE, axe) {
+  const d = await stars(s, `item('home', 'Play at home', { type: 'practice', taskCount: 0 }); delete fs[C + '/items/home/tasks/talk'];
+    fs[C].goals = ''; fs[C].ages = 'under13'; fs[C].learningProfile = { ageGroup: 'Young learners', goals: '' };
+    for (const k of Object.keys(fs)) if (k.startsWith(C + '/learners/') && String(fs[k].displayName).startsWith('Mia')) fs[k].displayName = 'Elif Yıldız (Elfy)';`), { p } = s;
+
+  // A class under 13: the look for children, and a hint about children's goals. The teacher's own choice stays.
+  await p.goto(`${BASE}/classes`); await p.getByRole('button', { name: 'Make a class', exact: true }).first().click(); const w = p.getByRole('dialog', { name: 'Make a class', exact: true }); await w.waitFor();
+  await w.getByLabel('Class name', { exact: true }).fill('Tiny Stars'); await w.getByRole('radio', { name: /^Under 13/ }).click(); await w.getByText('Lessons have the Young learner look.').waitFor(); await axe(p, 'Make a class, under 13'); await pic(p, 'class-under-13');
+  await w.getByRole('radio', { name: /^(Adults|18)/ }).click(); await w.getByText('Lessons have the Young learner look.').waitFor({ state: 'detached' }); await p.keyboard.press('Escape');
+
+  // PIN cards: our own letters and a code to scan.
+  await p.goto(`${BASE}/class/${d.classId}?tab=learners`); await p.addInitScript('window.__autoPrint = false'); await p.context().addInitScript('window.__autoPrint = false');
+  const [cards] = await Promise.all([p.waitForEvent('popup'), p.getByRole('button', { name: 'Print PIN cards', exact: true }).click()]); await cards.evaluate(() => { window.print = () => {}; }).catch(() => {});
+  await cards.locator('.pc').first().waitFor(); await cards.setViewportSize({ width: 900, height: 900 }); await cards.evaluate(() => document.fonts.ready);
+  assert.ok(await cards.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')).sort().join() === 'Fraunces,Karla'), 'the letters are ours'); assert.equal(await cards.getByText('Scan this. Type your name exactly as it is here.').count(), await cards.locator('.pc svg').count());
+  await cards.getByText('Elif Yıldız (Elfy)').waitFor(); await pic(cards, 'pin-cards', false); await cards.close();
+
+  // Self-practice opens like a lesson: its first task, and the same ways to start.
+  await p.goto(`${BASE}/class/${d.classId}/lesson/home`); await p.locator('.task-editor .ProseMirror').first().waitFor({ timeout: 60000 }); await p.getByText('From another lesson').first().waitFor(); assert.equal(await p.getByText('Add the first task').count(), 0);
+  await until(p, 'task 1 is there', async () => !!(await stored(p))[`classes/${d.classId}/items/home/tasks/start`]); await axe(p, 'Blank self-practice'); await pic(p, 'self-practice-start');
+
+  // Go fish, looked for among the minigames and in Search.
+  await p.goto(`${BASE}/minigames`); await p.getByText('Looking for Go fish').waitFor({ timeout: 60000 }); await pic(p, 'minigames'); await p.keyboard.press('Control+k'); await p.getByRole('dialog').getByRole('combobox').or(p.getByRole('dialog').getByRole('textbox')).first().fill('food families');
+  await p.getByRole('option', { name: /Go fish/ }).first().waitFor(); await pic(p, 'search-go-fish'); await p.getByRole('option', { name: /Go fish/ }).first().click();
+  const said = p.getByRole('dialog').filter({ hasText: 'Go fish is played in a lesson.' }); await said.waitFor(); assert.equal(await p.getByText('Go fish is played in a lesson.').count(), 1); await pic(p, 'go-fish-lead'); await said.getByRole('button', { name: 'Make a lesson' }).click();
+  await p.getByRole('menuitem').or(p.getByRole('menuitemradio')).first().click(); await p.waitForURL(/\/doc\//, { timeout: 60000 }); await p.getByText('Go fish').first().waitFor(); await until(p, 'the game is in it', async () => Object.entries(await stored(p)).some(([k, v]) => /^sharedDocs\/[^/]+\/tasks\//.test(k) && JSON.stringify(v).includes('"goFish"')));
+
+  // A song for children: a style and a topic that fit.
+  await p.goto(`${BASE}/media`); await p.getByText('Make a song').first().click(); const song = p.getByRole('dialog').filter({ hasText: 'Topic' }); await song.waitFor({ timeout: 60000 }); const topic = song.locator('textarea.mks-topic');
+  await until(p, 'a hint', async () => !!(await topic.getAttribute('placeholder'))); await song.getByLabel('Which learners?').first().click(); await p.getByRole('option', { name: /Little Stars/ }).or(p.getByRole('menuitemradio', { name: /Little Stars/ })).first().click();
+  await until(p, 'a topic for children', async () => (await topic.getAttribute('placeholder')) === 'Animals on a farm and the sounds they make.' || (await topic.getAttribute('placeholder'))); await axe(p, 'Make a song for children'); await pic(p, 'song-children');
+
+  // A child signs out: the page for learners, not the one for teachers.
+  const mia = await person(s, BASE, '/', 'Mia'); await mia.getByRole('button', { name: 'Later', exact: true }).click({ timeout: 60000 }); await mia.getByRole('button', { name: 'Account', exact: true }).click({ timeout: 60000 }); await mia.getByRole('menuitem', { name: 'Sign out', exact: true }).click(); await mia.waitForURL(/\/join/, { timeout: 30000 }); await mia.waitForTimeout(1500); await pic(mia, 'signed-out'); assert.equal(new URL(mia.url()).pathname, '/join'); assert.equal(await mia.getByText('Ask for an invitation').count(), 0);
+}
+
+/** Two children called Ali, and a game that listens. */
+async function twoAlis(s, BASE, axe) {
+  const d = await stars(s, `item('old', 'Food', { taskCount: 1 }); delete fs[C + '/items/old/tasks/talk'];
+    const all = Object.keys(fs).filter((k) => k.startsWith(C + '/learners/') && k.split('/').length === 4); for (const [n, name] of [['Leo', 'Ali Demir'], ['Ken', 'Ali Kaya']]) { const k = all.find((x) => String(fs[x].displayName).startsWith(n)), id = k.split('/').pop(), code = fs['classCodes/' + fs[C].classCode]; fs[k].displayName = name; code.roster = code.roster.map((r) => (r.id === id ? { ...r, name } : r)); }`), { p } = s;
+  await p.goto(`${BASE}/class/${d.classId}`); const task = await addFish(p, d, 'old', 'Food families', { interaction: 'groups' });
+  await p.evaluate(async ({ d, task }) => {
+    const fs = await import('/test/mock/firestore.ts'), all = JSON.parse(localStorage.mockfs), group = ['Mia', 'Ali Demir', 'Ali Kaya'].map((n) => Object.entries(all).find(([k, v]) => k.startsWith(`classes/${d.classId}/learners/`) && String(v.displayName).startsWith(n))[0].split('/').pop());
+    await fs.setDoc(fs.doc({}, `classes/${d.classId}/groupSets/g1`), { name: 'Groups', groups: [{ id: 'g', name: 'Group 1', members: group }] }); const { setTaskFlags } = await import('/src/lib/tasks.ts'); await setTaskFlags(d.classId, 'old', task, { interaction: 'groups', grouping: 'g1' });
+  }, { d, task });
+  const mia = await person(s, BASE, `/learn/old?task=${task}`, 'Mia', PHONE, [speech('yes').replace("static available = async () => 'available';", "static available = async () => 'unavailable';"), FLAT]); await mia.locator('.gf-hand').first().waitFor({ timeout: 60000 });
+  await until(mia, 'both are told apart', async () => { const t = await mia.locator('.ca-stage-main').first().innerText(); return (t.includes('Ali D.') && /Ali [KU]\./.test(t)) || t.slice(0, 400); });
+  assert.equal(await mia.getByText(/^With a keyboard:/).count(), 0, 'nobody has used a keyboard'); await pic(mia, 'two-alis');
+  // On her own, with the computer, she asks by speaking.
+  await mia.getByRole('button', { name: 'Play on your own' }).click(); await mia.getByText('The others aren’t here now.').waitFor({ state: 'detached' }); await mia.getByRole('button', { name: /^(Ask |Tap and ask)/ }).last().click();
+  await pic(mia, 'microphone'); await mia.getByText('Press and say it.').waitFor({ timeout: 10000 }); assert.equal(await mia.getByRole('button', { name: 'Type instead', exact: true }).count(), 1); await axe(mia, 'Asked for the microphone');
+  await p.goto(`${BASE}/class/${d.classId}/lesson/old`); await p.locator('.task-row').filter({ hasText: 'Food families' }).first().click(); await p.waitForTimeout(4000); await pic(p, 'two-alis-teacher'); await p.getByText(/Ali D\./).first().waitFor({ timeout: 10000 });
+}
+
 export const childrenJourneys = {
   'Children: one child plays Go fish with the computer, in self-practice and at home after a class game': fishAlone,
   'Children: “As a learner” opens a hidden lesson and a hidden task, and says that learners can’t': hiddenLesson,
   'Children: the class chat says what is there, and leaves the child’s list when it is turned off': classChat,
   'Children: a name with a nickname in brackets works either way at sign-in': nickname,
   'Children: writing a matching and a song, with the emoji, the tools and the words where they belong': writing,
+  'Children: setting a class up, from its ages to the PIN cards, and a child signs out to the learners’ page': settingUp,
+  'Children: two called Ali are told apart, and the microphone is asked for in a line': twoAlis,
 };
