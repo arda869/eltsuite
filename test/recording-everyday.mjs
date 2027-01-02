@@ -236,9 +236,9 @@ export async function takes(s, base, axe, out) {
   await p.evaluate(() => window.mic.gain(0)); await p.locator('.sx-pane .sx-level', { hasText: 'Too quiet' }).waitFor();
   // “Too loud” has the colour of something wrong, and only “Good level” is green.
   const colour = async (words) => { const b = p.locator('.sx-pane .sx-level b', { hasText: words }); await b.waitFor(); return b.evaluate((e) => getComputedStyle(e).color); }, token = (name) => p.evaluate((n) => { const e = document.body.appendChild(document.createElement('i')); e.style.color = `var(--${n})`; const c = getComputedStyle(e).color; e.remove(); return c; }, name);
-  const quiet = await colour('Too quiet'); await p.evaluate(() => window.mic.gain(4)); const loud = await colour('Too loud'); assert.equal(loud, await token('wrong'));
+  const low = await colour('Too quiet'); await p.evaluate(() => window.mic.gain(4)); const loud = await colour('Too loud'); assert.equal(loud, await token('wrong'));
   if (process.env.PICTURES) { await p.locator('.sx-pane').screenshot({ path: process.env.PICTURES + 'too-loud.png' }); }
-  await p.evaluate(() => window.mic.gain(0.4)); const good = await colour('Good level'); assert.equal(good, await token('right')); assert.notEqual(good, loud); assert.notEqual(good, quiet);
+  await p.evaluate(() => window.mic.gain(0.4)); const good = await colour('Good level'); assert.equal(good, await token('right')); assert.notEqual(good, loud); assert.notEqual(good, low);
   // Closed, the microphone is let go.
   assert.equal(await live(p), 1); await tab(p, 'Sound').click(); await p.waitForFunction(() => window.mic.live() === 0); await p.locator('.sx-armed').waitFor({ state: 'detached' });
 
