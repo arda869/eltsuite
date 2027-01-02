@@ -146,12 +146,20 @@ const training = (kind: TTKind, n: string, also: string[], mode: string): Form =
 };
 
 // ---- Pictures and sound still to be made or added
+const SCRIPTS = { hidden: 'none', shown: 'show', 'line by line': 'karaoke' };
+/** A recording whose script nobody has chosen for follows the task's gaps (lib/scriptGaps.ts). Written without a script; one with it was chosen. */
+const follows = (type: string, kind: string) => type === 'media' && kind === 'audio';
 const player = (type: 'media' | 'inlineMedia', kind: 'audio' | 'video', n: string, also: string[], eg: string): Form => ({
-  n, also, type, ...(type === 'inlineMedia' ? { inline: true as const } : {}), is: (a) => (a.kind ?? 'audio') === kind, base: () => ({ type, attrs: { kind, ...(type === 'inlineMedia' ? { scriptMode: 'none' } : {}) } }), eg,
+  n, also, type, ...(type === 'inlineMedia' ? { inline: true as const } : {}), is: (a) => (a.kind ?? 'audio') === kind, base: () => ({ type, attrs: { kind, ...(type === 'inlineMedia' ? { scriptMode: 'none' } : {}), ...(follows(type, kind) ? { scriptAuto: true } : {}) } }), eg,
   main: { n: 'title', p: 'title', t: 'text' },
-  settings: [{ n: 'plays', also: ['times'], p: 'plays', t: 'number' }, { n: 'script', p: 'scriptMode', t: { hidden: 'none', shown: 'show', 'line by line': 'karaoke' } }],
+  settings: [{ n: 'plays', also: ['times'], p: 'plays', t: 'number' }, { n: 'script', p: 'scriptMode', t: SCRIPTS }],
   tell: n === 'recording' ? 'with lines, a recording for the teacher to make: a name and a colon before each line' : undefined,
+  write: (node) => {
+    const said = follows(type, kind) && !node.attrs?.scriptAuto && Object.entries(SCRIPTS).find(([, mode]) => mode === (node.attrs?.scriptMode ?? 'karaoke'))?.[0];
+    if (said) return { after: `; script: ${said}`, done: ['scriptMode'] };
+  },
   read: (it, node, r) => {
+    if (follows(type, kind) && it.set.has('scriptMode')) node.attrs!.scriptAuto = false;
     if (n !== 'recording' || !some(it) || it.kept) return;
     const names: string[] = [], lines = linesOf({ ...it, main: '' }).map((l) => { const m = /^\**([^:{}]{1,40}?)\**:\**\s+(.*)$/.exec(l), role = m ? field(m[1]) : names[0] ?? 'Narrator'; if (!names.includes(role)) names.push(role); return { role, say: field(m ? m[2] : l) }; });
     return briefNode(briefOf({ kind: 'recording', title: node.attrs!.title ?? '', lines, voices: names.map((role) => ({ role })) }), r.id()) as Node;
