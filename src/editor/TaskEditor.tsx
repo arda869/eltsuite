@@ -145,6 +145,7 @@ import { upgradeOldChoices } from './oldChoice';
 import { QuestionNumbering } from './questionNumbering';
 import { useQuickUnmount } from './quickUnmount';
 import './lesson-editor-shell.css';
+import { saidOr } from '../lib/saidOr';
 const InsertGallery = later(() => import('./InsertGallery').then((m) => m.InsertGallery));
 const OwnAiWindow = later(() => import('./OwnAiWindow').then((m) => m.OwnAiWindow));
 const MediaDialog = later(() => import('../media/MediaDialog').then((m) => m.MediaDialog));
@@ -973,7 +974,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
           void readOldScript(plain, SUITE_TYPES, classRef.current).then((content) => {
             content.forEach((item) => view.state.schema.nodeFromJSON(item).check());
             return pasteClip({ v: 1, space: '', content });
-          }).catch((error) => void tell(`We couldn’t paste that here. ${error instanceof Error ? error.message : ''}`));
+          }).catch((error) => void tell(`We couldn’t paste that here. ${saidOr(error, 'Try again.')}`));
           return true;
         }
         // Elements copied from a message or another task: with answers, pictures and sounds.

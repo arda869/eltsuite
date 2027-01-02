@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { tapWords } from '../lib/tapWords';
 import {createContext,lazy,Suspense,useContext,useState,type KeyboardEvent} from 'react';
 import type {JSONContent} from '@tiptap/react';
@@ -43,7 +44,7 @@ function PlayableLocalActivity({node,renderItem,classId=''}:LocalActivityProps) 
  const initialNames=Array.from({length:alone?1:Math.max(2,(learnerSeat??0)+1)},(_,i)=>`Learner ${String.fromCharCode(65+i)}`).join('\n');
  const [names,setNames]=useState(initialNames),[role,setRole]=useState(alone?'offline-0':learnerSeat===null?'teacher':`offline-${learnerSeat}`),[covered,setCovered]=useState(false),[error,setError]=useState('');
  const [state,setState]=useState(()=>{const ready=initialActivity(config,initialNames.split('\n').map((name,i)=>({id:`offline-${i}`,name})));if(learnerSeat===null&&!alone)return ready;try{return transition(config,ready,{type:'start'},{id:'teacher',teacher:true},Date.now());}catch{return ready;}});
- const send=(command:ActivityAction)=>{try{const action=command.type==='roll'?withRoll(config,command,n=>Math.floor(Math.random()*n)):command.type==='call'&&!command.itemId?{...command,itemId:config.items.find(i=>!state.called.includes(i.id))?.id??''}:command;setState(transition(config,state,action,{id:role,teacher:role==='teacher'},Date.now()));setError('');}catch(e){setError((e as Error).message);}};
+ const send=(command:ActivityAction)=>{try{const action=command.type==='roll'?withRoll(config,command,n=>Math.floor(Math.random()*n)):command.type==='call'&&!command.itemId?{...command,itemId:config.items.find(i=>!state.called.includes(i.id))?.id??''}:command;setState(transition(config,state,action,{id:role,teacher:role==='teacher'},Date.now()));setError('');}catch(e){setError(saidOr(e));}};
  const teacher=role==='teacher';
  // In a downloaded lesson an activity stands in its box until the teacher starts it, as it does live.
  const inBox=IN_FILE&&learnerSeat===null&&!alone,opening=useOpening(inBox?state.phase==='ready':null);

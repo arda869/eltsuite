@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { useSoundTurn } from '../lib/useSoundTurn';
 import { withoutPlace } from "../lib/picturePrepare";
 import { hintOf, pressed, tipOf, useShortcutPlace, type ShortcutId } from "../lib/shortcuts";
@@ -536,7 +537,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     setPlaying(true);
     void engine.current?.play(at).catch((e) => {
       setPlaying(false);
-      say(e.message);
+      say(saidOr(e));
     });
   };
   const playFrom = (at: number, until?: number) => {
@@ -545,7 +546,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     setPlaying(true);
     void engine.current?.play(at, false, loop ? undefined : until).catch((e) => {
       setPlaying(false);
-      say(e.message);
+      say(saidOr(e));
     });
   };
   // Right-click on a clip: it is chosen first, so the rows run the same work as the keys and the panel do for it.
@@ -725,7 +726,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       setBegun(true);
       if (long && alive.current) {
         setPlaying(true);
-        await engine.current?.play(from, true).catch((e) => { setPlaying(false); say((e as Error).message); });
+        await engine.current?.play(from, true).catch((e) => { setPlaying(false); say(saidOr(e)); });
       }
       if (!alive.current) return stream.getTracks().forEach((t) => t.stop());
       r.start();
@@ -1094,7 +1095,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
                 );
                 setSharing(null);
               } catch (e) {
-                say((e as Error).message);
+                say(saidOr(e));
               } finally {
                 setBusy("");
               }

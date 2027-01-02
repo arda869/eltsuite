@@ -6,6 +6,7 @@ import { ask, tell } from '../lib/ask';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { MoreButton } from '../components/MoreButton';
 import { RowSwipe, usePhone } from '../components/phone';
+import { saidOr } from '../lib/saidOr';
 
 // Where a restored file goes back to.
 const place = (folder?: string) => ['My Files', ...(folder ?? '').split('/').filter(Boolean)].join(' › ');
@@ -16,7 +17,7 @@ export function FileBin({ uid, docs, items, label = 'Recently deleted' }: { uid:
     ...docs.filter((d) => d.deletedAt && !d.purgeRequestedAt).map((d) => ({ id: d.id, name: d.title, kind: d.kind as FileKind, size: d.size || 0, from: d.folder ? 'a shared folder' : place(d.path), at: d.deletedAt!, restore: () => restoreSharedDoc(d), purge: () => requestDocPurge(d.id) })),
     ...items.filter((i) => i.deletedAt && !i.purgeRequestedAt).map((i) => ({ id: 'a:' + i.id, name: i.name, kind: i.kind as FileKind, size: i.size || 0, from: place(i.folder), at: i.deletedAt!, restore: () => archiveRestore(uid, i), purge: () => requestArchivePurge(uid, i.id) })),
   ].sort((a, b) => b.at - a.at);
-  const run = async (fn: () => Promise<unknown>) => { setBusy(true); rowsWillMove('.file-bin-list > li'); try { await fn(); } catch (e) { void tell(e instanceof Error ? e.message : 'We couldn’t change this list just now. Check your connection and try again.'); } finally { setBusy(false); } };
+  const run = async (fn: () => Promise<unknown>) => { setBusy(true); rowsWillMove('.file-bin-list > li'); try { await fn(); } catch (e) { void tell(saidOr(e, 'We couldn’t change this list just now. Check your connection and try again.')); } finally { setBusy(false); } };
   const purge = (r: (typeof rows)[number]) => void ask(`Delete “${r.name}” for good? You can’t undo this.`, { ok: 'Delete for good', danger: true }).then((ok) => { if (ok) return run(r.purge); });
   const empty = async () => {
     if (!(await ask(`Delete ${rows.length === 1 ? 'the file' : `all ${rows.length} files`} here for good? You can’t undo this.`, { ok: 'Delete for good', danger: true }))) return;

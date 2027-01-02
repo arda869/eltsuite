@@ -9,6 +9,7 @@ import { quizApi, saveSeat, type Seat } from '../quiz/live';
 import { LEARNER_NAME_MAX } from '../lib/joining';
 import { BAD_CODE, CodeChip, CodeStep, JoinFrame, NO_PIN, NameField, NameStep, PinBoxes, codeKind, codeWords, joinProblem, nameGap, noMatch, readCode, secretGap } from './JoinParts';
 import { buzz } from '../lib/buzz';
+import { saidOr } from '../lib/saidOr';
 
 function lastCode() {
   try {
@@ -55,7 +56,7 @@ export function LearnerJoin(_: { home?: boolean }) {
       catch (e) { if (!noSuchCode(e)) throw e; lesson = e; }
       try { const r = await quizApi<Seat>('join', { code, name: name.trim() }); saveSeat({ runId: r.runId, pid: r.pid, token: r.token, name: r.name, member: r.member }); nav(`/game/${code}`); }
       catch (e) { throw noSuchCode(e) && /ended|finished/.test((lesson as Error).message) ? lesson : e; }
-    } catch (e) { if (noSuchCode(e)) buzz('no'); setError(noSuchCode(e) && !/ended|finished/.test((e as Error).message) ? 'We couldn’t find that code. Check it with your teacher.' : (e as Error).message || 'We couldn’t reach ELT Suite. Check your connection and try again.'); } finally { setBusy(false); }
+    } catch (e) { if (noSuchCode(e)) buzz('no'); setError(noSuchCode(e) && !/ended|finished/.test((e as Error).message) ? 'We couldn’t find that code. Check it with your teacher.' : saidOr(e, 'We couldn’t reach ELT Suite. Check your connection and try again.')); } finally { setBusy(false); }
   }
 
   async function submit(e: FormEvent) {

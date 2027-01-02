@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 // A game on a player's own screen, at /game (type the code) and /game/{code}, or inside a lesson.
 // Guests choose a nickname; a learner signed in to the game's class plays under their own name.
 // Live: the screen follows the teacher's game and shows everything the big screen shows.
@@ -291,7 +292,7 @@ function SelfPlay({ seat, live, onLeave }: { seat: Seat; live: LiveState; onLeav
       setDraft({});
       if (r.done) playSfx('first');
     } catch (e) {
-      setError((e as Error).message);
+      setError(saidOr(e));
     } finally {
       setBusy(false);
     }

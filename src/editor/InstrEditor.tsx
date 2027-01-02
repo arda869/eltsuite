@@ -51,6 +51,7 @@ import { useQuickUnmount } from './quickUnmount';
 import { EmojiText } from '../emoji/EmojiText';
 import { Predict } from '../predict/ghost';
 import type { Writer } from '../predict/live';
+import { saidOr } from '../lib/saidOr';
 
 // The task instruction as rich text: bold, colour, highlight, a definition on a word, IPA, word stress.
 // One line (Shift + Enter for a new line). The plain text is kept beside it for exports and search.
@@ -211,7 +212,7 @@ export function InstrEditor({ places = [], doc, text, latest, classId: givenClas
             const inline = instructionNodes(content).flatMap((node, index) => [...(index ? [{ type: 'hardBreak' }] : []), ...(node.content ?? [])]);
             inline.forEach((node) => view.state.schema.nodeFromJSON(node).check());
             editorRef.current?.chain().focus().insertContent(inline).run();
-          }).catch((error) => void tell(`We couldn’t paste that here. ${error instanceof Error ? error.message : ''}`));
+          }).catch((error) => void tell(`We couldn’t paste that here. ${saidOr(error, 'Try again.')}`));
           return true;
         }
         if (!editorRef.current || !pastePlain(editorRef.current, plain, html, { space, field: true })) return false;

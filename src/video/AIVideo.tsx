@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { AiLiveLine } from "../ai/live/AiLive";
 import { useWeekOn } from "../ai/week";
 import { NSelect } from '../components/Select';
@@ -116,7 +117,7 @@ export function AIVideo({
             });
             if (r.message) onError(r.message);
           } catch (e) {
-            setFailure((e as Error).message);onError((e as Error).message);
+            setFailure(saidOr(e));onError(saidOr(e));
           }
         }),
       );
@@ -157,7 +158,7 @@ export function AIVideo({
       }
     } catch (e) {
       patch(s.id, { status: "failed" });
-      setFailure((e as Error).message);onError((e as Error).message);
+      setFailure(saidOr(e));onError(saidOr(e));
     } finally {
       setBusy("");
     }
@@ -205,7 +206,7 @@ export function AIVideo({
         ready: true,
       });
     } catch (e) {
-      setFailure((e as Error).message);onError((e as Error).message);
+      setFailure(saidOr(e));onError(saidOr(e));
     } finally {
       setBusy("");
     }
@@ -398,7 +399,7 @@ export function AIVideo({
                       });
                       patch(s.id, { status: r.status });
                     } catch (e) {
-                      setFailure((e as Error).message);onError((e as Error).message);
+                      setFailure(saidOr(e));onError(saidOr(e));
                     }
                   }}
                 >

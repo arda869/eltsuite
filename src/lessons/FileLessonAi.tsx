@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { useEffect, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { AiButton, AiMark } from '../components/AiMark';
@@ -79,7 +80,7 @@ export function FileLessonAi({ fileId, selectedTaskId, selectedTask, beforeOpen,
       const reply = (await call({ action: 'fileTaskAiApply', fileId, requestId: job.id, ...(leaveOut.length ? { leaveOut } : {}) })).data;
       if (!reply.applied) throw Error('We couldn’t add the draft. Your lesson hasn’t changed. Try again.');
       job.clear(); setMaking(false); onApplied(reply.taskIds ?? [reply.taskId ?? ''], 'next');
-    } catch (cause) { job.setError((cause as Error).message); } finally { setAdding(false); }
+    } catch (cause) { job.setError(saidOr(cause)); } finally { setAdding(false); }
   };
   useEffect(() => {
     try {
@@ -97,7 +98,7 @@ export function FileLessonAi({ fileId, selectedTaskId, selectedTask, beforeOpen,
         if (reply.status === 'completed' && reply.result) { setResult(reply.result); setError(''); }
         else if (reply.status === 'failed') { setDraftFailed(true); setError(reply.error || 'We couldn’t finish this draft. Your lesson is as it was.'); }
         else setError('');
-      } catch (cause) { if (!cancelled) setError((cause as Error).message); }
+      } catch (cause) { if (!cancelled) setError(saidOr(cause)); }
     };
     void poll();
     const timer = window.setInterval(() => void poll(), 4000);
@@ -134,7 +135,7 @@ export function FileLessonAi({ fileId, selectedTaskId, selectedTask, beforeOpen,
       else if (reply.error) setError(reply.error);
     } catch (cause) {
       // Stopped by the teacher: back to the request, as they left it.
-      if (wasStopped(cause)) { setRequestId(''); localStorage.removeItem(storageKey); } else setError((cause as Error).message);
+      if (wasStopped(cause)) { setRequestId(''); localStorage.removeItem(storageKey); } else setError(saidOr(cause));
     }
     finally { setBusy(false); }
   };
@@ -146,7 +147,7 @@ export function FileLessonAi({ fileId, selectedTaskId, selectedTask, beforeOpen,
       if (!reply.applied) throw Error('We couldn’t add the draft.');
       localStorage.removeItem(storageKey);
       onApplied([reply.taskId ?? ''], mode!); setMode(null); setDialogOpen(false); setResult(null); setRequestId('');
-    } catch (cause) { setError((cause as Error).message); }
+    } catch (cause) { setError(saidOr(cause)); }
     finally { setBusy(false); }
   };
   // The result waits until the last change has been shown, or the teacher asks for it.

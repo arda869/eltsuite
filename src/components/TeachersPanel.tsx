@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { useMyOrg } from '../lib/admin';
 import { coversOf, daysWords } from '../lib/cover';
 import { CoverTeachers } from './CoverTeachers';
@@ -35,7 +36,7 @@ export function TeachersPanel({ c }: { c: ClassDoc }) {
       setEmail('');
       setMsg('Invitation sent. They’ll see it on their Classes page when they sign in with that email address.');
     } catch (e) {
-      setMsg((e as Error).message);
+      setMsg(saidOr(e));
     }
   };
   return (
