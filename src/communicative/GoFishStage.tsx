@@ -10,6 +10,7 @@ import { linesToSay, loadFrom, SayAloud } from '../lib/sayAloud';
 import { namesFor } from '../lib/otherNames';
 import { heardOf, matchSpoken, saidWell, yesOrNo } from '../lib/spokenMatch';
 import { computerNumber } from './computerPlayer';
+import { useBack } from './PlayOn';
 import { FishBack, FishCard, fishOthers, FishPicture, FishSheet } from './FishCard';
 import { fishArt } from './fishPictures';
 import { FISH_HERE, FISH_WAIT, FISH_WHAT, FISH_WIN, fishMover, fishNames, fishNeeds, fishPlease, fishQuestion, fishQuestions, fishSetOf, fishSpoken, fishWords, seatById, seatOf, type FishSeat, type FishState } from './goFish';
@@ -45,8 +46,11 @@ const SOUND = (on: boolean) => <svg viewBox="0 0 24 24" width="18" height="18" f
 export function SeatDisc({ seat, s, colours, size }: { seat: FishSeat; s: ActivityState; colours: Record<string, number>; size: number }) {
   const one = seat.who.length === 1 ? s.people.find(p => p.id === seat.who[0]) : undefined;
   if (one) return <PlayerPiece player={one} colour={colours[one.id]} size={size} />;
-  return <span className={`gf-disc${seat.computer ? ' computer' : ''}`} style={vars({ '--ds': `${size}px`, '--n': seat.computer ? computerNumber(seat.id) : 0 })} aria-hidden="true">{seat.computer ? seat.name[0] : seat.who.length}</span>;
+  return <span className={`gf-disc${robot(seat) ? ' computer' : ''}`} style={vars({ '--ds': `${size}px`, '--n': robot(seat) ? computerNumber(seat.id) : 0 })} aria-hidden="true">{robot(seat) ? seat.name[0] : seat.who.length}</span>;
 }
+/** A computer player's own seat: not one that it plays for somebody who has gone. */
+const robot = (x: FishSeat) => !!x.computer && !x.gone;
+const winsOf = (f: FishState, x: FishSeat) => f.wins[x.who[0] ?? x.id] ?? 0;
 /** How many cards a seat holds now: one more or fewer between a card and the one given back. */
 export const handSize = (f: FishState, id: string) => (f.sizes[id] ?? 0) + (f.step !== 'give' && f.step !== 'won' ? 0 : f.last?.yes && f.last.back === undefined ? (f.last.from === id ? 1 : f.last.to === id ? -1 : 0) : 0);
 const Wins = ({ n }: { n: number }) => (n ? <span className="gf-wins" title={`${n} ${n === 1 ? 'round' : 'rounds'} won`}><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="m6 1.2 1.5 3.1 3.4.4-2.5 2.3.7 3.4L6 8.7l-3.1 1.7.7-3.4L1.1 4.7l3.4-.4z" fill="currentColor" /></svg>{n}<span className="sr-only"> {n === 1 ? 'round' : 'rounds'} won</span></span> : null);
@@ -73,8 +77,9 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
   useRoom(root, s.phase === 'running');
   const me = teacher ? undefined : seatOf(f, selfId), mover = fishMover(f), hand = useMemo(() => (me && f?.hands[me.id]) || [], [f, me]);
   const words = fishWords(c), labels = c.settings.fishLabels === true, item = useCallback((id?: string) => c.items.find(i => i.id === id), [c.items]);
-  const key = `${f?.round ?? 0}:${f?.n ?? 0}`, step = f?.step, mine = !!me && mover?.id === me.id;
-  const alone = !!f?.seats.some(x => x.computer), others = useMemo(() => { const all = f?.seats ?? [], at = me ? all.findIndex(x => x.id === me.id) : -1; return at < 0 ? all : [...all.slice(at + 1), ...all.slice(0, at)]; }, [f?.seats, me]);
+  const key = `${f?.round ?? 0}:${f?.n ?? 0}`, step = f?.step, mine = !!me && !me.computer && mover?.id === me.id;
+  // The computer's voice, and speaking to it, are for somebody with nobody else at the table. With others there, its words are on the screen.
+  const alone = !!f?.seats.some(robot) || (!!me && !!f && f.seats.every(x => x.computer || x.id === me.id)), others = useMemo(() => { const all = f?.seats ?? [], at = me ? all.findIndex(x => x.id === me.id) : -1; return at < 0 ? all : [...all.slice(at + 1), ...all.slice(0, at)]; }, [f?.seats, me]);
 
   const usual = useContext(MiniStyle), simply = !!useMySupport()?.simple, look = simply ? 'simple' : isMiniLook(c.settings.look) ? c.settings.look : usual, [plain, setPlain] = useState(() => !(look === 'simple' ? canDraw(true) : (can3D ??= canDraw()))), [paused, setPaused] = useState(false);
   // What the learner has chosen so far this turn.
@@ -112,10 +117,12 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
     // A computer player asks for the card politely as it crosses the table, and the winner speaks after that.
     const about = item(f.last?.card), crossed = f.last && f.last.back === undefined && (f.step === 'give' || f.step === 'won');
     const first = crossed && about ? [{ by: f.last!.from, text: fishPlease(about) }, ...(f.step === 'won' ? [{ by: f.last!.to, text: FISH_HERE }] : [])] : [];
-    void speak([...first, ...(line ? [line] : [])].filter(x => seatById(f, x.by)?.computer));
+    void speak([...first, ...(line ? [line] : [])].filter(x => alone && seatById(f, x.by)?.computer));
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const waitingFor = drive && !paused && s.phase === 'running' && mover?.computer ? key : null;
-  useComputerTurn({ turn: waitingFor, quiet: !saying, move: () => { if (f) send({ type: 'fishComputer', n: f.n }); } });
+  useComputerTurn({ turn: waitingFor, quiet: !saying, move: () => { if (f) send({ type: 'fishComputer', n: f.n }); }, thinking: alone ? undefined : READING });
+  const away = !!me?.gone;
+  useBack(!!f && canAct && s.phase === 'running', !!f?.gone?.includes(selfId), () => send({ type: 'fishBack' }));
   const warm = () => { aloud.current?.warm(); const next = others.filter(x => x.computer); for (const x of next) aloud.current?.prepare([words.yes, words.no, FISH_HERE], computerNumber(x.id)); };
 
   // A card that changes hands crosses the table.
@@ -207,7 +214,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
       <div><small>{f.ask ? <>{nameOf(asker)} {asker?.id === me?.id ? 'ask' : 'asks'} {them(asked)}</> : nameOf(saidBy)}</small>
         {saidText && <p>{saidText}</p>}
         {listen && !saidText && <p className="gf-listen">Listen to {nameOf(asker)}.</p>}</div></div>
-    {saidBy.computer && soundOn && !building && <button type="button" className="gf-again" aria-label="Hear it again" title="Hear it again" onClick={() => { warm(); void speak([{ by: saidBy.id, text: line?.text ?? saidText }]); }}>{SOUND(true)}</button>}
+    {alone && saidBy.computer && soundOn && !building && <button type="button" className="gf-again" aria-label="Hear it again" title="Hear it again" onClick={() => { warm(); void speak([{ by: saidBy.id, text: line?.text ?? saidText }]); }}>{SOUND(true)}</button>}
   </div> : null;
   // The right form of what the learner has just said, quietly.
   const gentle = note ? <p className="gf-form" role="note">You can say: <b>“{note}”</b></p> : null;
@@ -220,7 +227,8 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
       <div className="gf-won-cards" role="img" aria-label={`The four cards: ${fishSetOf(c.items, f.set).map(i => i.title).join(', ')}`}>{fishSetOf(c.items, f.set).map((i, n) => <span key={i.id} style={vars({ '--i': n })}><FishCard item={i} classId={classId} labels={labels} /></span>)}</div>
       {(me || teacher) && <button type="button" className="btn primary gf-go" disabled={!canAct} aria-keyshortcuts="Space" onClick={() => { warm(); send({ type: 'fishDeal' }); }}>Deal again</button>}
     </div>;
-  } else if (step === 'wait') doing = <p className="gf-line">The game starts when there are enough players.</p>;
+  } else if (away) doing = <div className="gf-build"><p className="gf-line">{PLAYS_FOR_YOU}</p><button type="button" className="btn primary gf-go" disabled={!canAct} onClick={() => { warm(); send({ type: 'fishBack' }); }}>I’m back</button></div>;
+  else if (step === 'wait') doing = <p className="gf-line">The game starts when there are enough players.</p>;
   else if (building) {
     const who = seatById(f, to), ready = !!wanted && !!who && !maybe.length;
     const shown = maybe.length ? maybe.map(id => item(id)).filter((i): i is ActivityItem => !!i) : choices;
@@ -259,9 +267,9 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
     {pickedItem ? <button type="button" className="btn primary gf-go" disabled={!canAct} aria-keyshortcuts="Space" data-next="" onClick={() => { warm(); send({ type: 'fishGive', card: picked }); }}>Give this card</button> : <p className="gf-tell">Choose one from your hand.</p>}
   </div>;
   else if (mover) doing = <div className="gf-build">
-    <p className="gf-line">{step === 'answer' ? <><b>{nameOf(mover)}</b> is answering.</> : step === 'please' ? <><b>{nameOf(mover)}</b> asks for it politely.</> : step === 'give' ? <><b>{nameOf(mover)}</b> is choosing a card to give back.</> : <><b>{nameOf(mover)}</b> is choosing what to ask for.</>}</p>
+    <p className="gf-line">{mover.gone ? playsFor(firstNameOf(mover)) : step === 'answer' ? <><b>{nameOf(mover)}</b> is answering.</> : step === 'please' ? <><b>{nameOf(mover)}</b> asks for it politely.</> : step === 'give' ? <><b>{nameOf(mover)}</b> is choosing a card to give back.</> : <><b>{nameOf(mover)}</b> is choosing what to ask for.</>}</p>
     {!me && !teacher && <p className="gf-tell">You’ll get cards in the next deal.</p>}
-    {slow && me && !mover.computer && <button type="button" className="btn small-btn" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, mover, firstNameOf)}</button>}
+    {slow && me && !mover.computer && <button type="button" className="btn small-btn" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{`Carry on without ${firstNameOf(mover)}`}</button>}
   </div>;
 
   if (!plain) {
@@ -269,17 +277,17 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
     const winning = step === 'won' ? fishSetOf(c.items, f.set) : [], family = new Set(winning.map(i => i.id)), selfWon = f.winner === me?.id, give = mine && step === 'give';
     const pick = canAct && mine && (step === 'ask' || step === 'give'), shownHand = hand.filter(id => !(selfWon && family.has(id)));
     const cards: TableCard[] | null = me && step !== 'wait' ? shownHand.map(id => { const i = item(id)!, fresh = give && f.last?.card === id; return { item: i, fresh, label: i.title + (fresh ? ', the card you got' : ''), press: pick && !fresh ? () => choose(picked === id ? '' : id, '') : undefined }; }) : null;
-    const seats: TableSeat[] = others.map(x => ({ id: x.id, name: x.id === me?.id ? 'You' : firstNameOf(x), note: x.who.length > 2 ? `${x.who.length} learners` : '', wins: f.wins[x.computer ? x.id : x.who[0]] ?? 0, cards: Math.max(0, handSize(f, x.id) - (f.winner === x.id && step === 'won' ? 4 : 0)), now: mover?.id === x.id, asked: (building ? to : f.ask?.to) === x.id,
-      colour: x.computer ? ['#7a5aa8', '#2f7f86', '#b0603a', '#8a4a6e', '#4a6ea8'][computerNumber(x.id) % 5] : playerColour(colours[x.who[0]]), colourNo: colours[x.who[0]], person: x.who.length === 1 ? s.people.find(q => q.id === x.who[0]) : undefined,
-      label: building ? `Ask ${firstNameOf(x)}` : `${firstNameOf(x)}${x.computer ? ', computer' : ''}`, press: building && canAct ? () => { setTo(x.id); setTell(''); } : undefined }));
+    const seats: TableSeat[] = others.map(x => ({ id: x.id, name: x.id === me?.id ? 'You' : firstNameOf(x), note: x.who.length > 2 ? `${x.who.length} learners` : '', wins: winsOf(f, x), cards: Math.max(0, handSize(f, x.id) - (f.winner === x.id && step === 'won' ? 4 : 0)), now: mover?.id === x.id, asked: (building ? to : f.ask?.to) === x.id,
+      colour: robot(x) ? ['#7a5aa8', '#2f7f86', '#b0603a', '#8a4a6e', '#4a6ea8'][computerNumber(x.id) % 5] : playerColour(colours[x.who[0]]), colourNo: colours[x.who[0]], person: x.who.length === 1 ? s.people.find(q => q.id === x.who[0]) : undefined,
+      label: building ? `Ask ${firstNameOf(x)}` : `${firstNameOf(x)}${robot(x) ? ', computer' : ''}`, press: building && canAct ? () => { setTo(x.id); setTell(''); } : undefined }));
     const who = seatById(f, to), ready = !!wanted && !!who && !maybe.length, w = seatById(f, f.winner ?? undefined);
     const plate = step === 'won' ? (selfWon ? 'You win this round' : `${w ? nameOf(w) : 'Somebody'} wins this round`) : step === 'wait' ? 'The game starts when there are enough players.'
       : building ? (help > 0 && wanted ? (help === 1 ? <>It starts like this: {firstLetters(wanted.title)}</> : fishQuestion(c, wanted)) : maybe.length ? 'Which one do you mean?' : !pickedItem ? 'Choose a card' : !wanted ? 'Which one do you need?' : !who ? 'Who will you ask?' : `Ask ${firstNameOf(who)} for this.`)
       : mine && step === 'answer' ? `${words.ask} it?` : mine && step === 'please' ? 'Now ask politely.' : give ? `Give ${asked ? firstNameOf(asked) : 'them'} one of your cards.`
-      : mover ? (step === 'answer' ? `${nameOf(mover)} is answering.` : step === 'please' ? `${nameOf(mover)} asks for it politely.` : step === 'give' ? `${nameOf(mover)} is choosing a card to give back.` : `${nameOf(mover)}’s turn.`) : '';
+      : away ? PLAYS_FOR_YOU : mover?.gone ? playsFor(firstNameOf(mover)) : mover ? (step === 'answer' ? `${nameOf(mover)} is answering.` : step === 'please' ? `${nameOf(mover)} asks for it politely.` : step === 'give' ? `${nameOf(mover)} is choosing a card to give back.` : `${nameOf(mover)}’s turn.`) : '';
     const speak3 = (label: string, onHeard: (said: string[]) => void, instead?: 'type') => <TalkButton label={label} instead={instead} disabled={!canAct || saying} onCannot={instead ? () => setTyping(true) : undefined} onStart={() => { aloud.current?.stop(); warm(); setTell(''); }} onHeard={onHeard} />;
     const say3 = tell || (note ? `You can say: “${note}”` : '');
-    const acts = <>
+    const acts = away && step !== 'won' ? <button type="button" className="mini-go" disabled={!canAct} onClick={() => { warm(); send({ type: 'fishBack' }); }}>I’m back</button> : <>
       {step === 'won' && (me || teacher) && <button type="button" className="mini-go" disabled={!canAct} aria-keyshortcuts="Space" onClick={() => { warm(); send({ type: 'fishDeal' }); }}>Deal again</button>}
       {building && <>
         {talk && !byHand && speak3(who && wanted ? `Ask ${firstNameOf(who)}` : 'Tap and ask', heardAsk, 'type')}
@@ -296,10 +304,10 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
       </>}
       {mine && step === 'please' && <>{talk && canHear() && speak3('Tap and ask', heardPlease)}<button type="button" className={`${talk ? 'mini-other' : 'mini-go'} is-long`} disabled={!canAct} aria-keyshortcuts="Space" onClick={() => please()}>{about ? fishPlease(about) : 'Can I have it, please?'}</button></>}
       {give && pickedItem && <button type="button" className="mini-go" disabled={!canAct} aria-keyshortcuts="Space" data-next="" onClick={() => { warm(); send({ type: 'fishGive', card: picked }); }}>Give this card</button>}
-      {!mine && slow && me && mover && !mover.computer && <button type="button" className="mini-other" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, mover, firstNameOf)}</button>}
+      {!mine && slow && me && mover && !mover.computer && <button type="button" className="mini-other" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{`Carry on without ${firstNameOf(mover)}`}</button>}
     </>;
     // The ask card: what somebody says, or what to do now.
-    const said = step !== 'won' && saidBy && !(building && pickedItem) && !(give && pickedItem), again = said && saidBy.computer && soundOn && !building;
+    const said = step !== 'won' && saidBy && !(building && pickedItem) && !(give && pickedItem), again = said && alone && saidBy.computer && soundOn && !building;
     const ask3 = { key, note: say3 || (!mine && mover && !me && !teacher ? 'You’ll get cards in the next deal.' : undefined), ...(said ? {
       by: `${plate}`, text: saidText || (listen ? `Listen to ${nameOf(asker)}.` : `${nameOf(asker)} asks ${them(asked)}.`),
       picture: showPicture && about && (f.ask || step === 'please') ? <FishPicture item={about} classId={classId} /> : undefined,
@@ -311,7 +319,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
       <Suspense fallback={null}><FishTable look={look} classId={classId} accent={accentOf(root.current)} words={labels} items={c.items} round={f.round} dealt={!f.ask && !f.last} seats={seats} hand={cards} chosen={step === 'answer' || step === 'please' ? '' : picked} family={winning} winner={f.winner ?? ''}
         speaker={line ? (line.by === me?.id ? '' : line.by) : mover ? (mover.id === me?.id ? '' : mover.id) : null}
         mood={step === 'won' && f.winner ? { key: `${key}:win`, seat: f.winner, is: 'win' } : f.last && step === 'please' ? { key: `${f.round}:${f.last.n}:yes`, seat: f.last.to, is: 'yes' } : f.last && !f.last.yes && !f.ask ? { key: `${f.round}:${f.last.n}:no`, seat: f.last.to, is: 'no' } : null}
-        turn={step === 'wait' || step === 'won' ? undefined : mine ? 'Your turn' : mover ? `${firstNameOf(mover)}’s turn` : undefined} won={me ? f.wins[me.computer ? me.id : selfId] ?? 0 : undefined} ask={ask3} choices={choose3} acts={acts}
+        turn={step === 'wait' || step === 'won' ? undefined : mine ? 'Your turn' : mover ? `${firstNameOf(mover)}’s turn` : undefined} won={me ? f.wins[selfId] ?? 0 : undefined} ask={ask3} choices={choose3} acts={acts}
         pause={alone && drive ? { on: paused, set: v => { setPaused(v); if (v) aloud.current?.stop(); } } : undefined} sound={soundOn} setSound={setSoundOn} onFail={() => { if (look !== 'simple') can3D = false; setPlain(true); }} /></Suspense>
       <p className="sr-only" role="status" aria-live="polite">{s.phase === 'running' ? status : ''}</p>
     </div>;
@@ -319,7 +327,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
 
   const seatBody = (x: FishSeat) => <>
     <span className="gf-tag"><SeatDisc seat={x} s={s} colours={colours} size={36} />
-      <span className="gf-who"><b>{x.id === me?.id ? 'You' : firstNameOf(x)}</b>{x.computer ? <small>Computer</small> : x.who.length > 2 ? <small>{x.who.length} learners</small> : null}<Wins n={f.wins[x.computer ? x.id : x.who[0]] ?? 0} /></span></span>
+      <span className="gf-who"><b>{x.id === me?.id ? 'You' : firstNameOf(x)}</b>{x.computer ? <small>Computer</small> : x.who.length > 2 ? <small>{x.who.length} learners</small> : null}<Wins n={winsOf(f, x)} /></span></span>
     <span className="gf-fan" aria-hidden="true">{Array.from({ length: Math.max(0, handSize(f, x.id)) }, (_, n) => <i key={n} style={vars({ '--i': n, '--n': handSize(f, x.id) })} />)}</span>
   </>;
   const canPick = canAct && mine && (step === 'ask' || step === 'give');
@@ -365,6 +373,9 @@ function LookFirst({ items, classId, canAct, onDone }: { items: readonly Activit
   </div>;
 }
 
+/** With nobody listening to a voice, its words stay long enough to be read. */
+const READING = 3000;
+const playsFor = (name: string) => `The computer is playing for ${name}.`, PLAYS_FOR_YOU = 'The computer is playing for you.';
 /** A team with a name of its own keeps it whole: “Team 2”, “Mia and Leo”. */
 const shortOf = (called: ReturnType<typeof useCalled>) => (x: FishSeat) => (x.who.length > 1 ? x.name : called.name(x.name));
 const helpLabel = (f: FishState, mover: FishSeat, firstNameOf: (x: FishSeat) => string) => (f.step === 'answer' ? `Answer for ${firstNameOf(mover)}` : f.step === 'please' ? `Take the card for ${firstNameOf(mover)}` : f.step === 'give' ? `Give a card for ${firstNameOf(mover)}` : `Skip ${firstNameOf(mover)}’s turn`);
@@ -380,11 +391,11 @@ export function FishHands({ c, s, colours, busy, send, classId }: { c: ActivityC
       for (const i of hand) sets.set(i.match ?? '', [...(sets.get(i.match ?? '') ?? []), i]);
       const now = mover?.id === x.id, best = Math.max(0, ...[...sets.values()].map(v => v.length));
       return <li key={x.id} className={now ? 'now' : ''}>
-        <div className="gf-pane-who"><SeatDisc seat={x} s={s} colours={colours} size={24} /><b>{x.name}</b>{x.computer && <small>Computer</small>}{now && <span className="gf-pane-turn">{f.step === 'answer' ? 'Answering' : f.step === 'please' || f.step === 'give' ? 'Swapping a card' : 'Asking'}</span>}<Wins n={f.wins[x.computer ? x.id : x.who[0]] ?? 0} /></div>
+        <div className={`gf-pane-who${x.gone ? ' gone' : ''}`}><SeatDisc seat={x} s={s} colours={colours} size={24} /><b>{x.name}</b>{x.computer && <small>{x.gone ? 'The computer plays for them' : 'Computer'}</small>}{now && <span className="gf-pane-turn">{f.step === 'answer' ? 'Answering' : f.step === 'please' || f.step === 'give' ? 'Swapping a card' : 'Asking'}</span>}<Wins n={winsOf(f, x)} /></div>
         <dl>{[...sets].sort((a, b) => b[1].length - a[1].length).map(([name, cards]) => <div key={name} className={cards.length === best && best > 2 ? 'near' : ''}><dt>{name}<span>{cards.length} of 4</span></dt><dd>{cards.map(i => <span key={i.id}>{fishArt(i) && <FishPicture item={i} classId={classId} />}{i.title}</span>)}</dd></div>)}</dl>
-        {!x.computer && (now || x.who.length === 1) && <div className="gf-pane-acts">
-          {now && <button type="button" className="btn small-btn" disabled={busy} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, x, firstNameOf)}</button>}
-          {x.who.length === 1 && f.seats.filter(y => !y.computer).length > 1 && <button type="button" className="btn small-btn" disabled={busy} title="Everyone else gets new cards" onClick={() => send({ type: 'fishOut', id: x.who[0], out: true })}>Remove</button>}
+        {!robot(x) && ((now && !x.gone) || x.who.length === 1) && <div className="gf-pane-acts">
+          {now && !x.gone && <button type="button" className="btn small-btn" disabled={busy} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, x, firstNameOf)}</button>}
+          {x.who.length === 1 && f.seats.filter(y => !robot(y)).length > 1 && <button type="button" className="btn small-btn" disabled={busy} title="Everyone else gets new cards" onClick={() => send({ type: 'fishOut', id: x.who[0], out: true })}>Remove</button>}
         </div>}
       </li>;
     })}</ul>

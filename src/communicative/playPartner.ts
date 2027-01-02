@@ -58,7 +58,7 @@ export function seatMate(c: ActivityConfig, s: ActivityState, who: { id: string;
 /** In a game with computer players the teacher sits down in the place of one, with its cards or its sea. */
 function takeSeat(c: ActivityConfig, s: ActivityState, p: Participant, now: number, random: () => number) {
   if (c.kind === 'goFish' && s.fish) {
-    const robot = s.fish.seats.find((x) => x.computer);
+    const robot = s.fish.seats.find((x) => x.computer && !x.gone);
     if (robot) fishSeat(s, robot.id, p); else joinFish(c, s, now, random);
   }
   const g = s.grid; if (!isGrid(c.kind) || !g) return;
@@ -75,7 +75,7 @@ function fishSeat(s: ActivityState, from: string, to: { id: string; name: string
   const f = s.fish!, id = (x: string) => (x === from ? to.id : x), keys = <T,>(r: Record<string, T>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [id(k), v]));
   const said = <T extends { from: string; to: string }>(x: T): T => ({ ...x, from: id(x.from), to: id(x.to) });
   f.seats = f.seats.map((x) => (x.id === from ? { id: to.id, name: to.name, who: to.computer ? [] : [to.id], ...(to.computer ? { computer: true } : {}) } : x));
-  Object.assign(f, { hands: keys(f.hands), sizes: keys(f.sizes), wins: keys(f.wins), ask: f.ask && said(f.ask), last: f.last && said<FishAnswer>(f.last), log: f.log.map((x) => said(x)), winner: f.winner && id(f.winner), out: f.out.filter((x) => x !== from), n: f.n + 1 });
+  Object.assign(f, { hands: keys(f.hands), sizes: keys(f.sizes), wins: keys(f.wins), ask: f.ask && said(f.ask), last: f.last && said<FishAnswer>(f.last), log: f.log.map((x) => said(x)), winner: f.winner && id(f.winner), out: f.out.filter((x) => x !== from), ...(f.gone ? { gone: f.gone.filter((x) => x !== from) } : {}), n: f.n + 1 });
 }
 
 /**
@@ -91,6 +91,7 @@ export function unseatMate(c: ActivityConfig, s: ActivityState, now: number, nex
   if (s.completed?.includes(id)) kept.completed = {};
   s.away = { ...s.away, [id]: kept };
   s.people = s.people.filter((p) => p !== mate);
+  if (s.gone) s.gone = rename(s.gone, id);
   s.agreed = rename(s.agreed, id); s.completed = rename(s.completed, id); s.snapOut = s.snapOut && rename(s.snapOut, id);
   if (s.finished) s.finished = rename(s.finished, id, next?.id);
   const given = s.assignments[id]; delete s.assignments[id];

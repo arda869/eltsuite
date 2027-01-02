@@ -93,6 +93,13 @@ try {
   s = await state(d, 'one'); if (s.fish.step === 'won') { await act(d, 'one', teacher, { type: 'fishDeal' }); s = await state(d, 'one'); }
   await assert.rejects(() => act(d, 'one', auth(s.fish.seats.map(x => x.id).find(x => x !== mover(s.fish))), { type: 'fishHelp', n: s.fish.n }), /a little longer/);
   await act(d, 'one', teacher, { type: 'fishHelp', n: s.fish.n });
+  // After the wait somebody carries on, the computer plays the hand on the server, and no view learns more than before.
+  s = await state(d, 'one'); if (s.fish.step === 'won') { await act(d, 'one', teacher, { type: 'fishDeal' }); s = await state(d, 'one'); }
+  const left = mover(s.fish), here = learners.map(l => l.uid).filter(x => x !== left); await runOf(d).collection('rooms').doc('one').update({ 'state.fish.at': s.fish.at - 50_000 });
+  await act(d, 'one', auth(here[0]), { type: 'fishHelp', n: s.fish.n }); s = await state(d, 'one'); assert.equal(s.fish.seats.find(x => x.id === left).gone, true);
+  for (let n = 0; n < 4; n++) { s = await state(d, 'one'); const me = mover(s.fish), seat = s.fish.seats.find(x => x.id === me); if (!seat.computer) break; await act(d, 'one', auth(here[n % 2]), { type: 'fishComputer', n: s.fish.n }); s = await state(d, 'one'); for (const l of learners) sealed(await view(d, l.uid), s, l.uid); if (s.fish.step === 'won') break; }
+  await act(d, 'one', auth(left), { type: 'fishBack' }); s = await state(d, 'one'); assert.equal(s.fish.seats.find(x => x.id === left).computer, undefined); assert.deepEqual(s.fish.gone, []);
+  check('Somebody leaves: after the wait the computer plays their hand, nobody sees it, and they have it again when they are back');
   await assert.rejects(() => act(d, 'one', auth('a'), { type: 'fishOut', id: 'b', out: true }), /Your teacher controls/);
   await act(d, 'one', teacher, { type: 'fishOut', id: 'b', out: true });
   s = await state(d, 'one'); assert.deepEqual(s.fish.seats.map(x => x.id).sort(), ['a', 'c']); assert.equal(new Set(Object.values(s.fish.hands).map(h => h.length)).size, 1);

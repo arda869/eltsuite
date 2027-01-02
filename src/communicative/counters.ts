@@ -133,7 +133,7 @@ export function proposeCounter(c: ActivityConfig, s: ActivityState, mover: strin
 }
 
 /** Who answers: everyone in the group except the player who is moving. */
-export const counterVoters = (s: Pick<ActivityState, 'people'>, mover: string) => s.people.filter(p => p.id !== mover).map(p => p.id);
+export const counterVoters = (s: Pick<ActivityState, 'people' | 'gone'>, mover: string) => s.people.filter(p => p.id !== mover && !s.gone?.includes(p.id)).map(p => p.id);
 
 /** One answer from the group, or the teacher's decision. Returns true, false or null (still waiting). */
 export function voteCounter(c: ActivityConfig, s: ActivityState, voter: string, teacher: boolean, moveId: unknown, accept: unknown): boolean | null {
@@ -145,17 +145,23 @@ export function voteCounter(c: ActivityConfig, s: ActivityState, voter: string, 
   else {
     if (voter === move.by) throw new Error('Your group decides about your move.');
     move.votes = { ...move.votes, [voter]: accept };
-    const voters = counterVoters(s, move.by), rule = acceptedBy(c, s);
-    const yes = voters.filter(id => move.votes[id] === true).length, no = voters.filter(id => move.votes[id] === false).length;
-    if (rule === 'all') decided = no > 0 ? false : yes === voters.length ? true : null;
-    else if (rule === 'most') decided = yes * 2 > voters.length ? true : (voters.length - no) * 2 <= voters.length ? false : null;
+    decided = decideCounter(c, s, move);
   }
   if (decided === null) return null;
   settleCounter(c, s, decided);
   return decided;
 }
+/** What the group’s answers come to so far. Nobody waits for the ones who have gone, and with nobody left to ask the move counts. */
+export function decideCounter(c: ActivityConfig, s: ActivityState, move: CounterMove): boolean | null {
+  const voters = counterVoters(s, move.by), rule = acceptedBy(c, s);
+  if (rule === 'teacher') return null;
+  if (!voters.length) return s.gone?.length ? true : null;
+  const yes = voters.filter(id => move.votes[id] === true).length, no = voters.filter(id => move.votes[id] === false).length;
+  if (rule === 'all') return no > 0 ? false : yes === voters.length ? true : null;
+  return yes * 2 > voters.length ? true : (voters.length - no) * 2 <= voters.length ? false : null;
+}
 
-function settleCounter(c: ActivityConfig, s: ActivityState, ok: boolean): void {
+export function settleCounter(c: ActivityConfig, s: ActivityState, ok: boolean): void {
   const move = s.counterMove!;
   s.counterMove = null;
   if (!ok) { s.counterLast = { by: move.by, counter: move.counter, to: move.to, ok: false }; return; }

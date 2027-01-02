@@ -47,7 +47,7 @@ const pointRoom = (config: ActivityConfig, id?: string) => (config.kind === 'spe
 const GONE = 6000;
 
 /** A learner's own work: each has their own revision of it, so two learners never get in each other's way. */
-const PERSONAL: string[] = ['answer','guess','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm','passLine','snap','counterVote','gridPlace','gridDraw','gridGuess',...PAIR_PERSONAL_COMMANDS];
+const PERSONAL: string[] = ['answer','guess','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm','passLine','snap','counterVote','gridPlace','gridDraw','gridGuess','gridBack','fishBack','back',...PAIR_PERSONAL_COMMANDS];
 
 /** The computer player's own moves. They never hold up the person playing: a tap made while one is being saved waits for it. */
 const COMPUTER: string[] = ['gridComputer', 'fishComputer'];

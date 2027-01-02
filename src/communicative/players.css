@@ -116,6 +116,9 @@
 .ca[data-fit] .ca-stage-main > .fb { flex: 1; }
 .as-side .prc-text > .as-scores { margin-top: 8px; }
 .as-scores-foot { margin-top: 12px; max-width: 320px; }
+/* Carrying on without somebody who has gone, and being back. */
+.ca .ca-carry { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; }
+.ca .ca-carry p { margin: 0; font: 500 14px/1.4 var(--sans); color: var(--muted); }
 .ca .ca-ended { margin: 12px 0 0; font: 500 14px/1.4 var(--sans); color: var(--muted); }
 
 .prc-card.prc-guide { height: auto; max-height: 100%; }
@@ -134,6 +137,8 @@
 @media (max-width: 759px) {
   .lesson-layout.learner .frame-body:has(.as-strip, .ct) { overflow: clip; }
   .as-strip { display: flex; align-items: center; gap: 8px; min-height: 64px; box-sizing: border-box; padding: 4px 8px; background: var(--paper); border-top: 1px solid var(--hair); }
+  .as-strip:has(.ca-carry) { flex-wrap: wrap; padding-bottom: 8px; } .as-strip .ca-carry { flex: 0 0 100%; } .as-strip:has(.ca-carry) .as-strip-turn { flex: 1; } .as-strip:has(.ca-carry) .mact { flex: none; max-width: 60%; }
+  .ca .ca-carry .btn { min-height: 44px; }
   .as-strip-turn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 16px/1.2 var(--sans); color: var(--ink); }
   .as-strip .mact { flex: 1; min-width: 0; min-height: 0; flex-direction: row-reverse; justify-content: flex-start; gap: 12px; }
   .as-strip .mact-rest { min-width: 0; text-align: right; }

@@ -6,7 +6,7 @@
 // Privacy: a side's ships, and its picture, are kept in the teacher's copy of the game. A learner's device is sent its
 // own side, and of the other only what has been said, hit or marked (gridForLearner).
 import { shortName } from '../../lib/shortNames';
-import { computerPlayers, isComputer } from '../computerPlayer';
+import { CARRY_WAIT, computerPlayers, isComputer } from '../computerPlayer';
 import type { ActivityConfig, ActivityIssue, Participant } from '../model';
 import type { ActivityState } from '../state';
 import type { Slip } from './hear';
@@ -29,7 +29,7 @@ export const GRID = { min: 5, most: 8, side: 13, top: 10 } as const;
 /** What a game on a grid is made from. */
 export type GridConfig = Pick<ActivityConfig, 'kind' | 'settings' | 'items'>;
 /** How long nothing has to happen before anyone in the game can help it along. */
-export const GRID_WAIT = 45_000;
+export const GRID_WAIT = CARRY_WAIT;
 /** A column of headings, without the empty ones after the last. */
 const list = (all: (string | undefined)[]) => { const out = all.map((x) => (x ?? '').trim()); while (out.length && !out[out.length - 1]) out.pop(); return out; };
 export const gridHeadings = (c: Pick<ActivityConfig, 'items'>) => ({ side: list(c.items.map((i) => i.title)), top: list(c.items.map((i) => i.match)) });
