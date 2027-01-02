@@ -1,4 +1,6 @@
 import { useCallback, useEffect } from 'react';
+import type { JSONContent } from '@tiptap/core';
+import type { ActivityKind } from '../communicative/model';
 import { openMenuAt } from '../components/ContextMenu';
 import { kindChoices } from '../components/LessonModeSwitch';
 import { ask, tell } from '../lib/ask';
@@ -11,11 +13,12 @@ import { useOpenFile } from '../lib/openFile';
 import type { MiniKind } from '../minigames/model';
 import { withSamples } from '../minigames/samples';
 import type { ToolKind } from '../tools/model';
-import { newSharedDoc, type DocKind } from '../lib/sharedDocs';
+import { newSharedDoc, removeSharedDoc, type DocKind } from '../lib/sharedDocs';
 import { MAX_PDF, openPdf } from '../pdf/pdfData';
 import type { MakeCard } from './MakeRow';
 import { TemplatePage } from './Preview';
 import { APP_COLOUR } from './catalogue';
+import type { LessonGame } from './gamesInLessons';
 import { KIND, makeFromTemplate } from './make';
 import type { MakingApp, StartTemplate } from './types';
 
@@ -52,6 +55,17 @@ export function useMake() {
       return newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, 'minigame', t.name, '', { mini: withSamples(game, t.name, t.items, t.settings), toOpen: true });
     });
   };
+  /** A lesson with one of the games that are played in lessons as its first task. It asks the lesson's type first. */
+  const lessonWithGame = (g: LessonGame, el: HTMLElement) => chooseType(el, (mode) => {
+    if (user) void makeFile(makingFile('lesson', mode), async () => {
+      const [{ newCommunicativeActivity }, { appendTasksFromImport }, { FILE_LESSON }] = await Promise.all([import('../communicative/newActivity'), import('../lib/transfer'), import('../lib/tasks')]);
+      const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, 'lesson', g.name, '', { standaloneLesson: true, mode });
+      try {
+        await appendTasksFromImport(FILE_LESSON + id, '', [{ kind: 'task', title: g.name, content: { type: 'doc', content: [newCommunicativeActivity(g.kind as ActivityKind) as JSONContent] }, line: 1 }], 0);
+        return id;
+      } catch (e) { await removeSharedDoc(id).catch(() => {}); throw e; }
+    });
+  });
   const blankTool = (kind: ToolKind) => blank(kind);
   const blankCards = () => blank('flash');
   const fromTemplate = (t: StartTemplate, el: HTMLElement) => {
@@ -72,5 +86,5 @@ export function useMake() {
     });
   };
   const card = (t: StartTemplate, colour = false): MakeCard => ({ id: t.app + t.id, name: t.name, about: t.about, art: <TemplatePage t={t} />, menu: asksFirst(t), ...(colour ? { colour: APP_COLOUR[t.app] } : {}), onPick: (el) => fromTemplate(t, el) });
-  return { near, run, blank, blankLesson, blankDoc, blankMini, blankTool, blankCards, fromTemplate, uploadPdf, card };
+  return { near, run, blank, blankLesson, lessonWithGame, blankDoc, blankMini, blankTool, blankCards, fromTemplate, uploadPdf, card };
 }
