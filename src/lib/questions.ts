@@ -68,9 +68,17 @@ export function mixed<T>(list: T[], seed: string): T[] {
   return a;
 }
 
-/** A matching set's options as learners see them, and so as paper letters them. */
-export const matchOptions = (rights: string[], extras: string[], id: string): string[] =>
-  shuffle([...rights.filter((r) => r.trim()), ...extras.filter((x) => x.trim()).sort()], id);
+/** A matching set's options as learners see them, and so as paper letters them: mixed, and never one straight across from its
+ *  pair when there is another place for it. `rights`: each row's, in the order the rows are shown. */
+export const matchOptions = (rights: string[], extras: string[], id: string): string[] => {
+  const a = shuffle([...rights.filter((r) => r.trim()), ...extras.filter((x) => x.trim()).sort()], id);
+  rights.forEach((r, i) => {
+    if (!r.trim() || a[i] !== r) return;
+    const from = a.findIndex((_, k) => a[(i + 1 + k) % a.length] !== r && r !== rights[(i + 1 + k) % a.length]), j = (i + 1 + from) % a.length;
+    if (from >= 0) [a[i], a[j]] = [a[j], a[i]];
+  });
+  return a;
+};
 
 export function hasUnresolvedActivities(content?: JSONContent | null): boolean {
   return !!content && ((['communicativeActivity','pdfBox'].includes(content.type??'')&&!!content.attrs?.sealed)||!!content.content?.some(hasUnresolvedActivities));

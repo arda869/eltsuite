@@ -530,7 +530,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const pairs: { left: string; right: string }[] = open ? (a.left as unknown[]).map((left) => ({ left: String(left ?? ''), right: '' })) : a.pairs ?? [];
         const extras: string[] = a.extras ?? [];
         // The options have the letters they have on screen.
-        const right = open ? ((a.right ?? []) as unknown[]).map(String).filter((x) => x.trim()) : matchOptions(pairs.map((p) => p.right), extras, String(a.id ?? 'ws'));
+        const right = open ? ((a.right ?? []) as unknown[]).map(String).filter((x) => x.trim()) : matchOptions(pairs.filter((p) => p.left.trim() || p.right.trim()).map((p) => p.right), extras, String(a.id ?? 'ws'));
         numbered(a);
         const first = n;
         n += Math.max(1, pairs.length) - 1;
