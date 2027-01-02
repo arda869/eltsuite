@@ -12,7 +12,7 @@ export const VIDEO_WORDS = { one: 'One-to-one lessons are unlimited', group: `Gr
 /** What a week of AI is enough for: one of these or another, not all of them. Worked out from the US$1.15 a week that
  *  both plans with AI give and what each thing costs us (functions/ai/weekly-estimates.js, a lesson plan with its
  *  outline), rounded down. test/plans.test.mjs fails when a price or an amount moves them. Teachers never see money. */
-export const AI_WEEK = { tasks: 7, plans: 4, pictures: 22 };
+export const AI_WEEK = { tasks: 11, plans: 4, pictures: 22 };
 const ENOUGH = `about ${AI_WEEK.tasks} tasks, ${AI_WEEK.plans} lesson plans or ${AI_WEEK.pictures} pictures`;
 export const AI_WORDS = {
   gives: `AI every week: enough for ${ENOUGH}`,
