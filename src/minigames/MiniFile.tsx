@@ -99,11 +99,13 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
   useEffect(() => { if (offlineAsked) void offline.download(source()); }, [offlineAsked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A lesson gets the game as it stands here. Sample words are asked about first.
-  const [placing, setPlacing] = useState(false);
+  const [placing, setPlacing] = useState(false), asked = useRef<Promise<boolean> | null>(null);
   useEffect(() => {
     if (!adding) return setPlacing(false);
     let on = true;
-    void sure('Add it').then((ok) => { if (!on) return; if (ok) setPlacing(true); else onAdded(); });
+    // Asked once: React runs this twice in development when Add to a class was pressed before the game was here.
+    asked.current ??= sure('Add it').finally(() => { asked.current = null; });
+    void asked.current.then((ok) => { if (!on) return; if (ok) setPlacing(true); else onAdded(); });
     return () => void (on = false);
   }, [adding]); // eslint-disable-line react-hooks/exhaustive-deps
 
