@@ -162,6 +162,27 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       assert.deepEqual(await p.evaluate(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => k.includes('/replays/'))), []);
       return s;
     },
+    'The player: in a test nobody sees the script, whatever the recording is set to, until their results are out': async (b) => {
+      const s = await as(b, { width: 1000, height: 800 }, { type: 'exam', plays: 1, seconds: 6 }), { p, demo } = s, item = `classes/${demo.classId}/items/heard`, mp = row(p, 'At the harbour'), WORD = /Where did you go on Sunday|We went to the harbour/;
+      await patch(p, item, { exam: { minutes: null, test: true } });
+      const closed = async (what) => { await p.waitForTimeout(700); assert.doesNotMatch(await p.locator('body').innerText(), WORD, what); assert.equal(await p.getByRole('button', { name: /script/i }).count(), 0, `${what}: a button for the script`); };
+      for (const mode of ['karaoke', 'button', 'after']) {
+        await p.evaluate(({ item, mode, plays }) => { const fs = JSON.parse(localStorage.mockfs); const a = fs[`${item}/tasks/one`].content.content[0].attrs; a.scriptMode = mode; a.plays = plays; localStorage.mockfs = JSON.stringify(fs); }, { item, mode, plays: mode === 'after' ? 1 : 0 });
+        await s.open('one').catch(() => {}); const start = p.getByRole('button', { name: 'Start the test' }); await start.or(mp).first().waitFor(); if (await start.count()) await start.click();
+        await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); await closed(`${mode}, while it plays`);
+        if (mode === 'karaoke' && process.env.PICTURES) await p.screenshot({ path: `${process.env.PICTURES}test-no-script.png` });
+      }
+      await mp.getByText('No plays left').waitFor(); await closed('with no plays left');
+      await p.setViewportSize({ width: 390, height: 780 }); await p.reload(); await mp.getByText('No plays left').waitFor(); await closed('on a phone');
+      // In a line, and the page a printed code opens.
+      await p.setViewportSize({ width: 1000, height: 800 }); await p.evaluate((item) => { const fs = JSON.parse(localStorage.mockfs); for (const n of fs[`${item}/tasks/two`].content.content[0].content) if (n.attrs) Object.assign(n.attrs, { scriptMode: 'karaoke', plays: 0 }); localStorage.mockfs = JSON.stringify(fs); }, item);
+      await s.open('two'); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); await closed('in a line');
+      const qr = await s.ctx.newPage(); await qr.goto(`${BASE}/play/${demo.classId}/${s.made.one}?i=heard&t=one`); await qr.locator('.mp-play').click(); await qr.waitForTimeout(1500); assert.doesNotMatch(await qr.locator('body').innerText(), WORD, 'the page of a printed code'); await qr.close();
+      // Their results are out: the recording's own setting is back.
+      await patch(p, item, { examReleased: true }); await patch(p, `classes/${demo.classId}/examRuns/i_heard_${s.uid}`, { submittedMs: Date.now() }); await s.open('two');
+      await mp.locator('.mp-play').click(); await p.getByText(WORD).first().waitFor();
+      return s;
+    },
     'The player: I didn’t catch that, kept for the teacher, and heard again when the answers are in': async (b) => {
       const s = await as(b, { width: 390, height: 780 }, { plays: 2, caught: true, seconds: 20 }), { p, demo } = s, mp = row(p, 'At the harbour'), c = `classes/${demo.classId}`, id = (k) => `${c}/${k}/one_${s.made.one}_${s.uid}`, saved = (k = 'caught') => p.evaluate((x) => JSON.parse(localStorage.mockfs)[x] ?? null, id(k)), press = mp.getByRole('button', { name: 'I didn’t catch that' });
       await s.open('one'); assert.equal(await press.count(), 0, 'before Play there is only the row');

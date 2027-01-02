@@ -137,7 +137,7 @@ function PartFold({ a, space, update }: { a: MediaAttrs; space: string; update: 
 }
 
 function MediaPanel({ node, update, space }: ElementProps) {
-  const a = node.attrs as MediaAttrs & { notes?: boolean; caught?: boolean };
+  const a = node.attrs as MediaAttrs & { notes?: boolean; caught?: boolean }, { test } = useEditorClass();
   const inline = node.type.name === 'inlineMedia';
   if (!a.media) return <ElementPanel sound={<PHint>Choose a sound or video first: from My Files, an upload, a recording or a link.</PHint>} />;
   return (<>
@@ -154,6 +154,7 @@ function MediaPanel({ node, update, space }: ElementProps) {
               {SCRIPT_MODES.map((m) => <option key={m.k} value={m.k}>{m.label}</option>)}
             </NSelect>
           </label>
+          {test && a.scriptMode !== 'none' && <PHint>{tr(`Learners don’t see the script in this ${test}. They see it after you release the results.`)}</PHint>}
           <label className="el-field">
             <span className="el-label">Number of plays</span>
             <NSelect value={a.plays} onChange={(e) => update({ plays: Number(e.target.value) })}>

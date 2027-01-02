@@ -2637,6 +2637,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     taskContext={draft.instructions}
                     taskTitle={draft.title}
                     lessonTitle={item?.title}
+                    test={examHere?.word}
                     games={gamesHere}
                     onNotebook={NOTEBOOK ? (word, sentence) => toNotebook({ type: 'vocab', word, example: sentence }) : undefined}
                     onFlashcards={viewer ? undefined : (sel) => setCardDrafts({ heading: 'Make cards from your selection', drafts: draftsFromSelection(sel.slice, sel.text, sel.block, sel.near, draft.title || task.title) })}

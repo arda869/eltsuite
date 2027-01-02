@@ -175,7 +175,7 @@ const journeys = {
   },
 
   async 'a test and a learner’s own support: their time, and the script only where it is allowed'(s) {
-    const { p, demo: d } = s, sound = { type: 'media', attrs: { media: 'walk', title: 'The Sunday walk', scriptMode: 'none' } };
+    const { p, demo: d } = s, sound = { type: 'media', attrs: { media: 'walk', title: 'The Sunday walk', scriptMode: 'karaoke' } };
     const [mia, other] = await clear(p, d, [{ id: 'hear', title: 'Listening test', ...asTest(20), tasks: [{ ...GAPS, content: [sound, ...GAPS.content] }] }]);
     await p.evaluate(({ d, id }) => {
       const fs = JSON.parse(localStorage.mockfs), c = `classes/${d.classId}`, n = 8000 * 4, b = new Uint8Array(44 + n), v = new DataView(b.buffer), str = (at, s) => [...s].forEach((ch, i) => { b[at + i] = ch.charCodeAt(0); });
