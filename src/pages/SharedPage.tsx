@@ -18,6 +18,7 @@ import { addTask, tasksCol } from '../lib/tasks';
 import { newCollab } from '../editor/CollabNode';
 import { copyState } from '../collab/provider';
 import { newId } from '../lib/tasks';
+import { mayAddTask } from '../lib/testChoice';
 import { TopBar } from '../components/TopBar';
 import { PhoneFoot, usePhone } from '../components/phone';
 import { Loader } from '../components/Loader';
@@ -307,8 +308,8 @@ function CopyOut({ sh, tasks, onClose }: { sh: Share; tasks: SharedTask[]; onClo
       throw new Error('You can’t make a copy there.');
   }
   // The window closes at once, and the copy goes on in the panel at the bottom right. Open there leads to it.
-  function go() {
-    if (!user) return;
+  async function go() {
+    if (!user || (destination === 'class' && needLesson && !(await mayAddTask(toClass, toItem)))) return;
     const name = classes.find((c) => c.id === toClass)?.name ?? 'your class', lesson = lessons.find((l) => l.id === toItem)?.title ?? 'the lesson';
     const says = destination !== 'class' ? 'In My Files' : sh.kind === 'lesson' ? `In ${name}, hidden from learners until you show it` : `In “${lesson}”`;
     void inPanel(sh.title, make, (to, job) => setJob(job, { says, open: () => navigate(to) }), NOT_COPIED);
@@ -318,7 +319,7 @@ function CopyOut({ sh, tasks, onClose }: { sh: Share; tasks: SharedTask[]; onClo
     <Window title="Make a copy" label="Make a copy" onClose={onClose} size="md" steady className="wn-dest"
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="button" className="btn primary" disabled={destination === 'class' && (!toClass || (needLesson && !toItem))} onClick={go}>Copy</button>
+        <button type="button" className="btn primary" disabled={destination === 'class' && (!toClass || (needLesson && !toItem))} onClick={() => void go()}>Copy</button>
       </>}>
         <span className="hint">Your copy is yours to change. It includes copies of any shared documents.</span>
         <div className="library-task-list" role="group" aria-label="Copy destination"><button type="button" className="library-task-row" aria-pressed={destination === 'files'} onClick={() => setDestination('files')}><UiIcon name="folder" size={24}/><span><strong>My Files</strong><small>{sh.kind === 'media' ? 'Save the media to My Files.' : sh.kind === 'doc' ? 'You can edit this document and share it yourself.' : 'A lesson file to keep, edit and use in any class.'}</small></span><span aria-hidden="true">{destination === 'files' && <UiIcon name="check" size={16} />}</span></button>{sh.kind !== 'media' && <button type="button" className="library-task-row" aria-pressed={destination === 'class'} onClick={() => setDestination('class')}><UiIcon name="groups" size={24}/><span><strong>A class</strong><small>{sh.kind === 'lesson' ? 'Copy into a class. Learners can’t see the lesson until you show it.' : 'Add to a lesson in one of your classes.'}</small></span><span aria-hidden="true">{destination === 'class' && <UiIcon name="check" size={16} />}</span></button>}</div>

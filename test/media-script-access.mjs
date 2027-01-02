@@ -100,6 +100,21 @@ try{
   await I.update({type:'exam'}); assert.deepEqual(await asked('none'),['none',0]);
   await I.update({exam:{minutes:null,scripts:true}}); assert.deepEqual(await asked('none'),['button',1]);
   await I.update({type:'lesson',exam:FieldValue.delete()}); await helps(false); assert.deepEqual(await asked('none'),['none',0]);
+  // In a test nobody sees a script, whatever the recording's own setting: only after this learner's results are out.
+  const K=admin.doc(`classes/${classId}/items/${itemId}/tasks/karaoke`),grantT=(await issueMediaQrGrantForTeacher(admin,auth(teacherId),input('karaoke'))).grant,printed=async()=>(await accessMediaScript(admin,null,input('karaoke',{grant:grantT}))).script.length;
+  const shut=async why=>{for(const task of ['karaoke','button'])assert.deepEqual(await asked(task),['none',0],why+': '+task);for(const action of ['start','read']){const x=await accessMediaScript(admin,auth(learnerId),input('after',{action}));assert.deepEqual([x.mode,x.script,x.session],['none',[],undefined],why+': after, '+action);}assert.equal(await printed(),0,why+': printed code');};
+  const early=await accessMediaScript(admin,auth(learnerId),input('after',{action:'start'}),now-60000);
+  await I.update({type:'exam',exam:{minutes:null,test:true}}); await shut('a test');
+  assert.deepEqual((await accessMediaScript(admin,auth(learnerId),input('after',{session:early.session}),now)).script,[],'listening that began before it was a test opens nothing');
+  await helps(true); await shut('a test, with the script always on for this learner'); await helps(false);
+  await I.update({exam:{minutes:null,test:true,scripts:true}}); await shut('allowed as support, for a learner who doesn’t have that');
+  await helps(true); assert.deepEqual(await asked('karaoke'),['button',1]); assert.deepEqual(await asked('after'),['button',1]); assert.equal(await printed(),0); await helps(false);
+  await I.update({exam:{minutes:null,test:true}}); await run('i_lesson').set({submittedMs:5}); await shut('handed in, results not out');
+  await I.update({examReleased:true}); assert.deepEqual(await asked('karaoke'),['karaoke',1]); assert.equal(await printed(),0,'a code alone says nothing of who reads');
+  await run('i_lesson').set({submittedMs:5,held:true}); await shut('opened again for this learner'); await run('i_lesson').delete(); await shut('results out, not taken');
+  assert.equal((await accessMediaScript(admin,auth(teacherId),input('karaoke'))).script.length,1);
+  await I.update({type:'lesson',exam:FieldValue.delete(),examReleased:FieldValue.delete()}); await K.update({exam:{minutes:10}}); assert.deepEqual(await asked('karaoke'),['none',0],'one task in exam mode'); assert.equal(await printed(),0);
+  await K.update({exam:FieldValue.delete()}); assert.deepEqual(await asked('karaoke'),['karaoke',1]); assert.equal(await printed(),1);
   // A task that uses only a part of the recording gives out the script of that part, and waits only as long as the part.
   const long=[0,10,20,30].map((t,i)=>({t,text:`Line ${i+1}.`})), parted=(...parts)=>({type:'doc',content:parts.map(part=>({type:'media',attrs:{media:'talk',scriptMode:'after',part}}))}), said=x=>x.script.map(l=>l.text).join(' ');
   await admin.doc(`classes/${classId}/media/talk`).set({kind:'audio',title:'Talk',size:0,public:true,duration:40,parts:1});
@@ -147,6 +162,7 @@ try{
   assert.deepEqual(offlineLearnerScript('karaoke',script),script,'intentionally visible karaoke still works offline');
   assert.deepEqual(offlineLearnerScript('unexpected',script),[],'unknown offline modes fail closed');
   const mixed=offlineMediaModes([{content:node('karaoke')},{content:node('none')}],classId);
+  assert.equal(offlineMediaModes([{content:node('karaoke'),test:true},{content:node('button')}],classId).get(`${classId}/${mediaId}`),'none','a test keeps its scripts out of the offline file');
   assert.equal(mixed.get(`${classId}/${mediaId}`),'none','a Hidden placement keeps the same recording out of the whole offline payload');
   assert.deepEqual(offlineLearnerScript(mixed.get(`${classId}/${mediaId}`),script),[]);
   await admin.doc('shares/teacher-share').set({owner:teacherId,mode:'link',people:[],kind:'media',title:'Shared recording'});

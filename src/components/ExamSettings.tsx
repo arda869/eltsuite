@@ -86,7 +86,7 @@ export function ExamSettings({ classId, item, task, roster }: { classId: string;
           <label className="switch-row">
             <span>
               Allow scripts as support
-              <span className="hint">Learners who have “Script with sound and video” in their support can open it in this {scope.word}. Leave this off if the {scope.word} checks listening.</span>
+              <span className="hint">Learners don’t see scripts in this {scope.word}. Turn this on and those with “Script with sound and video” in their support can open them.</span>
             </span>
             <input type="checkbox" checked={scripts} onChange={(e) => setScripts(e.target.checked)} />
           </label>

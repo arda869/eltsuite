@@ -100,6 +100,10 @@ try {
   let list = await one();
   assert.deepEqual([list.state, list.items.map(i => i.id), list.items[0].todo], ['ok', ['market'], true]);
   assert.ok(!/surprise|Next month|Bring|gcal|example\.com|secret/.test(JSON.stringify(list)), JSON.stringify(list));
+  // A test set for other learners only isn't on it, until this learner is one of them.
+  const forThem = (only) => put('classes/tr/items/others', { title: 'Extra test', type: 'exam', hidden: false, locked: false, topicId: null, order: 9, due: Date.now() + 864e5, taskCount: 1, work: { of: 'others', n: 1, units: [{ t: ['x'], to: only }], only } });
+  await forThem(['L2']); assert.deepEqual((await one()).items.map(i => i.id), ['market']);
+  await forThem(['L1', 'L2']); assert.deepEqual((await one()).items.map(i => i.id).sort(), ['market', 'others']); await db.doc('classes/tr/items/others').delete();
   await put('classes/tr/answers/t1_u1', { taskId: 't1', itemId: 'market', learnerId: 'L1', learnerUid: 'u1', checked: true, responses: { q: 'a' } });
   list = await one(); assert.equal(list.items[0].todo, false); assert.ok(!('answers' in list));
   await db.doc('classes/tr').update({ name: 'Turkish A1', themeColor: 'plum' }); await one(); assert.deepEqual([(await read('users/arda/learning/tr')).name, (await read('users/arda/learning/tr')).themeColor], ['Turkish A1', 'plum']);

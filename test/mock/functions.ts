@@ -375,6 +375,15 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   }
   if (name === 'mediaScriptAccess') {
     const script = (await getDoc(doc(db,'classes',d.classId,'mediaScripts',d.mediaId))).data()?.script ?? [];
+    // Who sees it, and when: the server’s own rules (functions/media/media-mode.js).
+    const { getAuth } = await import('./auth'), uid = getAuth().currentUser?.uid ?? '-', me = (await getDoc(doc(db,'users',uid))).data();
+    const at = `classes/${d.classId}/items/${d.itemId}`, item = (await getDoc(doc(db, at))).data(), task = (await getDoc(doc(db, `${at}/tasks/${d.taskId}`))).data();
+    const { modeFor, savedMediaMode } = await import('../../functions/media/media-mode.js');
+    if (me?.role !== 'teacher') {
+      const helps = me && !!(await getDoc(doc(db, `classes/${d.classId}/support/${me.learnerId}`))).data()?.script, run = (await getDoc(doc(db, `classes/${d.classId}/examRuns/${item?.type === 'exam' ? 'i_' + d.itemId : 't_' + d.taskId}_${uid}`))).data();
+      const mode = modeFor(savedMediaMode(task?.content, d.mediaId), { item, task, run, helps });
+      if (mode === 'none' || (mode === 'after' && d.action !== 'start' && !d.session)) return {data:{mode,script:[]}};
+    }
     if (d.action === 'start') {
       const duration = (await getDoc(doc(db,'classes',d.classId,'media',d.mediaId))).data()?.duration ?? 4;
       const waitMs = Number(duration)*1000;
@@ -385,14 +394,6 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (d.session) {
       const waitMs = Math.max(0,(mediaScriptSessions.get(d.session) ?? Infinity)-Date.now());
       return {data:{mode:'after',script:waitMs?[]:script,waitMs}};
-    }
-    // A hidden script is for the learners whose teacher keeps it on for them (functions/media/script-access.js).
-    const { getAuth } = await import('./auth'), me = (await getDoc(doc(db,'users',getAuth().currentUser?.uid ?? '-'))).data();
-    const at = `classes/${d.classId}/items/${d.itemId}`, item = (await getDoc(doc(db, at))).data(), task = (await getDoc(doc(db, `${at}/tasks/${d.taskId}`))).data();
-    const { savedMediaMode } = await import('../../functions/media/media-mode.js'), mode = savedMediaMode(task?.content, d.mediaId);
-    if (me?.role === 'learner' && (mode === 'none' || mode === 'after')) {
-      const exam = item?.type === 'exam' ? item.exam ?? {} : task?.exam, helps = (await getDoc(doc(db, `classes/${d.classId}/support/${me.learnerId}`))).data()?.script;
-      if (!helps || (exam && !exam.scripts)) return {data:{mode,script:[]}};
     }
     return {data:{mode:'button',script}};
   }

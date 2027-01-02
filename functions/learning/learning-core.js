@@ -104,6 +104,12 @@ export async function leaveAsLearner(db, auth, data) {
 }
 
 const something = v => (Array.isArray(v) ? v.some(something) : v && typeof v === 'object' ? Object.values(v).some(something) : v !== null && v !== undefined && v !== '' && v !== false);
+/** Nothing in it is for this learner: as forOthers in src/lib/lessonWork.ts. */
+function forOthers(item, learnerId) {
+  if (item.work?.of !== item.id || item.work.n !== item.taskCount) return false;
+  const { only, units = [] } = item.work;
+  return only ? !only.includes(learnerId) : item.type === 'exam' && units.length > 0 && units.every(u => u.to && !u.to.includes(learnerId));
+}
 /** Whether there is still something to do in a lesson, from what the lesson says of its work (src/lib/lessonWork.ts). */
 function toDo(item, answers, learnerId) {
   if (answers.some(a => a.examSubmittedMs)) return false;
@@ -129,7 +135,8 @@ export async function learningList(db, identities, auth) {
       root.collection('topics').get(), root.collection('answers').where('learnerUid', '==', link.learnerUid).get(),
     ]);
     const topic = new Map(topics.docs.map(d => [d.id, d.data()])), theirs = answers.docs.map(d => d.data());
-    const shown = items.docs.map(d => ({ ...d.data(), id: d.id })).filter(i => !i.topicId || (topic.has(i.topicId) && !topic.get(i.topicId).hidden));
+    const shown = items.docs.map(d => ({ ...d.data(), id: d.id })).filter(i => !i.topicId || (topic.has(i.topicId) && !topic.get(i.topicId).hidden))
+      .filter(i => !forOthers(i, link.learnerId) || theirs.some(a => a.itemId === i.id));
     const seen = new Set(shown.map(i => i.id));
     return {
       classId, state: 'ok',

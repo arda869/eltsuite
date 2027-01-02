@@ -1,5 +1,5 @@
 import type { JSONContent } from '@tiptap/react';
-import { splitKey } from '../lib/questions';
+import { keyAnswers, splitKey } from '../lib/questions';
 import type { HubEditorSection } from './hubEditorData';
 
 const join = (values: unknown): string => Array.isArray(values) ? values.map(String).filter(Boolean).join(', ') : '';
@@ -8,7 +8,7 @@ function expectedAnswer(node: JSONContent): string | null {
   const a = node.attrs ?? {};
   const key = a.id ? splitKey({ type: 'doc', content: [node] }).key[String(a.id)] : null;
   if (!key) return null;
-  if (key.kind === 'gap') return join(key.answers) || null;
+  if (key.kind === 'gap') return join(keyAnswers(key)) || null;
   if (key.kind === 'mcq') return key.correct >= 0 ? String((a.options ?? [])[key.correct] ?? `Option ${key.correct + 1}`) : null;
   if (key.kind === 'multi') return key.correct.length ? key.correct.map(index => (a.options ?? [])[index] ?? `Option ${index + 1}`).join(', ') : null;
   if (key.kind === 'match') return (a.pairs ?? []).some((pair: { right: string }) => pair.right?.trim()) ? (a.pairs ?? []).map((pair: { left: string; right: string }) => `${pair.left} → ${pair.right}`).join('; ') : null;

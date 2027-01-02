@@ -2,13 +2,15 @@ import { said } from './said';
 import { isLate } from '../../functions/learning/late.js';
 import { dayDiff } from './days';
 import type { Item, Topic } from './classes';
+import { forOthers } from './lessonWork';
 
 // What learners may see and open: a lesson is hidden, and locked, with its topic. Every place a learner meets a lesson
 // asks here (Home, the lesson by its address, the class notebook); firestore.rules keeps the tasks back the same way.
 
 /** `topics` are the ones shown to the learner: the database doesn't give them the others. */
 export const inShownTopic = (topics: Topic[], i: Pick<Item, 'topicId'>) => !i.topicId || topics.some((t) => t.id === i.topicId);
-export const shownItems = (items: Item[], topics: Topic[]) => items.filter((i) => !i.hidden && inShownTopic(topics, i));
+/** `learnerId`: a lesson set for other learners only isn't theirs, unless they have worked in it (`begun`). */
+export const shownItems = (items: Item[], topics: Topic[], learnerId?: string, begun: { itemId: string }[] = []) => items.filter((i) => !i.hidden && inShownTopic(topics, i) && (!forOthers(i, learnerId) || begun.some((a) => a.itemId === i.id)));
 
 /** What a learner's Home offers next: what is due soonest (late work is first), then what they were doing last, then the
  *  newest they haven't started. Never work that is handed in or finished. `at`: when they last worked on it. `made`: when

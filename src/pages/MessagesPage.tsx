@@ -70,6 +70,7 @@ import { keyWithSame } from '../lib/keptPlaces';
 import { mergeKey, questionIds, scoreTask, splitKey, withoutSealedBoxes, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
 import { addTask, tasksCol } from '../lib/tasks';
+import { mayAddTask } from '../lib/testChoice';
 import { ownClassIds } from '../lib/clip';
 import { ownDocuments } from '../lib/ownDocuments';
 import { carryMedia, remap } from '../lib/fullcopy';
@@ -1135,7 +1136,7 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
     });
   }, [toClass]);
   const go = async () => {
-    if (!m.content || !toClass || !toItem) return;
+    if (!m.content || !toClass || !toItem || !(await mayAddTask(toClass, toItem))) return;
     setBusy(true);setError('');
     try {
       const [full] = await ownDocuments([mergeKey(m.content, m.key ?? {})]);

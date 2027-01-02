@@ -46,6 +46,7 @@ import { MarkClicks, useMarkPanels } from './markClicks';
 import type { InstrPictures } from './instrPictures';
 export { InstrView } from './InstrView';
 import { spellingAt } from '../spelling/offer';
+import { textAround, undoKeyOf } from './undoKey';
 import { showUndo } from '../components/UndoToast';
 import { useQuickUnmount } from './quickUnmount';
 import { EmojiText } from '../emoji/EmojiText';
@@ -208,6 +209,13 @@ export function InstrEditor({ places = [], doc, text, latest, classId: givenClas
       // to this field's own bar.
       handleKeyDown: (_view, e) => {
         if (editorRef.current && onKeyRef.current?.(e, editorRef.current)) return true;
+        const what = ownUndo ? null : undoKeyOf(e), around = what && textAround<Editor>(wrapRef.current);
+        if (what && around) {
+          around.commands[what]();
+          // The item can have gone with it: the cursor goes back to the text.
+          window.setTimeout(() => { if (!around.isDestroyed && (!document.activeElement || document.activeElement === document.body)) around.view.focus(); }, 60);
+          return true;
+        }
         const bar = barRef.current;
         if (bar && e.key === 'F10' && e.altKey) { barStops(bar)[0]?.focus(); return true; }
         if (bar && e.key === 'Tab' && !e.shiftKey && !e.isComposing) passBar(bar);

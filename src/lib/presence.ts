@@ -7,6 +7,11 @@ export type Presence = { id: string; name: string; learnerId: string; itemId: st
 
 const ONLINE = 75000;
 export const isOnline = (p: Presence) => { const now = serverNow(); return now - (p.at?.toMillis?.() ?? now) < ONLINE; };
+/** Each person once, where they were last: somebody moved to another class is in the old one for a minute more. */
+export const hereOnce = <P extends Presence>(all: P[]): P[] => {
+  const last = (p: P) => p.at?.toMillis?.() ?? Infinity; // not saved yet: just now
+  return all.filter((p, n) => !all.some((x, k) => x.id === p.id && (last(x) > last(p) || (last(x) === last(p) && k < n))));
+};
 
 // How many are in a lesson now, for a learner's screen, and some of them if it shows faces. It asks every few seconds:
 // with everyone listening to everyone, a class of 200 would read 200 people 200 times over, twice a minute.

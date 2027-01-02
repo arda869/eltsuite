@@ -89,7 +89,7 @@ import { outcomeSays } from '../lib/outcomeSay';
 import { lookAt, rightSay, type LookAt } from '../lib/rightSay';
 import { TICK } from '../components/TheAnswer';
 import { handsIn, taskEnd } from '../lib/lessonEnd';
-import { lessonWork, stillDone, tasksSay, unitDone } from '../lib/lessonWork';
+import { forOthers, lessonWork, stillDone, tasksSay, unitDone } from '../lib/lessonWork';
 import type { ExportTask } from '../lib/textformat';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -1628,7 +1628,7 @@ export function LearnerLesson() {
               <p className="placeholder" style={{ padding: 24 }}>We couldn’t load the tasks. Check your internet, then open the page again.</p>
             ) : item?.locked ? null : tasks.length === 0 ? (
               <p className="placeholder" style={{ padding: 24 }}>
-                Your teacher hasn’t added tasks to this lesson yet.
+                {item && forOthers(item, learnerId) ? 'There is nothing for you to do here.' : 'Your teacher hasn’t added tasks to this lesson yet.'}
               </p>
             ) : (
               <div className="frame-loading">
