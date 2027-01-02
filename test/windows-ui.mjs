@@ -403,7 +403,7 @@ try {
   }, 'ardanurioglu@gmail.com');
   await p.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
   await p.getByRole('textbox', { name: 'Task title', exact: true }).waitFor({ timeout: 60000 });
-  await menuPick(p, 'File', 'Print', 'Lesson recap…');
+  await menuPick(p, 'File', 'Lesson recap…');
   const recap = p.getByRole('dialog', { name: 'Lesson recap' });
   await recap.getByRole('tab').first().waitFor();
   // The page is the recap as the learner sees it, and the teacher writes the comment on it.

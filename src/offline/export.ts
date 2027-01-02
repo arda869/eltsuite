@@ -1,5 +1,6 @@
 import { allInWords, inWords } from '../../functions/emoji/teaching.js';
 import { atOnce } from '../lib/atOnce';
+import { lessonSpace } from '../lib/media';
 import { collection, doc, getDoc, getDocs, orderBy, query } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { coverMarkup } from '../components/Covers';
@@ -214,7 +215,7 @@ async function read(source: { doc?: SharedDoc; lesson?: ClassLesson }): Promise<
   }
   if (source.doc?.kind !== 'lesson') throw new CantDownload('Choose one lesson.');
   const { id } = source.doc, [rows, file] = await Promise.all([getDocs(query(collection(db, 'sharedDocs', id, 'tasks'), orderBy('order'))), getDoc(doc(db, 'sharedDocs', id))]);
-  return { title: source.doc.title, tasks: rows.docs.map((d) => ({ ...(d.data() as ExportTask & OnScreen), id: d.id })), space: 'doc:' + id, className: '', level: '', training: false, look: file.data() ?? {} };
+  return { title: source.doc.title, tasks: rows.docs.map((d) => ({ ...(d.data() as ExportTask & OnScreen), id: d.id })), space: lessonSpace(id, String(file.get('owner') ?? '')), className: '', level: '', training: false, look: file.data() ?? {} };
 }
 
 /** An uploaded cover comes as an address; in the file it is the picture itself. */

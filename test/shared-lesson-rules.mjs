@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { arrayRemove, collection, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { arrayRemove, collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { groupWithout } from '../src/lib/groupMembers.ts';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
@@ -26,22 +26,48 @@ try {
     'sharedDocs/l1': { kind: 'lesson', title: 'When can we meet?', owner: 'ana', ownerName: 'Ana', members: { 'u-mia': { name: 'Mia', role: 'view' }, ben: { name: 'Ben', role: 'view' }, cem: { name: 'Cem', role: 'edit' } }, memberIds: ['u-mia', 'ben', 'cem'], path: '' },
     'sharedDocs/l1/tasks/t1': { order: 0, title: 'Your week', content: { type: 'doc' } }, 'sharedDocs/l1/taskNotes/t1': { text: 'For teachers.' },
     'users/ana/media/p1': { owner: 'ana', kind: 'image' },
+    'sharedDocs/l1/media/p1': { kind: 'image', data: 'x' }, 'sharedDocs/l1/mediaScripts/p1': { script: [] }, 'sharedDocs/l1/activityMedia/a1': { chunks: 1 }, 'sharedDocs/l1/activityMedia/a1/chunks/0': { data: 'x' },
+    'sharedDocs/f1': { kind: 'flash', title: 'Words', owner: 'ana', members: { 'u-mia': { name: 'Mia', role: 'view' } }, memberIds: ['u-mia'] }, 'sharedDocs/f1/media/s1': { data: 'x' }, 'sharedDocs/f1/cards/c1': { front: 'a' },
+    ...Object.fromEntries([['pic', 'media', 'people'], ['les', 'lesson', 'people'], ['tas', 'task', 'people'], ['link', 'media', 'link']].flatMap(([id, kind, mode]) => [[`shares/${id}`, { owner: 'ana', ownerName: 'Ana', title: id, kind, mode, people: ['mia', 'ben'] }], [`shares/${id}/tasks/t1`, { data: {} }], [`shares/${id}/media/m1`, { data: 'x' }]])),
     'chats/dm_ana_mia': dm(), ...group('g1', ['ana', 'mia', 'ben']), ...group('g2', ['ana', 'mia', 'ben']), ...group('g3', ['ana', 'mia', 'ben']),
     'chats/dm_ana_mia/msgs/q': { by: 'ana', role: 'teacher', at: 1, text: 'Which?' },
   });
   const as = (uid) => env.authenticatedContext(uid, { email: uid.startsWith('u-') ? `${uid}@learners.lesson-lit.firebaseapp.com` : `${uid}@example.com`, email_verified: true }).firestore();
   const at = (uid, path) => doc(as(uid), path);
 
-  // ---- a lesson shared in a chat: a learner and a teacher who can only look read its tasks and change nothing
+  // ---- a lesson shared in a chat: a teacher who can only look reads its tasks, a learner never does (their answers are in
+  // them: our server gives the learner the rest, test/shared-lesson.mjs). Neither changes anything
   for (const uid of ['u-mia', 'ben']) {
-    await assertSucceeds(getDoc(at(uid, 'sharedDocs/l1'))); await assertSucceeds(getDoc(at(uid, 'sharedDocs/l1/tasks/t1')));
+    await assertSucceeds(getDoc(at(uid, 'sharedDocs/l1'))); await (uid === 'ben' ? assertSucceeds : assertFails)(getDoc(at(uid, 'sharedDocs/l1/tasks/t1'))); await (uid === 'ben' ? assertSucceeds : assertFails)(getDocs(collection(as(uid), 'sharedDocs/l1/tasks')));
     for (const run of [() => updateDoc(at(uid, 'sharedDocs/l1/tasks/t1'), { title: 'Mine' }), () => setDoc(at(uid, 'sharedDocs/l1/tasks/t2'), { order: 1, title: 'New' }), () => setDoc(at(uid, 'sharedDocs/l1/taskNotes/t1'), { text: 'Mine' }), () => setDoc(at(uid, 'sharedDocs/l1/private/x'), { a: 1 }), () => updateDoc(at(uid, 'sharedDocs/l1'), { title: 'Mine' })]) await assertFails(run());
   }
   await assertFails(getDoc(at('u-mia', 'sharedDocs/l1/taskNotes/t1'))); await assertSucceeds(getDoc(at('ben', 'sharedDocs/l1/taskNotes/t1')));
   await assertFails(getDoc(at('u-leo', 'sharedDocs/l1/tasks/t1'))); // nobody shared it with him
   await assertSucceeds(updateDoc(at('cem', 'sharedDocs/l1/tasks/t1'), { title: 'Our week' }));
-  // A picture or sound in it is in its owner's own files: nobody else can open it.
+  // A learner who was let edit before only views it: they can't write a task, or read one.
+  await db.doc('sharedDocs/l1').update({ 'members.u-mia.role': 'edit' }); await assertFails(updateDoc(at('u-mia', 'sharedDocs/l1/tasks/t1'), { title: 'Mine' })); await assertFails(getDoc(at('u-mia', 'sharedDocs/l1/tasks/t1'))); await db.doc('sharedDocs/l1').update({ 'members.u-mia.role': 'view' });
+  // A picture or sound in it stays closed in its owner's own files. Beside the lesson it opens for everyone it is shared
+  // with. A learner asks for one by its id, and never for the list: a hidden task's are there too.
   await assertSucceeds(getDoc(at('ana', 'users/ana/media/p1'))); for (const uid of ['u-mia', 'ben']) await assertFails(getDoc(at(uid, 'users/ana/media/p1')));
+  const beside = (uid) => [assertSucceeds(getDoc(at(uid, 'sharedDocs/l1/media/p1'))), (uid === 'u-mia' ? assertFails : assertSucceeds)(getDocs(collection(as(uid), 'sharedDocs/l1/media')))];
+  for (const uid of ['ana', 'ben', 'cem', 'u-mia']) await Promise.all(beside(uid));
+  await assertFails(getDoc(at('u-leo', 'sharedDocs/l1/media/p1'))); await assertFails(setDoc(at('u-mia', 'sharedDocs/l1/media/p2'), { kind: 'image' }));
+  // What is said in a sound, and the pictures of an activity, are for its teachers.
+  for (const path of ['mediaScripts/p1', 'activityMedia/a1', 'activityMedia/a1/chunks/0']) { await assertSucceeds(getDoc(at('ben', 'sharedDocs/l1/' + path))); await assertSucceeds(setDoc(at('cem', 'sharedDocs/l1/' + path), { data: 'x' })); for (const uid of ['u-mia', 'u-leo']) await assertFails(getDoc(at(uid, 'sharedDocs/l1/' + path))); await assertFails(setDoc(at('ben', 'sharedDocs/l1/' + path), { data: 'x' })); }
+  // Other files are as they were: a learner lists the sounds of a document shared with them.
+  await assertSucceeds(getDocs(collection(as('u-mia'), 'sharedDocs/f1/media'))); await assertSucceeds(getDocs(collection(as('u-mia'), 'sharedDocs/f1/cards')));
+  // Stopping the sharing closes all of it.
+  await db.doc('sharedDocs/l1').update({ memberIds: ['cem'], 'members.u-mia': FieldValue.delete(), 'members.ben': FieldValue.delete() });
+  for (const uid of ['u-mia', 'ben']) for (const path of ['', '/tasks/t1', '/media/p1']) await assertFails(getDoc(at(uid, 'sharedDocs/l1' + path)));
+
+  // ---- a picture or a sound sent from My Files in a chat (people: a learner's id in the class, a teacher's account)
+  for (const uid of ['ana', 'ben', 'u-mia']) { await assertSucceeds(getDoc(at(uid, 'shares/pic'))); await assertSucceeds(getDoc(at(uid, 'shares/pic/media/m1'))); }
+  for (const uid of ['cem', 'u-leo']) { await assertFails(getDoc(at(uid, 'shares/pic'))); await assertFails(getDoc(at(uid, 'shares/pic/media/m1'))); }
+  await assertFails(updateDoc(at('u-mia', 'shares/pic'), { title: 'Mine' })); await assertFails(setDoc(at('u-mia', 'shares/pic/media/m2'), { data: 'x' })); await assertFails(getDocs(collection(as('u-mia'), 'shares')));
+  // A lesson, a task or a document shared this way comes with its answers, and a link is for teachers: never a learner's.
+  for (const id of ['les', 'tas', 'link']) { await assertSucceeds(getDoc(at('ben', 'shares/' + id))); await assertFails(getDoc(at('u-mia', 'shares/' + id))); await assertFails(getDoc(at('u-mia', `shares/${id}/tasks/t1`))); await assertFails(getDoc(at('u-mia', `shares/${id}/media/m1`))); }
+  await assertSucceeds(updateDoc(at('ana', 'shares/pic'), { people: ['ben'] })); await assertFails(getDoc(at('u-mia', 'shares/pic'))); await assertFails(getDoc(at('u-mia', 'shares/pic/media/m1')));
+  await db.doc('shares/pic').update({ people: ['mia', 'ben'] }); await assertSucceeds(getDoc(at('u-mia', 'shares/pic/media/m1'))); await assertSucceeds(deleteDoc(at('ana', 'shares/pic'))); await assertFails(getDoc(at('u-mia', 'shares/pic/media/m1')));
 
   // ---- a later try at a question is kept beside the first
   const answer = { by: 'mia', name: 'Mia', at: 2, responses: { a: 0 }, score: 0, total: 1 };

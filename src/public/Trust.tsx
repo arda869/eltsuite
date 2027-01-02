@@ -12,7 +12,7 @@ import './trust.css';
 // Each page starts with a short version in plain words, then the detail. Keep them true to the
 // code: when a service, a stored item or a retention period changes, change it here too.
 
-export const TRUST_UPDATED = '1 January 2027';
+export const TRUST_UPDATED = '2 January 2027';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
@@ -125,6 +125,7 @@ export const TRUST: TrustDoc[] = [
         <li>A teacher who stops teaching a class can’t open the class’s chats any more, or their own chats with its learners. The learner can still read their chat with that teacher.</li>
         <li>A class notebook: as long as its class. A page someone deletes waits in the notebook’s bin for 30 days, where teachers can put it back. Then it’s deleted for good, with its pictures and files. Sound and video on a page are kept with the class, as in a lesson. While people write on a page, we also keep it as it was every ten minutes. Teachers can see these earlier versions, go back to one or delete them, and each one is deleted after 30 days. So what someone takes off a page can stay in its earlier versions until then. What a learner added stays in the notebook if they leave the class.</li>
         <li>A file you delete in My Files: it waits in Recently deleted for 30 days, or until you delete it for good there. A recording or song then goes with the separate tracks it was made from, usually within the hour. A track that another recording, video, lesson or shared copy still uses is kept.</li>
+        <li>A picture or sound in a lesson you share: we keep a copy with the lesson, so that the people you share it with can see and hear it. If you delete the picture or sound from My Files, the copy stays until you delete the lesson for good.</li>
         <li>A comment you delete: it disappears from everyone’s screen straight away. For an hour we keep it where nobody can read it, so that Undo can bring it back. After that it’s deleted for good within a day.</li>
         <li>A lesson taught live with a lesson code: the learners’ sign-ins are removed a few minutes after the lesson ends. The names they typed and their answers stay with the teacher for 30 days after it ends, then they’re deleted with the copy of the lesson.</li>
         <li>Something taught in a video call: the same. Everyone in the call takes part with the name they have in the call. Who was a teacher in the call is deleted two days after it.</li>

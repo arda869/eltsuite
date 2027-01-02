@@ -31,16 +31,17 @@ try {
   console.log('PASS Message saves and is visible after reload');
 
   await page.goto(`${base}/`);
-  await page.getByRole('button', { name: 'Collab document', exact: true }).click();
+  await page.locator('.hm-make').click();
+  await page.getByRole('menuitem', { name: 'Collab document', exact: true }).click();
   const docPage = page; // it opens in this tab
   await docPage.waitForURL(/\/doc\//);
   await docPage.getByRole('button', { name: 'Share', exact: true }).click();
   const dialog = docPage.getByRole('dialog', { name: /Share/ });
-  await dialog.getByRole('textbox', { name: 'Find people' }).fill('Mia');
-  await dialog.getByRole('button', { name: /Mia Chan/ }).click();
+  await dialog.getByRole('combobox', { name: 'Add colleagues and learners' }).fill('Mia');
+  await docPage.getByRole('option', { name: /Mia Chan/ }).click();
   await dialog.getByRole('checkbox').uncheck();
-  await dialog.getByRole('button', { name: 'Share with 1 person' }).click();
-  await dialog.getByText('Shared with Mia.').waitFor();
+  await dialog.getByRole('button', { name: 'Share', exact: true }).click();
+  await dialog.getByText('Shared with Mia. This person hasn’t been sent a message.').waitFor();
   assert((await dialog.innerText()).includes('Mia Chan'));
   await docPage.reload();
   await docPage.getByRole('button', { name: 'Share', exact: true }).click();

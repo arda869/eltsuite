@@ -19,7 +19,7 @@ const firsts = (people: { name: string }[]) => { const l = people.map((p) => p.n
 // With learners chosen too, it says who “they” are.
 const whatFor = (mixed: boolean, said: string) => (mixed ? said.replace(/^They /, 'Colleagues ') : said);
 
-export function SharePeople({ itemName, ownerId, ownerName, members, extra = [], accessPanel, more, about, allowedTeacherIds, onShare, onTell, onSendCopy, onRole, onRemove, onClose, teachersOnly, noRoles, roles = ROLES, link, linkNote, email, classes, plays, before }: {
+export function SharePeople({ itemName, ownerId, ownerName, members, extra = [], accessPanel, more, about, allowedTeacherIds, onShare, onTell, onSendCopy, onRole, onRemove, onClose, teachersOnly, noRoles, roles = ROLES, link, linkNote, email, classes, plays, before, learnersView }: {
   itemName?: string;
   ownerId?: string;
   ownerName: string;
@@ -35,6 +35,8 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
   noRoles?: boolean;
   /** A minigame: learners get it to play in their chat with the teacher, and never the file. */
   plays?: boolean;
+  /** Learners can only view it, and why. What is chosen is about the colleagues. */
+  learnersView?: string;
   /** Asked before anything is given. Words that come back say why not; false stops without a word. */
   before?: (p: Person[]) => Promise<string | boolean>;
   roles?: typeof ROLES;
@@ -59,6 +61,7 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
   const [role, setRole] = useState<DocRole | 'copy'>(roles.some((r) => r.k === 'edit') ? 'edit' : roles[0].k);
   // The learners who only play. What is chosen for the file is about the others.
   const players = plays ? picked.filter((p) => p.role === 'learner') : [], fileFor = plays ? picked.filter((p) => p.role === 'teacher') : picked;
+  const viewers = learnersView ? picked.filter((p) => p.role === 'learner') : [], onlyView = viewers.length > 0 && viewers.length === picked.length, mixed = players.length > 0 || (viewers.length > 0 && !onlyView);
   // A copy of their own is for colleagues: learners have no files to keep it in.
   const canCopy = !!onSendCopy && fileFor.length > 0 && fileFor.every((p) => p.role === 'teacher');
   const copying = role === 'copy' && canCopy;
@@ -143,13 +146,14 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
         picked={picked.map((p) => ({ key: p.key, name: p.name, face: <PersonFace id={p.key} name={p.name} size={22} /> }))}
         onPick={(o) => { const k = classes?.list.find((c) => 'class:' + c.id === o.key); if (k) return classes!.onPick(k); const p = people.find((x) => x.key === o.key); if (p) setPicked((x) => [...x, p]); }}
         onUnpick={(k) => setPicked((x) => x.filter((y) => y.key !== k))}
-        roleSelect={noRoles || !fileFor.length || (roles.length === 1 && !canCopy) ? undefined : <RoleMenu value={role === 'copy' && !canCopy ? 'view' : role} roles={[...roles.map((r) => ({ k: r.k as DocRole | 'copy', label: r.label })), ...(canCopy ? [{ k: 'copy' as const, label: 'Get a copy' }] : [])]} onChange={setRole} label={players.length ? 'What colleagues can do' : 'What they can do'} />}
+        roleSelect={onlyView ? <RoleMenu value="view" roles={roles} label="What they can do" /> : noRoles || !fileFor.length || (roles.length === 1 && !canCopy) ? undefined : <RoleMenu value={role === 'copy' && !canCopy ? 'view' : role} roles={[...roles.map((r) => ({ k: r.k as DocRole | 'copy', label: r.label })), ...(canCopy ? [{ k: 'copy' as const, label: 'Get a copy' }] : [])]} onChange={setRole} label={mixed ? 'What colleagues can do' : 'What they can do'} />}
       />
       {dir?.error && <p className="s2-msg err" role="alert">{dir.error} <button type="button" className="s2-link" onClick={dir.retry}>Try again</button></p>}
       {picked.length > 0 ? (
         <div className="s2-send">
           {players.length > 0 && <p className="s2-what" role="status">{firsts(players)} {players.length > 1 ? 'get' : 'gets'} the game to play, in {players.length > 1 ? 'their own chats' : 'the chat'} with you. You’ll see the best scores there. Learners can’t open or change this file.</p>}
-          {about ? <p className="s2-what">{about}</p> : !noRoles && fileFor.length > 0 && <p className="s2-what" role="status">{whatFor(players.length > 0, copying ? 'They each get their own copy to change. Yours stays the same.' : role === 'edit' ? `They work in the same file as you, so you see each other’s changes.${canCopy ? ' To keep yours as it is, choose “Get a copy”.' : ''}` : role === 'suggest' ? 'They can read, comment and suggest changes. You accept or reject the suggestions.' : role === 'comment' ? 'They read it and add comments. They can’t change it.' : 'They read it. They can’t change it.')}</p>}
+          {viewers.length > 0 && <p className="s2-what" role="status">{learnersView}</p>}
+          {about ? <p className="s2-what">{about}</p> : !noRoles && !onlyView && fileFor.length > 0 && <p className="s2-what" role="status">{whatFor(mixed, copying ? 'They each get their own copy to change. Yours stays the same.' : role === 'edit' ? `They work in the same file as you, so you see each other’s changes.${canCopy ? ' To keep yours as it is, choose “Get a copy”.' : ''}` : role === 'suggest' ? 'They can read, comment and suggest changes. You accept or reject the suggestions.' : role === 'comment' ? 'They read it and add comments. They can’t change it.' : 'They read it. They can’t change it.')}</p>}
           {!messages ? <p className="s2-msg">Messages are off for you, so they won’t be told. {link ? 'Copy the link and send it to them.' : 'Let them know yourself.'}</p>
             : !copying && !players.length && <label className="s2-check"><input type="checkbox" checked={tell} onChange={() => setTell((v) => !v)} />Send in Messages{picked.length > 1 && <span className="s2-msg">in your own chat with each of them</span>}</label>}
           {telling && <textarea className="s2-note" aria-label="Add a message" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a message" />}
@@ -163,7 +167,7 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
             <div className="s2-list">
               <AccessRow face={<PersonFace id={ownerId} name={ownerName || 'You'} size={36} />} name={`${ownerName || 'You'}${ownerId && ownerId === me ? ' (you)' : ''}`} right={<span className="s2-fixed">Owner</span>} />
               {list.map(([k, m]) => (
-                <AccessRow key={k} face={<PersonFace id={faceId(k)} name={m.name} size={36} />} name={`${m.name}${k === me ? ' (you)' : ''}`} sub={m.kind === 'learner' ? 'Learner' : 'Teacher'} right={noRoles ? <span className="s2-fixed">Editor</span> : <RoleMenu value={m.role} roles={roles.map((r) => ({ k: r.k, label: r.label }))} onChange={onRole ? (r) => onRole(k, r) : undefined} onRemove={() => onRemove(k)} label={`What ${m.name} can do`} />} />
+                <AccessRow key={k} face={<PersonFace id={faceId(k)} name={m.name} size={36} />} name={`${m.name}${k === me ? ' (you)' : ''}`} sub={m.kind === 'learner' ? 'Learner' : 'Teacher'} right={noRoles ? <span className="s2-fixed">Editor</span> : <RoleMenu value={learnersView && m.kind === 'learner' ? 'view' : m.role} roles={roles.filter((r) => !learnersView || m.kind !== 'learner' || r.k === 'view').map((r) => ({ k: r.k, label: r.label }))} onChange={onRole ? (r) => onRole(k, r) : undefined} onRemove={() => onRemove(k)} label={`What ${m.name} can do`} />} />
               ))}
               {extra.map((x) => <AccessRow key={x.k} face={<span className="s2-class"><UiIcon name="groups" size={18} /></span>} name={x.name} sub={x.about} />)}
             </div>

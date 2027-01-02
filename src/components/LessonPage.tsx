@@ -1,3 +1,4 @@
+import { lessonSpace } from '../lib/media';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ClassLesson } from '../lib/classFiles';
 import { cardPage, keptCard, type CardLesson } from '../lib/lessonPages';
@@ -5,7 +6,7 @@ import type { SharedDoc } from '../lib/sharedDocs';
 
 /** A lesson in My Files, for its card. Nothing for a file of another kind. */
 export const pageOfFile = (d?: SharedDoc): CardLesson | undefined =>
-  d?.kind === 'lesson' ? { classId: `file:${d.id}`, itemId: d.id, exam: d.ltype === 'exam', media: `user:${d.owner}`, style: d.lessonStyle, says: [d.title, d.lessonStyle, d.updatedAt?.toMillis?.()].join('|') } : undefined;
+  d?.kind === 'lesson' ? { classId: `file:${d.id}`, itemId: d.id, exam: d.ltype === 'exam', media: lessonSpace(d.id, d.owner), style: d.lessonStyle, says: [d.title, d.lessonStyle, d.updatedAt?.toMillis?.()].join('|') } : undefined;
 /** A lesson in a class, for its card. */
 export const pageOfLesson = (l: Pick<ClassLesson, 'classId' | 'itemId' | 'title' | 'className' | 'themeColor'> & { type?: string }): CardLesson =>
   ({ classId: l.classId, itemId: l.itemId, exam: l.type === 'exam', media: l.classId, says: [l.title, l.className, l.themeColor].join('|') });

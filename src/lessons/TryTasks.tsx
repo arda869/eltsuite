@@ -40,11 +40,17 @@ export function TaskPicks({ tasks, cur, setCur }: { tasks: SharedTask[]; cur: nu
 // all: on the last task, every task shared, for the credits of their pictures.
 /** What was answered in a task, kept while the page is open. */
 export type Tried = { responses: Responses; checked: AnswerKey | null };
-export function PlayTask({ t, space, all, look, kept }: { /** What was tried in each task, for coming back to one. */ kept?: Map<string, Tried>;  t: SharedTask; space: string; all?: SharedTask[]; /** The lesson’s style (Young learner, Exam Prep) and the task’s number in it. */ look?: { style: LessonStyle; n: number } }) {
+export function PlayTask({ t, space, all, look, kept, ask }: { /** The answers, for somebody whose browser doesn’t have them: asked for with theirs. */ ask?: (taskId: string, responses: Responses) => Promise<AnswerKey>; /** What was tried in each task, for coming back to one. */ kept?: Map<string, Tried>;  t: SharedTask; space: string; all?: SharedTask[]; /** The lesson’s style (Young learner, Exam Prep) and the task’s number in it. */ look?: { style: LessonStyle; n: number } }) {
   const [responses, setResponses] = useState<Responses>(kept?.get(t.id)?.responses ?? {});
   const [checked, setChecked] = useState<AnswerKey | null>(kept?.get(t.id)?.checked ?? null);
   const qs = questionIds(t.data.content ?? null);
-  const key = keyWithSame(t.data.content, (t.key ?? {}) as AnswerKey);
+  const key = keyWithSame(t.data.content, checked ?? ((t.key ?? {}) as AnswerKey)), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
+  const check = async () => {
+    setBusy(true); setFailed(false);
+    try { const right = ask ? keyWithSame(t.data.content, await ask(t.id, responses)) : key; buzz(afterCheck(scoreTask(qs, right, responses))!); setChecked(right); }
+    catch { setFailed(true); }
+    setBusy(false);
+  };
   useEffect(() => void kept?.set(t.id, { responses, checked }), [kept, t.id, responses, checked]);
   const score = checked ? scoreTask(qs, key, responses) : null;
   const said = <InstrView classId={space} doc={t.data.instrDoc} text={String(t.data.instructions ?? '')} />;
@@ -57,7 +63,7 @@ export function PlayTask({ t, space, all, look, kept }: { /** What was tried in 
       </div>
       <div className="frame-body">
         <div className="doc">
-          <TaskRenderer content={t.data.content ?? null} responses={responses} onChange={(id, r) => !checked && setResponses((x) => ({ ...x, [id]: r }))} results={checked} classId={space} layout={t.data.layout ?? 'single'} colScroll={t.data.colScroll ?? 'separate'} gaps={t.data.print?.gap} />
+          <TaskRenderer content={t.data.content ?? null} responses={responses} onChange={(id, r) => !checked && !busy && setResponses((x) => ({ ...x, [id]: r }))} results={checked} classId={space} layout={t.data.layout ?? 'single'} colScroll={t.data.colScroll ?? 'separate'} gaps={t.data.print?.gap} />
         </div>
         {all && <PictureCredits contents={creditedIn(all.map((x) => x.data))} />}
       </div>
@@ -70,8 +76,8 @@ export function PlayTask({ t, space, all, look, kept }: { /** What was tried in 
             </>
           ) : (
             <>
-              <span>{kept || Object.keys(responses).length ? 'Only you see your answers.' : 'Answer as a learner. Only you see your answers.'}</span>
-              <button type="button" className="btn" disabled={!Object.keys(responses).length} onClick={() => { const got = scoreTask(qs, key, responses); buzz(afterCheck(got)!); setChecked(key); }}>Check answers</button>
+              <span role={failed ? 'alert' : undefined}>{failed ? 'We couldn’t check your answers just now. Check your connection and try again. Your answers are still here.' : kept || Object.keys(responses).length ? 'Only you see your answers.' : 'Answer as a learner. Only you see your answers.'}</span>
+              <button type="button" className="btn" disabled={!Object.keys(responses).length || busy} onClick={() => void check()}>{busy ? 'Checking…' : 'Check answers'}</button>
             </>
           )}
         </div>

@@ -3,7 +3,7 @@ import {getFunctions,httpsCallable} from 'firebase/functions';
 import {app} from '../lib/firebase';
 import { tr } from '../lib/terms';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, Fragment, type ReactNode, type RefObject } from 'react';
-import { loadTeacherManifest, soundUrl, useManifest, youTubeId, type Manifest, type ScriptLine } from '../lib/archive';
+import { isClassSpace, loadTeacherManifest, soundUrl, useManifest, youTubeId, type Manifest, type ScriptLine } from '../lib/archive';
 import { expandSavedSongScript } from '../lib/songScript';
 import { useMySupport } from '../lib/support';
 import { decodeSound, fmtTime, peaks as peaksOf, toMono } from '../lib/sound';
@@ -13,7 +13,7 @@ import { FloatBy } from '../components/FloatBy';
 import { MoreMenu, PlayButton, SlimRow, TimeNow, playerKeys, spokenTime, type RowTools } from './SlimRow';
 import { classMedia as mediaInClass, classNow, onClassMedia, onClassTime, useLiveAudio } from '../lib/liveAudio';
 import { useEngine, type Engine } from './engine';
-import { AnswersIn, HearAlike, KeepPlays, OwnScreen } from './HearAlike';
+import { AnswersIn, HearAlike, KeepPlays, OwnScreen, SoundTask } from './HearAlike';
 import { useCaught } from './caught';
 import { CatchNote, CaughtDots, CaughtReview, MissedNow } from './CaughtUi';
 import { NotUpYet, SoundComing } from './SoundComing';
@@ -394,7 +394,9 @@ function useNear(root: RefObject<HTMLElement | null>, e: Engine) {
 export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, bare, scriptMode: chosen = 'karaoke', plays: allowed = 0, teacher: editing, teaching, manifest, part: asked, extra, mute: preset, onMute, below, inline, active = true, pauses, caught, press = 0, begin, onPlay }: { /** Only this part of the recording. */ part?: Span | null; /** Opened by a tap on it: it plays by itself where the browser lets it. */ begin?: boolean; /** Learners can mark what they didn’t catch: only the player in a task. */ caught?: boolean; /** Counts up each time something outside it asks it to play. */ press?: number; /** It has started to play. */ onPlay?: () => void; /** Stop at the pause points: only the player in a task. */ pauses?: PauseUse; classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; /** Its name is on the page above it. */ bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
   // A learner whose teacher keeps the script on for them can open it at once, also where the task has it hidden or after
   // listening. The server says whether they can here: not in a test, unless its teacher allows it.
-  const always = !!useMySupport()?.script && !editing && !teaching, [allowedAt, setAllowedAt] = useState(''), hereAt = [classId, itemId, taskId, mediaId].join('/');
+  // A lesson a teacher shared keeps no answers, so its tasks don’t say where they are: the page does.
+  const at = useContext(SoundTask), scriptItem = itemId || at.itemId, scriptTask = taskId || at.taskId;
+  const always = !!useMySupport()?.script && !editing && !teaching, [allowedAt, setAllowedAt] = useState(''), hereAt = [classId, scriptItem, scriptTask, mediaId].join('/');
   const scriptMode: ScriptMode = always && allowedAt === hereAt && (chosen === 'none' || chosen === 'after') ? 'button' : chosen;
   const teacher = editing || teaching, alike = useContext(HearAlike), plays = useContext(KeepPlays) === null ? 0 : allowed;
   // A recording that was replaced by a shorter one: the part is what is left of it.
@@ -413,8 +415,8 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   // Kept with the sound: it can end while the learner is at another task.
   const [scriptSession,setSession]=useState<{key:string;token:string}|null>(()=>(e.sound?.memo.script as {key:string;token:string}|undefined)??null);
   const setScriptSession=(x:{key:string;token:string})=>{if(e.sound)e.sound.memo.script=x;setSession(x);};
-  const scriptKey=[classId,place,itemId||'',taskId||'',qrGrant||'',teacher?'teacher':scriptMode].join('/');
-  const classMedia=!!classId&&!classId.includes(':');
+  const scriptKey=[classId,place,scriptItem||'',scriptTask||'',qrGrant||'',teacher?'teacher':scriptMode].join('/');
+  const classMedia=!!classId&&isClassSpace(classId); // its script is kept apart, and the server says who reads it
   useLayoutEffect(()=>setOpen(null),[classId,mediaId,scriptMode,editing,teaching]);
   const script=(teacher||!classMedia)&&e.m?.script?.length?e.m.script:privateScript?.key===scriptKey?privateScript.lines:NO_LINES;
   const long = e.duration || e.m?.duration || 0;
@@ -435,27 +437,27 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
     }).catch(error=>{if(active)setScriptRecovery(error.message||'We couldn’t load the script. Try again or add it in Media Editor.');});
     return()=>{active=false;};
   },[classId,mediaId,teacher,editing,scriptMode,!!e.m,e.m?.aiGenerated,open,scriptRetry,scriptKey,classMedia]); // eslint-disable-line react-hooks/exhaustive-deps
-  const scriptAccess=useCallback((action:'read'|'start',session='')=>httpsCallable<{classId:string;mediaId:string;itemId?:string;taskId?:string;action:string;session:string;grant?:string;part?:Span},{mode:string;script?:ScriptLine[];session?:string;waitMs?:number}>(getFunctions(app,'us-central1'),'mediaScriptAccess')({classId,mediaId,itemId,taskId,action,session,grant:qrGrant,...(part?{part}:{})}),[classId,mediaId,itemId,taskId,qrGrant,part]);
+  const scriptAccess=useCallback((action:'read'|'start',session='')=>httpsCallable<{classId:string;mediaId:string;itemId?:string;taskId?:string;action:string;session:string;grant?:string;part?:Span},{mode:string;script?:ScriptLine[];session?:string;waitMs?:number}>(getFunctions(app,'us-central1'),'mediaScriptAccess')({classId,mediaId,itemId:scriptItem,taskId:scriptTask,action,session,grant:qrGrant,...(part?{part}:{})}),[classId,mediaId,scriptItem,scriptTask,qrGrant,part]);
   useEffect(() => {
-    if (!always || !classMedia || !e.m || !itemId || !taskId || !['none', 'after'].includes(chosen) || allowedAt === hereAt) return;
+    if (!always || !classMedia || !e.m || !scriptItem || !scriptTask || !['none', 'after'].includes(chosen) || allowedAt === hereAt) return;
     let active = true;
-    void scriptAccess('read').then(({ data }) => { if (active && data.mode === 'button' && data.script?.length) { setAllowedAt(hereAt); setPrivateScript({ key: [classId, place, itemId, taskId, qrGrant || '', 'button'].join('/'), lines: data.script }); } }).catch(() => {});
+    void scriptAccess('read').then(({ data }) => { if (active && data.mode === 'button' && data.script?.length) { setAllowedAt(hereAt); setPrivateScript({ key: [classId, place, scriptItem, scriptTask, qrGrant || '', 'button'].join('/'), lines: data.script }); } }).catch(() => {});
     return () => { active = false; };
-  }, [always, classMedia, e.m, itemId, taskId, chosen, hereAt, allowedAt, scriptAccess]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [always, classMedia, e.m, scriptItem, scriptTask, chosen, hereAt, allowedAt, scriptAccess]); // eslint-disable-line react-hooks/exhaustive-deps
   // The server reads the mode saved in the task. A changed URL or a changed React prop
   // cannot turn a Hidden or After listening script into an immediately readable one.
   useEffect(()=>{
-    if(teacher||!classMedia||!e.m||!itemId||!taskId||!['karaoke','button'].includes(scriptMode)||privateScript?.key===scriptKey)return;
+    if(teacher||!classMedia||!e.m||!scriptItem||!scriptTask||!['karaoke','button'].includes(scriptMode)||privateScript?.key===scriptKey)return;
     let active=true;
     void scriptAccess('read').then(({data})=>{if(active&&data.script?.length)setPrivateScript({key:scriptKey,lines:data.script});}).catch(()=>{});
     return()=>{active=false;};
-  },[teacher,classMedia,e.m,itemId,taskId,scriptMode,scriptKey,privateScript?.key,scriptAccess]);
+  },[teacher,classMedia,e.m,scriptItem,scriptTask,scriptMode,scriptKey,privateScript?.key,scriptAccess]);
   useEffect(()=>{
-    if(teacher||!classMedia||!e.m||!itemId||!taskId||scriptMode!=='after'||!e.playing||scriptSession?.key===scriptKey)return;
+    if(teacher||!classMedia||!e.m||!scriptItem||!scriptTask||scriptMode!=='after'||!e.playing||scriptSession?.key===scriptKey)return;
     let active=true;
     void scriptAccess('start').then(({data})=>{if(active&&data.session)setScriptSession({key:scriptKey,token:data.session});}).catch(()=>{});
     return()=>{active=false;};
-  },[teacher,classMedia,e.m,itemId,taskId,scriptMode,scriptKey,e.playing,scriptSession,scriptAccess]);
+  },[teacher,classMedia,e.m,scriptItem,scriptTask,scriptMode,scriptKey,e.playing,scriptSession,scriptAccess]);
   useEffect(()=>{
     if(teacher||!classMedia||!e.m||scriptMode!=='after'||e.ends===0||scriptSession?.key!==scriptKey||privateScript?.key===scriptKey)return;
     let active=true,timer:ReturnType<typeof setTimeout>|undefined;

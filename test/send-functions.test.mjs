@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { refused, sendAll } from '../scripts/send-functions.mjs';
 
 const REFUSED = `\x1b[32m✔ \x1b[39m functions[startChat(us-central1)] Successful update operation.
@@ -32,4 +33,16 @@ test('when the log names none, the same is sent again', async () => {
 test('it fails when Firebase never confirms', async () => {
   const { ok, sent, warned } = await send([REFUSED, REFUSED], 2);
   assert.equal(ok, false); assert.equal(sent.length, 2); assert.equal(warned.length, 2);
+});
+
+// Every function is sent after the site. One that a page calls must be there before the page is, so it goes in the
+// first list of deploy.yml too. These were live long before this check.
+const LIVE_BEFORE = 'adminPayments adminStockKeys blockPerson classFiles givePdfToClass learnerDiscussionTimeline openSharedDocumentLink recordResourceHubSearch recordingSongStems recordingVoiceOptions setSharedDocumentLink signInAs stockCopy stockSearch suiteScriptReference teacherPayments whyNotSent wordsNotAllowed'.split(' ');
+test('a new function that a page calls is sent before the site', () => {
+  const words = readdirSync('src', { recursive: true }).filter((f) => /\.tsx?$/.test(f)).map((f) => readFileSync(`src/${f}`, 'utf8')).join('\n');
+  const index = readFileSync('functions/index.js', 'utf8'), names = new Set();
+  for (const [, inside] of index.matchAll(/export\s*\{([^}]*)\}/g)) for (const one of inside.split(',')) names.add(one.replace(/\/\/.*/g, '').trim().split(' as ').pop().trim());
+  const first = new Set([...readFileSync('.github/workflows/deploy.yml', 'utf8').matchAll(/functions:(\w+)/g)].map((m) => m[1]));
+  const late = [...names].filter((n) => n && !first.has(n) && !LIVE_BEFORE.includes(n) && new RegExp(`['"]${n}['"]`).test(words));
+  assert.deepEqual(late, [], 'add these to the first send-functions line of deploy.yml');
 });

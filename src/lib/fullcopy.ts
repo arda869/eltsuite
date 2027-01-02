@@ -9,7 +9,7 @@ import type { Ask } from '../beside/ask';
 import { copiedDoc } from '../beside/docIn';
 import { packActivityPictures, travels, unpackActivityPictures } from '../communicative/privatePictures';
 import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts } from './taskParts';
-import { mediaCol, mediaDoc } from './media';
+import { mediaCol, mediaDoc, mediaGet } from './media';
 import { pagesOf } from '../components/LessonBoard';
 import type { Item } from './classes';
 import { copyOfItem, withoutExam } from './itemKind';
@@ -59,7 +59,7 @@ export async function carryMedia(fromClass: string, toClass: string, values: unk
   const ids = new Set<string>();
   values.forEach((v) => mediaIds(v, ids));
   await atOnce([...ids], async (id) => {
-    const m = await ifLetIn(getDoc(mediaDoc(fromClass, id)));
+    const m = await ifLetIn(mediaGet(fromClass, id));
     if (!m?.exists()) return;
     const d = (await loadTeacherManifestStrict(fromClass,id)) ?? m.data();
     const r = doc(mediaCol(toClass));
@@ -69,7 +69,7 @@ export async function carryMedia(fromClass: string, toClass: string, values: unk
       if (p?.exists()) await setDoc(mediaDoc(toClass, into[k]), p.data());
     }, 4);
     const stems=d.stems?await copySoundStems({classId:fromClass,stems:d.stems},toClass):undefined;
-    const {script,...publicManifest}=d;
+    const {script,from:_from,...publicManifest}=d as typeof d&{from?:string};void _from; // where our server had it from stays behind
     await setDoc(r, {...publicManifest,...(stems?{stems}:{})});
     if(Array.isArray(script))await setManifestScript(toClass,r.id,script);
     map[id] = r.id;

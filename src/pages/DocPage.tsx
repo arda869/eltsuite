@@ -340,7 +340,8 @@ function FileShare({ d, onClose }: { d: SharedDoc; onClose: () => void }) {
       classes={gives ? { list: (mine ?? []).filter((c) => c.status === 'active').map((c) => ({ id: c.id, name: c.name })), onPick: setCls } : undefined}
       more={said && <p className="s2-msg" role="status">{said} Open Learners, beside the PDF, to see who has handed in.</p>}
       roles={rolesFor(live.kind)}
-      teachersOnly={!['doc', 'pdf', 'file', 'minigame'].includes(live.kind)}
+      teachersOnly={!['doc', 'pdf', 'file', 'minigame', 'lesson'].includes(live.kind)}
+      learnersView={live.kind === 'lesson' ? 'Learners can only view a lesson. They can try its tasks and check their answers, but they can’t change it or see your notes.' : undefined}
       plays={live.kind === 'minigame'}
       before={live.kind === 'minigame' ? async (people) => (people.some((p) => p.role === 'learner') && miniNeeds(gameInFile(live))) || true : undefined}
       itemName={live.title}
@@ -359,7 +360,7 @@ function FileShare({ d, onClose }: { d: SharedDoc; onClose: () => void }) {
         link: async (people) => { check(people); await shareToRead(live, people); return { type: 'doc', id: live.id }; },
         copies: copiesOfDoc(live), copyOf: { type: 'doc', id: live.id },
         // An email leads to the file, which is for colleagues.
-        teachersOnly: live.kind === 'minigame',
+        teachersOnly: live.kind === 'minigame' || live.kind === 'lesson',
       }}
       onRole={(k, r) => void setMemberRole(live, k, r).catch(() => tell(`We couldn’t change what ${live.members?.[k]?.name ?? 'they'} can do. Check your connection and try again.`))}
       onRemove={(k) => {

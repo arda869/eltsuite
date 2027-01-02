@@ -94,7 +94,7 @@ async function helpJoin(s, BASE) {
 
 async function forTeachers(s, BASE) {
   const M = await asLearner(s.ctx, BASE, 'Mia');
-  await M.goto(`${BASE}/s/any-link`); await M.getByRole('heading', { name: 'This link is for teachers' }).waitFor({ timeout: 60000 }); await M.getByText('Ask your teacher for the learners’ link.').waitFor();
+  await M.goto(`${BASE}/s/any-link`); await M.getByRole('heading', { name: 'You can’t open this' }).waitFor({ timeout: 60000 }); await M.getByText('This link may be for teachers, or your teacher has stopped sharing it. Ask your teacher to share it with you.').waitFor();
   assert.equal(await M.getByRole('button', { name: 'Sign in' }).count(), 0);
   await M.getByRole('link', { name: 'Go to my class' }).click(); await M.waitForURL(`${BASE}/`);
   const out = await s.p.context().browser().newContext();

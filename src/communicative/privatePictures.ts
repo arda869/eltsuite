@@ -1,19 +1,29 @@
 import {collection,doc,getDoc,writeBatch,serverTimestamp,type DocumentData} from 'firebase/firestore';
 import {getFunctions,httpsCallable} from 'firebase/functions';
-import {app,db} from '../lib/firebase';
-import {mediaDoc} from '../lib/media';
+import {app,auth,db} from '../lib/firebase';
+import {bringMedia,lessonsOf,mediaDoc} from '../lib/media';
 import type {ArchiveItem} from '../lib/archive';
 
 const validId=(id:string)=>/^[A-Za-z0-9_-]{1,150}$/.test(id);
 const privatePrefix='private-activity:';
-// A tilde cannot occur in a class ID, so personal scopes survive plain-text exports.
+// A tilde cannot occur in a class ID, so personal scopes survive plain-text exports. “lesson~”: beside a lesson file somebody
+// shared, for its teachers (functions/learning/shared-lesson.js).
+const APART=/^(user|lesson)~/;
 function scopeFor(space:string){
-  const scope=space.startsWith('user:')?'user~'+space.slice(5):space;
-  if(!validId(scope.startsWith('user~')?scope.slice(5):scope))throw new Error('Choose an available picture space.');
+  const scope=space.replace(/^(user|lesson):/,'$1~');
+  if(!validId(scope.replace(APART,'')))throw new Error('Choose an available picture space.');
   return scope;
 }
-function sourceCollection(space:string){const scope=scopeFor(space);return scope.startsWith('user~')?collection(db,'users',scope.slice(5),'activityMedia'):collection(db,'classes',scope,'activityMedia');}
+function sourceCollection(space:string){const scope=scopeFor(space);return scope.startsWith('lesson~')?collection(db,'sharedDocs',scope.slice(7),'activityMedia'):scope.startsWith('user~')?collection(db,'users',scope.slice(5),'activityMedia'):collection(db,'classes',scope,'activityMedia');}
 function parsePrivate(src:string,fallback:string){const parts=src.slice(privatePrefix.length).split(':');if(parts.length>2)throw new Error('Picture unavailable.');return {scope:scopeFor(parts.length===2?parts[0]:fallback),assetId:parts.at(-1)!};}
+
+/** Where it can be read: a picture of somebody else's is beside the lesson they shared. */
+async function readable(space:string,scope:string,assetId:string){
+  const owner=scope.startsWith('user~')?scope.slice(5):'';
+  if(!owner||owner===auth.currentUser?.uid)return doc(sourceCollection(scope),assetId);
+  const lessons=[...new Set([...(space.startsWith('lesson:')?[space.slice(7)]:[]),...lessonsOf(owner)])],find=async()=>{for(const id of lessons){const ref=doc(sourceCollection('lesson~'+id),assetId);if((await getDoc(ref).catch(()=>null))?.exists())return ref;}return null;};
+  return await find()??(lessons.length?(await Promise.all(lessons.map(bringMedia)),await find()):null)??doc(sourceCollection(scope),assetId);
+}
 
 export const isActivityPicture=(src:string)=>/^(private-activity:|activity-picture:|comparison-picture:)/.test(src);
 export async function savePrivateActivityPicture(classId:string,blob:Blob):Promise<string>{
@@ -40,7 +50,7 @@ export async function copyPrivateActivityPicture(classId:string,item:ArchiveItem
 export async function resolveActivityPicture(classId:string,src:string):Promise<string>{
   if(src.startsWith(privatePrefix)){
     const {scope,assetId}=parsePrivate(src,classId);if(!validId(assetId))throw new Error('Picture unavailable.');
-    const ref=doc(sourceCollection(scope),assetId),snap=await getDoc(ref),chunks=snap.get('chunks');
+    const ref=await readable(classId,scope,assetId),snap=await getDoc(ref),chunks=snap.get('chunks');
     if(!Number.isInteger(chunks)||chunks<1||chunks>4)throw new Error('Picture unavailable.');
     const parts=await Promise.all(Array.from({length:chunks},(_,n)=>getDoc(doc(ref,'chunks',String(n)))));
     return parts.map(part=>String(part.get('data')??'')).join('');
@@ -94,7 +104,7 @@ export async function rehomeActivityPictures<T>(content:T,targetClassId:string):
     const digest=/^copy_[a-f0-9]{64}$/.test(assetId)?null:await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${scope}:${assetId}`)),destinationId=digest?'copy_'+Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join(''):assetId;
     const existing=await getDoc(doc(sourceCollection(targetScope),destinationId));
     if(existing.exists()){replacements.set(src,`${privatePrefix}${targetScope}:${destinationId}`);continue;}
-    const manifest=await getDoc(doc(sourceCollection(scope),assetId)),data=await resolveActivityPicture(targetClassId,src);
+    const manifest=await getDoc(await readable(targetClassId,scope,assetId)),data=await resolveActivityPicture(targetClassId,src);
     replacements.set(src,await saveData(targetClassId,data,String(manifest.get('type')||'image/jpeg'),Number(manifest.get('size')||0),destinationId));
   }
   return mapSources(content,src=>replacements.get(src)??src);

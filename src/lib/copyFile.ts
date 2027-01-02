@@ -2,6 +2,10 @@ import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } 
 import { db } from './firebase';
 import { readState, writeState, copyState } from '../collab/provider';
 import { fileLesson, loadPlan, placePlan } from './lessonPlanStore';
+import { atOnce } from './atOnce';
+import { carryMedia, remap } from './fullcopy';
+import { lessonSpace } from './media';
+import { rehomeActivityPictures } from '../communicative/privatePictures';
 import { newDocInFolder, newSharedDoc, removeSharedDoc, setDocPath, type SharedDoc, type SharedFolder } from './sharedDocs';
 
 // A copy of a file, with everything in it: the text written together, the cards, the reading,
@@ -16,6 +20,19 @@ export async function copyBeside(d: SharedDoc, me: { uid: string; name: string }
 
 // What a PDF or a plain file is made of: a copy without all of it would be a file that doesn't open.
 const WHOLE = ['pdf', 'blob'];
+/** The same pictures and sounds, where the copy's owner has them: a colleague's are in their own files. */
+async function carryLesson(d: SharedDoc, id: string, owner: string) {
+  const from = lessonSpace(d.id, d.owner), to = lessonSpace(id, owner);
+  if (d.owner === owner || from === to) return;
+  const at = ['tasks', 'taskNotes'].map((p) => collection(db, 'sharedDocs', id, p)), rows = (await Promise.all(at.map((c) => getDocs(c).catch(() => null)))).flatMap((s) => s?.docs ?? []);
+  const map = await carryMedia(from, to, rows.map((r) => r.data()));
+  await atOnce(rows, async (r) => {
+    const was = r.data(), now = remap(was, map) as typeof was;
+    if (now.content) now.content = await rehomeActivityPictures(now.content, to);
+    if (JSON.stringify(now) !== JSON.stringify(was)) await updateDoc(r.ref, Object.fromEntries(['content', 'instrDoc', 'doc'].filter((k) => now[k] !== undefined).map((k) => [k, now[k]])));
+  }, 4);
+}
+
 const PARTS = ['cards', 'sources', 'tasks', 'pdf', 'scenes', 'sbitems', 'media', 'blob', 'start'];
 export async function copyFile(d: SharedDoc, me: { uid: string; name: string }, to: SharedFolder | null, title = d.title): Promise<string> {
   // A document is read first: if that fails there is no copy, rather than an empty one that looks like it.
@@ -34,6 +51,7 @@ export async function copyFile(d: SharedDoc, me: { uid: string; name: string }, 
   // A copy of a lesson for yourself keeps your teacher's notes and its plan. One put in a shared library doesn't: they are the teacher's own.
   const own = d.kind === 'lesson' && !to;
   try { for (const p of own ? [...PARTS, 'taskNotes'] : PARTS) {
+    if (d.kind === 'lesson' && p === 'media') continue; // what is beside a lesson comes from its owner (carryLesson)
     const rows = await getDocs(collection(db, 'sharedDocs', d.id, p)).catch((e) => { if (WHOLE.includes(p)) throw e; return null; });
     // New pages stopped half way: the copy is made of the whole version kept before them (src/pdf/versions.ts).
     const info = p === 'pdf' ? rows?.docs.find((r) => r.id === 'info')?.data() : undefined, kept = info?.writing ? `v${Number(info.rev) || 0}-` : '';
@@ -45,7 +63,9 @@ export async function copyFile(d: SharedDoc, me: { uid: string; name: string }, 
     }
     // A PDF's older versions (kept for Undo) stay with the file they belong to.
     await Promise.all((rows?.docs ?? []).filter((r) => p !== 'pdf' || !/^v\d/.test(r.id)).map((r) => setDoc(doc(db, 'sharedDocs', id, p, r.id), r.data())));
-  } } catch (e) { void removeSharedDoc(id).catch(() => {}); throw e; }
+  }
+  if (d.kind === 'lesson') await carryLesson(d, id, made.owner);
+  } catch (e) { void removeSharedDoc(id).catch(() => {}); throw e; }
   // Everything is there now, so it shows in lists and in Search like any uploaded file.
   if (to && whole) await updateDoc(doc(db, 'sharedDocs', id), { size: full, updatedAt: serverTimestamp() });
   if (made.uploadStatus === 'uploading') await updateDoc(doc(db, 'sharedDocs', id), { uploadStatus: 'ready' });

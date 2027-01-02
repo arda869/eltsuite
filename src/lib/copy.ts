@@ -1,3 +1,4 @@
+import { lessonSpace } from './media';
 import { atOnce, ifLetIn, named, steps } from './atOnce';
 import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch, type DocumentData, type WriteBatch } from 'firebase/firestore';
 import { db } from './firebase';
@@ -38,7 +39,7 @@ async function rewriteCollab<T>(content: T, mode: CollabCopy): Promise<T> {
 /** Where a lesson keeps its pictures and sounds: its class, or for a lesson file its owner's files. */
 export async function spaceOf(classId: string): Promise<string> {
   const file = fileLessonOf(classId);
-  return file ? 'user:' + (await getDoc(doc(db, 'sharedDocs', file))).get('owner') : classId;
+  return file ? lessonSpace(file, String((await getDoc(doc(db, 'sharedDocs', file))).get('owner') ?? '')) : classId;
 }
 
 // Pictures and sounds belong to a class, so a copy into another class takes copies of them.
