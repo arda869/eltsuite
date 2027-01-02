@@ -3,7 +3,7 @@ import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { useAuth } from './auth';
 
-// The languages learners speak. Teachers mark them for each learner; the class keeps the set, so
+// The languages learners speak. Teachers mark them for each learner, and a learner can change their own in Settings. The class keeps the set, so
 // dictionary entries offer a translation in each, and each learner sees their own languages.
 
 export const LANGUAGES = [
@@ -40,6 +40,17 @@ export function useMyLangs(): string[] | null {
       .catch(() => setLangs([]));
   }, [key, profile]);
   return langs;
+}
+
+/** A learner changes their own. Only a teacher can write the class's set: keepClassLangs adds it. */
+export async function saveMyLangs(classId: string, learnerId: string, langs: string[]) {
+  await updateDoc(doc(db, 'classes', classId, 'learners', learnerId), { langs });
+  mineCache[`${classId}/${learnerId}`] = langs;
+}
+/** A language a learner added is one the class's dictionary can have, from the next time a teacher opens the class. */
+export async function keepClassLangs(classId: string, now: string[], learners: { langs?: string[] }[]) {
+  const all = new Set([...now, ...learners.flatMap((l) => l.langs ?? [])]);
+  if (all.size > now.length) await updateDoc(doc(db, 'classes', classId), { langs: [...all].sort() });
 }
 
 // Save one learner's languages, and the class's set from everyone's.
