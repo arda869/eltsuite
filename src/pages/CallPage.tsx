@@ -13,14 +13,16 @@ import { usePhone } from '../lib/useMedia';
 import { usePreview } from '../components/JoinPreview';
 import { isVisitorCode } from '../lib/visitors';
 import { JoinBox, JoinForm, JoinPage, keepName, savedName } from './JoinPage';
-import { VisitorCall } from './VisitorCall';
+import { occurrences, type Occurrence, type Session } from '../lib/sessions';
+import { localZone } from '../lib/tz';
+import { comeBack, startsIn, VisitorCall, whenText } from './VisitorCall';
 import { Mark, SuiteMark } from '../components/Wordmark';
 
 // A call on a page of its own: eltsuite.com/call/<code> for anyone with the link (people without
 // an account give their name first), and /call/here for a call moved over from another tab. A class's link has a longer
 // code, and its visitors wait to be let in (VisitorCall). The page before joining is the same for all (JoinPage).
 
-const ENDED_AFTER = 9 * 3600e3;
+const ENDED_AFTER = 9 * 3600e3, LATE = 2 * 3600e3; // a meeting can start this long after its time
 export function CallPage() {
   const { code = '' } = useParams();
   const [params] = useSearchParams();
@@ -85,6 +87,8 @@ export function CallPage() {
   if (link === undefined || !ready) return shell(<div className="kp-card"><p className="hint">Opening the call…</p></div>);
   // A meeting's invitation, before the meeting has started: the same page lets them in when it does.
   const soon = !!link?.sessionId && (!link.url || Date.now() - link.at > ENDED_AFTER) && Date.now() - link.at < 120 * 86400e3;
+  const next = link?.when && occurrences(link.when.map((w) => ({ ...w, id: '' }) as Session), Date.now() - 12 * 3600e3, Date.now() + 800 * 86400e3).find((o) => o.start + o.s.mins * 60000 > Date.now() - LATE);
+  if (soon && link?.when && !next) return <CantOpen title="This meeting is over" actions={user && <Link className="btn primary" to="/">Go to Home</Link>}>If you’re coming to another one, ask {link.byName.split(' ')[0] || 'the organiser'} for a new link.</CantOpen>;
   if (!link || (!soon && Date.now() - link.at > ENDED_AFTER))
     return (
       <CantOpen title={link ? 'This call has ended' : 'This link doesn’t open a call'} actions={user && <Link className="btn primary" to="/">Go to Home</Link>}>
@@ -96,6 +100,7 @@ export function CallPage() {
       code={code}
       link={link}
       soon={soon}
+      next={next}
       onReady={setLink}
       name={known}
       signedIn={!!user}
@@ -109,7 +114,7 @@ export function CallPage() {
 }
 
 // Before joining: your camera and microphone, and your name. A meeting that hasn't started is asked about every few seconds.
-function Lobby({ code, link, soon, onReady, name: known, signedIn, onJoin }: { code: string; link: CallLink; soon: boolean; onReady: (l: CallLink) => void; name: string; signedIn: boolean; onJoin: (name: string, mic: boolean, cam: boolean) => void }) {
+function Lobby({ code, link, soon, next, onReady, name: known, signedIn, onJoin }: { code: string; link: CallLink; soon: boolean; /** Its next time. */ next?: Occurrence; onReady: (l: CallLink) => void; name: string; signedIn: boolean; onJoin: (name: string, mic: boolean, cam: boolean) => void }) {
   const [name, setName] = useState(() => known || savedName());
   const [waits, setWaits] = useState(false), phone = usePhone();
   const [room] = useState(() => link.url || DOOR); // one preview, also when the meeting starts meanwhile
@@ -126,9 +131,9 @@ function Lobby({ code, link, soon, onReady, name: known, signedIn, onJoin }: { c
   }, [code, soon]); // eslint-disable-line react-hooks/exhaustive-deps
   const first = link.byName.split(' ')[0] || 'the organiser', what = link.sessionId ? 'meeting' : 'call';
   return (
-    <JoinPage p={p} name={name} kicker={link.sessionId ? 'Online meeting' : link.kind === 'video' ? 'Video call' : 'Audio call'} title={link.title} when={`${link.byName} invited you`} on={!soon}
-      status={soon ? 'The meeting hasn’t started yet' : 'On now'} foot={`This ${what} keeps a record of who was there.`}
-      act={waits && soon ? <JoinBox title="You’re ready" acts={<button type="button" className="btn" onClick={() => setWaits(false)}>Leave</button>}>Stay on this page. You’ll join when {first} starts the meeting.</JoinBox>
+    <JoinPage p={p} name={name} kicker={link.sessionId ? 'Online meeting' : link.kind === 'video' ? 'Video call' : 'Audio call'} title={link.title} when={next ? whenText({ start: next.start, mins: next.s.mins, tz: next.s.tz || localZone() }, first) : `${link.byName} invited you`} on={!soon}
+      status={soon ? startsIn(next?.start, 'meeting') : 'On now'} foot={`This ${what} keeps a record of who was there.`}
+      act={waits && soon ? <JoinBox title="You’re ready" acts={<button type="button" className="btn" onClick={() => setWaits(false)}>Leave</button>}>{comeBack(next?.start) ? 'Come back then.' : 'Stay on this page.'} You’ll join when {first} starts the meeting.</JoinBox>
         : <JoinForm name={name} setName={setName} fixed={signedIn} go={soon ? 'Join when the meeting starts' : 'Join'} onJoin={join} />}
       after={phone && <><button type="button" className="btn" onClick={() => void copyLink(callLinkUrl(code))}><UiIcon name="link" size={16} /> Copy link</button><ShareOut link={callLinkUrl(code)} title={link.title} /></>} />
   );

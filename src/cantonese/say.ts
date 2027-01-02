@@ -19,13 +19,13 @@ export type Said = { at: number; sound: Sound; melody: Melody; heard: HeardSylla
 export type Live = { points: { t: number; hz: number; loud: number }[]; began: number | null };
 
 /** What is said about one syllable: its tone, from the melody, and its sounds, from what was heard. The two are never mixed. */
-export type Verdict = { missing: boolean; tone: { kind: 'clear' | 'off' | 'unsure'; sign?: Sign; as?: number }; sound: { kind: 'clear' | 'off' | 'unsure'; as?: string; part?: Part; missing?: boolean; also?: boolean } };
+export type Verdict = { missing: boolean; tone: { kind: 'clear' | 'off' | 'unsure'; sign?: Sign; as?: number; begin?: 'high' | 'low'; by?: number }; sound: { kind: 'clear' | 'off' | 'unsure'; as?: string; part?: Part; missing?: boolean; also?: boolean } };
 export function verdictOf(said: Said, i: number): Verdict {
   const h = said.heard?.[i], t = said.melody.tones[i], s = h?.sound;
   if (h?.state === 'missing') return { missing: true, tone: { kind: 'unsure' }, sound: { kind: 'unsure' } };
   return {
     missing: false,
-    tone: t?.verdict === 'like' ? { kind: 'off', sign: t.sign, as: t.as } : { kind: t?.verdict === 'clear' ? 'clear' : 'unsure' },
+    tone: t?.verdict === 'like' ? { kind: 'off', sign: t.sign, as: t.as, begin: t.begin, by: t.by } : { kind: t?.verdict === 'clear' ? 'clear' : 'unsure' },
     sound: s?.result === 'match' ? { kind: 'clear', also: s.also, as: s.as } : s?.result === 'other' ? { kind: 'off', as: s.as, part: s.part, missing: s.missing } : { kind: 'unsure' },
   };
 }

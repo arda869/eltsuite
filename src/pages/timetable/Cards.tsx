@@ -24,9 +24,9 @@ export function otherClocks(t: number, people: { name: string; tz?: string }[], 
 }
 
 // Quick add: the title, the time you dragged, a class or a meeting. More options opens the full form.
-export function QuickCreate({ start: from, end: till, classes, colleagues, lastClass, me, prefs, onlineFor, clash, onDone, onMore, onTitle }: { onlineFor: (classId: string) => boolean; clash: (start: number, mins: number, classId?: string) => string | undefined; start: number; end: number; classes: ClassDoc[]; colleagues: Person[]; lastClass: string | null; me: { uid: string; name: string }; prefs: VideoPrefs; onDone: (title: string, added: Session) => void; onMore: (init: Partial<Session>) => void; onTitle?: (t: string) => void }) {
-  // On a phone a tap gives the hour, and the exact time is chosen here.
-  const phone = usePhone(), [time, setTime] = useState<{ start: number; mins: number } | null>(null), start = time?.start ?? from, end = start + (time?.mins ?? Math.round((till - from) / 60000)) * 60000;
+export function QuickCreate({ start: from, end: till, classes, colleagues, lastClass, me, prefs, onlineFor, clash, onDone, onMore, onTitle, onTime }: { /** The time was typed here. */ onTime?: (start: number, end: number) => void; onlineFor: (classId: string) => boolean; clash: (start: number, mins: number, classId?: string) => string | undefined; start: number; end: number; classes: ClassDoc[]; colleagues: Person[]; lastClass: string | null; me: { uid: string; name: string }; prefs: VideoPrefs; onDone: (title: string, added: Session) => void; onMore: (init: Partial<Session>) => void; onTitle?: (t: string) => void }) {
+  // A press gives the hour; the exact time is chosen here.
+  const [time, setTime] = useState<{ start: number; mins: number } | null>(null), start = time?.start ?? from, end = start + (time?.mins ?? Math.round((till - from) / 60000)) * 60000;
   const [kind, setKind] = useState<SessionKind>(classes.length ? 'class' : 'meeting');
   const [title, setTitle] = useState('');
   const [classId, setClassId] = useState(lastClass && classes.some((c) => c.id === lastClass) ? lastClass : classes[0]?.id ?? '');
@@ -38,6 +38,7 @@ export function QuickCreate({ start: from, end: till, classes, colleagues, lastC
   const zones = useZones(kind === 'meeting' ? who : []);
   const theirs = kind === 'meeting' ? otherClocks(start, who.map((k) => ({ name: colleagues.find((p) => p.key === k)?.name ?? 'a colleague', tz: zones[k] }))) : [];
   const mins = Math.round((end - start) / 60000), clashes = clash(start, mins, kind === 'class' ? classId : undefined);
+  const set = (from: number, mins: number) => { setTime({ start: from, mins }); onTime?.(from, from + mins * 60000); };
   const c = classes.find((x) => x.id === classId);
   const name = title.trim() || (kind === 'class' ? c?.name ?? '' : 'Meeting');
   const ok = kind === 'meeting' || !!c;
@@ -87,10 +88,10 @@ export function QuickCreate({ start: from, end: till, classes, colleagues, lastC
         <span>
           {longDay(start)}
           <br />
-          {phone ? <span className="ttb-quick-times">
-            <input type="time" step={300} aria-label="Starts" value={clock(start).padStart(5, '0')} onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (e.target.value) setTime({ start: atMinutes(startOfDay(start), h * 60 + m), mins }); }} />
-            <Select label="How long" value={String(mins)} options={[...new Set([...MINS, mins])].sort((a, b) => a - b).map((m) => ({ v: String(m), label: lengthText(m) }))} onChange={(v) => setTime({ start, mins: Number(v) })} />
-          </span> : <><b>{clockRange(start, end)}</b> <span className="hint">· {lengthText(mins)}</span></>}
+          <span className="ttb-quick-times">
+            <input type="time" step={300} aria-label="Starts" value={clock(start).padStart(5, '0')} onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (e.target.value) set(atMinutes(startOfDay(start), h * 60 + m), mins); }} />
+            <Select label="How long" value={String(mins)} options={[...new Set([...MINS, mins])].sort((a, b) => a - b).map((m) => ({ v: String(m), label: lengthText(m) }))} onChange={(v) => set(start, Number(v))} />
+          </span>
           {theirs.length > 0 && (
             <>
               <br />

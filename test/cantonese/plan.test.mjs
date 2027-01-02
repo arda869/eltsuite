@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { build } from 'esbuild';
+import { bothLevel, levelOf, sayingFrom, sayingsIn, sayLevel } from '../../functions/cantonese/levels.js';
 
-const made = await build({ stdin: { contents: "export * from './src/cantonese/plan'; export * from './src/cantonese/figures'; export * from './src/cantonese/words';", resolveDir: new URL('../..', import.meta.url).pathname, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', external: ['react', 'react/jsx-runtime'], logLevel: 'error' });
+const made = await build({ stdin: { contents: "export * from './src/cantonese/plan'; export * from './src/cantonese/figures'; export * from './src/cantonese/words'; export * from './src/cantonese/spacing'; export * from './src/cantonese/chunks';", resolveDir: new URL('../..', import.meta.url).pathname, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', external: ['react', 'react/jsx-runtime'], logLevel: 'error' });
 // React is found from a file in the project, not from a data: link.
 const file = new URL(`./.plan-${process.pid}.mjs`, import.meta.url);
 fs.writeFileSync(file, made.outputFiles[0].contents);
@@ -15,28 +16,52 @@ const phrase = (n, more = {}) => ({ id: 'p' + n, text: '字'.repeat(1 + (n % 3))
 const at = (due, box = 1, seen = 1) => ({ due, box, seen, last: due - DAY, right: seen, wrong: 0 });
 const list = Array.from({ length: 9 }, (_, i) => phrase(i));
 
+const known = (say = {}, hear = {}, read = {}) => ({ say, hear, read }), both = (more) => Object.fromEntries(list.map((p) => [p.id, at(NOW + 2 * DAY)]).concat(Object.entries(more ?? {})));
+const cards = (items) => items.filter((x) => x.way !== 'match' && x.way !== 'meet');
+
 test('what is due comes first, the longest overdue first, then a few new phrases', () => {
-  const speak = { p4: at(NOW - 3 * DAY), p2: at(NOW - DAY), p1: at(NOW + 5 * DAY) };
-  const ids = m.planOf(list, speak, {}, 'say', NOW).map((x) => x.id);
+  const say = { p4: at(NOW - 3 * DAY), p2: at(NOW - DAY), p1: at(NOW + 5 * DAY) };
+  const items = m.planOf(list, known(say), 'say', NOW), ids = cards(items).map((x) => x.id);
   assert.deepEqual(ids.slice(0, 2), ['p4', 'p2']);
   assert.ok(!ids.includes('p1'), 'p1 isn’t due');
-  const r = m.readyIn(list, speak, {}, 'say', NOW);
+  const r = m.readyIn(list, known(say), 'say', NOW);
   assert.equal(r.due + r.fresh, ids.length);
   assert.equal(r.due, 2);
 });
 
+test('a new phrase is taught first, and asked aloud later in the same practice', () => {
+  for (const [kind, ask] of [['mix', 'say'], ['say', 'say'], ['hear', 'choice']]) {
+    const items = m.planOf(list, known(), kind, NOW), fresh = [...new Set(items.flatMap((x) => (x.way === 'match' ? [] : [x.id])))];
+    assert.equal(fresh.length, 5, 'a few at a time');
+    for (const id of fresh) {
+      const mine = items.map((x, i) => [x, i]).filter(([x]) => x.id === id);
+      assert.deepEqual(mine.map(([x]) => x.way), ['meet', ask], `${kind} ${id}`);
+      assert.ok(mine[1][1] - mine[0][1] > 1, `${kind} ${id}: something comes between`);
+    }
+  }
+  assert.equal(m.planOf([list[0], list[1]], known(), 'mix', NOW)[0].way, 'meet');
+});
+
+test('saying and hearing come back each on its own day, and never one right after the other', () => {
+  const say = both({ p3: at(NOW - 1), p5: at(NOW - 2) }), hear = both({ p3: at(NOW - 5), p6: at(NOW - 1) }), items = m.planOf(list, known(say, hear), 'mix', NOW), all = cards(items);
+  assert.deepEqual(all.map((x) => (x.way === 'say' ? 'say ' : 'hear ') + x.id).sort(), ['hear p3', 'hear p6', 'say p3', 'say p5']);
+  all.forEach((x, i) => { if (i) assert.notEqual(x.id, all[i - 1].id); });
+  assert.deepEqual(m.readyIn(list, known(say, hear), 'mix', NOW), { due: 4, fresh: 0, next: NOW + 2 * DAY });
+  assert.deepEqual(cards(m.planOf(list, known(say, hear), 'say', NOW)).map((x) => x.id), ['p5', 'p3']);
+  // Followed by ear, and never said: saying it is waiting, and it isn't new.
+  assert.deepEqual(m.readyIn([list[1]], known({}, { p1: at(NOW + DAY) }), 'mix', NOW), { due: 1, fresh: 0, next: NOW + DAY });
+});
+
 test('characters are asked only for the phrases they are learnt for, with a spacing of their own', () => {
-  const some = list.map((p, i) => ({ ...p, learn: i === 3 })), speak = Object.fromEntries(some.map((p) => [p.id, at(NOW + DAY)]));
-  const read = m.planOf(some, speak, { p3: at(NOW - 1) }, 'mix', NOW);
-  assert.deepEqual(read.filter((x) => x.way !== 'match').map((x) => [x.way, x.id]), [['read', 'p3']]);
-  assert.equal(m.planOf(list, {}, {}, 'read', NOW).length, 0);
-  const both = m.planOf(some, {}, {}, 'mix', NOW).filter((x) => x.way !== 'match');
-  both.forEach((x, i) => { if (i) assert.notEqual(x.id, both[i - 1].id); });
+  const some = list.map((p, i) => ({ ...p, learn: i === 3 })), k = known(both(), both(), { p3: at(NOW - 1) });
+  assert.deepEqual(cards(m.planOf(some, k, 'mix', NOW)).map((x) => [x.way, x.id]), [['read', 'p3']]);
+  assert.equal(m.planOf(list, known(), 'read', NOW).length, 0);
+  assert.ok(!m.planOf(some, known(), 'mix', NOW).some((x) => x.way === 'read'), 'a new phrase is heard and said first');
 });
 
 test('a phrase that isn’t finished or was hidden is never asked', () => {
   const some = [phrase(1, { jyutping: '' }), phrase(2, { english: '' }), phrase(3, { hidden: true }), phrase(4)];
-  for (const kind of ['mix', 'hear', 'say']) assert.deepEqual([...new Set(m.planOf(some, {}, {}, kind, NOW).map((x) => x.id))], ['p4']);
+  for (const kind of ['mix', 'hear', 'say']) assert.deepEqual([...new Set(m.planOf(some, known(), kind, NOW).map((x) => x.id))], ['p4']);
 });
 
 test('the meanings to choose from are all different, and so are the pairs to match', () => {
@@ -44,20 +69,70 @@ test('the meanings to choose from are all different, and so are the pairs to mat
   const others = m.othersFor(some[0], some).map((p) => p.id);
   assert.equal(others.length, 3);
   assert.ok(!others.includes('p2'));
-  const rounds = m.planOf(some, {}, {}, 'match', NOW);
+  const rounds = m.planOf(some, known(), 'match', NOW);
   assert.ok(rounds.length);
   for (const round of rounds) assert.ok(!(round.ids.includes('p1') && round.ids.includes('p2')));
 });
 
-test('what didn’t come is asked again a few cards later, twice at most, and before the matching', () => {
-  let items = m.planOf(list, {}, {}, 'mix', NOW); const first = items[0], size = items.length;
+test('no pair of a board stands side by side at the start', () => {
+  for (let n = 0; n < 200; n++) { const [a, b] = m.deal(['a', 'b', 'c', 'd', 'e']); assert.deepEqual([...b].sort(), ['a', 'b', 'c', 'd', 'e']); a.forEach((x, i) => assert.notEqual(x, b[i])); }
+});
+
+test('what didn’t come is asked again a few cards later, twice at most, and before the matching; the count stays', () => {
+  let items = m.planOf(list, known(both({ p0: at(NOW - 9), p2: at(NOW - 8), p3: at(NOW - 7), p4: at(NOW - 6), p5: at(NOW - 5) }), both()), 'mix', NOW); const first = items[0], size = items.length, count = m.cardsIn(items);
   items = m.askAgain(items, 0);
   assert.equal(items.length, size + 1);
+  assert.deepEqual(m.cardsIn(items), count);
   const next = items.findIndex((x, i) => i && x.id === first.id);
   assert.ok(next > 1 && items[next].again);
   assert.equal(items.at(-1).way, 'match');
   for (let n = 0; n < 5; n++) { const i = items.findLastIndex((x) => x.id === first.id && x.way !== 'match'); items = m.askAgain(items, i); }
   assert.ok(items.filter((x) => x.id === first.id).length <= 3);
+  // Meeting a phrase is no card of its own in the count.
+  const fresh = m.planOf(list, known(), 'mix', NOW);
+  assert.equal(m.cardsIn(fresh).length, fresh.filter((x) => x.way !== 'meet').length);
+});
+
+const answer = (n, out = 'good') => ({ id: 'a' + n, card: 'p1', mode: 'learn', kind: 'self', dir: 'back', help: 'none', out });
+test('saying is known only after good recordings on two different days; judging it oneself isn’t enough', () => {
+  let p; for (let d = 0; d < 40; d += 4) p = m.after('say', p, answer(d), { now: NOW + d * DAY });
+  assert.equal(sayLevel(p), 1);
+  assert.ok(p.due - (NOW + 36 * DAY) <= 3 * DAY, 'and it comes back within three days');
+  p = m.saidWell(p, NOW + 40 * DAY); p = m.saidWell(p, NOW + 40 * DAY);
+  assert.equal(p.said.length, 1);
+  p = m.saidWell(m.after('say', p, answer(41), { now: NOW + 40 * DAY }), NOW + 44 * DAY);
+  p = m.after('say', p, answer(45), { now: NOW + 44 * DAY });
+  assert.equal(sayLevel(p), 2);
+  let h; for (let d = 0; d < 40; d += 4) h = m.after('hear', h, answer(d), { now: NOW + d * DAY });
+  assert.equal(levelOf(h), 3);
+  assert.equal(bothLevel(undefined, h), 1);
+});
+
+test('known, but something in it was off: it comes back tomorrow, and goes no further', () => {
+  const was = { ...at(NOW, 3, 5), said: ['a', 'b', 'c'] }, next = m.after('say', was, answer(1), { missed: true, now: NOW });
+  assert.deepEqual([next.box, next.due], [3, NOW + DAY]);
+  assert.ok(m.after('say', was, answer(1), { now: NOW }).due > NOW + 6 * DAY);
+});
+
+test('a record from before has one level: hearing keeps it, saying starts from what was said, never higher', () => {
+  const old = at(NOW + 9 * DAY, 4, 8), said = (...r) => sayingsIn(r.map(([d, result, did = 'said']) => ({ at: NOW - d * DAY, did, result })));
+  const level = (...r) => sayLevel(sayingFrom(old, said(...r)));
+  assert.equal(sayingFrom(old, said()), undefined);
+  assert.equal(level([3, 'some parts unclear']), 1);
+  assert.equal(level([3, 'got it', 'flashcard-say'], [1, 'got it', 'flashcard-say']), 1);
+  assert.equal(level([9, 'clear'], [5, 'clear'], [1, 'clear']), 3);
+  assert.equal(level([9, 'clear'], [5, 'clear'], [1, 'some parts unclear']), 1);
+  assert.equal(sayLevel(sayingFrom(at(NOW, 1, 2), said([9, 'clear'], [5, 'clear'], [1, 'clear']))), 1, 'never higher than it was');
+  assert.equal(said([1, 'right', 'choice']).length, 0);
+});
+
+test('a long phrase is broken between its chunks, never inside one', () => {
+  const breaks = (t) => { const all = [...t].filter((c) => /\p{Script=Han}/u.test(c)), ok = m.chunksOf(t); return all.map((c, i) => (i && ok.has(i) ? '|' : '') + c).join(''); };
+  assert.equal(breaks('今日好熱呀'), '今日|好熱呀');
+  assert.ok(!/唔\||\|呀|\|咗|洗手\|間|邊\|度/.test(breaks('洗手間喺邊度呀？') + breaks('你食咗飯未呀？') + breaks('我聽唔明')));
+  // Rows as near to equal as the chunks allow.
+  assert.deepEqual(m.splitRows([60, 60, 60, 60, 60], 2, 200, (i) => (i === 2 ? 0 : 1)), [2, 5]);
+  assert.deepEqual(m.splitRows([60, 60, 60, 60, 60, 60], 2, 400, (i) => (i === 1 ? 0 : 0.5)), [3, 6]);
 });
 
 const event = (more) => ({ id: 'e', at: NOW, did: 'said', phrase: 'p1', jyutping: 'ngo5 teng1 m4', result: 'clear', hard: [], unsure: [], seconds: 10, ...more });
@@ -82,13 +157,53 @@ test('a phrase is worth another go until it has come right twice since', () => {
   assert.equal(run('again', 'again', 'got it', 'right'), 0);
   assert.equal(run('again'), 0);
   assert.equal(run('again', 'matched', 'heard'), 0);
+  // And one whose last recording had something in it, a sound or a tone, whatever came before.
+  const off = { i: 0, syllable: 'sik6', what: 'sound', part: 'end', missing: true }, got = m.troubleOf([event({ at: NOW, result: 'clear' }), event({ at: NOW + 1, result: 'some parts unclear', hard: [off] }), event({ phrase: 'p2', at: NOW, result: 'some parts unclear', hard: [off] }), event({ phrase: 'p2', at: NOW + 1, result: 'clear' })]);
+  assert.deepEqual(got.map((x) => x.id), ['p1']);
 });
 
-test('what was different in a sound is said plainly', () => {
+test('one thing to listen for next: what went wrong most, a tone or a sound', () => {
+  const tone = (syllable, sign) => ({ i: 0, syllable, what: 'tone', tone: Number(syllable.at(-1)), sign }), k = { i: 0, syllable: 'sik6', what: 'sound', part: 'end', missing: true };
+  assert.equal(m.listenNext([tone('bui1', 'low'), tone('teng1', 'low'), k]), 'Listen for tone 1 next time. It was often too low.');
+  assert.equal(m.listenNext([k, k, tone('bui1', 'low')]), 'Listen for the end -k next time, as in sik6. Stop the sound short.');
+  assert.equal(m.listenNext([tone('bui1', 'low')]), 'Listen for tone 1 next time. It was too low in bui1.');
+  assert.equal(m.listenNext([{ i: 1, syllable: 'm4', what: 'stop' }]), '');
+  const s = m.soundsOf([event({ hard: [k] }), event({ hard: [k] }), event()]);
+  assert.deepEqual(s.map((x) => [x.name, x.n]), [['the end -k', 2]]);
+});
+
+test('what was different in a sound is said plainly, with what to do about an end that is stopped short', () => {
   const say = (s, as, part, missing) => m.soundWords(s, { as, part, missing });
-  assert.match(say('sik6', 'si6', 'end'), /end -k is missing/);
-  assert.match(say('sik6', undefined, 'end', true), /end -k is missing/);
+  assert.equal(say('sik6', 'si6', 'end'), 'Stop the sound short. Don’t let the k out.');
+  assert.equal(say('faat3', undefined, 'end', true), 'Stop the sound short. Don’t let the t out.');
+  assert.match(say('zung1', 'zu1', 'end'), /end -ng is missing/);
+  assert.equal(m.soundSign('sik6', { part: 'end', missing: true }), 'Stop short');
   assert.equal(say('gaai1', 'gai1', 'vowel'), 'Long aa, not a.');
   assert.match(say('baa1', 'paa1', 'start'), /^Sounded like paa1\./);
   assert.equal(say('baa1'), 'The sound was different.');
+});
+
+test('a tone’s advice says which way to go, the height first', () => {
+  const sign = (sign, begin) => m.signWords(2, { kind: 'off', sign, begin });
+  assert.deepEqual([sign('high'), sign('low'), sign('rise'), sign('rise', 'high'), m.signWords(4, { kind: 'off', sign: 'fall' })], ['Go lower', 'Go higher', 'Let it rise', 'Start lower', 'Let it fall']);
+  const say = (tone, sign, begin) => m.toneAdvice(tone, { kind: 'off', sign, begin });
+  assert.equal(say(5, 'rise', 'high'), 'Start lower, then let it rise a little.');
+  assert.equal(say(2, 'rise', 'high'), 'Start lower, then let it rise.');
+  // The words beside a syllable and the sentence above never say two different things.
+  for (const tone of [1, 2, 3, 4, 5, 6]) for (const s of ['high', 'low', 'rise', 'fall', 'level']) for (const b of [undefined, 'high', 'low']) { const v = { kind: 'off', sign: s, begin: b }, short = m.signWords(tone, v).replace('Keep level', 'Keep it level'); assert.ok(m.toneAdvice(tone, v).startsWith(short), `${tone} ${s} ${b}: ${short} / ${m.toneAdvice(tone, v)}`); }
+  assert.equal(say(1, 'low'), 'Go higher, and stay up there.');
+  assert.equal(say(6, 'high'), 'Go lower, and keep it level.');
+  for (const t of [1, 2, 3, 4, 5, 6]) for (const g of ['high', 'low', 'rise', 'fall', 'level']) for (const b of ['high', 'low', undefined]) assert.match(say(t, g, b), /^[A-Z].*\.$/);
+});
+
+const clear = { missing: false, tone: { kind: 'clear' }, sound: { kind: 'clear' } }, tone = (by, sign = 'low') => ({ ...clear, tone: { kind: 'off', sign, by } }), sound = { ...clear, sound: { kind: 'off', part: 'end', missing: true } };
+test('one thing to do at a time: the sounds first, then the tone that was furthest off, then a pause', () => {
+  const all = ['hou2', 'hou2', 'sik6'], next = (v, stops = []) => { const n = m.nextStep(all, v, stops); return [n.kind, n.i, n.before + (n.i === undefined ? '' : m.whichOne(all, n.i)) + n.after]; };
+  assert.deepEqual(next([tone(2), tone(5), clear]), ['tone', 1, 'The sounds are clear. Now the tone of the second hou2.']);
+  assert.deepEqual(next([tone(2), clear, sound]), ['sound', 2, 'First, the end of sik6.']);
+  assert.deepEqual(next([clear, clear, sound]), ['sound', 2, 'The tones are clear. Now the end of sik6.']);
+  assert.deepEqual(next([clear, { ...clear, missing: true }, sound]), ['missing', 1, 'We didn’t hear the second hou2.']);
+  assert.deepEqual(next([clear, clear, clear], [1]), ['pause', 2, 'You paused before sik6. Try it in one go.']);
+  assert.deepEqual(next([clear, clear, { ...clear, tone: { kind: 'unsure' } }]), ['unsure', 2, 'We couldn’t hear the tone of sik6 well. Say it once more.']);
+  assert.equal(next([clear, clear, clear])[0], 'good');
 });

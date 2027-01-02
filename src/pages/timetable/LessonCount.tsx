@@ -30,7 +30,7 @@ export function LessonCount({ month: first, classes, timesIn, madeUp, onClose }:
           <li key={c.id}><span>
             <b>{c.name}</b>
             <span>{[`${given.length} given${mins ? ` (${lengthText(mins)})` : ''}`, `${off.length} cancelled`, coming ? `${coming} to come` : ''].filter(Boolean).join(' · ')}</span>
-            {off.length > 0 && <span className="hint">Cancelled: {off.map((o) => { const up = madeUp(o); return `${date(o.start)}${up ? ` (made up on ${date(up)})` : ''}`; }).join(', ')}</span>}
+            {off.length > 0 && <span className="hint">Cancelled: {off.map((o) => { const up = madeUp(o); return `${date(o.start)}${up ? ` (now on ${date(up)})` : ''}`; }).join(', ')}</span>}
           </span></li>
         ))}
       </ul>

@@ -33,6 +33,17 @@ function placeMessages() {
   else { const w = Math.min(600, top.right - top.left - top.close - 36); set('header', 'auto', `${Math.round(innerWidth - top.right + top.close + 20)}px`, `${Math.round(top.top + 12)}px`, 'auto', w); }
 }
 
+/** Something open that isn't a window: messages go beside it while it stands where they come up (the middle of the bottom). */
+export function keepClear(el: HTMLElement): () => void {
+  const inTheWay = () => { const r = el.getBoundingClientRect(); return r.bottom > innerHeight - 96 && r.right > innerWidth / 2 - 320 && r.left < innerWidth / 2 + 320; };
+  const look = () => { const at = windows.indexOf(el), on = inTheWay(); if (on === at >= 0) return; if (on) windows.push(el); else windows.splice(at, 1); placeMessages(); };
+  const size = new ResizeObserver(look);
+  size.observe(el);
+  window.addEventListener('resize', look);
+  document.addEventListener('pointerup', look);
+  return () => { size.disconnect(); window.removeEventListener('resize', look); document.removeEventListener('pointerup', look); const at = windows.indexOf(el); if (at >= 0) windows.splice(at, 1); placeMessages(); };
+}
+
 export function keepPlace(el: HTMLElement): () => void {
   windows.push(el);
   const doc = el.ownerDocument, win = doc.defaultView ?? window;

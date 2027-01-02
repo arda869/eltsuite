@@ -1,5 +1,6 @@
 import { useLayoutEffect, type RefObject } from 'react';
 import { lessMotion } from './motion';
+import { onPhone } from './useMedia';
 
 // Menus, windows and notices close with a short fade (src/motion.css, --t-leave). The real one goes at
 // once, exactly as before: its keys, its focus and what is under it never wait. What fades is a picture of
@@ -9,6 +10,38 @@ let shown = 0;
 const pictures = new Set<HTMLElement>();
 const clear = () => { for (const p of [...pictures]) { pictures.delete(p); p.remove(); } };
 if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown', 'dragenter', 'drop'] as const) window.addEventListener(type, clear, true);
+
+// A phone's sheet went under a finger. The second of two quick taps on it would land on what it covered (the bar at the bottom,
+// a button of the page), so for the time of a double tap nothing there takes one. Only a tap in the same place, after one on
+// the very sheet that has gone: a tap somewhere else, a swipe or a scroll goes on as ever, and so does a sheet that is still on its way down, which can be caught as before.
+const TWICE = 600;
+const SAME = 48; // px: as far apart as two taps of one finger land
+const SHEETS = '.pho-over, .wn-back, .ctx-sheet, .ctx-scrim';
+const sheetAt = (e: Event) => (e.target as Element).closest?.(SHEETS) ?? null;
+let first: { x: number; y: number; sheet: Element } | null = null; // the last press, when it was on a sheet
+let gone: number | undefined, second = false;
+/** What was open when the sheet closed. Anything newer takes taps at once. */
+const under = new WeakSet<Element>();
+const over = (e: Event) => { const top = sheetAt(e); return !!top && !under.has(top); };
+if (typeof window !== 'undefined') {
+  // The press itself can come just before the sheet is gone, and its click after.
+  let on: Element | null = null;
+  window.addEventListener('pointerdown', (e) => {
+    const sheet = sheetAt(e), same = !!first && Math.hypot(e.clientX - first.x, e.clientY - first.y) < SAME;
+    second = same && gone !== undefined && !first!.sheet.isConnected; on = same ? sheet : null;
+    first = sheet && { x: e.clientX, y: e.clientY, sheet };
+  }, true);
+  for (const type of ['mousedown', 'click'] as const) window.addEventListener(type, (e) => {
+    if (!(second || (on && !on.isConnected && onPhone())) || !e.isTrusted || over(e)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (type === 'click') { second = false; on = null; }
+  }, true);
+}
+export const sheetsOpen = () => [...document.querySelectorAll('.pho-over, .wn-back')];
+export function noTapThrough(below = sheetsOpen()) {
+  for (const el of below) under.add(el);
+  window.clearTimeout(gone); gone = window.setTimeout(() => { gone = undefined; }, TWICE);
+}
 
 // `data-at-once` on something: it goes without a fade. The rest load or play again when copied, or are too long to copy for a fade.
 const NOT = 'iframe, video, audio, object, embed';
@@ -78,7 +111,7 @@ export function useLeaving(ref: RefObject<HTMLElement | null>, open: unknown, be
     const el = ref.current;
     if (!open || !el) return;
     if (!beside) { clear(); shown += 1; }
-    const host = el.parentElement;
+    const host = el.parentElement, sheet = onPhone() && el.matches('.pho-over, .wn-back');
     // Once it has gone it no longer says how far it was scrolled.
     const scrolled: At = new Map();
     const scroll = (e: Event) => { if (e.target instanceof Element) scrolled.set(e.target, [e.target.scrollTop, e.target.scrollLeft]); };
@@ -90,6 +123,7 @@ export function useLeaving(ref: RefObject<HTMLElement | null>, open: unknown, be
       queueMicrotask(() => {
         // Still there (only its contents changed), its page has gone too, or something else opened in its place.
         if (el.isConnected || !host.isConnected || (!beside && shown !== at)) return;
+        if (sheet) noTapThrough();
         const picture = pictureOf(el, scrolled);
         if (!picture) return;
         put(picture, host);

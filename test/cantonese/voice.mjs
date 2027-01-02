@@ -3,7 +3,7 @@
 import { partsOf, syllablesOf } from '../../functions/cantonese/jyutping.js';
 
 /** The six tones in semitones from the speaker's middle, [time, height] through the syllable. */
-export const CONTOURS = { 1: [[0, 4.5], [1, 4.8]], 2: [[0, -2], [0.45, -1.8], [1, 3.4]], 3: [[0, 1], [1, 0.5]], 4: [[0, -3.2], [0.5, -5.2], [1, -6.6]], 5: [[0, -2.8], [0.45, -2.6], [1, 0.2]], 6: [[0, -1.5], [1, -2.2]] };
+export const CONTOURS = { 1: [[0, 4.5], [1, 4.8]], 2: [[0, -2], [0.4, -1.6], [0.9, 4.8], [1, 5]], 3: [[0, 1], [1, 0.5]], 4: [[0, -3.2], [0.5, -5.2], [1, -6.6]], 5: [[0, -2.8], [0.45, -2.6], [1, 0.2]], 6: [[0, -1.5], [1, -2.2]] };
 const VOWELS = { aa: [850, 1300, 2600], a: [680, 1350, 2500], e: [560, 1900, 2600], i: [300, 2250, 3000], o: [560, 880, 2500], u: [330, 750, 2400], yu: [300, 1900, 2300], oe: [520, 1450, 2350], eo: [480, 1400, 2350], m: [250, 1000, 2200] };
 const HISS = { s: 1, z: 0.5, c: 0.9, h: 0.35, f: 0.5, t: 0.4, k: 0.4, p: 0.35, kw: 0.4, d: 0.15, b: 0.12, g: 0.15, gw: 0.15 };
 const at = (points, t) => { for (let i = 1; i < points.length; i++) if (t <= points[i][0]) { const [a, x] = points[i - 1], [b, y] = points[i]; return x + (y - x) * (t - a) / (b - a); } return points.at(-1)[1]; };

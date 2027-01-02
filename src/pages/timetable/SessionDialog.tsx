@@ -39,7 +39,7 @@ export type Changing = { s: Session; week: number; start: number; which: Scope; 
 // onlineFor: for a new one, whether a class meets online. It follows the class until the teacher chooses.
 // clash: what else is in the calendar at that time, in words.
 // startFor: for a new one with no time chosen, the time to offer for a class. It follows the class until the teacher sets one.
-export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, items, me, onClose, onSaved }: { init: Partial<Session>; of?: Changing; startFor?: (classId: string) => number; onlineFor?: (classId: string) => boolean; clash?: (at: Pick<Session, 'start' | 'mins' | 'repeat' | 'tz'>, classId?: string | null) => string | undefined; classes: ClassDoc[]; items: Record<string, Pick<Item, 'id' | 'title' | 'type' | 'mode' | 'hidden'>[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session, undo?: Undo) => void }) {
+export function SessionDialog({ init, called, of, startFor, onlineFor, clash, classes, items, me, onClose, onSaved }: { init: Partial<Session>; /** The window's name, when it isn't about one lesson in the calendar. */ called?: string; of?: Changing; startFor?: (classId: string) => number; onlineFor?: (classId: string) => boolean; clash?: (at: Pick<Session, 'start' | 'mins' | 'repeat' | 'tz'>, classId?: string | null) => string | undefined; classes: ClassDoc[]; items: Record<string, Pick<Item, 'id' | 'title' | 'type' | 'mode' | 'hidden'>[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session, undo?: Undo) => void }) {
   const mv = useMove();
   const dir = useDirectory();
   const colleagues = dir?.groups.find((g) => g.id === 'colleagues')?.people ?? [];
@@ -143,6 +143,7 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
         .filter((a) => others[a] && !sameClock(others[a], here, at))
         .map((a) => `${clockIn(at, others[a])} for ${colleagues.find((p) => p.key === a)?.name ?? s.names?.[a] ?? 'a colleague'}, ${cityOf(others[a])}`)
     : [];
+  const thing = (init.kind ?? s.kind) === 'meeting' ? 'meeting' : 'lesson', named = called ?? (of && of.which !== 'one' ? `Change these ${thing}s` : `Change this ${thing}`);
   const save = async () => {
     // A new Teams meeting: Microsoft's window opens from this click, if it is needed.
     const teams = s.online && vk === 'teams' && !(init.video?.kind === 'teams' && init.video.url) ? warmTeams() : null;
@@ -179,12 +180,12 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
       else if (id) undo = await saveSession(base as Session, true);
       else id = await addSession({ ...base, owner: me.uid, ownerName: me.name, live: null } as Omit<Session, 'id'>);
       // Guests join an ELT Suite room with the meeting's guest link, made once.
-      if (kept.length && s.online && vk === 'eltsuite' && !init.guest) await guestLink({ id, title, guest: init.guest, live: init.live ?? null }, me.name).catch(() => '');
+      if (kept.length && s.online && vk === 'eltsuite' && !init.guest) await guestLink({ ...(base as Session), id, guest: init.guest, live: init.live ?? null }, me.name).catch(() => '');
       // The invitations go at once. The session is saved whatever happens to them.
       const asked = meet ? kept.length > 0 || gone.length > 0 : byLink || (invites && guests.length > 0) || !!saved?.open || !!saved?.guests.length;
       if (asked) await saveInvites(meet ? { id } : { id, open: byLink, guests: invites ? guests.map((g) => g.email) : [], code: byLink ? code : null }).then((x) => { const why = notSent(x); if (why) void tell(why); }, (e: { code?: string; message?: string }) => {
         console.error(e);
-        void tell(/permission|argument|precondition|not-found/.test(e.code ?? '') && e.message ? e.message : 'The session is in your calendar, but we couldn’t save who can join. Open the session and save it again.');
+        void tell(/permission|argument|precondition|not-found/.test(e.code ?? '') && e.message ? e.message : 'It’s in your calendar, but we couldn’t save who can join. Open the session and save it again.');
       });
       if (base.classId) notice(['session-made', { cls: base.classId, start, repeats: !!rep }], { item: id });
       onSaved?.(title, all ? picked0 : start, { ...base, id } as Session, undo);
@@ -196,7 +197,7 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
     }
   };
   return (
-    <Window steady title={changing ? 'Change the session' : 'Add to Calendar'} label={changing ? 'Change the session' : 'A new session'} size="sm" className="ttb-dialog" onClose={close} closeDisabled={busy} onSubmit={() => ok && void save()} onHeadPointerDown={mv.onPointerDown} box={{ style: mv.style }}
+    <Window steady title={changing ? named : 'Add to Calendar'} label={changing ? named : 'Add to Calendar'} size="sm" className="ttb-dialog" onClose={close} closeDisabled={busy} onSubmit={() => ok && void save()} onHeadPointerDown={mv.onPointerDown} box={{ style: mv.style }}
       actions={<>
         <button type="button" className="btn" onClick={close} disabled={busy}>
             Cancel
@@ -256,9 +257,9 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
             <LengthSelect mins={mins} onChange={(m) => set({ mins: m })} />
           </div>
         </div>
+        {of?.cut && <span className="hint">The {thing}s before {shortDay(of.start)} stay as they are.</span>}
+        {of?.which === 'one' ? <span className="hint">Only this {thing} changes.</span> : <RepeatField rep={rep} onChange={setRep} date={date} time={time} tz={tz} />}
         {clashes && <span className="hint" role="status">{clashes}</span>}
-        {of?.cut && <span className="hint">The sessions before {shortDay(of.start)} stay as they are.</span>}
-        {of?.which === 'one' ? <span className="hint">Only this session changes.</span> : <RepeatField rep={rep} onChange={setRep} date={date} time={time} tz={tz} />}
         {(!phone || rest) && <div className="field ttb-tzf">
           <span>Time zone</span>
           <Select label="Time zone" value={tz} options={zones} onChange={setTz} search />
@@ -267,7 +268,7 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
               {[away ? `${shortDay(at)}, ${clock(at)} your time` : '', ...theirs].filter(Boolean).join(' · ')}
             </span>
           )}
-          {rep && <span className="hint">The session is always at {wallText(time)} on this clock, even when the clocks change.</span>}
+          {rep && <span className="hint">It is always at {wallText(time)} on this clock, even when the clocks change.</span>}
         </div>}
         <div className="field">
           <span>Where</span>
@@ -275,7 +276,7 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
           {s.online ? (
             <div className="ttb-video">
               <Select label="Video" value={vk} options={VIDEO_KINDS.map((v) => ({ v: v.k, label: v.label }))} onChange={pickVideo} />
-              {vk === 'eltsuite' && !byLink && <span className="hint">{s.kind === 'class' ? (c?.video?.url ? 'In the class video room. Learners join from their home page, so you don’t need to send a link.' : 'In the class video room, which will be ready within a few minutes.') : guests.length ? 'A video room opens when the meeting starts. Guests can join with a link and don’t need an account.' : 'A video room opens when the meeting starts. You don’t need to send a link.'}</span>}
+              {vk === 'eltsuite' && !byLink && <span className="hint">{s.kind === 'class' ? (c?.video?.url ? 'In the class video room. Learners join from their home page, so you don’t need to send a link.' : 'In the class video room, which will be ready within a few minutes.') : guests.length ? 'A video room opens when the meeting starts. Colleagues join from their calendar. Guests get the link by email and don’t need an account.' : 'A video room opens when the meeting starts. Colleagues join from their calendar. Guests get the link by email.'}</span>}
               {room && (
                 <div className="ttb-who">
                   <span className="ttb-guests-l">Who can join the video</span>
@@ -297,7 +298,7 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
                   {vk === 'zoom' && vurl && cleanUrl(vurl) && !looksZoom(cleanUrl(vurl)) && <span className="hint">Your link doesn’t look like a Zoom link. You can use it if it opens your meeting.</span>}
                   {cleanUrl(vurl) && cleanUrl(vurl) !== (vk === 'zoom' ? prefs.zoom : prefs.link) && (
                     <button type="button" className="btn link small ttb-keep" onClick={() => void saveVideoPrefs(me.uid, { ...prefs, kind: vk, [vk]: cleanUrl(vurl) })}>
-                      Use this for my new sessions
+                      Use this for everything new
                     </button>
                   )}
                 </>
@@ -402,7 +403,7 @@ function RepeatField({ rep, onChange, date, time, tz }: { rep: Repeat | null; on
             )}
             {rep.end === 'until' && <DateField label="The last day" quick="none" value={rep.until ?? ''} min={date} onChange={(d) => set({ until: d })} />}
           </span>
-          {Number.isFinite(at) && <span className="hint">{repeatText({ start: at, repeat: rep }, tz)}.{rep.end === 'never' ? ' Sessions show for the next two years.' : ''}</span>}
+          {Number.isFinite(at) && <span className="hint">{repeatText({ start: at, repeat: rep }, tz)}.{rep.end === 'never' ? ' The calendar shows the next two years.' : ''}</span>}
         </div>
       )}
     </div>
@@ -416,7 +417,7 @@ const plusMonths = (date: string, n: number) => {
 
 // People from outside, by email: they get the link and a calendar invitation.
 const MOST_GUESTS = 30; // as on the server (session-invitations-logic.js)
-function GuestsField({ guests, onChange, label = 'Guests from outside', hint = 'They get an email with the link and a calendar invitation. If you change or cancel the session, they get another email.' }: { guests: Guest[]; onChange: (g: Guest[]) => void; label?: string; hint?: string }) {
+function GuestsField({ guests, onChange, label = 'Guests from outside', hint = 'They get an email with the link and a calendar invitation. If you change or cancel the meeting, they get another email.' }: { guests: Guest[]; onChange: (g: Guest[]) => void; label?: string; hint?: string }) {
   const phone = usePhone(), [text, setText] = useState('');
   const [err, setErr] = useState('');
   const add = () => {

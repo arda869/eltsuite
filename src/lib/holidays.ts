@@ -15,7 +15,8 @@ export const dayOf = (t: number, tz?: string) => { const w = wallOf(t, tz ?? zon
 const of = (h: Pick<Holiday, 'classes'>, classId?: string | null) => !!classId && (h.classes === 'all' || h.classes.includes(classId));
 const holds = (h: Pick<Holiday, 'from' | 'to' | 'classes'>, s: Session, start: number) => { const day = dayOf(start, zoneOf(s)); return s.kind === 'class' && of(h, s.classId) && day >= h.from && day <= h.to; };
 /** What these days are called, for the head of a day. */
-export const namesOn = (list: Holiday[], day: number) => { const d = dayOf(day); return list.filter((h) => d >= h.from && d <= h.to).map((h) => h.name).join(', '); };
+export const namesOn = (list: Holiday[], day: number) => holidaysOn(list, day).map((h) => h.name).join(', ');
+export const holidaysOn = (list: Holiday[], day: number) => { const d = dayOf(day); return list.filter((h) => d >= h.from && d <= h.to); };
 
 /** The class sessions still to come that these days cancel: never a meeting, nor what is cancelled already. */
 export function coveredBy(h: Pick<Holiday, 'from' | 'to' | 'classes'>, sessions: Session[], now = Date.now()): Times[] {
@@ -96,7 +97,12 @@ const words = (key: string, year = false) => new Date(`${key}T12:00:00Z`).toLoca
 /** “5 to 9 April”, “29 March to 9 April”, “5 April”. */
 export const daysText = ({ from, to }: Pick<Holiday, 'from' | 'to'>) => (from === to ? words(from) : `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : words(from, from.slice(0, 4) !== to.slice(0, 4))} to ${words(to, from.slice(0, 4) !== to.slice(0, 4))}`);
 /** One line for the form, when a new session falls on days without lessons. It is added all the same. */
-export function inHolidays(list: Holiday[], classId: string | null | undefined, at: Pick<Session, 'start' | 'mins' | 'repeat' | 'tz'>, now = Date.now()): string | undefined {
+export function inHolidays(list: Holiday[], classId: string | null | undefined, at: Pick<Session, 'start' | 'mins' | 'repeat' | 'tz'>, now = Date.now(), then?: string): string | undefined {
   const s = { ...at, id: '', kind: 'class', classId } as Session, h = classId ? list.find((x) => coveredBy(x, [s], Math.min(now, at.start - 1)).length) : undefined;
-  return h && `“${h.name}” is ${h.from === h.to ? 'on' : 'from'} ${daysText(h)}. Your class is still added on ${h.from === h.to ? 'that day' : 'those days'}.`;
+  return h && `“${h.name}” is ${h.from === h.to ? 'on' : 'from'} ${daysText(h)}. ${then ?? `Your class is still added on ${h.from === h.to ? 'that day' : 'those days'}.`}`;
 }
+/** A new series of a class, with what the days off in the list cancel. */
+export const withHolidays = (s: Session, list: Holiday[], now = Date.now()): Session => list.reduce((x, h) => {
+  const weeks = coveredBy(h, [x], now).flatMap((t) => t.weeks);
+  return weeks.length ? { ...x, skip: [...(x.skip ?? []), ...weeks].sort((a, b) => a - b), off: [...(x.off ?? []).filter((o) => o.holiday !== h.id), { name: h.name, holiday: h.id, weeks: [...(x.off?.find((o) => o.holiday === h.id)?.weeks ?? []), ...weeks].sort((a, b) => a - b) }] } : x;
+}, s);

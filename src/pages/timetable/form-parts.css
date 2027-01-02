@@ -18,3 +18,4 @@ html[data-phone] .field.clt-each { grid-template-columns: 78px minmax(0, 1fr) mi
 .clt-list b { font: 600 14.5px/1.4 var(--sans); }
 html[data-phone] .clt-list li > span { flex-basis: 100%; }
 .clt-add { align-self: flex-start; }
+.wn.clt-window.is-change { --wn-h: 660px; }

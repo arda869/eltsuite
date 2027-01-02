@@ -48,7 +48,7 @@ function Voices({ uid, book }: { uid: string; book: Book }) {
       <p className="cy-note">{p ? <>Hear “{p.jyutping}” in each, and keep the one you like best.</> : 'Add a phrase first, to hear it in each voice.'}</p>
       {!voices && !failed && <p className="cy-quiet">One moment…</p>}
       {failed && <p className="cy-says is-off is-left" role="alert">{failed} {!voices && <button type="button" className="cy-link" onClick={load}>Try again</button>}</p>}
-      <ul className="cy-voices">{voices?.map((v) => { const mine = settings.voice === v.id, it = on?.id === v.id ? on : null; return (
+      <ul className="cy-voices">{voices?.map((v) => { const mine = (settings.voice ?? voices[0].id) === v.id, it = on?.id === v.id ? on : null; return (
         <li key={v.id} className={mine ? 'on' : ''}>
           <button type="button" className={'cy-play' + (it ? (it.waiting ? ' is-waiting' : ' on') : '')} disabled={!p} aria-label={`${it ? 'Stop' : 'Play'} ${v.name}`} onClick={() => void play(v)}><UiIcon name={it && !it.waiting ? 'pause' : 'play'} size={20} /></button>
           <span><b>{v.name}</b><small>{[v.service, v.about].filter(Boolean).join(' · ')}</small></span>
@@ -107,9 +107,9 @@ function SheetShows() {
     <details className="cy-shows">
       <summary>What we write in the sheet</summary>
       <p className="cy-note">In your list, after your own columns. An example:</p>
-      <div className="cy-sheet"><table><thead><tr><th>Cantonese</th><th>Jyutping</th><th>English</th><th className="is-ours">How well I know it</th><th className="is-ours">Trouble with</th></tr></thead>
-        <tbody><tr><td lang="yue-Hant-HK">唔該</td><td>m4 goi1</td><td>Thank you</td><td className="is-ours">Known</td><td className="is-ours" /></tr><tr><td lang="yue-Hant-HK">幾多錢呀？</td><td>gei2 do1 cin2 aa3</td><td>How much is it?</td><td className="is-ours">Learning</td><td className="is-ours">cin2 tone 2 isn’t clear (2 of 5)</td></tr></tbody></table></div>
-      <p className="cy-note">In a tab of its own, a line for each thing you do. In another, a page an AI partner can read: what you know, what is hard, and what to talk about.</p>
+      <div className="cy-sheet"><table><thead><tr><th>Cantonese</th><th>Jyutping</th><th>English</th><th className="is-ours">Saying it</th><th className="is-ours">Following it by ear</th><th className="is-ours">Trouble with</th></tr></thead>
+        <tbody><tr><td lang="yue-Hant-HK">唔該</td><td>m4 goi1</td><td>Thank you</td><td className="is-ours">Known</td><td className="is-ours">Well known</td><td className="is-ours" /></tr><tr><td lang="yue-Hant-HK">幾多錢呀？</td><td>gei2 do1 cin2 aa3</td><td>How much is it?</td><td className="is-ours">Learning</td><td className="is-ours">Known</td><td className="is-ours">cin2 tone 2 isn’t clear (2 of 5)</td></tr></tbody></table></div>
+      <p className="cy-note">In a tab of its own, a line for each thing you do. In another, a page an AI partner can read: what you can say, what you can follow, what is hard, and how to practise with you.</p>
     </details>
   );
 }

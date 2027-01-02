@@ -18,6 +18,8 @@ async function start({ rows = LIST, ...o } = {}) {
   box.put = (id, more) => { const k = `cantonese/o/phrases/${id}`; db.all.set(k, { ...db.all.get(k), ...more }); };
   box.fill = () => { for (const p of box.phrases()) if (!p.jyutping || !p.english) box.put(p.id, { jyutping: p.jyutping || ({ '你食咗飯未？': 'nei5 sik6 zo2 faan6 mei6', 好耐冇見: 'hou2 noi6 mou5 gin3' })[p.text], english: p.english || 'Long time no see', state: 'ready' }); };
   box.event = (id, more) => db.all.set(`cantonese/o/events/${id}`, { at: T - 600e3, zone: ZONE, session: 's1', phrase: 'p', text: '唔該', jyutping: 'm4 goi1', english: 'thank you', did: 'said', result: 'clear', hard: [], seconds: 12, level: 1, logged: '', ...more });
+  // The same for saying and for hearing, said well on three days.
+  box.knows = cards => { box.cards('hear', cards); db.all.set('cantonese/o/study/say', { from: 'speak', cards: Object.fromEntries(Object.entries(cards).map(([id, c]) => [id, { ...c, said: ['2027-01-01', '2027-01-02', '2027-01-03'] }])) }); };
   box.cards = (kind, cards) => db.all.set(`cantonese/o/study/${kind}`, { cards });
   box.list = () => google.values('List'); box.sheet = () => db.all.get('cantonese/o').sheet; box.column = name => box.list()[0].indexOf(name);
   return box;
@@ -26,7 +28,7 @@ async function start({ rows = LIST, ...o } = {}) {
 test('a link, headings and tags are read as people write them', () => {
   assert.deepEqual(linkParts(LINK), { id: ID, tab: 7 }); assert.equal(linkParts('https://docs.google.com/document/d/abcdefghijklmnopqrstuvwxyz/edit'), null); assert.equal(linkParts(`https://example.com/?x=${LINK}`), null);
   assert.deepEqual(tagsIn('food, 茶餐廳；food、 travel '), ['food', '茶餐廳', 'travel']);
-  assert.deepEqual(findColumns(['Mine', 'English', 'Cantonese', 'tags'], { columns: { cantonese: 0, english: 1, jyutping: null }, heads: { cantonese: 'Cantonese', english: 'English' } }), { cantonese: 2, jyutping: null, english: 1, tags: 3, characters: null, known: null, last: null, next: null, times: null, clear: null, trouble: null, reading: null });
+  assert.deepEqual(findColumns(['Mine', 'English', 'Cantonese', 'tags'], { columns: { cantonese: 0, english: 1, jyutping: null }, heads: { cantonese: 'Cantonese', english: 'English' } }), { cantonese: 2, jyutping: null, english: 1, tags: 3, characters: null, known: null, last: null, next: null, times: null, clear: null, trouble: null, reading: null, saying: null, hearing: null });
   assert.equal(daySerial('1900-01-01'), 2); assert.equal(momentIn(Date.UTC(2027, 6, 1, 23, 30), ZONE).day, '2027-07-02', 'the owner’s own day'); assert.equal(momentIn(T, 'Not/AZone').day, '2027-01-05');
 });
 test('look shows the list, and says plainly what stands in the way', async () => {
@@ -62,40 +64,40 @@ test('characters changed in a row stay the same phrase, and its old Jyutping goe
 test('the same phrase twice is one phrase, and two readings of one character are two', async () => {
   const b = await start({ rows: [HEAD, ['行', 'hang4', 'walk'], ['行', 'haang4', 'to walk'], ['多謝', '', ''], ['多謝！', 'do1 ze6', 'thanks for the gift']] });
   assert.equal((await b.link()).added, 3); assert.equal(b.find('多謝').english, 'thanks for the gift');
-  b.cards('speak', { [b.find('多謝').id]: { box: 3, due: T + DAY, seen: 4, right: 4, wrong: 0, last: T } }); await b.write();
+  b.knows({ [b.find('多謝').id]: { box: 3, due: T + DAY, seen: 4, right: 4, wrong: 0, last: T } }); await b.write();
   const at = b.column('How well I know it'); assert.deepEqual(b.list().slice(3).map(r => r[at]), ['Known', 'Known'], 'both rows say the same'); assert.equal(b.list()[3][1], 'do1 ze6'); assert.equal(b.list()[3][2], 'thanks for the gift');
 });
 
 const practised = async b => {
   await b.link(); b.fill(); const id = b.find('唔該').id;
   b.put(id, { tries: [{ at: T, clear: false, tones: [{ i: 1, syllable: 'goi1', tone: 1, as: 3, sign: '' }], missed: [], stops: [] }, { at: T - DAY, clear: true, tones: [], missed: [], stops: [] }] });
-  b.cards('speak', { [id]: { box: 1, due: T + DAY, seen: 2, right: 1, wrong: 1, last: T } });
+  b.knows({ [id]: { box: 1, due: T + DAY, seen: 2, right: 1, wrong: 1, last: T } });
   return id;
 };
 test('progress goes into columns of our own, and only empty cells are filled', async () => {
   const b = await start({ rows: [[...HEAD, 'My note'], ...LIST.slice(1).map((r, i) => [...r, i ? '' : '=1+1'])] }); const id = await practised(b);
   const r = await b.write(), [head, first, second, third] = b.list();
-  assert.deepEqual(head, [...HEAD, 'My note', 'Tags', 'Characters', 'How well I know it', 'Last practised', 'Next practice', 'Times practised', 'Clear out of last 5', 'Trouble with', 'Reading the characters']);
-  assert.deepEqual(first, ['唔該', 'm4 goi1', 'thank you / excuse me', '=1+1', '', '', 'Learning', daySerial('2027-01-05'), daySerial('2027-01-06'), 2, '1 of 2', 'goi1 comes out like tone 3 (1 of 2)'].concat(first.length > 12 ? [''] : []));
+  assert.deepEqual(head, [...HEAD, 'My note', 'Tags', 'Characters', 'How well I know it', 'Last practised', 'Next practice', 'Times practised', 'Clear out of last 5', 'Trouble with', 'Reading the characters', 'Saying it', 'Following it by ear']);
+  assert.deepEqual(first, ['唔該', 'm4 goi1', 'thank you / excuse me', '=1+1', '', '', 'Learning', daySerial('2027-01-05'), daySerial('2027-01-06'), 4, '1 of 2', 'goi1 comes out like tone 3 (1 of 2)', '', 'Learning', 'Learning']);
   assert.equal(b.google.tab('List').cells[1][7].format, 'DATE'); assert.equal(second[1], 'nei5 sik6 zo2 faan6 mei6'); assert.equal(second[2], 'Have you eaten yet?'); assert.equal(third[2], 'Long time no see'); assert.ok(r.rows >= 3); assert.equal(b.sheet().problem, '');
   const before = b.list(); assert.equal((await b.write()).rows, 0); assert.deepEqual(b.list(), before, 'nothing new, nothing written');
   // Sorted, a column moved and one added: everything is found again by its words.
   b.google.sort('List', (x, y) => (x[0].v < y[0].v ? -1 : 1)); for (const row of b.google.tab('List').cells) { const [c] = row.splice(6, 1); row.unshift(c ?? null); }
-  b.cards('speak', { [id]: { box: 4, due: T + 16 * DAY, seen: 3, right: 2, wrong: 1, last: T } }); await b.write();
-  const mine = b.list().find(x => x.includes('唔該')); assert.equal(mine[0], 'Well known'); assert.equal(b.list()[0][0], 'How well I know it'); assert.equal(b.list().filter(x => x[0] === 'Well known').length, 1); assert.equal(b.phrases().length, 4); assert.equal(new Set(b.list()[0].filter(Boolean)).size, 13, 'no column twice');
+  b.knows({ [id]: { box: 4, due: T + 16 * DAY, seen: 3, right: 2, wrong: 1, last: T } }); await b.write();
+  const mine = b.list().find(x => x.includes('唔該')); assert.equal(mine[0], 'Well known'); assert.equal(b.list()[0][0], 'How well I know it'); assert.equal(b.list().filter(x => x[0] === 'Well known').length, 1); assert.equal(b.phrases().length, 4); assert.equal(new Set(b.list()[0].filter(Boolean)).size, 15, 'no column twice');
 });
 test('a cell the owner wrote in is never written over, in our own columns too', async () => {
   const b = await start({ rows: [[...HEAD, 'Last practised'], ['唔該', 'm4 goi1', 'thank you', 'with Robin in spring'], ['靚', 'leng3', '', '']] }); const id = await practised(b); b.put(b.find('靚').id, { english: 'pretty', state: 'ready' });
   await b.write(); assert.equal(b.list()[1][3], 'with Robin in spring');
-  const at = b.column('Trouble with'); b.google.tab('List').cells[1][at] = { v: 'I keep forgetting this one' }; b.cards('speak', { [id]: { box: 2, due: T, seen: 9, right: 1, wrong: 1, last: T } }); await b.write();
-  assert.equal(b.list()[1][at], 'I keep forgetting this one'); assert.equal(b.list()[1][b.column('Times practised')], 9);
+  const at = b.column('Trouble with'); b.google.tab('List').cells[1][at] = { v: 'I keep forgetting this one' }; b.knows({ [id]: { box: 2, due: T, seen: 9, right: 1, wrong: 1, last: T } }); await b.write();
+  assert.equal(b.list()[1][at], 'I keep forgetting this one'); assert.equal(b.list()[1][b.column('Times practised')], 18);
   b.google.tab('List').cells[1][2] = { v: 'cheers' }; b.put(id, { english: 'something else', own: { english: 'hand' } }); await b.write(); assert.equal(b.list()[1][2], 'cheers');
 });
 test('a phrase made in the app becomes a new last row, once, and words never turn into a formula', async () => {
-  const b = await start(); await b.link(); b.fill(); b.put('new', { text: '聽日見', jyutping: 'ting1 jat6 gin3', english: '=see you tomorrow', note: '', typed: 'See you tomorrow', own: {}, tags: ['plans'], learn: true, state: 'ready', row: null, tries: [] }); b.cards('speak', { new: { box: 1, due: T, seen: 1, last: T } }); b.put('wait', { text: '', typed: 'Hello', jyutping: '', english: '', state: 'waiting', row: null, own: {} }); b.put('hid', { text: '再見', jyutping: 'zoi3 gin3', english: 'bye', state: 'ready', hidden: true, row: null, own: {} });
+  const b = await start(); await b.link(); b.fill(); b.put('new', { text: '聽日見', jyutping: 'ting1 jat6 gin3', english: '=see you tomorrow', note: '', typed: 'See you tomorrow', own: {}, tags: ['plans'], learn: true, state: 'ready', row: null, tries: [] }); b.knows({ new: { box: 1, due: T, seen: 1, last: T } }); b.put('wait', { text: '', typed: 'Hello', jyutping: '', english: '', state: 'waiting', row: null, own: {} }); b.put('hid', { text: '再見', jyutping: 'zoi3 gin3', english: 'bye', state: 'ready', hidden: true, row: null, own: {} });
   b.google.fail = 'lost-after'; await b.write().catch(() => {}); await b.write().catch(() => {}); b.now += 100e3; await b.write();
   const rows = b.list(); assert.equal(rows.filter(r => r[0] === '聽日見').length, 1); assert.equal(rows.length, 6); assert.deepEqual(rows[5].slice(0, 5), ['聽日見', 'ting1 jat6 gin3', '=see you tomorrow', 'plans', 'yes']); assert.equal(b.google.tab('List').cells[5][2].raw, true); assert.equal(b.find('聽日見').row.added, true); assert.equal(b.phrases().length, 7);
-  b.cards('speak', { new: { box: 1, due: T, seen: 2, last: T } }); await b.write(); assert.equal(b.list()[5][b.column('Times practised')], 2, 'its cells are still ours after a lost answer');
+  b.knows({ new: { box: 1, due: T, seen: 2, last: T } }); await b.write(); assert.equal(b.list()[5][b.column('Times practised')], 4, 'its cells are still ours after a lost answer');
 });
 test('tags and characters: the latest known change wins, and the sheet when both changed', async () => {
   const b = await start(); await b.link(); b.fill(); const id = b.find('唔該').id; b.put(id, { tags: ['manners'], learn: true }); await b.write();
@@ -112,8 +114,8 @@ test('rows sorted in the very moment of writing: what went to the wrong rows is 
 test('an answer that is lost loses nothing, and our own cells stay ours', async () => {
   for (const fail of ['lost-before', 'lost-after']) {
     const b = await start(), id = await practised(b); b.google.fail = fail; await assert.rejects(b.write(), /Nothing is lost/); assert.ok(b.sheet().problem);
-    b.cards('speak', { [id]: { box: 3, due: T, seen: 5, right: 1, wrong: 1, last: T } }); b.now += 100e3; await b.write();
-    assert.equal(b.list()[1][b.column('Times practised')], 5, fail); assert.equal(b.list()[1][b.column('How well I know it')], 'Known'); assert.equal(b.sheet().problem, '');
+    b.knows({ [id]: { box: 3, due: T, seen: 5, right: 1, wrong: 1, last: T } }); b.now += 100e3; await b.write();
+    assert.equal(b.list()[1][b.column('Times practised')], 10, fail); assert.equal(b.list()[1][b.column('How well I know it')], 'Known'); assert.equal(b.sheet().problem, '');
   }
 });
 test('every line of the practice log goes in once, whatever happens on the way', async () => {
@@ -148,20 +150,31 @@ test('the switch is off: nothing is written. Two writes at once: one waits', asy
   const ends = await Promise.allSettled([b.write(), b.write()]); assert.deepEqual(ends.map(e => e.status).sort(), ['fulfilled', 'rejected']); assert.equal(b.google.file.tabs.length, 3);
 });
 test('the owner’s other tabs, rows, columns and notes are exactly as they were', async () => {
-  const other = [['Shopping', 'Price'], ['tea', '=SUM(B3:B9)']], b = await start({ more: [{ title: 'Other', rows: other }] }); const id = await practised(b); b.event('a'); await b.write(); b.cards('speak', { [id]: { box: 5, due: T, seen: 7, right: 1, wrong: 1, last: T } });
+  const other = [['Shopping', 'Price'], ['tea', '=SUM(B3:B9)']], b = await start({ more: [{ title: 'Other', rows: other }] }); const id = await practised(b); b.event('a'); await b.write(); b.knows({ [id]: { box: 5, due: T, seen: 7, right: 1, wrong: 1, last: T } });
   b.google.tab('For my AI partner').cells[0][2] = { v: 'my note' }; await b.write();
   assert.deepEqual(b.google.values('Other'), other); assert.deepEqual(b.list().map(r => r[0]), LIST.map(r => r[0])); assert.equal(b.google.values('For my AI partner')[0][2], 'my note'); assert.equal(b.google.file.tabs.length, 4);
 });
 test('the page for an AI partner says only what the figures say', () => {
   const p = (id, text, jyutping, english, more) => ({ id, text, jyutping, english, tries: [], ...more }), e = (at, more) => ({ at, zone: ZONE, session: 's', phrase: 'a', text: '唔該', did: 'said', seconds: 60, level: 1, ...more });
-  const phrases = [p('a', '唔該', 'm4 goi1', 'thank you', { learn: true, tries: [{ at: T, clear: false, tones: [{ i: 1, syllable: 'goi1', tone: 1, as: 3 }], missed: [0], stops: [] }] }), p('b', '靚', 'leng3', 'pretty'), p('c', '早晨', 'zou2 san4', 'good morning')];
-  const study = { speak: { a: { box: 1, seen: 3, last: T }, b: { box: 5, seen: 8, last: T } }, read: {} }, events = [e(T - 20 * DAY, { level: 2, phrase: 'b', text: '靚' }), e(T - DAY, { level: 3, phrase: 'b', text: '靚' }), e(T - DAY), e(T - DAY, { phrase: '', did: 'session', seconds: 900, text: '' })];
+  const phrases = [p('a', '唔該', 'm4 goi1', 'thank you', { learn: true, tries: [{ at: T, clear: false, tones: [{ i: 1, syllable: 'goi1', tone: 1, as: 3 }], missed: [0], stops: [] }] }), p('b', '靚', 'leng3', 'pretty'), p('c', '早晨', 'zou2 san4', 'good morning')]; phrases[0].note = 'For a favour'; phrases[0].mine = 'The baker says this.';
+  const said = ['2027-01-01', '2027-01-02'], study = { say: { a: { box: 1, seen: 3, last: T }, b: { box: 5, seen: 8, last: T, said } }, hear: { c: { box: 3, seen: 4, last: T } }, read: {} }, events = [e(T - 20 * DAY, { level: 2, phrase: 'b', text: '靚' }), e(T - DAY, { level: 3, phrase: 'b', text: '靚' }), e(T - DAY), e(T - DAY, { phrase: '', did: 'session', seconds: 900, text: '' })];
   const text = partnerLines({ phrases, study, events, zone: ZONE, now: T, log: 'Practice log' }).join('\n');
-  for (const s of ['Updated 5 January 2027 at 18:30', '3 phrases in my list: 1 well known, 0 known, 1 learning, 1 not practised yet.', '唔該 (m4 goi1): thank you', 'only for these phrases: 唔該', 'Tone 1 often comes out like tone 3: goi1 in 唔該.', 'm4 isn’t clear yet', 'The last 7 days', '2 minutes in 1 session on 1 day, with 2 phrases.', '3 minutes in 1 session on 2 days', 'Got better: 靚 (Known to Well known).', 'I speak and listen first. I don’t write.', 'What was difficult']) assert.ok(text.includes(s), s + '\n' + text);
+  for (const s of ['Updated 5 January 2027 at 18:30', '3 phrases in my list.', 'Saying them: 1 well known, 0 known, 1 learning, 1 not practised yet.', 'Following them by ear: 0 well known, 1 known, 0 learning, 2 not practised yet.', 'What I can say\n靚 (leng3): pretty\n', 'not say well yet\n早晨 (zou2 san4): good morning\n', 'learning to say now\n唔該 (m4 goi1): thank you. The baker says this. For a favour.\n', 'Don’t say the phrase first.', 'Correct one thing at a time', 'only for these phrases: 唔該', 'Tone 1 often comes out like tone 3: goi1 in 唔該.', 'm4 isn’t clear yet', 'The last 7 days', '2 minutes in 1 session on 1 day, with 2 phrases.', '3 minutes in 1 session on 2 days', 'Got better: 靚 (Known to Well known).', 'I speak and listen first. I don’t write.', 'What was difficult']) assert.ok(text.includes(s), s + '\n' + text);
   assert.ok(!/undefined|NaN|null|!/.test(text)); assert.equal(sumUp(events, T - 2 * DAY).seconds, 120, 'a session’s own line isn’t counted again');
   const empty = partnerLines({ phrases: [], study: {}, events: [], zone: 'UTC', now: T, log: 'Practice log' }).join('\n'); assert.match(empty, /No practice\./); assert.match(empty, /0 phrases/);
 });
+test('saying and hearing have their own columns; an old record is heard as it was and said as the recordings show', async () => {
+  const b = await start({ rows: [[...HEAD, 'My note', 'Tags', 'Characters', 'How well I know it', 'Last practised', 'Next practice', 'Times practised', 'Clear out of last 5', 'Trouble with', 'Reading the characters', 'Mine too'], ...LIST.slice(1)] }), id = await practised(b);
+  const old = { [id]: { box: 4, due: T + 9 * DAY, seen: 8, right: 7, wrong: 1, last: T } }; b.db.all.delete('cantonese/o/study/say'); b.db.all.delete('cantonese/o/study/hear'); b.cards('speak', old); await b.write();
+  assert.deepEqual(b.list()[0].slice(12), ['Reading the characters', 'Mine too', 'Saying it', 'Following it by ear'], 'new ones go at the right of everything');
+  const cell = name => b.list()[1][b.column(name)]; assert.equal(cell('Following it by ear'), 'Well known'); assert.equal(cell('Saying it'), 'Learning', 'the last recording had a miss'); assert.equal(cell('How well I know it'), 'Learning');
+  // The app has parted them: its own records count, and the old one no more.
+  b.db.all.set('cantonese/o/study/say', { from: 'speak', cards: { [id]: { box: 3, due: T, seen: 5, last: T, said: ['a', 'b'] } } }); b.cards('hear', { [id]: { box: 1, due: T, seen: 9, last: T } }); await b.write();
+  assert.equal(cell('Saying it'), 'Known'); assert.equal(cell('Following it by ear'), 'Learning'); assert.equal(cell('How well I know it'), 'Learning'); assert.equal(cell('Times practised'), 14); assert.equal(cell('Next practice'), daySerial('2027-01-05'));
+});
+test('a note after a question has no second full stop', () => { const text = partnerLines({ phrases: [{ id: 'q', text: '幾多錢呀？', jyutping: 'gei2 do1 cin2 aa3', english: 'How much is it?', note: 'At stalls', tries: [{ tones: [], missed: [1], stops: [] }] }], study: {}, events: [], zone: ZONE, now: T, log: 'x' }).join('\n'); assert.ok(text.includes('How much is it? At stalls.')); });
 test('figures of one phrase', () => {
+  const level = more => logRow({ at: T, zone: ZONE, did: 'said', phrase: 'a', level: 2, ...more }, 1).values[10].userEnteredValue.stringValue; assert.deepEqual([level({ side: 'say' }), level({ side: 'hear' }), level({ read: true }), level({ read: true, side: 'read' }), level({})], ['Saying: Known', 'Following by ear: Known', 'Reading: Known', 'Reading: Known', 'Known']);
   const none = progressOf({ tries: [] }, { zone: ZONE }); assert.ok(Object.values(none).every(v => v === ''));
   assert.equal(troubleWith({ jyutping: 'm4 goi1', tries: [{ tones: [], missed: [1], stops: [0] }, { tones: [], missed: [1], stops: [] }] }), 'goi1 isn’t clear (2 of 2); m4 a pause after it (1 of 2)');
   const k = { i: 0, syllable: 'sik6', as: 'si6', part: 'end', missing: true }, eat = { id: 'e', text: '食飯', jyutping: 'sik6 faan6', english: 'eat', tries: [{ tones: [], missed: [0, 1], stops: [], sounds: [k] }] };

@@ -54,7 +54,7 @@ export const nextLessonJourneys = {
     await box.filter({ hasText: 'A job interview' }).waitFor(); assert.equal(await box.count(), 1);
     // Taken out this once: the lesson loses its date, and Undo gives it back.
     const press = async () => { await box.first().click(); await p.locator('.ttb-card').waitFor(); };
-    await press(); assert.match(await p.locator('.ttb-card').innerText(), /A job interview/); await p.getByRole('button', { name: 'Remove (Delete)' }).click();
+    await press(); assert.match(await p.locator('.ttb-card').innerText(), /A job interview/); await p.getByRole('button', { name: 'Remove from the calendar (Delete)' }).click();
     await p.locator('.ttb-scope').locator('.btn.primary').click();
     await p.getByText('Removed').waitFor(); assert.equal((await read(p, item('job'))).schedule, null);
     await p.getByRole('button', { name: 'Undo' }).click(); await box.filter({ hasText: 'A job interview' }).waitFor();
@@ -88,5 +88,17 @@ export const nextLessonJourneys = {
     await p.goto(`${BASE}/timetable?day=2027-03-10`); await p.locator('.ttb-ev[aria-label*="No lesson yet"]').waitFor();
     const dates = (fs) => Object.entries(JSON.parse(fs)).filter(([k]) => /^(sessions\/|classes\/[^/]+\/items\/[^/]+$)/.test(k)).map(([k, v]) => [k, v.itemId ?? null, v.schedule ?? null]);
     assert.deepEqual(dates(await p.evaluate(() => localStorage.mockfs)), dates(before));
+  },
+  'Calendar: a time without a lesson offers the next one in the list, the one the class’s page names, and Start teaches it': async (s, BASE) => {
+    const { p } = s, d = await world(s, "for (const k of Object.keys(fs)) if (k.startsWith(C + '/items/') && !/^(old|job|sleep)$/.test(k.split('/')[3])) delete fs[k]; fs[C + '/items/old'].schedule = null;"), card = p.locator('.ttb-card');
+    await p.goto(`${BASE}/class/${d.classId}`); await p.locator('.ch-next').getByText('Old photographs', { exact: true }).first().waitFor();
+    const open = async (day) => { await p.goto(`${BASE}/timetable?day=${day}`); await p.locator('.ttb-ev').first().click(); await card.waitFor(); };
+    // Only the next time has it. Later ones say that nothing is chosen, and lead to the class.
+    await open('2027-03-17'); await card.getByText('No lesson chosen').waitFor(); await card.getByRole('button', { name: 'Open the class' }).waitFor(); assert.equal(await card.getByRole('button', { name: /^Start/ }).count(), 0);
+    await open('2027-03-10'); await card.getByText('Old photographs', { exact: true }).waitFor(); await card.getByText(/^The next lesson in your list · Online lesson/).waitFor(); await card.getByRole('button', { name: 'Choose a lesson' }).waitFor();
+    assert.equal((await read(p, `${d.C}/items/old`)).schedule, null, 'it is only offered');
+    await card.getByRole('button', { name: 'Start teaching' }).click(); await p.waitForURL(/\/lesson\/old/);
+    await p.setViewportSize({ width: 390, height: 844 }); await open('2027-03-10'); await card.getByText('Old photographs', { exact: true }).waitFor(); assert.equal(await card.getByRole('button', { name: /^Start/ }).count(), 0, 'a phone can’t teach live');
+    await card.getByRole('button', { name: 'Open the lesson' }).click(); await p.waitForURL(/\/lesson\/old$/);
   },
 };

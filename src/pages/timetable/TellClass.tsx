@@ -1,35 +1,39 @@
 import { useEffect, useState } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { Avatar } from '../../components/avatars';
-import { showToast, Window } from '../../components/Window';
+import { Window } from '../../components/Window';
 import { closeUnlessTyped } from '../../lib/ask';
 import { postAnnouncement } from '../../lib/announce';
-import { openClassChat, sendMsg, type Chat } from '../../lib/chat';
+import { openChat, openClassChat, sendMsg, type Chat, type Person } from '../../lib/chat';
 import { messageRules, useOrgShown } from '../../lib/classRules';
 import type { ClassDoc } from '../../lib/classes';
 import { newsText, type ClassNews } from '../../lib/classNews';
 import { db } from '../../lib/firebase';
 import '../../components/announce-window.css';
 
-type Way = { chat?: Chat; learners: number };
+type Way = { chat?: Chat; /** A class of one: the learner, in the chat with the teacher. */ one?: Person; learners: number };
 const count = (n: number) => `${n} ${n === 1 ? 'learner' : 'learners'}`;
 
 /** Tell the class what changed in the calendar. The message is written already; the teacher reads it, and sends it. It goes
  *  to the class chat, or as an announcement where learners can't use one. */
 export function TellClass({ c, learners, me, news, again, onSent, onClose }: { c: ClassDoc; learners: number; me: { uid: string; name: string }; news: ClassNews; again: boolean; onSent: () => void; onClose: () => void }) {
-  const [first] = useState(() => newsText(news, again)), [text, setText] = useState(first);
+  const [first, setFirst] = useState(() => (learners === 1 ? '' : newsText(news, again))), [text, setText] = useState(first);
   const [way, setWay] = useState<Way | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const org = useOrgShown(c.org), ready = !c.org || !!org, chats = messageRules(c, org).chat;
+  const org = useOrgShown(c.org), ready = !c.org || !!org, rules = messageRules(c, org), chats = rules.chat;
   const mine = { key: me.uid, name: me.name || 'Teacher', role: 'teacher' as const };
   useEffect(() => {
     if (!ready) return;
     let here = true;
     const find = async (): Promise<Way> => {
+      const only = learners === 1 ? await getDocs(collection(db, 'classes', c.id, 'learners')) : null, l = only?.size === 1 ? only.docs[0] : undefined;
+      const one: Person | undefined = l && { key: l.id, name: String(l.get('displayName') ?? ''), role: 'learner', classId: c.id };
+      if (here && learners === 1) { const words = newsText(news, again, one?.name.split(' ')[0] || undefined); setFirst(words); setText(words); }
+      if (rules.on && one?.name) return { one, learners };
       const id = chats ? await openClassChat(mine, c.id) : undefined, d = id ? await getDoc(doc(db, 'chats', id)) : null, chat = d?.exists() ? ({ ...d.data(), id } as Chat) : null;
       const inIt = chat ? chat.members.filter((k) => chat.roles?.[k] === 'learner').length : 0;
       return chat && inIt && !chat.shut && !(chat as { off?: boolean }).off ? { chat, learners: inIt } : { learners };
     };
-    find().catch((e): Way => (console.warn('class chat', e), { learners })).then((w) => here && setWay(w));
+    find().catch((e): Way => (console.warn('class chat', e), setText((t) => t || newsText(news, again)), { learners })).then((w) => here && setWay(w));
     return () => { here = false; };
   }, [ready, chats, c.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => void closeUnlessTyped(text !== first, onClose);
@@ -38,9 +42,10 @@ export function TellClass({ c, learners, me, news, again, onSent, onClose }: { c
     if (busy || !way || !say) return;
     setBusy(true); setError('');
     try {
-      if (way.chat) await sendMsg(way.chat, mine, { text: say, content: { type: 'doc', content: say.split('\n').map((l) => ({ type: 'paragraph', ...(l ? { content: [{ type: 'text', text: l }] } : {}) })) }, blocks: 0, mentions: [] });
+      let chat = way.chat;
+      if (way.one) { const id = await openChat(mine, [way.one]); chat = { ...((await getDoc(doc(db, 'chats', id))).data() as Chat), id }; }
+      if (chat) await sendMsg(chat, mine, { text: say, content: { type: 'doc', content: say.split('\n').map((l) => ({ type: 'paragraph', ...(l ? { content: [{ type: 'text', text: l }] } : {}) })) }, blocks: 0, mentions: [] });
       else await postAnnouncement(c.id, { text: say, to: 'all', chime: true, byName: mine.name.split(' ')[0] });
-      showToast(`Sent to ${c.name}.`);
       onSent();
     } catch (e) {
       console.error(e);
@@ -62,7 +67,7 @@ export function TellClass({ c, learners, me, news, again, onSent, onClose }: { c
         </span>
       </label>
       <p className="hint" role="status">
-        {!way ? 'One moment…' : way.chat ? `Goes to the class chat of ${c.name}, to ${count(way.learners)}.` : `${c.name} can’t use its class chat now, so this goes as an announcement. ${count(way.learners).replace(/^./, (x) => x.toUpperCase())} will see it on Home and in lessons.`}
+        {!way ? 'One moment…' : way.one ? `Goes to your chat with ${way.one.name}.` : way.chat ? `Goes to the class chat of ${c.name}, to ${count(way.learners)}.` : `${c.name} can’t use its class chat now, so this goes as an announcement. ${count(way.learners).replace(/^./, (x) => x.toUpperCase())} will see it on Home and in lessons.`}
       </p>
     </Window>
   );

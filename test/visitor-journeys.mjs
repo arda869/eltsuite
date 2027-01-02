@@ -87,6 +87,21 @@ export const visitorJourneys = ({ session, axe, BASE, out }) => ({
     await axe(v, 'A class’s link that has stopped', out);
     return s;
   },
+  'Visitors: a meeting’s link says the day and the time on the guest’s own clock, and when to come back': async (b) => {
+    const s = await session(b), { p } = s, start = new Date(); start.setUTCDate(start.getUTCDate() + 9); start.setUTCHours(15, 0, 0, 0);
+    // The teacher's calendar makes the link with the meeting's times on it.
+    const code = await p.evaluate(async (start) => { const { addSession } = await import('/src/lib/sessions.ts'), { guestLink } = await import('/src/lib/calls.ts'), m = { owner: 'teacher1', ownerName: 'Arda Nur', kind: 'meeting', classId: null, itemId: null, title: 'Parents’ evening', start, mins: 45, weeks: 1, repeat: null, tz: 'Europe/London', online: true, attendees: [], live: null }; const id = await addSession(m); return guestLink({ ...m, id }, 'Arda Nur'); }, +start);
+    const kept = await p.evaluate(() => ({ ...localStorage })); delete kept.mockuid;
+    const ctx = await b.newContext({ timezoneId: 'Asia/Tokyo', viewport: { width: 1280, height: 800 }, permissions: ['camera', 'microphone'] }); await ctx.addInitScript((l) => { if (sessionStorage.copied) return; sessionStorage.copied = '1'; for (const k in l) localStorage.setItem(k, l[k]); }, kept);
+    const g = await ctx.newPage(), day = (t) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Tokyo' }).format(t).replace(',', '');
+    await g.goto(`${BASE}/call/${code}`); await g.getByRole('heading', { name: 'Parents’ evening' }).waitFor(); await g.getByText(`${day(+start)}, 00:00 to 00:45 your time · with Arda`).waitFor(); await g.getByText('Starts in 9 days').waitFor();
+    await g.getByLabel('Your name').fill('Sam Carter'); await g.getByRole('button', { name: 'Join when the meeting starts' }).click(); await g.getByText('Come back then. You’ll join when Arda starts the meeting.').waitFor(); await axe(g, 'A meeting’s link: days before', out); if (process.env.SMOKE_SHOTS) await g.screenshot({ path: `${process.env.SMOKE_SHOTS}/guest-days-before.png` });
+    // Soon: then it is worth staying. Over: it says so.
+    const at = (t) => g.evaluate(({ code, t }) => { const fs = JSON.parse(localStorage.mockfs); fs[`callLinks/${code}`].when[0].start = t; localStorage.mockfs = JSON.stringify(fs); }, { code, t });
+    await at(Date.now() + 10 * 60000); await g.reload(); await g.getByText(/^Starts in (9|10) minutes$/).waitFor(); await g.getByRole('button', { name: 'Join when the meeting starts' }).click(); await g.getByText('Stay on this page. You’ll join when Arda starts the meeting.').waitFor();
+    await at(Date.now() - 4 * 3600e3); await g.reload(); await g.getByText('This meeting is over').waitFor(); await ctx.close();
+    return s;
+  },
   'Visitors: formatted notes in the calendar, and older plain notes as they were': async (b) => {
     const s = await session(b), { p } = s, d = await lesson(s, BASE);
     await p.evaluate(async ({ classId }) => {

@@ -1,6 +1,7 @@
 // The sound of a phrase in the voice the owner likes: made once, then kept beside the phrase where only the owner reads it.
+import { createHash } from 'node:crypto';
 import { readWav, wavOf } from '../pronunciation/measure.js';
-import { isJyutping, pairUp } from './jyutping.js';
+import { hasHan, isJyutping, pairUp, tidyJyutping } from './jyutping.js';
 import { okId, say, useOne } from './owner.js';
 import { listVoices, speakWith, voiceOf } from './voices.js';
 
@@ -49,14 +50,15 @@ async function speakMany(db, uid, data, deps) {
 export async function speakPhrase(db, uid, data, deps = {}) {
   if (Array.isArray(data?.phrases)) return speakMany(db, uid, data, deps);
   if (!okId(data?.phrase)) throw say('invalid-argument', 'Choose a phrase to listen to.');
-  const home = db.doc(`cantonese/${uid}`), d = await home.collection('phrases').doc(data.phrase).get(), p = d.data();
-  if (!p) throw say('not-found', 'This phrase isn’t here any more.');
+  const home = db.doc(`cantonese/${uid}`), d = await home.collection('phrases').doc(data.phrase).get(), at = d.data();
+  if (!at) throw say('not-found', 'This phrase isn’t here any more.');
+  const p = data.other ? besideOf(data.other) : at;
   if (!p.text || !isJyutping(p.jyutping)) throw say('failed-precondition', 'This phrase isn’t ready yet. It needs its Cantonese and its Jyutping first.');
   let voice = data.voice ?? (await home.get()).get('voice');
   if (!voice) voice = (await listVoices(deps)).voices[0]?.id;
   if (!voice) throw say('failed-precondition', 'No Cantonese voice is set up yet.', 'not-set-up');
   if (!voiceOf(voice)) throw say('invalid-argument', 'We don’t know this voice. Choose another one.');
-  const id = `${data.phrase}~${voice}`, ref = home.collection('sounds').doc(id);
+  const id = `${data.phrase}~${voice}${data.other ? '~' + createHash('sha256').update(`${p.text}|${p.jyutping}`).digest('hex').slice(0, 12) : ''}`, ref = home.collection('sounds').doc(id);
   if (data.again !== true) {
     const kept = (await ref.get()).data();
     if (kept && kept.text === p.text && kept.jyutping === p.jyutping) return { sound: id, made: false };
@@ -64,6 +66,12 @@ export async function speakPhrase(db, uid, data, deps = {}) {
   const key = `${uid}|${id}|${p.text}|${p.jyutping}`;
   if (!going.has(key)) going.set(key, make(db, uid, ref, voice, data.phrase, p, deps, data.again === true).finally(() => going.delete(key)));
   return { sound: id, made: await going.get(key) };
+}
+/** Cantonese beside a phrase: in its note, or a more usual way to say it. Its sound is kept with the phrase and goes with it. */
+function besideOf(other) {
+  const text = typeof other?.text === 'string' ? other.text.trim() : '', jyutping = tidyJyutping(other?.jyutping);
+  if (!hasHan(text) || text.length > 60 || !isJyutping(jyutping) || !pairUp(text, jyutping).fits) throw say('invalid-argument', 'We can’t say this. It needs its Cantonese and its Jyutping.');
+  return { text, jyutping };
 }
 /** The same words in the same voice, kept with another phrase: that sound is used, not made again. */
 async function twin(ref, voice, p) {

@@ -4,7 +4,7 @@ import { onSchedule } from '../errors/schedule.js';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import nodemailer from 'nodemailer';
-import { copyInvitations, deliverSession, saveSessionInvitations, tidySessionInvitations } from './session-invitations-logic.js';
+import { copyInvitations, deliverSession, saveSessionInvitations, tidySessionInvitations, timesOnLink } from './session-invitations-logic.js';
 import { tidyVisitors } from '../learning/visitors-core.js';
 
 // Calendar invitations by email: the checks and the sending are in session-invitations-logic.js.
@@ -31,7 +31,9 @@ const told = ['title', 'start', 'mins', 'tz', 'repeat', 'weeks', 'skip', 'online
 export const sessionChanged = onDocumentWritten({ document: 'sessions/{id}', region: 'us-central1', maxInstances: 5, concurrency: 20, timeoutSeconds: 120, secrets }, async (event) => {
   const id = event.params.id, a = event.data?.before?.data(), b = event.data?.after?.data();
   if (a && b && told.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null))) return;
-  const db = getFirestore(), guests = !!(a?.guests?.length || b?.guests?.length || b?.gone?.length);
+  const db = getFirestore();
+  for (const code of new Set([a?.guest, b?.guest])) if (code) await timesOnLink(db, code);
+  const guests = !!(a?.guests?.length || b?.guests?.length || b?.gone?.length);
   if (!guests && !(!a && b?.from) && !(await db.doc(`sessionInvites/${id}`).get()).exists) return;
   await new Promise((r) => setTimeout(r, SETTLE));
   if (!a && b?.from) await copyInvitations({ db, id });

@@ -24,3 +24,5 @@
 .an-past-row + .an-past-row { border-top: 1px solid var(--hair); }
 .an-past-row > span { flex: 1; min-width: 0; } .an-past-row b { display: block; font: 600 14.5px/1.4 var(--sans); overflow-wrap: anywhere; } .an-past-row small { color: var(--muted); font: 13px/1.4 var(--sans); } .an-past-row em { color: var(--accent-text); font-style: normal; font-weight: 600; }
 @media (max-width: 650px) { .an-row { grid-template-columns: minmax(0, 1fr); } .an-row .seg { width: 100%; } .an-people { grid-column: 1; } .an-more { margin-left: 0; } }
+/* After a change in the calendar: the same card, with a message that is written already. */
+.tell-class .an-card textarea { min-height: 136px; } .tell-class .an-card { margin-bottom: 12px; }

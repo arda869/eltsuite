@@ -120,7 +120,7 @@ export function VisitorCall({ code, known, shell }: { code: string; known: strin
         : state === 'no' ? <JoinBox title={`${first} can’t let you in now`} acts={<>{again}<button type="button" className="btn" onClick={leave}>Leave</button></>}>You can ask again in a few minutes.</JoinBox>
           : state === 'out' ? <JoinBox title={`${first} has ended your visit`} acts={<button type="button" className="btn" onClick={leave}>Close</button>}>You’ve left the video.</JoinBox>
             : state === 'left' ? <JoinBox title="You left the lesson" acts={<button type="button" className="btn primary" disabled={busy} onClick={() => void come()}>{busy ? 'One moment…' : 'Join again'}</button>}>If you join again, {first} needs to let you in again.</JoinBox>
-              : <JoinBox title={info.on ? `${first} knows you’re here` : 'You’re ready'} acts={<button type="button" className="btn" onClick={leave}>Leave</button>}>{info.on ? `Stay on this page. You’ll join when ${first} lets you in.` : `Stay on this page. When the lesson starts, ${first} will see that you’re here and let you in.`}</JoinBox>;
+              : <JoinBox title={info.on ? `${first} knows you’re here` : 'You’re ready'} acts={<button type="button" className="btn" onClick={leave}>Leave</button>}>{info.on ? `Stay on this page. You’ll join when ${first} lets you in.` : comeBack(info.start) ? `Come back then. When the lesson starts, ${first} will see that you’re here and let you in.` : `Stay on this page. When the lesson starts, ${first} will see that you’re here and let you in.`}</JoinBox>;
   const add = info.on || !info.start || door.yours ? undefined : () => {
     const text = ics({ uid: `visit-${code}-${info.start}@eltsuite.com`, seq: 0, method: 'PUBLISH', title: info.title, description: [`With ${info.teacher}.`, `Join: ${siteOrigin()}/call/${code}`, info.notes ? notesText(info.notes) : ''].filter(Boolean).join('\n'), location: `${location.origin}/call/${code}`, url: `${location.origin}/call/${code}`, start: info.start!, mins: info.mins, tz: info.tz });
     const a = document.createElement('a');
@@ -140,7 +140,8 @@ function Before({ begin, ...page }: Omit<Parameters<typeof JoinPage>[0], 'p'> & 
   return <JoinPage p={p} {...page} />;
 }
 
-const whenText = (i: DoorInfo, first: string) => {
+/** When it is, on the clock of whoever looks. */
+export const whenText = (i: Pick<DoorInfo, 'start' | 'mins' | 'tz'>, first: string) => {
   if (!i.start) return `With ${first}`;
   const here = localZone(), clock = (t: number, tz: string) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz });
   const day = new Date(i.start).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
@@ -148,8 +149,12 @@ const whenText = (i: DoorInfo, first: string) => {
 };
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 function statusText(i: DoorInfo) {
-  if (i.on) return `On now · ${i.here === 1 ? '1 person is' : `${i.here} people are`} here`;
-  if (!i.start) return 'The lesson hasn’t started yet';
-  const mins = Math.ceil((i.start - serverNow()) / 60000);
-  return mins <= 0 ? 'The lesson hasn’t started yet' : mins < 60 ? `Starts in ${many(mins, 'minute')}` : mins < 1440 ? `Starts in ${many(Math.round(mins / 60), 'hour')}` : `Starts in ${many(Math.round(mins / 1440), 'day')}`;
+  return i.on ? `On now · ${i.here === 1 ? '1 person is' : `${i.here} people are`} here` : startsIn(i.start, 'lesson');
+}
+/** Not time to wait on the page yet: it starts in more than half an hour. */
+export const comeBack = (start?: number | null) => !!start && start - serverNow() > 30 * 60000;
+export function startsIn(start: number | null | undefined, what: string) {
+  if (!start) return `The ${what} hasn’t started yet`;
+  const mins = Math.ceil((start - serverNow()) / 60000);
+  return mins <= 0 ? `The ${what} hasn’t started yet` : mins < 60 ? `Starts in ${many(mins, 'minute')}` : mins < 1440 ? `Starts in ${many(Math.round(mins / 60), 'hour')}` : `Starts in ${many(Math.round(mins / 1440), 'day')}`;
 }

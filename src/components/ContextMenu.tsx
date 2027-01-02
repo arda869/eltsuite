@@ -15,6 +15,7 @@ import { Chevron } from './Chevron';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 import { makeWay } from './UndoToast';
+import { noTapThrough, sheetsOpen } from '../lib/leaving';
 import { SheetHead, SheetMore } from './phone/PhoneSheet';
 import { sheetName } from './sheetName';
 import { menuSize, placeAtPointer } from './placeMenu';
@@ -131,6 +132,9 @@ export function MenuHost() {
   useLongPress();
   useScrollEnds();
   useEffect(() => { if (open?.sheet) makeWay(); }, [open]);
+  // A second quick tap on a row isn't for what the sheet covered.
+  const sheet = !!open?.sheet;
+  useEffect(() => { if (!sheet) return; const below = sheetsOpen(); return () => noTapThrough(below); }, [sheet]);
   useEffect(() => {
     const done = open?.onClose;
     return done ? () => done() : undefined;

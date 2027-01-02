@@ -11,6 +11,8 @@ html:root[data-phone][data-phone][data-phone][data-phone] .ttb-srow.off b { colo
 .ttb-strip-b.off.off { opacity: .35; }
 /* The name of a day without lessons */
 .ttb-off-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 600 12px/16px var(--sans); letter-spacing: 0; text-transform: none; }
+button.ttb-off-name { flex: 0 1 auto; margin: 0; padding: 0; text-align: inherit; }
+html:root[data-phone] button.ttb-off-name { min-width: 0; min-height: 0; height: auto; }
 .ttb-head-day .ttb-off-name { padding: 0 4px; box-sizing: border-box; }
 .ttb-mday > .ttb-off-name { flex: none; padding: 0 4px; text-align: center; }
 .ttb-sday-l > .ttb-off-name { padding: 4px 12px; }

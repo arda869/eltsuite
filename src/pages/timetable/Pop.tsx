@@ -2,6 +2,8 @@ import { Window } from '../../components/Window';
 import { PhoneSheet } from '../../components/phone';
 import { useBackCloses } from '../../lib/touch';
 import { usePhone } from '../../lib/useMedia';
+import { keepClear } from '../../components/windowPlace';
+import type { Verb } from '../../lib/scopeWords';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -45,7 +47,7 @@ export function useMove() {
 }
 
 // Clicks in these are not "outside": menus, drop-down lists and tooltips open in their own layer.
-const INSIDE = '.sel-list, .pick-over, .ctx-menu, .ctx-scrim, .tip-float, .wn-back';
+const INSIDE = '.ttb-toast, .undo-toast-wrap, .wn-toast-wrap, .sel-list, .pick-over, .ctx-menu, .ctx-scrim, .tip-float, .wn-back';
 
 type PopProps = { at: Anchor; onClose: () => void; label: string; className?: string; children: ReactNode; width?: number };
 export function Pop(props: PopProps) {
@@ -80,6 +82,7 @@ function Beside({ at, onClose, label, className = '', children, width = 360 }: P
     else top = at.bottom + gap + h <= vh - 8 ? at.bottom + gap : Math.max(8, at.top - gap - h);
     setPos({ left, top });
   }, [at.left, at.top, at.right, at.bottom]);
+  useEffect(() => (pos && ref.current ? keepClear(ref.current) : undefined), [pos]);
   useEffect(() => {
     back.current = document.activeElement as HTMLElement | null;
     const el = ref.current;
@@ -116,20 +119,19 @@ function Beside({ at, onClose, label, className = '', children, width = 360 }: P
 // "This one, this one and the ones after, or every time?" for a repeating class or meeting.
 export type Scope = 'one' | 'later' | 'all';
 // ends: it is the first of its times or the last, where the one in the middle would say the same as another.
-// over: how many that are over already each choice takes with it.
-export type ScopeReq = { verb: 'Remove' | 'Move' | 'Change' | 'Cancel'; title: string; day: string; ends: boolean; over: { later: number; all: number }; meeting: boolean; resolve: (v: Scope | null) => void };
+// says: what each choice covers, in days and numbers (lib/scopeWords.ts).
+export type ScopeReq = { verb: Verb; title: string; day: string; /** The day in full. */ long: string; ends: boolean; says: { later: string; all: string }; resolve: (v: Scope | null) => void };
 export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void }) {
   const [v, setV] = useState<Scope>('one');
   const done = (r: Scope | null) => (req.resolve(r), onDone());
-  const also = (n: number) => (n ? ` This also ${req.verb.toLowerCase()}s the ${n === 1 ? '' : n + ' '}${req.meeting ? 'meeting' : 'session'}${n === 1 ? '' : 's'} already ${req.meeting ? 'held' : 'taught'}.` : '');
   return (
-    <Window title={<>{req.verb} “{req.title}”</>} label={`${req.verb} a repeating session`} size="xs" className="ttb-scope" onClose={() => done(null)} onSubmit={() => done(v)}
+    <Window title={req.verb === 'Cancel' ? `Cancel the lesson on ${req.long}?` : <>{req.verb} “{req.title}”</>} label={`${req.verb} a repeating session`} size="xs" className="ttb-scope" onClose={() => done(null)} onSubmit={() => done(v)}
       actions={<>
         <button type="button" className="btn" onClick={() => done(null)}>
             {req.verb === 'Cancel' ? 'Back' : 'Cancel'}
           </button>
           <button type="submit" className="btn primary">
-            {req.verb === 'Cancel' ? 'Cancel the lesson' : req.verb}
+            {req.verb === 'Cancel' ? (v === 'one' ? 'Cancel the lesson' : 'Cancel the lessons') : req.verb}
           </button>
       </>}
     >
@@ -137,8 +139,8 @@ export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void })
           {(
             [
               ['one', 'Only this one', req.day],
-              ...(req.ends ? [] : [['later', 'This one and the ones after', `From ${req.day} on. The ones before stay.${also(req.over.later)}`]]),
-              ...(req.verb === 'Cancel' ? [] : [['all', 'Every time', `All the times it happens.${also(req.over.all)}`]]),
+              ...(req.ends ? [] : [['later', 'This one and the ones after', req.says.later]]),
+              ...(req.verb === 'Cancel' ? [] : [['all', 'Every time', req.says.all]]),
             ] as [Scope, string, string][]
           ).map(([k, l, h], i) => (
             <button key={k} type="button" role="radio" aria-checked={v === k} className={v === k ? 'on' : ''} onClick={() => setV(k)} data-autofocus={i === 0 || undefined} autoFocus={i === 0}>
@@ -155,7 +157,7 @@ export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void })
 }
 
 // A short note at the bottom, with Undo. tell: the class whose learners may want to know; again: they have a message that is wrong now.
-export type Toast = { id: number; text: string; undo?: () => Promise<unknown> | void; tell?: string; /** More classes to tell after that one. */ more?: string[]; again?: boolean };
+export type Toast = { id: number; text: string; undo?: () => Promise<unknown> | void; tell?: string; /** More classes to tell after that one. */ more?: string[]; again?: boolean; /** The class that has just been told. */ sent?: string };
 export function ToastBar({ toast, onTell, onDone }: { toast: Toast; onTell?: () => void; onDone: () => void }) {
   useEffect(() => {
     const t = window.setTimeout(onDone, onTell ? 12000 : 7000);
@@ -163,7 +165,7 @@ export function ToastBar({ toast, onTell, onDone }: { toast: Toast; onTell?: () 
   }, [toast.id, !!onTell]); // eslint-disable-line react-hooks/exhaustive-deps
   return createPortal(
     <div className={'ttb-toast' + (onTell ? ' has-tell' : '')} role="status" key={toast.id}>
-      <span>{toast.text}</span>
+      <span>{toast.sent && `Sent to ${toast.sent}. `}{toast.text}</span>
       {toast.undo && (
         <button type="button" onClick={() => (void toast.undo?.(), onDone())}>
           Undo
