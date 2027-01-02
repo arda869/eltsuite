@@ -3,7 +3,7 @@ import { isAnswered, isDone, isGame, isHandedIn, isMarkedByHand, questionIds } f
 import type { AnswerDoc, Task } from './tasks';
 import type { JSONContent } from '@tiptap/react';
 import { isMarked } from './needs';
-import { kindOf } from './uploads';
+import { kindOf } from './fileKinds';
 import { sheetToHandIn } from '../pdf/answerBox';
 
 // The end of a lesson: which tasks are done, from the answers that are saved.

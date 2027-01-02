@@ -100,11 +100,11 @@ function barKeys(e: React.KeyboardEvent<HTMLElement>, back: () => void) {
 // release, which would then land on something else. So its bar stays until the press is over.
 if (typeof window !== 'undefined') {
   let held: HTMLElement | null = null;
-  const over = () => { const was = held; held = null; if (was) window.setTimeout(() => { delete was.dataset.held; }); };
+  const over = () => { const was = held; held = null; if (was) window.setTimeout(() => { delete was.dataset.bar; }); };
   window.addEventListener('pointerdown', (e) => {
     over();
     const wrap = document.activeElement?.closest<HTMLElement>('.instr-wrap');
-    if (wrap && !wrap.contains(e.target as Node)) { held = wrap; wrap.dataset.held = ''; }
+    if (wrap && !wrap.contains(e.target as Node)) { held = wrap; wrap.dataset.bar = ''; }
   }, true);
   for (const on of ['pointerup', 'pointercancel', 'dragend'] as const) window.addEventListener(on, over, true);
   window.addEventListener('blur', over);
