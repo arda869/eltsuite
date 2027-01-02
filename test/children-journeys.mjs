@@ -35,7 +35,9 @@ async function fishAlone(s, BASE, axe) {
   assert.equal(await mia.getByText('Waiting for your teacher to start').count(), 0);
   const roomsOf = async () => Object.entries(await stored(p)).filter(([k]) => /\/activities\/[^/]+\/rooms\/[^/]+$/.test(k)).map(([k, v]) => [k.split('/').pop(), v]);
   const solo = (await roomsOf()).find(([id, v]) => id.startsWith('solo-') && v.state.people[0].name.startsWith('Mia'))[1]; assert.deepEqual(solo.state.fish.seats.map((x) => !!x.computer), [false, true]);
-  await axe(mia, 'Go fish in self-practice'); await pic(mia, 'fish-self-practice');
+  const edge = await mia.evaluate(() => Math.max(...[...document.querySelectorAll('.gf-table, .gf-hand, .gf-type')].map((e) => e.getBoundingClientRect().right))); assert.ok(edge <= PHONE.width - 10, `the game is wider than the phone: ${edge}`);
+  assert.ok(await mia.evaluate(() => { const t = document.querySelector('.gf-table').getBoundingClientRect(), f = document.querySelector('.gf-type').getBoundingClientRect(); return f.left > t.left && f.right < t.right; }), 'typing stays on the table');
+  await axe(mia, 'Go fish in self-practice'); await mia.waitForTimeout(4000); await pic(mia, 'fish-self-practice');
 
   // A game the class began, and two of its three have gone home.
   const task = await addFish(p, d, 'old', 'Food families', { interaction: 'groups' });
