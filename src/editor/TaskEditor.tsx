@@ -680,6 +680,8 @@ export const TrailingLine = Extension.create({
               // Something other than words was added just above the last line: a question, a picture, a box.
               const things = (d: typeof doc) => { let k = 0; if (d.childCount > n - 2) d.child(n - 2).descendants((x) => { if (!x.isText) k++; }); return k; };
               if (things(doc) <= things(was.doc)) return;
+              // Put on a page of a PDF that was there already: the page stays where it is, for the next place on it.
+              if (doc.child(n - 2).type.name === 'pdfBlock' && was.doc.childCount > n - 2 && was.doc.child(n - 2).type.name === 'pdfBlock') return;
               // Once it is drawn, which a busy device does a moment later.
               const here = () => {
                 if (v.isDestroyed || v.state.selection.$from.index(0) !== v.state.doc.childCount - 2) return;
