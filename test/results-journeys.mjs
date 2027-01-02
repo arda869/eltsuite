@@ -80,6 +80,54 @@ export const resultsJourneys = ({ session, BASE, axe = async () => {}, A11Y_FOUN
       await until(p, 'the left arrow doesn’t go out before the gap', async () => /^Have you +ever +\[gap\] +Rome\?$/.test(await line()) && (await key())?.join() === 'visited');
       return s;
     },
+    'Marking: short and long forms are both right in a gap, what was marked before stays, and a teacher can turn it off': async (b) => {
+      const s = await session(b), { p, demo: d } = s, C = `classes/${d.classId}`, FORMS = { title: 'At home', content: [para(gap('g0'), text(' been to Rome.')), para(text('I '), gap('g1'), text(' like it.'))], key: { g0: { kind: 'gap', answers: ['She has'] }, g1: { kind: 'gap', answers: ['don’t'] } } };
+      const [mia, ana] = await clear(p, d, [{ id: 'forms', title: 'Short forms', tasks: [FORMS] }]), answer = (l) => store(p, `${C}/answers/forms-0_${l.uid}`);
+      // Ana’s work was checked before both counted: her result says nothing of it.
+      await put(p, { [`${C}/answers/forms-0_${ana.uid}`]: { learnerUid: ana.uid, learnerId: ana.id, itemId: 'forms', taskId: 'forms-0', responses: { g0: 'She’s', g1: 'don’t' }, checked: true, score: 1, total: 2, toMark: [], ungradedIds: [], submittedAt: Date.now() - 86400000, attempts: 1 } });
+      const M = await learner(s, 'Mia'); await M.goto(`${BASE}/learn/forms`); const gaps = M.locator('.task-frame .gap-input'); await gaps.first().waitFor({ timeout: 60000 }); await gaps.nth(0).fill('She’s'); await gaps.nth(1).fill('do not');
+      await M.getByRole('button', { name: /^Check/ }).first().click(); await until(p, 'the other form is wrong', async () => { const a = await answer(mia); return a.checked && a.score === 2; }); await until(M, 'not shown as right', async () => /Both right|2 of 2|2 \/ 2/.test(await says(M))); await shot(M, 'short-forms-both-right');
+      // The answers are changed: everyone is marked again, and her “She’s” stays as it was.
+      await p.evaluate(async (c) => { const { doc, updateDoc, getFirestore } = await import('/test/mock/firestore.ts'); await updateDoc(doc(getFirestore(), c, 'items', 'forms', 'tasks', 'forms-0', 'private', 'key'), { 'g1.answers': ['don’t', 'really'] }); }, C);
+      await p.waitForTimeout(4000); assert.equal((await answer(ana)).score, 1, 'a result from before changed by itself'); assert.equal((await answer(mia)).score, 2);
+      // The task’s settings: off, and only the form in the answer is right.
+      await p.goto(`${BASE}/class/${d.classId}/lesson/forms`); const both = p.getByRole('checkbox', { name: 'Short and long forms are both right' }); await both.waitFor({ timeout: 60000 }); assert.ok(await both.isChecked()); await both.click();
+      await p.getByText('Only the form in your answer is right.').waitFor(); await shot(p, 'short-forms-setting'); await until(p, 'not kept', async () => (await store(p, `${C}/items/forms/tasks/forms-0/private/key`)).g0?.exact === true);
+      await until(p, 'not marked again', async () => (await answer(mia)).score === 0); assert.ok(!JSON.stringify((await store(p, `${C}/items/forms/tasks/forms-0`)).content).includes('exactForms'), 'learners’ copy says so');
+      return s;
+    },
+    'Reports: a wrong answer that is right too is accepted for everyone, and Undo takes it back': async (b) => {
+      const s = await session(b), { p, demo: d } = s, C = `classes/${d.classId}`, people = await clear(p, d, [{ id: 'trip', title: 'Last weekend', tasks: [GAPS] }]), [mia, ana, third] = people;
+      const answer = (l) => store(p, `${C}/answers/trip-0_${l.uid}`), mine = (l, g1, score) => [`${C}/answers/trip-0_${l.uid}`, { learnerUid: l.uid, learnerId: l.id, itemId: 'trip', taskId: 'trip-0', responses: { g0: 'went', g1 }, checked: true, score, total: 2, toMark: [], ungradedIds: [], submittedAt: Date.now(), attempts: 1 }];
+      await put(p, Object.fromEntries([mine(mia, 'watched', 1), mine(ana, 'Watched', 1), ...(third ? [mine(third, 'looked', 1)] : [])]));
+      await reports(p, d); await p.getByRole('tab', { name: 'Results' }).click(); await p.locator('.rp-th', { hasText: 'Last weekend' }).click();
+      const accept = p.getByRole('button', { name: /^Accept “watched” as a right answer$/i }); await accept.waitFor({ timeout: 30000 }); await axe(p, 'Accept this answer', A11Y_FOUND); await shot(p, 'accept-this-answer'); await accept.click();
+      await p.locator('.undo-toast', { hasText: 'is a right answer now. 2 learners wrote it, and their work is marked again.' }).waitFor(); await shot(p, 'accept-with-undo');
+      await until(p, 'not marked again', async () => (await answer(mia)).score === 2 && (await answer(ana)).score === 2 && (!third || (await answer(third)).score === 1)); await accept.waitFor({ state: 'detached' });
+      await p.locator('.undo-toast').getByRole('button', { name: 'Undo' }).click(); await until(p, 'Undo doesn’t take it back', async () => (await answer(mia)).score === 1 && (await store(p, `${C}/items/trip/tasks/trip-0/private/key`)).g1.answers.join() === 'saw');
+      // The same from one learner’s work.
+      await accept.waitFor(); await p.getByRole('button', { name: new RegExp(`^${mia.name}’s answers`) }).first().click().catch(() => {});
+      const box = p.getByRole('dialog'); await box.getByText('Is one of these right too?').waitFor(); await shot(p, 'accept-in-the-learners-work'); await box.getByRole('button', { name: 'Accept “watched” as a right answer' }).click(); await box.getByText('2 of 2 right').waitFor(); await until(p, 'not marked again', async () => (await answer(mia)).score === 2);
+      return s;
+    },
+    'Settings: Download my work has the files, the lessons and the marks, from an archived class too': async (b) => {
+      const s = await session(b), { p, demo: d } = s, C = `classes/${d.classId}`, [mia] = await clear(p, d, [{ id: 'trip', title: 'Last weekend', tasks: [GAPS] }]);
+      await put(p, { [C]: { status: 'archived' }, [`${C}/answers/trip-0_${mia.uid}`]: { learnerUid: mia.uid, learnerId: mia.id, itemId: 'trip', taskId: 'trip-0', responses: { g0: 'went', g1: 'saw' }, checked: true, score: 2, total: 2, submittedAt: Date.now() } });
+      await p.goto(`${BASE}/settings#set-account`); const row = p.locator('.set-row', { hasText: 'Download my work' }); await row.waitFor({ timeout: 60000 }); await row.scrollIntoViewIfNeeded(); await axe(p, 'Settings with Download my work', A11Y_FOUND); await shot(p, 'download-my-work');
+      await p.getByRole('button', { name: 'Delete…' }).click(); await p.getByRole('dialog').getByRole('button', { name: 'Download my work' }).waitFor(); await shot(p, 'delete-account-download-first'); await p.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+      const [got] = await Promise.all([p.waitForEvent('download', { timeout: 90000 }), row.getByRole('button', { name: 'Download' }).click()]), { unzipSync } = await import('fflate'), { readFileSync } = await import('node:fs');
+      const names = Object.keys(unzipSync(new Uint8Array(readFileSync(await got.path())))); assert.ok(names.some((n) => /^Archived classes\/[^/]+\/Marks\.xlsx$/.test(n)), names.join()); assert.ok(names.some((n) => /^Archived classes\/[^/]+\/(.+\/)?Last weekend.*\.docx$/.test(n)), names.join());
+      return s;
+    },
+    'A class: the card about a copy stands clear of the lessons’ menus': async (b) => {
+      const s = await session(b), { p, demo: d } = s, C = `classes/${d.classId}`; await clear(p, d, Array.from({ length: 12 }, (_, n) => ({ id: 'l' + n, title: 'Lesson ' + (n + 1), tasks: [GAPS] })));
+      await p.evaluate((c) => { const fs = JSON.parse(localStorage.mockfs); fs['classes/tuesday'] = { ...fs[c], name: 'Tuesday group', classCode: 'ONLY01' }; localStorage.mockfs = JSON.stringify(fs); }, C);
+      await p.goto(`${BASE}/class/${d.classId}`); const menus = p.locator('.cw-row').getByRole('button', { name: /^(More|Lesson) |actions|options|menu/i }); await p.getByText('Lesson 1', { exact: true }).first().waitFor({ timeout: 60000 });
+      await p.getByText('Lesson 1', { exact: true }).first().click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Copy to another class…' }).click(); const win = p.getByRole('dialog'); await win.getByRole('radio', { name: /Tuesday group/ }).or(win.getByText('Tuesday group')).first().click(); await win.getByRole('button', { name: 'Copy', exact: true }).click();
+      await p.locator('.fj li[data-state="done"]').waitFor({ timeout: 30000 }); await p.waitForTimeout(400); const card = await p.locator('.fj').boundingBox(); assert.ok(await menus.count() >= 12, 'no menus found: ' + await menus.count());
+      for (const m of await menus.all()) { const x = await m.boundingBox(); assert.ok(!x || x.x >= card.x + card.width || x.x + x.width <= card.x || x.y >= card.y + card.height || x.y + x.height <= card.y, 'the card is over a lesson’s menu'); }
+      await shot(p, 'copy-card-clear-of-the-menus'); return s;
+    },
     'The end of a class: its learners are told, have nothing to do and can still read their work': async (b) => {
       const s = await session(b), { p, demo: d } = s, C = `classes/${d.classId}`, NOTE = { type: 'writing', attrs: { id: 'w1', points: 10, rubric: 'none', criteria: [], prompt: '' } }, LONG = 'Unit 12 The places we visited and the people we met there';
       const [mia] = await clear(p, d, [{ id: 'old', title: LONG, tasks: [GAPS, { title: 'Your message', content: [NOTE], key: LETTER.key }] }, { id: 'part', title: 'Half done', tasks: [GAPS, GAPS] }, { id: 'new', title: 'Not begun', tasks: [GAPS] }, { id: 'unit', title: 'Unit 4 test', tasks: [GAPS], ...asTest(45) }]);

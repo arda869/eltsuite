@@ -44,6 +44,10 @@ export function saveCsv(report: Report) {
 }
 
 export async function saveXlsx(report: Report, accent: string) {
+  save(new Blob([await xlsxOf(report, accent)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fileName(allInWords(report), 'xlsx'));
+}
+/** The workbook itself, to go into a larger download. */
+export async function xlsxOf(report: Report, accent: string): Promise<ArrayBuffer> {
   const r = allInWords(report);
   const { default: ExcelJS } = await import('exceljs');
   const wb = new ExcelJS.Workbook();
@@ -77,8 +81,7 @@ export async function saveXlsx(report: Report, accent: string) {
     });
     if (t.note) ws.addRow([]), (ws.addRow([t.note]).font = { italic: true, size: 9, color: { argb: 'FF8A847D' } });
   }
-  const buf = await wb.xlsx.writeBuffer();
-  save(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fileName(r, 'xlsx'));
+  return (await wb.xlsx.writeBuffer()) as unknown as ArrayBuffer;
 }
 
 function mix(hex: string, pct: number) {

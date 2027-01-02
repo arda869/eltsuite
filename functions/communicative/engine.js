@@ -1193,9 +1193,9 @@ var norm3 = (v) => (v ?? "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
 function fishSets(items) {
   const sets = /* @__PURE__ */ new Map();
   for (const item of items) {
-    const key = norm3(item.match), set = sets.get(key) ?? { name: (item.match ?? "").trim(), key, cards: [] };
-    set.cards.push(item);
-    sets.set(key, set);
+    const key = norm3(item.match), set2 = sets.get(key) ?? { name: (item.match ?? "").trim(), key, cards: [] };
+    set2.cards.push(item);
+    sets.set(key, set2);
   }
   return [...sets.values()];
 }
@@ -1206,14 +1206,14 @@ function validateFish(c2) {
   const bad = (id, message, part = "") => out.push({ field: `items.${c2.items.findIndex((i) => i.id === id)}${part}`, message });
   if (sets.length < FISH_SETS.min) out.push({ field: "items", message: "You need at least four families of four cards for Go fish." });
   if (sets.length > FISH_SETS.max) out.push({ field: "items", message: "You can have up to eight families in Go fish." });
-  for (const set of sets) {
-    if (!set.key) {
-      bad(set.cards[0].id, "Give every family a name. Learners don\u2019t see the name.");
+  for (const set2 of sets) {
+    if (!set2.key) {
+      bad(set2.cards[0].id, "Give every family a name. Learners don\u2019t see the name.");
       continue;
     }
-    if (set.cards.length !== FISH_SETS.cards) bad(set.cards[0].id, `\u201C${set.name}\u201D has ${set.cards.length} ${set.cards.length === 1 ? "card" : "cards"}. Every family needs four.`);
-    const silent = set.cards.find((i) => !filled(i));
-    if (silent) bad(silent.id, `Write the word for every card in \u201C${set.name}\u201D. Learners don\u2019t see it, but the game needs it.`, ".title");
+    if (set2.cards.length !== FISH_SETS.cards) bad(set2.cards[0].id, `\u201C${set2.name}\u201D has ${set2.cards.length} ${set2.cards.length === 1 ? "card" : "cards"}. Every family needs four.`);
+    const silent = set2.cards.find((i) => !filled(i));
+    if (silent) bad(silent.id, `Write the word for every card in \u201C${set2.name}\u201D. Learners don\u2019t see it, but the game needs it.`, ".title");
   }
   const seen2 = /* @__PURE__ */ new Map();
   for (const i of c2.items) {
@@ -1305,9 +1305,9 @@ function next(s) {
   f2.turn = (f2.turn + 1) % Math.max(1, f2.seats.length);
   f2.step = "ask";
 }
-function won(s, seat, set) {
+function won(s, seat, set2) {
   const f2 = s.fish, who = seatById(f2, seat);
-  Object.assign(f2, { step: "won", winner: seat, set });
+  Object.assign(f2, { step: "won", winner: seat, set: set2 });
   for (const id of who.computer ? [who.id] : who.who) f2.wins = { ...f2.wins, [id]: (f2.wins[id] ?? 0) + 1 };
 }
 function ask(c2, s, to, card) {
@@ -1329,8 +1329,8 @@ function answer(s) {
 function please(c2, s) {
   const f2 = s.fish, { from, to, card } = f2.last;
   f2.hands = { ...f2.hands, [to]: f2.hands[to].filter((id) => id !== card), [from]: sorted(c2, [...f2.hands[from], card]) };
-  const set = wholeSet(c2, f2.hands[from]);
-  if (set) won(s, from, set);
+  const set2 = wholeSet(c2, f2.hands[from]);
+  if (set2) won(s, from, set2);
   else f2.step = "give";
 }
 function give(c2, s, card) {
@@ -1340,8 +1340,8 @@ function give(c2, s, card) {
   f2.hands = { ...f2.hands, [from]: f2.hands[from].filter((id) => id !== card), [to]: sorted(c2, [...f2.hands[to], card]) };
   f2.last = { ...last, back: card };
   f2.log = [...f2.log.slice(0, -1), f2.last];
-  const set = wholeSet(c2, f2.hands[to]);
-  if (set) won(s, to, set);
+  const set2 = wholeSet(c2, f2.hands[to]);
+  if (set2) won(s, to, set2);
   else next(s);
 }
 function fishBelief(f2, seat, card, turns = 8) {
@@ -2156,6 +2156,17 @@ function ringSector(index, count) {
 var boardSpecialLabel = (item) => item.special === "back" ? `Go back ${item.move ?? 2}` : item.special === "miss" ? "Miss a turn" : item.special === "again" ? "Roll again" : item.special === "start" ? "Start" : item.special === "finish" ? "Finish" : "";
 var boardSpecialIcon = (item) => item.special === "back" ? "\u21B6" : item.special === "miss" ? "II" : item.special === "again" ? "\u21BB" : item.special === "start" ? "\u25B6\uFE0E" : item.special === "finish" ? "\u2691" : "";
 
+// src/lib/shortForms.ts
+var set = (s) => new Set(s.split(" "));
+var PRONOUN = set("i you he she it we they that there here this who what where when why how everyone everybody someone somebody anyone anybody no-one nobody everything something anything nothing one");
+var SMALL = set("not just already never ever always also still only really now recently finally probably so very too often usually");
+var PERFECT = set("just already never ever always recently finally");
+var VERY = set("so very too");
+var PARTICIPLE = set("been got had gone done seen made taken given known said told thought bought brought caught taught found lost left kept felt met paid sent spent built heard held read written spoken broken chosen driven eaten fallen forgotten flown frozen grown hidden ridden risen shown stolen swum sung sunk drunk begun rung run come become won worn torn born drawn thrown blown put cut set hit let hurt shut cost quit spread slept swept wept dreamt learnt burnt spelt spilt understood stood sat sold shaken woken beaten bitten led fed fought forgiven laid lain lent lit proven shot stuck struck sworn swung bent bet bound dealt dug hung");
+var EITHER = set("put cut set hit let hurt shut cost quit spread read come become run bet");
+var NOT_ED = set("need feed speed succeed proceed exceed bleed breed seed weed red bed");
+var MAIN = set("a an the to no some any my your his her its our their this that these those");
+
 // src/lib/calendar.ts
 var newId = () => Math.random().toString(36).slice(2, 10);
 var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -2659,9 +2670,10 @@ function splitKey(content, keepActivities = false, before, reworded = false) {
     }
     if (id && !a.example) {
       if (n.type === "gap") {
-        key[id] = { kind: "gap", answers: (a.answers ?? []).filter((x) => x.trim()), ...a.caseSensitive ? { cs: true } : {} };
+        key[id] = { kind: "gap", answers: (a.answers ?? []).filter((x) => x.trim()), ...a.caseSensitive ? { cs: true } : {}, ...a.exactForms ? { exact: true } : {} };
         out.attrs = { ...a, answers: [] };
         delete out.attrs.caseSensitive;
+        delete out.attrs.exactForms;
       } else if (n.type === "mcq" || n.type === "choice") {
         const optFb = (a.optFeedback ?? []).some((x) => x?.trim()) ? a.optFeedback : void 0;
         if (a.multi) {
@@ -3395,7 +3407,7 @@ function accountWords(text, others) {
   const sets = others.map(bag);
   return text.split(/(\s+)/).filter(Boolean).map((part) => {
     const key = wordKey(part);
-    return { text: part, different: !!key && sets.some((set) => !set.has(key)) };
+    return { text: part, different: !!key && sets.some((set2) => !set2.has(key)) };
   });
 }
 var accountVerdict = (values) => values.length < 2 || values.some((v) => !v.trim()) ? null : sameAccount(values) ? "same" : "different";
@@ -3441,7 +3453,7 @@ var lotText = (item) => item ? item.title || plainText(item.content) : "";
 
 // src/lib/spokenMatch.ts
 var NUMBERS = { "0": "zero", "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine", "10": "ten" };
-var SMALL = /* @__PURE__ */ new Set(["a", "an", "the", "some", "any", "of", "to"]);
+var SMALL2 = /* @__PURE__ */ new Set(["a", "an", "the", "some", "any", "of", "to"]);
 var spokenWords = (text) => plainI(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase().replace(/[’'`]s\b/g, "").replace(/[’'`]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => NUMBERS[w] ?? w);
 var stem = (w) => w.length > 3 ? w.replace(/(ies)$/, "y").replace(/(?<=(?:s|x|z|ch|sh))es$/, "").replace(/(?<!s)s$/, "") : w;
 function apart(a, b) {
@@ -3462,7 +3474,7 @@ function alike2(a, b) {
   return close >= 0.6 ? close : 0;
 }
 function heardPart(said, part) {
-  const all = spokenWords(part), wanted = all.filter((w) => !SMALL.has(w)), list2 = wanted.length ? wanted : all;
+  const all = spokenWords(part), wanted = all.filter((w) => !SMALL2.has(w)), list2 = wanted.length ? wanted : all;
   if (!list2.length) return 0;
   const pairs = said.slice(1).map((w, n) => said[n] + w);
   const word = (w) => Math.max(0, ...said.map((h) => alike2(h, w)), ...pairs.map((h) => alike2(h, w)));
@@ -3472,7 +3484,7 @@ function heardPart(said, part) {
 }
 var names = (part) => Array.isArray(part) ? part : [part];
 function inside(said, short, long) {
-  const full = (c2) => c2.parts.flatMap(names).filter((n) => said.some((v) => heardPart(v, n) >= 0.95)).map((n) => spokenWords(n).filter((w) => !SMALL.has(w)).map(stem));
+  const full = (c2) => c2.parts.flatMap(names).filter((n) => said.some((v) => heardPart(v, n) >= 0.95)).map((n) => spokenWords(n).filter((w) => !SMALL2.has(w)).map(stem));
   const small = full(short);
   return small.length > 0 && full(long).some((b) => small.every((a) => a.length < b.length && a.every((w) => b.includes(w))));
 }

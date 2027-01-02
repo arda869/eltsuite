@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getDatabaseWithUrl } from 'firebase-admin/database';
-import { isAnswered, isHandedIn, isMarkedByHand, keyWithSame, questionIds, scoreQuestion, toMarkIds, trainerForms } from './question-core.js';
+import { isAnswered, isHandedIn, isMarkedByHand, keyForWork, keyWithSame, questionIds, scoreQuestion, toMarkIds, trainerForms } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { markOutOf } from '../ai/guides.js';
 import { firstHandIn, isLate, runLate } from './late.js';
@@ -62,7 +62,8 @@ const outOf = a => {
 
 // One learner's score for a task. `exam`: writing and files left empty are kept in `blank`, so a
 // handed-in exam counts them as nothing out of their marks (itemResult in src/lib/reports.ts).
-export function resultOf({ content, key, sharedPicks, forms = [] }, responses, agreed, exam = false) {
+/** `bothForms`: short and long forms in gaps counted the same. Work checked before they did keeps its result (paperFor). */
+export function resultOf({ content, key, sharedPicks, forms = [], before }, responses, agreed, exam = false) {
   const scored = { ...responses, ...agreed };
   const questions = questionIds(content, { ...responses, ...sharedPicks });
   const total = questions.reduce((sum, q) => {
@@ -78,8 +79,12 @@ export function resultOf({ content, key, sharedPicks, forms = [] }, responses, a
     };
     visit(content);
   }
-  return { ...total, ungradedIds: Object.keys(key).filter(id => key[id]?.ungraded), toMark: [...toMarkIds(questions, key, responses), ...forms], ...(Object.keys(blank).length ? { blank } : {}) };
+  return { ...total, ungradedIds: Object.keys(key).filter(id => key[id]?.ungraded), toMark: [...toMarkIds(questions, key, responses), ...forms], ...(before ? {} : { bothForms: true }), ...(Object.keys(blank).length ? { blank } : {}) };
 }
+
+/** The paper as it was for work that has its result (an answer, or an exam's marks): a gap's short and long forms count the
+ *  same in what was marked since they do. An older result stays as it was, until the work is handed in again. */
+export const paperFor = (paper, work) => (!work || work.bothForms ? paper : { ...paper, before: true, key: keyForWork(paper.key, { checked: true }) });
 
 /** The same for a saved answer. A task checked part by part is scored on what each part held when it was checked (check-subtask.js). */
 export function scoreOf(paper, answer, agreed, exam = false) {
@@ -154,8 +159,8 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
     run = (await root.collection('examRuns').doc(`${scope}_${uid}`).get()).data();
     if (!run || !sharedWith(i.type === 'exam' ? i.examReleased : t.examReleased, run)) throw denied();
   }
-  const { content, key, sharedPicks, forms } = await readTask(root, taskRef, t);
-  const agreed = await agreedPairResponses(root, taskId, uid, key);
+  const paper = await readTask(root, taskRef, t), { content, sharedPicks, forms } = paper;
+  const agreed = await agreedPairResponses(root, taskId, uid, paper.key);
   // In an archived class checked work can still be read, and nothing more is checked or done again. An exam's shared results come as always.
   const takes = !!scope || await classTakes(root);
   const parts = [];
@@ -167,10 +172,13 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
     const answer = await tx.get(answerRef);
     if (scope && (await tx.get(root.collection('examRuns').doc(`${scope}_${uid}`))).get('submittedMs') !== run.submittedMs) throw denied();
     const kept = scope && action === 'check' ? await keptGiven(tx, root, scope, taskId, uid) : null;
+    // What it was marked with the first time: on the answer, or beside an exam.
+    const marked = answer.get('checked') ? answer.data() : scope ? (await tx.get(root.collection('examMarks').doc(`${scope}_${uid}`))).get('tasks')?.[taskId] : null;
+    const mine = paperFor(paper, marked), { key } = mine;
     // A part of a handed-in exam that was left empty has nothing saved. Its results are shared too.
     if (!answer.exists && scope && action === 'check') {
       tx.set(answerRef, { learnerUid: uid, learnerId: member.get('learnerId'), itemId, taskId, responses: {},
-        ...sharedFields(null, kept, resultOf({ content, key, sharedPicks, forms }, {}, agreed, true), run, i.due) });
+        ...sharedFields(null, kept, resultOf(mine, {}, agreed, true), run, i.due) });
       kept?.clear();
       return { key, checked: true };
     }
@@ -217,7 +225,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       return { responses: kept, checked: false, key: null };
     }
     if (!answer.get('checked')) {
-      const result = resultOf({ content, key, sharedPicks, forms }, responses, agreed, !!scope);
+      const result = resultOf(mine, responses, agreed, !!scope);
       tx.update(answerRef, scope ? sharedFields(answer.data(), kept, result, run, i.due) : handInFields(answer.data(), result, now, i.due, questions, responses, i.type === 'practice', forms));
       kept?.clear();
     }
@@ -353,6 +361,8 @@ async function markRun(db, root, exam, tasks, run) {
   const marks = {}, answerOf = id => root.collection('answers').doc(`${id}_${run.uid}`), released = sharedWith(exam.released, run);
   // Opened again meanwhile, there is nothing to mark until it is handed in again.
   const runRef = root.collection('examRuns').doc(`${exam.scope}_${run.uid}`), same = async tx => { const now = (await tx.get(runRef)).data(); return now?.submittedMs === run.submittedMs && !!now.held === !!run.held; };
+  // Marked before: what it was marked with stays (paperFor).
+  const record = root.collection('examMarks').doc(`${exam.scope}_${run.uid}`), before = (await record.get()).data(), had = before?.submittedMs === run.submittedMs ? before.tasks ?? {} : {};
   const theirs = tasks.filter(({ data: t }) => !t.restricted || (t.allowed ?? []).includes(run.learnerId));
   const saved = new Map(await Promise.all(theirs.map(async task => {
     const answer = await answerOf(task.id).get();
@@ -366,7 +376,7 @@ async function markRun(db, root, exam, tasks, run) {
     if (!mine && (t.hidden || t.locked || t.print?.show === 'paper' || written.has(family) || counted.has(family))) continue;
     if (!mine) counted.add(family);
     const agreed = await agreedPairResponses(root, task.id, run.uid, task.key);
-    const result = resultOf(task, mine?.responses ?? {}, agreed, true);
+    const result = resultOf(paperFor(task, had[task.id]), mine?.responses ?? {}, agreed, true);
     if (!questionIds(task.content, { ...(mine?.responses ?? {}), ...task.sharedPicks }).length) continue;
     marks[task.id] = result;
     if (released) await db.runTransaction(async tx => {
@@ -374,7 +384,7 @@ async function markRun(db, root, exam, tasks, run) {
       if (!await same(tx)) return;
       if (now.exists && now.get('checked')) {
         // Released before, and its key was put right while the results were taken back.
-        const change = resultChange(now.data(), resultOf(task, now.get('responses') ?? {}, agreed, true));
+        const change = resultChange(now.data(), resultOf(paperFor(task, now.data()), now.get('responses') ?? {}, agreed, true));
         if (change) tx.update(answerRef, change);
         return;
       }
@@ -386,7 +396,6 @@ async function markRun(db, root, exam, tasks, run) {
     });
   }
   await placeRun(db, root, tasks, run);
-  const record = root.collection('examMarks').doc(`${exam.scope}_${run.uid}`);
   await db.runTransaction(async tx => {
     const old = await tx.get(record);
     if (!await same(tx)) return;

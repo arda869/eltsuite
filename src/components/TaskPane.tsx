@@ -11,7 +11,7 @@ import { PickWhoDraws } from './PickPlay';
 import { caughtLabel, caughtTip, keepCaught } from '../lib/caughtChoice';
 import { recordingsIn, withCaught } from '../lib/caughtParts';
 import { interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
-import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
+import { hasShortForms, questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, testsForms, withQuestionSpellingOverride, withTestsForms } from '../lib/questions';
 import { isLevel } from '../lib/identity';
 import { setTaskGroups } from '../lib/teachCopies';
 import { groupVersions, groupingToFill, inEachGroup, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
@@ -435,6 +435,16 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                   <span className="tp-sub">{tr(isTest ? 'Learners see how many they got right, after you release the results.' : 'Learners see how many they got right.')}</span>
                 </span>
                 <input type="checkbox" className="switch" checked={task.showScore !== false} onChange={() => void setTaskFlags(classId, itemId, task.id, { showScore: task.showScore === false }).catch(failed)} />
+              </label>
+            )}
+            {(hasShortForms(content) || testsForms(content)) && (
+              <label className="tp-row tp-switch">
+                <span className="tp-tile" aria-hidden="true"><span className="tp-tile-text">I’m</span></span>
+                <span className="tp-main">
+                  <span className="tp-label">Short and long forms</span>
+                  <span className="tp-sub">{testsForms(content) ? 'Only the form in your answer is right.' : '“I’m” and “I am” are both right in a gap.'}</span>
+                </span>
+                <input type="checkbox" className="switch" aria-label="Short and long forms are both right" checked={!testsForms(content)} onChange={(e) => onContent(withTestsForms(content, !e.target.checked))} />
               </label>
             )}
             {spelling}

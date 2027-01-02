@@ -372,6 +372,7 @@ export const Gap = Node.create({
       id: { default: null },
       answers: { default: [] },
       caseSensitive: { default: false },
+      exactForms: { default: false }, // only the form in the answer is right, short or long (set for the whole task)
       stem: { default: '' }, // word formation: the word in capitals beside the gap; null until it is written
       example: { default: false }, // an example: the answer is shown and it is not marked
       letters: { default: false }, // one short line per letter

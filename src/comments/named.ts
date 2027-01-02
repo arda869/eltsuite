@@ -27,9 +27,6 @@ export function useClassPeople(classId: string, docKey: string, teacher: boolean
   return [...(teacher || !classId ? [] : [{ id: 'teacher', name: 'Teacher', to: 'teacher' }]), ...all.filter((c) => c.id !== selfId && (!ids || ids.includes(c.id))).map((c) => ({ ...c, to: c.id, learner: true }))];
 }
 
-/** Everyone who has a file. */
-export const peopleOf = (d: Pick<SharedDoc, 'owner' | 'ownerName' | 'members'>): Who[] => [{ id: d.owner, name: d.ownerName }, ...Object.entries(d.members ?? {}).map(([id, m]) => ({ id, name: m.name, learner: m.kind === 'learner' }))].filter((p) => p.name);
-
 // A learner's chats go by their place in the class, not by their account.
 const personOf = async (p: Who): Promise<Person | null> => {
   if (!p.learner) return { key: p.id, name: p.name, role: 'teacher' };

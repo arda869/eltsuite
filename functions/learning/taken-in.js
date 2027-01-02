@@ -31,7 +31,7 @@ export function takenFields(answer, task, paper, agreed, due, now) {
   // A mark stays with the words it was given for, as when a learner hands in again.
   const next = own ? null : versionsAfter(answer, questions, responses, now, false, paper.forms);
   const given = next ?? answer;
-  return { ...next, takenIn: now, submittedAt: now, late: isLate(now, due), toMark, ungradedIds, waiting: waitingFor(toMark, given.marks, given.corrections),
+  return { ...next, takenIn: now, submittedAt: now, late: isLate(now, due), toMark, ungradedIds, bothForms: true, waiting: waitingFor(toMark, given.marks, given.corrections),
     ...(own ? {} : { handedIn: { responses, score, total } }) };
 }
 

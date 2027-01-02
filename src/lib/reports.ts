@@ -23,6 +23,9 @@ const forTeacher = (d: AnswerDoc): AnswerDoc => {
   return !a.checked && Object.keys(a.marks ?? {}).length ? { ...a, kept: true } : a;
 };
 
+/** The same, for answers read once. */
+export const asAnswers = (list: AnswerDoc[]) => list.map(forTeacher);
+
 // Progress reports: answers across every lesson, self-practice and older exam, plus attendance.
 
 export type Attendance = { id: string; itemId: string; learnerId: string; uid: string; name?: string; day: string; firstAt: number; lastAt: number; minutes: number; corrected?: number | null; note?: string };

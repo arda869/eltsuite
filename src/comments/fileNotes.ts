@@ -4,7 +4,7 @@ import { db } from '../lib/firebase';
 import { tell } from '../lib/ask';
 import type { DocRole, SharedDoc } from '../lib/sharedDocs';
 import { deleteComment, useDeleted } from './deleting';
-import { commentLink, namedIn, paperOf, type Note, type Place, type Who } from './model';
+import { commentLink, namedIn, namesFor, paperOf, type Note, type Place, type Who } from './model';
 
 // The comments of a file that is not a Collab document (sharedDocs/{id}/comments): a PDF, a lesson, flashcards, a
 // minigame, a Reading Journal. A reply is a comment with a `parent`. Its owner and the people who can comment,
@@ -30,13 +30,13 @@ export function useFileComments(fileId: string, reads: boolean) {
   return useMemo(() => (list.some((c) => gone.has(c.id)) ? list.filter((c) => !gone.has(c.id)) : list), [list, gone]);
 }
 
-export type FileTalk = { d: Pick<SharedDoc, 'id' | 'owner'>; list: FileComment[]; me: { uid: string; name: string }; canWrite: boolean; canResolve: boolean; known?: Who[]; onNamed?: (people: Who[], text: string, comment: string) => void };
+export type FileTalk = { d: Pick<SharedDoc, 'id' | 'owner'> & Partial<Pick<SharedDoc, 'members'>>; list: FileComment[]; me: { uid: string; name: string }; canWrite: boolean; canResolve: boolean; known?: Who[]; onNamed?: (people: Who[], text: string, comment: string) => void };
 export const mayIn = (d: Pick<SharedDoc, 'owner'>, role: DocRole, uid: string) => ({ canWrite: d.owner === uid || role !== 'view', canResolve: d.owner === uid || role === 'edit' });
 
 /** Its comments, and what can be done with them, for the page and the list. `where` says where one without words is. */
 export function fileTalk({ d, list, me, canWrite, canResolve, known = [], onNamed }: FileTalk, where: (c: FileComment) => string | undefined) {
   const col = collection(db, 'sharedDocs', d.id, 'comments'), at = (id: string) => doc(db, 'sharedDocs', d.id, 'comments', id), owner = d.owner === me.uid;
-  const people = [...known, ...list.filter((c) => !known.some((k) => k.id === c.by)).map((c) => ({ id: c.by, name: c.name })), { id: me.uid, name: me.name }].filter((p, i, all) => p.name && all.findIndex((x) => x.id === p.id) === i);
+  const people = namesFor(known, list, d.members, { id: me.uid, name: me.name });
   const ok = (job: Promise<unknown>) => job.then(() => true, () => { void tell('We couldn’t save your comment. Check your connection and try again. Your words are still here.'); return false; });
   const named = (text: string, id: string, was = '') => { const old = namedIn(was, people, me.uid).map((p) => p.id), now = namedIn(text, people, me.uid).filter((p) => !old.includes(p.id)); if (now.length) onNamed?.(now, text, id); };
   const said = (m: FileComment) => ({ key: m.id, id: m.by, name: m.name, text: m.text, at: m.at, edited: !!m.edited, mayEdit: canWrite && m.by === me.uid, mayDelete: m.by === me.uid || owner, re: m.re });

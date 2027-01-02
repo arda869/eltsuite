@@ -32,6 +32,7 @@ import { TaskRenderer } from '../components/TaskRenderer';
 import { CollabDoc } from '../collab/CollabDoc';
 import { MediaPlayer } from '../media/Player';
 import { useImageSrc } from '../lib/imageSrc';
+import { keyWithSame } from '../lib/keptPlaces';
 import { questionIds, scoreTask, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
 
@@ -211,7 +212,7 @@ function PlayTask({ t, space, all }: { t: SharedTask; space: string; all?: Share
   const [responses, setResponses] = useState<Responses>({});
   const [checked, setChecked] = useState<AnswerKey | null>(null);
   const qs = questionIds(t.data.content ?? null);
-  const key = (t.key ?? {}) as AnswerKey;
+  const key = keyWithSame(t.data.content, (t.key ?? {}) as AnswerKey);
   const score = checked ? scoreTask(qs, key, responses) : null;
   return (
     <div className="frame-inner">

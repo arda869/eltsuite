@@ -15,6 +15,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { shownContent, shownKey, splitKey } from '../ai/import-question-core.js';
+import { keyWithSame } from '../learning/question-core.js';
 import { COUNTDOWN_MS, GRACE_MS, MAX_PLAYERS, SELF_READY_MS, cleanName, cleanResponses, findBlock, newCode, newToken, publicSlide, ranked, revealFor, scoreAnswer, slideLabel, slidesOf, uniqueName } from './engine.js';
 import { teachesNow } from '../learning/cover-rules.js';
 
@@ -122,7 +123,7 @@ export async function quizService(db, rtdb, auth, data, now = Date.now()) {
     if (!who?.teacher) fail('permission-denied', 'Sign in as a teacher to start a game.');
     if ((await get(db, 'accounts/' + who.uid))?.suspended === true) fail('permission-denied', 'This account is suspended.');
     // The game keeps its own copy, with every option where it is shown now.
-    const loaded = await loadSource(db, who, data.source), src = { ...loaded, content: shownContent(loaded.content), key: shownKey(loaded.key) };
+    const loaded = await loadSource(db, who, data.source), src = { ...loaded, content: shownContent(loaded.content), key: shownKey(keyWithSame(loaded.content, loaded.key)) };
     const slides = slidesOf(src.content, src.settings, src.sizes);
     if (!slides.length) fail('failed-precondition', 'This game has no questions we can mark. Add one, then try again.');
     const mode = data.mode === 'self' ? 'self' : 'live';

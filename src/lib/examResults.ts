@@ -41,7 +41,7 @@ export function withExamMarks(answers: AnswerDoc[], marks: ExamMarks[]): AnswerD
     if (!hit) return a;
     results.delete(id(a.taskId, a.learnerUid));
     // Results taken back after a release are marked again beside the exam only: the score on the answer may be an old one.
-    const { blank: _blank, ...answer } = a;
+    const { blank: _blank, bothForms: _forms, ...answer } = a;
     return a.checked && hit.m.released !== false ? a : { ...answer, ...hit.r, checked: true, submittedAt: hit.m.submittedMs, ...(hit.m.released ? {} : { examHeld: true }) };
   });
   for (const { m, taskId, r } of results.values()) out.push({ learnerUid: m.learnerUid, learnerId: m.learnerId, itemId: m.itemId, taskId, responses: {}, ...r, checked: true, submittedAt: m.submittedMs });

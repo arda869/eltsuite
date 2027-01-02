@@ -28,7 +28,7 @@ function inline(nodes: JSONContent[] | undefined): string {
         return t;
       }
       const a = n.attrs ?? {};
-      if (n.type === 'gap') return `{{${(a.answers ?? []).join('|')}${a.stem ? '|^' + a.stem : ''}${a.caseSensitive ? '|case=sensitive' : ''}}}`;
+      if (n.type === 'gap') return `{{${(a.answers ?? []).join('|')}${a.stem ? '|^' + a.stem : ''}${a.caseSensitive ? '|case=sensitive' : ''}${a.exactForms ? '|forms=exact' : ''}}}`;
       if (n.type === 'choice') {
         const correct: number[] = Array.isArray(a.correct) ? a.correct : [a.correct];
         const opts = (a.options ?? []).map((o: string, i: number) => (correct.includes(i) ? '*' : '') + o).join('|');
@@ -234,11 +234,11 @@ function parseInline(s: string, line: number, errors: ImportError[]): JSONConten
         out.push({ type: 'choice', attrs: { id: newId(), options: opts.map((o) => o.replace(/^\*/, '')), correct: correct.length > 1 ? correct : correct[0] ?? -1, multi: correct.length > 1, display: radio ? 'radio' : 'dropdown' } });
       } else {
         const parts = inner.split('|').map((x) => x.trim());
-        const cs = parts.includes('case=sensitive');
+        const cs = parts.includes('case=sensitive'), exact = parts.includes('forms=exact');
         const stem = parts.find((x) => x.startsWith('^'))?.slice(1).trim().toUpperCase() ?? '';
-        const answers = parts.filter((x) => x && x !== 'case=sensitive' && !x.startsWith('^'));
+        const answers = parts.filter((x) => x && x !== 'case=sensitive' && x !== 'forms=exact' && !x.startsWith('^'));
         if (!answers.length) errors.push({ line, message: 'A gap {{ }} has no answer inside it' });
-        out.push({ type: 'gap', attrs: { id: newId(), answers, caseSensitive: cs, ...(stem ? { stem } : {}) } });
+        out.push({ type: 'gap', attrs: { id: newId(), answers, caseSensitive: cs, ...(exact ? { exactForms: true } : {}), ...(stem ? { stem } : {}) } });
       }
     } else if (tok.startsWith('[[raw]]')) {
       try {

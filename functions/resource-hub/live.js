@@ -4,7 +4,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { splitKey } from '../ai/import-question-core.js';
-import { isAnswered, questionIds, scoreQuestion } from '../learning/question-core.js';
+import { isAnswered, keyWithSame, questionIds, scoreQuestion } from '../learning/question-core.js';
 import { cleanName, newCode } from '../quiz/engine.js';
 
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
@@ -251,7 +251,7 @@ export async function resourceLessonLiveService(db, auth, data, now = Date.now()
       const task = taskSnap.data();
       const allowed = responseIds(task.content, responses);
       if (Object.keys(responses).some(id => !allowed.has(id))) fail('invalid-argument', 'An answer does not belong to this task.');
-      const result = marksFor(task.content, task.key, responses);
+      const result = marksFor(task.content, keyWithSame(task.content, task.key), responses);
       tx.set(target, { taskId, pid, name: seatSnap.get('name'), responses, ...result, firstSubmittedAt: prior.exists ? prior.get('firstSubmittedAt') ?? prior.get('submittedAt') : now, submittedAt: now });
       tx.update(seatRef(ref, pid), { [`summaries.${taskId}`]: { got: result.got, max: result.max, answered: result.answered, submittedAt: now } });
       return { ok: true, ...result };

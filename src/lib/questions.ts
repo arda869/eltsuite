@@ -1,3 +1,4 @@
+import { hasForms, sameForms, type Around } from './shortForms';
 import { plainI } from './plainI';
 import { mergePack, sameWords, scorePack, splitPack, unheard, type PackKey, type PackKind } from './pack';
 // Question types: what is public, what goes into the answer key, and how answers are scored.
@@ -12,7 +13,7 @@ import { asksTrainee } from '../training/whoFills';
 import { keepPlaces, shownByEntry, shownContent, shownEntry, shownKey, type Kept } from './keptPlaces';
 
 export type KeyEntry = (
-  | { kind: 'gap'; answers: string[]; cs?: boolean }
+  | { kind: 'gap'; answers: string[]; cs?: boolean; /** Only the form the teacher wrote is right, short or long: the teacher is testing that. */ exact?: true; /** Short and long forms count the same here: the words round the gap, worked out from the task (keyWithSame). Never saved. */ around?: Around | null }
   | { kind: 'mcq'; correct: number; optFb?: string[] }
   | { kind: 'multi'; correct: number[]; optFb?: string[] }
   | { kind: 'match'; map: number[]; same?: number[] } // for each left item, the index of the matching right item (as shown); same: options in the same words (pack.ts)
@@ -41,6 +42,12 @@ export function questionSpellingOverride(content:JSONContent,id:string):boolean 
 export function withQuestionSpellingOverride(content:JSONContent,id:string,enabled:boolean):JSONContent {
  return {...content,...(content.attrs?.id===id?{attrs:{...content.attrs,spellingOverride:enabled}}:{}),...(content.content?{content:content.content.map(n=>withQuestionSpellingOverride(n,id,enabled))}:{})};
 }
+
+/** The task tests short or long forms themselves (“Write the short form”): only the form in the answer is right. */
+export const testsForms = (content: JSONContent): boolean => content.attrs?.exactForms === true || !!content.content?.some(testsForms);
+export const withTestsForms = (n: JSONContent, on: boolean): JSONContent => ({ ...n, ...(n.type === 'gap' ? { attrs: { ...n.attrs, exactForms: on } } : {}), ...(n.content ? { content: n.content.map((x) => withTestsForms(x, on)) } : {}) });
+/** Whether a gap of the task has an answer with another form at all. */
+export const hasShortForms = (n: JSONContent): boolean => (n.type === 'gap' && !n.attrs?.example && hasForms(n.attrs?.answers ?? [])) || !!n.content?.some(hasShortForms);
 
 // Seeded shuffle so a question always appears in the same shuffled order.
 export function shuffle<T>(list: T[], seed: string): T[] {
@@ -128,9 +135,10 @@ export function splitKey(content: JSONContent, keepActivities = false, before?: 
     // An example keeps its answer in the task: learners see it straight away.
     if (id && !a.example) {
       if (n.type === 'gap') {
-        key[id] = { kind: 'gap', answers: (a.answers ?? []).filter((x: string) => x.trim()), ...(a.caseSensitive ? { cs: true } : {}) };
+        key[id] = { kind: 'gap', answers: (a.answers ?? []).filter((x: string) => x.trim()), ...(a.caseSensitive ? { cs: true } : {}), ...(a.exactForms ? { exact: true } : {}) };
         out.attrs = { ...a, answers: [] };
         delete (out.attrs as Record<string, unknown>).caseSensitive;
+        delete (out.attrs as Record<string, unknown>).exactForms;
       } else if (n.type === 'mcq' || n.type === 'choice') {
         const optFb = (a.optFeedback ?? []).some((x: string) => x?.trim()) ? (a.optFeedback as string[]) : undefined;
         if (a.multi) {
@@ -287,7 +295,7 @@ export function mergeKey(saved: JSONContent, savedKey: AnswerKey): JSONContent {
     if (n.type === 'mediaBrief') return k?.kind === 'brief' ? { type: n.type, attrs: { id: a.id, brief: structuredClone(k.brief) } } : out;
     if (n.type === 'picture' && k?.kind === 'brief') out.attrs = { ...a, generatedBrief: structuredClone(k.brief) };
     if (k) {
-      if (n.type === 'gap' && k.kind === 'gap') out.attrs = { ...a, answers: k.answers, caseSensitive: !!k.cs };
+      if (n.type === 'gap' && k.kind === 'gap') out.attrs = { ...a, answers: k.answers, caseSensitive: !!k.cs, ...(k.exact ? { exactForms: true } : {}) };
       if ((n.type === 'mcq' || n.type === 'choice') && (k.kind === 'mcq' || k.kind === 'multi')) out.attrs = { ...a, correct: k.correct, optFeedback: k.optFb ?? [] };
       if (n.type === 'match' && k.kind === 'match') {
         const right: string[] = a.right ?? [];
@@ -437,7 +445,10 @@ export function scoreQuestion(entry: KeyEntry | undefined, r: Response): { got: 
       return { got: 0, max: 0 };
     case 'gap':
       if (!entry.answers.some((a) => a.trim())) return { got: 0, max: 0 };
-      return { got: isAnswered(r) && entry.answers.some((a) => (entry.cs ? normaliseKeepCase(a) === normaliseKeepCase(String(r)) : normalise(a) === normalise(String(r)))) ? 1 : 0, max: 1 };
+      return { got: isAnswered(r) && entry.answers.some((a) => {
+        const plain = entry.cs ? normaliseKeepCase : normalise, right = plain(a), said = plain(String(r));
+        return right === said || (!!entry.around && sameForms(right, said, entry.around));
+      }) ? 1 : 0, max: 1 };
     case 'mcq':
       if (entry.correct < 0) return { got: 0, max: 0 };
       return { got: isAnswered(r) && Number(r) === entry.correct ? 1 : 0, max: 1 };

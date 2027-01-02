@@ -410,6 +410,11 @@ export function SettingsPage() {
           </Row>
           {teacher && !learnerAcct && <JoinRow uid={user?.uid} />}
           {teacher && (
+            <Row title="Download my work" hint="Your files, lessons and learners’ marks, with archived classes">
+              <button type="button" className="btn small-btn" onClick={() => user && void import('../lib/downloadMyWork').then((m) => m.downloadMyWork(user.uid))}>Download</button>
+            </Row>
+          )}
+          {teacher && (
             <Row title="Delete my account" hint="Deletes your classes, lessons and learners’ work">
               <button type="button" className="btn small-btn set-danger" onClick={() => setDeleting(true)}>
                 Delete…

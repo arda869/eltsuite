@@ -11,7 +11,7 @@ import { usePhone } from '../../lib/useMedia';
 import { isOwnClass, makeLarger, toggleCam, toggleMic, toggleShare, type EngineState, type Tile } from '../../lib/callEngine';
 import type { OpenCall } from '../../lib/calls';
 import { isAnswered, questionIds, scoreQuestion, type AnswerKey, type Responses } from '../../lib/questions';
-import { shownAnswers, shownContent, standing } from '../../lib/keptPlaces';
+import { keyWithSame, shownAnswers, shownContent, standing } from '../../lib/keptPlaces';
 import { letterOf, type Work } from '../../lib/roomPlan';
 import './rooms.css';
 
@@ -133,9 +133,9 @@ function answerLines(content: JSONContent | null | undefined): Token[][] {
 // The learners' copy (openCopy), with what is shown now (keptPlaces.ts).
 const publicOf = (content: JSONContent | null | undefined) => (content ? shownContent(content) : null);
 export function workOf(content: JSONContent | null | undefined, key: AnswerKey | undefined, r: Responses | undefined, at?: number): Work {
-  const qs = questionIds(publicOf(content), shownAnswers(content, r ?? {})).filter((q) => q.type !== 'reflect');
+  const qs = questionIds(publicOf(content), shownAnswers(content, r ?? {})).filter((q) => q.type !== 'reflect'), marks = key && keyWithSame(content, key);
   const now = standing(content, r ?? {}), answered = qs.filter((q) => isAnswered(now[q.id])).length;
-  const s = qs.map((q) => scoreQuestion(key?.[q.id], r?.[q.id])).reduce((a, b) => ({ got: a.got + b.got, max: a.max + b.max }), { got: 0, max: 0 });
+  const s = qs.map((q) => scoreQuestion(marks?.[q.id], r?.[q.id])).reduce((a, b) => ({ got: a.got + b.got, max: a.max + b.max }), { got: 0, max: 0 });
   return { answered, of: qs.length, right: qs.length && answered === qs.length && s.max > 0 ? s.got === s.max : null, at };
 }
 // The answer in a few words: “Thursday, 4 p.m.”

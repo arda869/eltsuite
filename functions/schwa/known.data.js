@@ -547,6 +547,7 @@ export const DATA = {
     ["Join an organisation","Sign-in and account","","Invitation code, school, admin"],
     ["Blocked people","Notifications and tips","","Block, unblock, messages"],
     ["AI and my work","AI","","Agree to AI, permission, privacy, turn AI off"],
+    ["Download my work","Sign-in and account","Your files, lessons and learners’ marks, with archived classes","Export everything backup zip save copy archived classes marks"],
     ["Delete my account","Sign-in and account","Deletes your classes, lessons and learners’ work","Remove account close"],
     ["Appearance","Appearance","","Light mode, dark mode, night mode, theme, device"],
     ["Vibration","Appearance","Your phone vibrates when you hold, move or finish something.","Vibrate, haptics, buzz, phone"],

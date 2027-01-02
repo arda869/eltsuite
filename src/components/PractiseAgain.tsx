@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { collection, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAiPilot } from '../ai/pilot';
@@ -15,6 +15,7 @@ import { isMarked } from '../lib/needs';
 import { placeOf } from '../lib/openFile';
 import { firstTicked, leftEmpty, MOST_POINTS, practiseAgain, toSend, type EmptyQuestion, type PracticePoint } from '../lib/practiseAgain';
 import type { AnswerKey } from '../lib/questions';
+import { AcceptAnswer } from './AcceptAnswer';
 import { loadKey, tasksCol, textOf, type AnswerDoc, type Task } from '../lib/tasks';
 import { notesNow } from '../lib/versions';
 import { AiButton } from './AiMark';
@@ -88,7 +89,7 @@ export function PractiseAgain({ c, item, learners, answers, early, ready }: { c:
         : <>
           <p className="hint">The questions your learners got wrong most often come first. {self ? 'An answer put right later still counts.' : exam ? '' : 'If a learner tried again, their newest answer counts.'} Only teachers see this list.</p>
           <div className="cw-topic rp-again-card">
-            <ol>{shown.map((p) => <Point key={p.id} p={p} on={aiOn ? ticked.includes(p.id) : undefined} off={full && !ticked.includes(p.id)} onTick={() => toggle(p.id)} />)}</ol>
+            <ol>{shown.map((p) => <Point key={p.id} p={p} accept={(text) => <AcceptAnswer classId={c.id} itemId={item.id} places={p.gaps!} text={text} />} on={aiOn ? ticked.includes(p.id) : undefined} off={full && !ticked.includes(p.id)} onTick={() => toggle(p.id)} />)}</ol>
             {points.length > 6 && <button type="button" className="rp-more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${points.length}`}</button>}
             {aiOn && <div className="rp-again-make">
               <p>{!chosen.length ? 'Tick what you’d like the class to practise.' : <>A short task with new sentences on {chosen.length === 1 ? 'the one you ticked' : `the ${chosen.length} you ticked`}{full ? ', the most for one task' : ''}. You check the task before you add it.</>}</p>
@@ -118,7 +119,7 @@ function LeftEmpty({ list }: { list: EmptyQuestion[] }) {
   );
 }
 
-function Point({ p, on, off, onTick }: { p: PracticePoint; /** Undefined where nothing can be made from it. */ on?: boolean; off: boolean; onTick: () => void }) {
+function Point({ p, accept, on, off, onTick }: { p: PracticePoint; /** Undefined where nothing can be made from it. */ on?: boolean; off: boolean; onTick: () => void; /** “Accept this answer”, beside a wrong one. */ accept: (text: string) => ReactNode }) {
   const words = <>
     <span className="rp-again-q"><b>{p.question}</b><small>{p.from === 'feedback' ? 'From the feedback you sent' : p.task}</small></span>
     <span className="rp-again-n">{p.learners} of {p.of} {p.of === 1 ? 'learner' : 'learners'}</span>
@@ -128,7 +129,7 @@ function Point({ p, on, off, onTick }: { p: PracticePoint; /** Undefined where n
       {on === undefined ? <div className="rp-again-row">{words}</div>
         : <label className="rp-again-row"><input type="checkbox" checked={on} disabled={off} onChange={onTick} />{words}</label>}
       {p.from === 'feedback' ? <ul>{p.examples.slice(0, 2).map((x) => <li key={x.quote}><q>{x.quote}</q>{x.fix && <> › <b>{x.fix}</b></>}</li>)}</ul>
-        : <dl><div><dt>Right answer</dt><dd><b>{p.answer}</b></dd></div>{p.wrong.length > 0 && <div><dt>Wrong answers</dt><dd>{p.wrong.map((w) => `${w.text} (${w.n})`).join(', ')}</dd></div>}</dl>}
+        : <dl><div><dt>Right answer</dt><dd><b>{p.answer}</b></dd></div>{p.wrong.length > 0 && <div><dt>Wrong answers</dt>{p.gaps ? p.wrong.map((w) => <dd key={w.text} className="rp-wrong"><span>{w.text} ({w.n})</span>{accept(w.text)}</dd>) : <dd>{p.wrong.map((w) => `${w.text} (${w.n})`).join(', ')}</dd>}</div>}</dl>}
     </li>
   );
 }

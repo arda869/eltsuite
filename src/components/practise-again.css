@@ -17,6 +17,10 @@ label.rp-again-row { cursor: pointer; }
 .rp-again-card dl { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 4px 0 0; }
 .rp-again-card dl > div { display: flex; gap: 8px; min-width: 0; }
 .rp-again-card dt { flex: none; color: var(--muted); font: 400 14px/24px var(--sans); }
+.rp-again-card dl > div:has(.rp-wrong) { flex-wrap: wrap; width: 100%; }
+.rp-again-card dd.rp-wrong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-right: 8px; }
+.rp-again-card dl > div:has(.rp-wrong) dt { line-height: 30px; }
+.rp-wrong .btn { font-family: var(--sans); }
 .rp-again-card dd { margin: 0; color: var(--ink); font: 400 15px/24px var(--serif); overflow-wrap: anywhere; }
 .rp-again-card ul li { font: 400 15px/24px var(--serif); overflow-wrap: anywhere; }
 .rp-again-card label.rp-again-row ~ :is(dl, ul) { margin-left: 30px; }

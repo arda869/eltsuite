@@ -1,4 +1,15 @@
 // Generated from src/lib/questions.ts and src/lib/pack.ts. Run node scripts/sync-import-question-core.mjs.
+// src/lib/shortForms.ts
+var set = (s) => new Set(s.split(" "));
+var PRONOUN = set("i you he she it we they that there here this who what where when why how everyone everybody someone somebody anyone anybody no-one nobody everything something anything nothing one");
+var SMALL = set("not just already never ever always also still only really now recently finally probably so very too often usually");
+var PERFECT = set("just already never ever always recently finally");
+var VERY = set("so very too");
+var PARTICIPLE = set("been got had gone done seen made taken given known said told thought bought brought caught taught found lost left kept felt met paid sent spent built heard held read written spoken broken chosen driven eaten fallen forgotten flown frozen grown hidden ridden risen shown stolen swum sung sunk drunk begun rung run come become won worn torn born drawn thrown blown put cut set hit let hurt shut cost quit spread slept swept wept dreamt learnt burnt spelt spilt understood stood sat sold shaken woken beaten bitten led fed fought forgiven laid lain lent lit proven shot stuck struck sworn swung bent bet bound dealt dug hung");
+var EITHER = set("put cut set hit let hurt shut cost quit spread read come become run bet");
+var NOT_ED = set("need feed speed succeed proceed exceed bleed breed seed weed red bed");
+var MAIN = set("a an the to no some any my your his her its our their this that these those");
+
 // src/lib/plainI.ts
 var plainI = (s) => s.replace(/ı/g, "i").replace(/İ/g, "I").replace(/([iI])\u0307/g, "$1");
 
@@ -928,9 +939,10 @@ function splitKey(content, keepActivities = false, before, reworded = false) {
     }
     if (id && !a.example) {
       if (n.type === "gap") {
-        key[id] = { kind: "gap", answers: (a.answers ?? []).filter((x) => x.trim()), ...a.caseSensitive ? { cs: true } : {} };
+        key[id] = { kind: "gap", answers: (a.answers ?? []).filter((x) => x.trim()), ...a.caseSensitive ? { cs: true } : {}, ...a.exactForms ? { exact: true } : {} };
         out.attrs = { ...a, answers: [] };
         delete out.attrs.caseSensitive;
+        delete out.attrs.exactForms;
       } else if (n.type === "mcq" || n.type === "choice") {
         const optFb = (a.optFeedback ?? []).some((x) => x?.trim()) ? a.optFeedback : void 0;
         if (a.multi) {
@@ -1068,7 +1080,7 @@ function mergeKey(saved, savedKey) {
     if (n.type === "mediaBrief") return k?.kind === "brief" ? { type: n.type, attrs: { id: a.id, brief: structuredClone(k.brief) } } : out;
     if (n.type === "picture" && k?.kind === "brief") out.attrs = { ...a, generatedBrief: structuredClone(k.brief) };
     if (k) {
-      if (n.type === "gap" && k.kind === "gap") out.attrs = { ...a, answers: k.answers, caseSensitive: !!k.cs };
+      if (n.type === "gap" && k.kind === "gap") out.attrs = { ...a, answers: k.answers, caseSensitive: !!k.cs, ...k.exact ? { exactForms: true } : {} };
       if ((n.type === "mcq" || n.type === "choice") && (k.kind === "mcq" || k.kind === "multi")) out.attrs = { ...a, correct: k.correct, optFeedback: k.optFb ?? [] };
       if (n.type === "match" && k.kind === "match") {
         const right = a.right ?? [];

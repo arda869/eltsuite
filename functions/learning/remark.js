@@ -6,7 +6,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { firstAgain } from './first-try.js';
-import { readTask, resultOf, resultChange, scoreOf } from './assessment.js';
+import { paperFor, readTask, resultOf, resultChange, scoreOf } from './assessment.js';
 
 /** How long the key has to stay as it is first. The editor saves while a teacher types. */
 export const SETTLED_MS = 8000;
@@ -41,14 +41,14 @@ export async function remarkTask(db, { classId, itemId, taskId }) {
   const again = async uid => {
     const agreed = await agreedPairResponses(root, taskId, uid, paper.key), markRef = markOf.get(uid), mine = answerOf.get(uid);
     // Nothing to read again, and nothing to write, for a learner whose score stays: most of a large class.
-    const firstOf = answer => firstAgain(answer.first, responses => resultOf(paper, responses, agreed));
-    const keptOf = answer => keptAgain(answer, responses => resultOf(paper, responses, agreed));
-    if (!markRef && !firstOf(mine.data()) && !keptOf(mine.data()) && !(mine.get('checked') && resultChange(mine.data(), scoreOf(paper, mine.data(), agreed, false)))) return;
+    const firstOf = answer => firstAgain(answer.first, responses => resultOf(paperFor(paper, answer), responses, agreed));
+    const keptOf = answer => keptAgain(answer, responses => resultOf(paperFor(paper, answer), responses, agreed));
+    if (!markRef && !firstOf(mine.data()) && !keptOf(mine.data()) && !(mine.get('checked') && resultChange(mine.data(), scoreOf(paperFor(paper, mine.data()), mine.data(), agreed, false)))) return;
     const ref = answers.doc(`${taskId}_${uid}`);
     const different = await db.runTransaction(async tx => {
       const snap = await tx.get(ref), marks = markRef ? await tx.get(markRef) : null;
       const now = snap.exists && snap.get('itemId') === itemId ? snap.data() : null;
-      const result = scoreOf(paper, now, agreed, !!scope), kept = marks?.get('tasks')?.[taskId];
+      const kept = marks?.get('tasks')?.[taskId], result = scoreOf(paperFor(paper, kept ?? now), now, agreed, !!scope);
       let other = false;
       if (kept && resultChange(kept, result, false)) {
         tx.update(markRef, { [`tasks.${taskId}`]: result });

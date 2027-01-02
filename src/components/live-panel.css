@@ -153,6 +153,9 @@ html:root .live-popout-head .win-acts { flex-direction: row; gap: 6px; } html:ro
 :root[data-theme='dark'] .mk-codes-all button:not(.plain) > b { color: #eba08c; }
 .mk-side .rubric-mark { margin: 0; gap: 12px; }
 .mk-side .rubric-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+.is-accept ul { display: grid; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.is-accept li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; color: var(--ink); }
+.is-accept li b { font: 400 15px/24px var(--serif); overflow-wrap: anywhere; }
 .spot-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; color: var(--muted); font: 13px/1.4 var(--sans); }
 .spot-btns { display: flex; flex-wrap: wrap; gap: 4px; }
 @media (max-width: 720px) { .mark-block { grid-template-columns: minmax(0, 1fr); } .mark-paper .am-text { min-height: 0; } }

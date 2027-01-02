@@ -8,7 +8,7 @@ import { useAuth } from '../lib/auth';
 import { useClassmates } from '../lib/learners';
 import { usePhone } from '../lib/useMedia';
 import { CLASS_OVER, classIsOver, updateItem, type ClassDoc, type Item } from '../lib/classes';
-import { DeckPlayer, DeckSetup } from './DeckPlayer';
+import { ClassOver, DeckPlayer, DeckSetup } from './DeckPlayer';
 import { useOf } from './deck';
 import { onDevice } from '../devices/base/where';
 import './modes.css';
