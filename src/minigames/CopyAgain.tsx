@@ -22,9 +22,10 @@ export function CopyAgain({ game, space, onChange }: { game: MiniGame; space: st
       now.current.onChange(got);
       showUndo(`“${got.from!.title || name}” copied again.`, () => now.current.onChange(was));
     } catch (e) {
-      console.error(e);
+      const gone = (e as { gone?: true }).gone;
+      if (!gone) console.error(e);
       // In a notice: the settings can close behind the question, and what went wrong must still be read.
-      showToast((e as { gone?: true }).gone ? 'This game isn’t in My Files any more, so it can’t be copied again. The game here still works.' : 'We couldn’t copy that game. Check your connection and try again. The game here is as it was.', true);
+      showToast(gone ? 'This game isn’t in My Files any more, so it can’t be copied again. The game here still works.' : 'We couldn’t copy that game. Check your connection and try again. The game here is as it was.', true);
     }
     setBusy(false);
   };
