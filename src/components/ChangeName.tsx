@@ -31,7 +31,7 @@ export function ChangeName({ name, label, about, onClose }: { name: string; labe
       }
       setNeedsProfileSync(false);
       setNameLocal(clean);
-      onClose('We’ve changed your name. Your old messages still show your old name.');
+      onClose('We’ve changed your name. Colleagues and learners see it in a minute or two. Your old messages still show your old name.');
     } catch {
       setMsg('We couldn’t change your name. Check your connection and try again.');
     } finally { setBusy(false); }
