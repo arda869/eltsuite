@@ -1626,7 +1626,7 @@ export function LearnerLesson() {
               <p className="placeholder" style={{ padding: 24 }}>We couldn’t load the tasks. Check your internet, then open the page again.</p>
             ) : item?.locked ? null : tasks.length === 0 ? (
               <p className="placeholder" style={{ padding: 24 }}>
-                {item && forOthers(item, profile?.learnerId) ? 'There is nothing for you to do here.' : 'Your teacher hasn’t added tasks to this lesson yet.'}
+                {item && forOthers(item, learnerId) ? 'There is nothing for you to do here.' : 'Your teacher hasn’t added tasks to this lesson yet.'}
               </p>
             ) : (
               <div className="frame-loading">
