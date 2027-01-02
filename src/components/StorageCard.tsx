@@ -40,6 +40,7 @@ export function StorageCard({ uid }: { uid: string }) {
   return (
     <>
       <div className="set-row"><span className="wk"><UsedBar name="Space" words={ready ? `${formatBytes(total)} of ${space.gb} GB used` : '…'} pct={ready ? pct : 0} /></span></div>
+      {ready && acct && total > space.bytes && <div className="set-row"><span className="hint" role="status">You use more than {space.org ? `${space.org} gives you` : 'your plan gives you'}. Your files and lessons are all still here. You can’t add new ones until you delete some.</span></div>}
       <details className="set-row st-uses" id="set-what-uses-space" data-group="plan" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>What uses space<Chevron open={open} /></summary>
         <div className="st-list">

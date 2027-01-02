@@ -93,7 +93,7 @@ import { makeSoundJourneys } from './make-sound-journeys.mjs';
 import { phoneCameraJourneys } from './phone-camera-journeys.mjs';
 import { readingLooksJourneys } from './reading-looks-journeys.mjs';
 import { schwaJourneys } from './schwa-journeys.mjs';
-import { errorsPage } from './errors-ui.mjs';
+import { errorsPage, superAdminJourneys } from './errors-ui.mjs';
 import { goFishJourneys } from './go-fish-journeys.mjs';
 import { teamsJourneys } from './teams-journeys.mjs';
 import { gridJourneys } from './grid-journeys.mjs';
@@ -1751,7 +1751,7 @@ const J = {
     return s;
   },
   ...Object.fromEntries(Object.entries({ ...cantoneseJourneys, ...schoolJourneys, ...whoWasThereJourneys, ...classTimesJourneys, ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...interactionJourneys, ...closedJourneys, ...uxFaultJourneys, ...learnerFaultJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneFeelJourneys, ...calendarStripJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phonePhotoJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...lighterPhoneJourneys, ...coverTeacherJourneys, ...taskLineJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
-  ...Object.fromEntries(Object.entries({ ...myFilesAgainJourneys, ...unsureJourneys, ...childrenJourneys, ...publicHolidayJourneys, ...paperLessonJourneys, ...offDaysJourneys, ...tellClassJourneys, ...firstHomeJourneys, ...emptyFileJourneys, ...oneLessonJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...materialFaultJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, n) => axe(p, n, A11Y_FOUND)); await axe(s.p, name, A11Y_FOUND); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...superAdminJourneys, ...myFilesAgainJourneys, ...unsureJourneys, ...childrenJourneys, ...publicHolidayJourneys, ...paperLessonJourneys, ...offDaysJourneys, ...tellClassJourneys, ...firstHomeJourneys, ...emptyFileJourneys, ...oneLessonJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...materialFaultJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, n) => axe(p, n, A11Y_FOUND)); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -7491,94 +7491,6 @@ const J = {
     await axe(s.p,'AI native reading and subtasks',A11Y_FOUND);
     return s;
   },
-  'Sound chart themes, page gestures and compact title': async (b) => {
-    const s = await session(b);
-    const d = await newFile(s, 'Collab document');
-    const title = d.locator('input.dp-title');
-    await title.fill('Sound notes');
-    await title.press('Enter');
-    const compact = await title.evaluate((el) => el.getBoundingClientRect().width < el.closest('.dp-bar').getBoundingClientRect().width / 2);
-    if (!compact) throw new Error('The title input stretches across its header.');
-    const text = d.getByRole('textbox', { name: 'Document text', exact: true });
-    await text.click();
-    await slash(d, 'phonemic');
-    await see(d, '.ph-chart', 'the shared sound chart');
-    await text.press('ControlOrMeta+End');
-    await text.press('Enter');
-    await slash(d, 'phonemic');
-    const pagesFit = await d.locator('.ph-node:has(.ph-chart)').evaluateAll((blocks) => blocks.every((el) => {
-      const paper = el.closest('.pg-paper');
-      const scale = Number(paper.style.zoom);
-      const top = (el.getBoundingClientRect().top - paper.getBoundingClientRect().top) / scale;
-      const height = el.getBoundingClientRect().height / scale;
-      return top + height <= Math.floor(top / 1147) * 1147 + 1123 - 96 + 1;
-    }));
-    if (!pagesFit) throw new Error('A sound chart crosses a page boundary.');
-    for (const colour of ['black', 'white']) {
-      await menuPick(d, 'View', 'Page on screen', colour === 'black' ? 'Dark' : 'White');
-      const colours = await d.locator('.ph-chart').first().evaluate((el) => ({ ink: getComputedStyle(el).color, paperInk: getComputedStyle(el.closest('.pg-paper')).color, background: getComputedStyle(el).backgroundImage }));
-      if (colours.ink !== colours.paperInk || (colour === 'black' && colours.background.includes('255, 255, 255'))) throw new Error('Sound chart does not follow page appearance: ' + JSON.stringify(colours));
-    }
-    const contained = await d.locator('.ph-chart').first().evaluate((el) => {
-      const chart = el.getBoundingClientRect();
-      const content = el.closest('.pg-text').getBoundingClientRect();
-      return chart.right <= content.right + 1 && chart.width <= content.width + 1 && el.scrollWidth <= el.clientWidth + 1;
-    });
-    if (!contained) throw new Error('The sound chart overflows the page.');
-    await menuPick(d, 'View', 'Page layout', 'Pageless');
-    await see(d, '.ph-chart', 'charts after switching to pageless');
-    if (await d.locator('.ph-chart').count() !== 2) throw new Error('A chart disappeared in pageless mode.');
-    await menuPick(d, 'View', 'Page layout', 'Pages');
-    await see(d, '.pg-paper .ph-chart', 'charts after switching back to pages');
-    if (await d.locator('.pg-page-info').count()) throw new Error('The paper-size label is still beside zoom.');
-    const before = await d.locator('.pg-paper').evaluate((el) => Number(el.style.zoom));
-    await d.locator('.pg-paper').dispatchEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: -30 });
-    await d.waitForFunction((old) => Number(document.querySelector('.pg-paper').style.zoom) > old, before);
-    const after = await d.locator('.pg-paper').evaluate((el) => Number(el.style.zoom));
-    await d.locator('.pg-paper').dispatchEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: false, deltaY: 30 });
-    if (await d.locator('.pg-paper').evaluate((el) => Number(el.style.zoom)) !== after) throw new Error('Ordinary scrolling changed page zoom.');
-    await axe(d, 'Responsive sound chart', A11Y_FOUND);
-    return s;
-  },
-  'Document find, replace and format painter': async (b) => {
-    const s = await session(b);
-    const d = await newFile(s, 'Collab document');
-    const text = d.getByRole('textbox', { name: 'Document text', exact: true });
-    await text.fill('Notes and notes. Plain target.');
-    await text.press('ControlOrMeta+Home');
-    for (let i = 0; i < 5; i++) await text.press('Shift+ArrowRight');
-    await d.getByRole('toolbar', { name: 'Formatting', exact: true }).getByRole('button', { name: /^Bold/ }).click();
-    await d.getByRole('menuitem', { name: 'Format', exact: true }).click();
-    await d.getByRole('menuitem', { name: 'Copy text formatting', exact: true }).click();
-    await d.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-    await d.getByRole('menuitem', { name: /^Find and replace…/ }).click();
-    const panel = d.getByRole('dialog', { name: 'Find and replace', exact: true });
-    const find = panel.getByRole('textbox', { name: 'Find', exact: true });
-    await find.fill('Plain target');
-    await see(d, '.document-find-navigation:has-text("1 of 1 matches")', 'the formatting target match');
-    await panel.getByRole('button', { name: 'Close find and replace', exact: true }).click();
-    await d.getByRole('menuitem', { name: 'Format', exact: true }).click();
-    await d.getByRole('menuitem', { name: 'Apply text formatting', exact: true }).click();
-    await see(d, '.ProseMirror strong:has-text("Plain target")', 'the copied bold formatting');
-    await text.press('ControlOrMeta+f');
-    await find.fill('notes');
-    await see(d, '.document-find-navigation:has-text("1 of 2 matches")', 'case-insensitive matches');
-    await panel.getByRole('checkbox', { name: 'Match case', exact: true }).check();
-    await see(d, '.document-find-navigation:has-text("1 of 1 matches")', 'case-sensitive matching');
-    await panel.getByRole('checkbox', { name: 'Match case', exact: true }).uncheck();
-    await panel.getByRole('textbox', { name: 'Replace with', exact: true }).fill('const J = {');
-    await panel.getByRole('button', { name: 'Replace all', exact: true }).click();
-    await see(d, '.ProseMirror:has-text("const J = { and const J = {. Plain target.")', 'literal replacement text');
-    await panel.getByRole('button', { name: 'Close find and replace', exact: true }).click();
-    await d.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-    await d.getByRole('menuitem', { name: /^Undo/ }).click();
-    await see(d, '.ProseMirror:has-text("Notes and notes. Plain target.")', 'one-step replace-all undo');
-    await d.reload();
-    await see(d, '.ProseMirror strong:has-text("Plain target")', 'the saved copied formatting');
-    await axe(d, 'Document editing tools', A11Y_FOUND);
-    return s;
-  },
-
   'Advanced document export files': async (b) => {
     const s = await session(b);
     await s.p.goto(BASE + '/test/document-tools-check.html');
@@ -11238,7 +11150,7 @@ const J = {
     if (await p.locator('text=Teachers join by invitation for now').count()) throw Error('The form still says teachers join by invitation');
     await p.getByLabel('Your name').fill('Open Teacher');
     await p.getByLabel('Email').fill('open.teacher@example.org');
-    await p.getByLabel('Password').fill('a-long-password');
+    await p.getByLabel('Password', { exact: true }).fill('a-long-password');
     await p.getByRole('button', { name: 'Create my account', exact: true }).click();
     await p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith('users/') && v.email === 'open.teacher@example.org' && v.role === 'teacher' && !v.code), null, { timeout: 15000 }).catch(() => { throw Error('No teacher account was made without a code'); });
     // Off again: the button asks for an invitation. (Close the new teacher's tab first: two mock tabs

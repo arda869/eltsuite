@@ -10,6 +10,9 @@ export const sayLevel = progress => { const n = levelOf(progress); return n > 1 
 /** One word for both: the lower of the two, and at least learning once either was practised. */
 export const bothLevel = (say, hear) => (say?.seen || hear?.seen ? Math.max(1, Math.min(sayLevel(say), levelOf(hear))) : 0);
 
+/** What is known about following a reply is kept beside the phrases, under a name of its own. */
+export const replyCard = (phrase, reply) => `${phrase}~${reply}`;
+
 const DAY = 86400e3, GAP = [0, 1, 3, 7, 16, 35], dayOf = at => new Date(at).toISOString().slice(0, 10);
 /**
  * Saying and hearing had one record at first. Hearing keeps it. Saying starts from what was really said, and never higher.
@@ -27,8 +30,8 @@ export const sayingsOf = phrase => (phrase?.tries ?? []).map(t => ({ at: t.at, g
 
 /** What can be done with a phrase, in the words of the practice log, in the app and in the sheet. */
 export const DID = {
-  opened: 'Opened the phrase', met: 'Met it: heard it and said it', listened: 'Listened', said: 'Said it', 'flashcard-say': 'Flashcard: say it', 'flashcard-understand': 'Flashcard: understand it',
-  'flashcard-read': 'Flashcard: read the characters', choice: 'Listened and chose the meaning', match: 'Matching',
+  opened: 'Opened the phrase', met: 'Met it: heard it and said it', listened: 'Listened', said: 'Said it', 'said-part': 'Said a part of it', 'flashcard-say': 'Flashcard: say it', 'flashcard-understand': 'Flashcard: understand it',
+  'flashcard-read': 'Flashcard: read the characters', choice: 'Listened and chose the meaning', 'reply-heard': 'Followed a reply by ear', 'said-back': 'Said something back', match: 'Matching', number: 'Numbers by ear',
   'listened-slowly': 'Listened slowly', 'listened-back': 'Listened to my recording',
   // These two are about a visit, not about one phrase.
   visit: 'Opened the app', session: 'Finished a session',

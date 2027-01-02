@@ -16,7 +16,7 @@ import type { Hard, LogEvent, Phrase } from './data';
 
 const QUIET = 60_000, SAVE = 5_000, BREAK = 30 * 60_000, LEFT = 2 * 60_000;
 type Kept = { beat: number; open: LogEvent[]; queue: LogEvent[] };
-export type Ending = { result?: string; hard?: Hard[]; unsure?: number[]; level?: number; side?: Side; read?: boolean };
+export type Ending = { result?: string; hard?: Hard[]; unsure?: number[]; level?: number; side?: Side; read?: boolean; number?: LogEvent['number'] };
 /** One thing going on. pause: its time stands still. end: it is finished, and sent. drop: it never was. */
 export type Doing = { readonly id: string; readonly ended: boolean; pause: () => void; /** Its time runs on. */ go: () => void; /** Done once more: counted in the same line. */ again: () => void; /** What is known of it so far. */ note: (e: Ending) => void; end: (e?: Ending) => void; drop: () => void };
 type Going = { event: LogEvent; ms: number; runs: boolean; ended: boolean; wait: boolean };
@@ -107,7 +107,7 @@ export class Log {
       let was: Kept;
       try { was = JSON.parse(localStorage.getItem(k) ?? ''); } catch { localStorage.removeItem(k); continue; }
       if (Date.now() - was.beat < LEFT) continue; // another window is still using it
-      const all = [...was.queue, ...was.open.filter((e) => e.did !== 'opened' || e.seconds >= 2).map((e) => ({ ...e, result: e.did === 'said' && !e.result ? 'recorded' : e.result, logged: '' }))];
+      const all = [...was.queue, ...was.open.filter((e) => e.did !== 'opened' || e.seconds >= 2).map((e) => ({ ...e, result: (e.did === 'said' || e.did === 'said-part') && !e.result ? 'recorded' : e.result, logged: '' }))];
       void Promise.all(all.map(({ id, ...e }) => { const ref = doc(db, 'cantonese', this.uid, 'events', id); return runTransaction(db, async (t) => { if (!(await t.get(ref)).exists()) t.set(ref, e); }); })).then(() => localStorage.removeItem(k), (e) => console.error(e));
     }
   }

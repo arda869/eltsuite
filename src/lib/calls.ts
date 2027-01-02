@@ -285,9 +285,10 @@ export async function guestLink(s: { id: string; title: string; guest?: string; 
   return code;
 }
 export const pointGuestLink = (code: string, url: string) => updateDoc(doc(db, 'callLinks', code), { url, at: Date.now() }).catch(() => {});
-export async function readCallLink(code: string): Promise<CallLink | null> {
-  const s = await getDoc(doc(db, 'callLinks', code)).catch(() => null);
-  return s?.exists() ? (s.data() as CallLink) : null;
+/** The link, null when there is none, or 'no' when it isn't for this person: under 13s join calls with their teachers only. */
+export async function readCallLink(code: string): Promise<CallLink | 'no' | null> {
+  const s = await getDoc(doc(db, 'callLinks', code)).catch((e) => ((e as { code?: string })?.code === 'permission-denied' ? 'no' as const : null));
+  return s === 'no' ? s : s?.exists() ? (s.data() as CallLink) : null;
 }
 
 // Calling someone into a call that is already on (a class's video room): their device rings

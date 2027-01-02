@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkModel, checkRequestSize, isPilotTeacher, reserveBudget, settleBudget, usageCost, RESERVATION_PER_CALL, MONTHLY_LIMIT_MICRO_USD, PRICE_REVIEW_AFTER, MAX_OUTPUT_TOKENS } from '../../functions/ai/budget.js';
+import { hasAi } from '../../functions/ai/access.js';
+import { checkModel, checkRequestSize, reserveBudget, settleBudget, usageCost, RESERVATION_PER_CALL, MONTHLY_LIMIT_MICRO_USD, PRICE_REVIEW_AFTER, MAX_OUTPUT_TOKENS } from '../../functions/ai/budget.js';
 
 test('reserve both plan calls before work and stop at the monthly boundary', () => {
   const r = reserveBudget(MONTHLY_LIMIT_MICRO_USD - 2 * RESERVATION_PER_CALL, 2);
@@ -27,9 +28,9 @@ test('unknown models, stale prices and oversized UTF-8 requests cannot generate'
   checkRequestSize({ input: 'short' });
   assert.throws(() => checkRequestSize({ input: '字'.repeat(40000) }));
 });
-test('access is off unless explicitly enabled by an administrator', () => {
-  for (const value of [undefined, null, false, 'true', 1, {}]) assert.equal(isPilotTeacher(value), false);
-  assert.equal(isPilotTeacher(true), true);
+test('access is off unless an administrator or the plan gives it', () => {
+  for (const enabled of [undefined, null, false, 'true', 1, {}]) for (const plan of [undefined, 'free', 'teacher', 'school']) assert.equal(hasAi({ enabled }, { plan }), false);
+  assert.equal(hasAi({ enabled: true }, {}), true); assert.equal(hasAi(undefined, undefined), false); assert.equal(hasAi(undefined, { plan: 'ai' }), true);
 });
 test('long activity output is fully reserved and unused allowance is returned',()=>{
  const reserved=reserveBudget(0,1);

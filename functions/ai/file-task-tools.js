@@ -13,6 +13,7 @@ import { mergeKey, splitKey } from './import-question-core.js';
 import { generate } from './provider.js';
 import { generateChecked } from './recovery.js';
 import { usageContext, chargeFeature } from './feature-usage.js';
+import { hasAi } from './access.js';
 import { checkModel, reserveBudget, settleBudget, RESERVATION_PER_CALL } from './budget.js';
 import { encodeGenerationResult, readGenerationResult } from './storage.js';
 import { GenerationError, outputValidationUsage, outputValidationDiagnostic } from './errors.js';
@@ -232,8 +233,8 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
     return { applied: true, taskId: appliedId, taskIds: appliedIds ?? [appliedId] };
   }
   if (enabled !== 'true') fail('You can’t use the lesson assistant with this account yet.');
-  const pilot = await db.doc(`aiPilot/${uid}`).get();
-  if (pilot.get('enabled') !== true) fail('You can’t use the lesson assistant with this account yet.');
+  const [pilot, account] = await Promise.all([db.doc(`aiPilot/${uid}`).get(), db.doc(`accounts/${uid}`).get()]);
+  if (!hasAi(pilot.data(), account.data())) fail('You can’t use the lesson assistant with this account yet.');
   const help = HELP_MODES.includes(d.mode);
   if (!['next', 'edit', 'differentiate', 'answers', ...HELP_MODES].includes(d.mode)) fail('Choose an AI task action.');
   if (typeof d.direction !== 'string' || d.direction.length > 2500) fail('Use a direction up to 2,500 characters.');

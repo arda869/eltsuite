@@ -129,6 +129,7 @@ export const JOB_MODEL = {
   pronunciation_wording: 'gpt-6.1-sol', // candidate: Terra; says points the rules chose in simpler words, and is checked
   linguistics_analysis: 'gpt-6.1-sol', // test both
   cantonese_phrase: 'gpt-6.1-sol', // the owner's own Cantonese phrases: spoken Cantonese, its Jyutping and the meaning, checked in code
+  cantonese_replies: 'gpt-6.1-sol', // what people would say back to one of those phrases, checked in code in the same way
   schwa_answer: 'gpt-6.1-terra', // chooses one of our answers, or writes three short sentences from the facts it is sent, so the smaller model does it
 };
 
@@ -184,6 +185,7 @@ const actions = [
   ['pronunciation_wording', 'Pronunciation feedback wording', 'Say the points our rules chose in simple words. It can’t add a point.', 'suite'],
   ['linguistics_analysis', 'Linguistics analysis', 'Analyse language for teaching and learning.', 'suite'],
   ['voice_note_check', 'Misheard words in voice notes', 'Look at the words of a voice note that the transcription wasn’t sure of, and suggest a word that sounds the same and fits.', 'suite'],
+  ['cantonese_replies', 'Cantonese replies', 'Suggest what people would say back to one of the owner’s phrases.', 'suite'],
   ['cantonese_phrase', 'Cantonese phrases', 'Write the owner’s phrases in spoken Cantonese, with Jyutping and the meaning.', 'suite'],
   ['schwa_answer', 'Schwa’s answers', 'Answer a teacher’s question about ELT Suite: choose one of our written answers, or write a short one from our own help facts.', 'suite'],
 ];

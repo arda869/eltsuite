@@ -817,6 +817,9 @@ export function OrgAdmins({ d }: { d: OrgData }) {
   // Said as soon as the address is there, before anything is sent.
   const already = org.adminEmails.includes(typed) ? `${typed} is already an admin.` : waiting.some((i) => i.email.toLowerCase() === typed) ? `${typed} has already been invited but hasn’t answered yet.` : '';
   const teacherOf = (e: string) => Object.entries(org.teachers).find(([, t]) => t.email.toLowerCase() === e.toLowerCase());
+  // Somebody new takes a teacher's place, and joining is refused when there is none left (firestore.rules): said before they are invited.
+  const limit = orgLimit(org, 'teachers'), someoneNew = /\S+@\S+\.\S+/.test(typed) && !already && !teacherOf(typed) && !invited.some((i) => i.email.toLowerCase() === typed);
+  const noPlace = owner && someoneNew && limit !== null && orgUsed(org, 'teachers') + invited.length >= limit;
   const add = async () => {
     const e = typed;
     if (!/\S+@\S+\.\S+/.test(e) || !user || busy || already) return;
@@ -886,6 +889,7 @@ export function OrgAdmins({ d }: { d: OrgData }) {
             <AskEltSuite org={org.name} subject="change our admins" about={`Tell us who to add or remove as an admin of ${org.name}. We’ve started the email for you.`} say={[`Please change the admins of ${org.name}.`, '', 'Add (name and email): ', 'Remove (name and email): ']} />
           </div>
         )}
+        {noPlace && !error && <p className="hint" role="status">{org.name} has {plural(orgUsed(org, 'teachers'), 'teacher')}{andWaiting(invited.length)}, and its limit is {limit}. As a super admin you can still invite them, but they can’t join until you raise the limit. <a href={`?${new URLSearchParams({ org: org.id, tab: 'space' })}`}>Open Plan and limits</a></p>}
         {(already || error) && <p className={already ? 'hint' : 'error'} role={already ? 'status' : 'alert'}>{already || error}</p>}
       </Panel>
       {toast}

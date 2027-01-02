@@ -6,7 +6,7 @@ import { deleteResource, type HubResourceDraft, type HubResourceEdition } from '
 import { openMenuAt } from '../components/ContextMenu';
 import { Chevron } from '../components/Chevron';
 import { UiIcon } from '../components/UiIcon';
-import { ask } from '../lib/ask';
+import { askDeleteResource } from './askDeleteResource';
 import { PhoneSheet, usePhone } from '../components/phone';
 import { MoreButton } from '../components/MoreButton';
 import { NSelect } from '../components/Select';
@@ -65,10 +65,7 @@ export function ResourceActivityDirectory({ drafts, published }: { drafts: HubRe
     const item = row.draft ?? row.edition;
     if (!item) return;
     const kind = kindOf(row), name = item.title || `this ${kind}`;
-    const message = row.edition
-      ? `Delete “${name}”? The activity and its draft will be deleted for every teacher. Copies teachers have made in Classes stay. You can’t undo this.`
-      : `Delete “${name}”? Its draft will be deleted too. You can’t undo this.`;
-    if (!(await ask(message, { ok: `Delete ${kind}`, danger: true }))) return;
+    if (!(await askDeleteResource(name, kind, !!row.edition, !!row.draft?.sourceFile))) return;
     setDeleting(row.id); setFailed(null);
     try { await deleteResource(row.id); }
     catch { setFailed({ id: row.id, message: `We couldn’t delete this ${kind}. Check your connection and try again.` }); }

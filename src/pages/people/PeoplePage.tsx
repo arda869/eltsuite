@@ -7,7 +7,7 @@ import { LaterLeft } from '../../messages/later/Waiting';
 import { safetyRows } from '../../components/ReportWindow';
 import { useBlocked } from '../../lib/safety';
 import { useClassChats } from '../../messages/classChat/useClassChats';
-import { bothKeep, isClassChat, mayCall, messageRules } from '../../lib/classRules';
+import { bothKeep, isClassChat, mayCall, mayJoin, messageRules } from '../../lib/classRules';
 import { lineOf } from '../../lib/chatLast';
 import { useShortcutPlace } from '../../lib/shortcuts';
 import { useBackCloses } from '../../lib/touch';
@@ -281,10 +281,13 @@ function People() {
   const dropItem = (c: Chat): MenuItem => ({ label: c.shut && forGood(c) ? 'Delete for good…' : deletesForAll(c, me?.key ?? '') && !isSelf(c) ? 'Delete chat for everyone' : 'Delete chat', icon: 'trash', swipe: 'Delete', danger: true, onClick: () => void drop(c) });
   const prefs = useMsgPrefs(teacher ? me?.key : undefined);
   // Someone in the list: writing to them, and calling them, as the buttons beside them do.
+  const callsIn = (c: Chat | undefined, like: Parameters<typeof mayCall>[1], chat: () => Promise<Chat>): MenuItem[] => {
+    const r = dir?.rules, rows = callRows(c, me!, onCall?.chatId, chat);
+    return !r ? rows : rows.filter((x) => x !== 'sep' && (x.label === 'Join the call' ? mayJoin(r, like) : mayCall(r, like)));
+  };
   const callsTo = (p: Person): MenuItem[] => {
     const c = dms.get(p.key), roles = { [me!.key]: me!.role, [p.key]: p.role };
-    if (dir?.rules && !mayCall(dir.rules, c ?? { members: [me!.key, p.key], kind: 'dm', roles })) return callRows(c, me!, onCall?.chatId, async () => c!).filter((x) => x !== 'sep' && x.label === 'Join the call');
-    return callRows(c, me!, onCall?.chatId, async () => {
+    return callsIn(c, c ?? { members: [me!.key, p.key], kind: 'dm', roles }, async () => {
       if (c) return c;
       const id = await openChat(me!, [p]);
       return { ...(await getDoc(doc(db, 'chats', id))).data(), id } as Chat;
@@ -304,7 +307,7 @@ function People() {
   const pin = (c: Chat) => pinItem(c, me!.key, pins, chats ?? []);
   const rowMenu = (c: Chat): MenuItem[] => [
     { label: 'Open', icon: 'fullscreen', onClick: () => openC(c.id) },
-    ...(c.kind === 'dm' && !isSelf(c) && !c.shut && !c.members.some((k) => blocked[k]) ? callRows(c, me!, onCall?.chatId, async () => c) : []),
+    ...(c.kind === 'dm' && !isSelf(c) && !c.shut && !c.members.some((k) => blocked[k]) ? callsIn(c, c, async () => c) : []),
     ...(readOr(c) ? [{ label: readOr(c)!.does, swipe: readOr(c)!.short, icon: unreadIn(c, me!.key) ? 'check' : 'message', onClick: readOr(c)!.run } as MenuItem] : []),
     // A class’s chat can’t be deleted, so a swipe shows this instead.
     ...pin(c).map((x) => (x !== 'sep' && isClassChat(c) && !c.shut ? { ...x, swipe: x.label } : x)),

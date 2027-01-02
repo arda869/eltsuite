@@ -11,6 +11,8 @@ import type { Report as Page } from '../../lib/reportFiles';
 import { UiIcon } from '../../components/UiIcon';
 import { Chevron } from '../../components/Chevron';
 import type { Reason, ReportOf } from '../../lib/safety';
+import type { Org } from '../../lib/admin';
+import { newsLine } from '../../lib/newsLine';
 import { ago, dateStr, Empty, Panel, Pills, plural } from './ui';
 import './reports.css';
 
@@ -26,7 +28,7 @@ type Line = { by: string; name: string; at: number; text: string; voice?: { secs
 export type Report = {
   id: string; kind: ReportOf['kind']; reason: Reason; note: string; at: number; status: 'open' | 'closed'; result: 'down' | 'stopped' | 'both' | 'none' | null; closedAt: number | null; late: boolean;
   by: Who; about: Who; className: string; copy: Line[]; gone: boolean; pictures?: string[]; voice?: { secs: number; parts: string[] }; org: string | null; orgName: string; suite: boolean; where: { group?: boolean };
-  stop?: { days: number; until: number } | null; answeredBy?: { name: string; at: number }; log?: Done[]; kept?: boolean; closedOn?: number | null;
+  stop?: { days: number; until: number } | null; answeredBy?: { name: string; at: number }; log?: Done[]; kept?: boolean; closedOn?: number | null; /** What its sender has been told already. */ told?: string;
 };
 const answer = (d: { id: string; action: Done['what']; days?: number; note?: string; on?: boolean }) => httpsCallable(getFunctions(app, 'us-central1'), 'answerReport')(d);
 
@@ -50,7 +52,7 @@ const WAS = (l: Line) => (l.was === 'changed' ? `Before it was changed, ${when(l
 const first = (n: string) => n.split(' ')[0] || 'this person';
 
 /** The reports themselves, to answer and closed. */
-export function ReportList({ org, teacher }: { org?: { id: string; name: string }; teacher?: string }) {
+export function ReportList({ org, teacher, orgs = [] }: { org?: { id: string; name: string }; teacher?: string; /** Every organisation, for the ELT Suite team: whose admin somebody is. */ orgs?: Org[] }) {
   const { list, error } = useReports({ org: org?.id, teacher }), [show, setShow] = useState<'open' | 'closed'>('open');
   const open = (list ?? []).filter((r) => r.status === 'open'), closed = (list ?? []).filter((r) => r.status === 'closed'), shown = show === 'open' ? open : closed;
   return (
@@ -59,12 +61,15 @@ export function ReportList({ org, teacher }: { org?: { id: string; name: string 
       {error ? <Panel><p className="error" role="alert">{teacher ? 'We couldn’t open the reports. Check your connection and try again.' : org ? `${org.name}’s admins read these reports. If you’re one of them, check your connection and try again.` : 'We couldn’t open the reports. Check your connection and try again.'}</p></Panel>
         : !list ? <Panel><p role="status">One moment…</p></Panel>
         : !shown.length ? <Panel><Empty title={show === 'open' ? 'No reports to answer' : 'No closed reports'} text={show === 'open' ? 'When someone reports a message, a person or a post, the report appears here.' : 'Reports you close stay here for 90 days, or longer if you keep them.'} /></Panel>
-        : <ul className="rq">{shown.map((r) => <li key={r.id}><OneReport r={r} team={!org && !teacher} /></li>)}</ul>}
+        : <ul className="rq">{shown.map((r) => <li key={r.id}><OneReport r={r} team={!org && !teacher} adminOf={adminOf(orgs, r.about)} /></li>)}</ul>}
     </div>
   );
 }
 
-function OneReport({ r, team }: { r: Report; team: boolean }) {
+/** A report about an admin is the team's to answer: the card says so. */
+const adminOf = (orgs: Org[], who: Who) => orgs.find((o) => { const e = who.role === 'teacher' && o.teachers[who.key]?.email.toLowerCase(); return !!e && o.adminEmails.includes(e); })?.name ?? '';
+
+function OneReport({ r, team, adminOf = '' }: { r: Report; team: boolean; adminOf?: string }) {
   const [busy, setBusy] = useState(false), [closing, setClosing] = useState(false), kept = useKept(r), f = first(r.about.name), post = r.kind === 'post' || r.kind === 'board', thing = post ? 'post' : 'message';
   const run = async (d: Parameters<typeof answer>[0], done: string) => {
     setBusy(true);
@@ -88,7 +93,7 @@ function OneReport({ r, team }: { r: Report; team: boolean }) {
         <h2>{r.about.name || 'Someone'}</h2>
         <span className={'rq-state' + (r.status === 'open' ? ' new' : '')}>{r.status === 'open' ? [r.late && !how ? 'Waited a day' : '', how || (r.late ? '' : r.log?.some((d) => d.what === 'open') ? 'Open again' : 'New')].filter(Boolean).join(' · ') : how}</span>
       </header>
-      <p className="rq-sub">{THING[r.kind]}{r.className ? ` · ${r.className}` : ''}{r.kind === 'message' && r.where?.group ? ' · in a group' : ''}{team && r.orgName ? ` · ${r.orgName}` : ''} · {r.about.role === 'teacher' ? 'Teacher' : 'Learner'}</p>
+      <p className="rq-sub">{THING[r.kind]}{r.className ? ` · ${r.className}` : ''}{r.kind === 'message' && r.where?.group ? ' · in a group' : ''}{team && r.orgName && r.orgName !== adminOf ? ` · ${r.orgName}` : ''} · {adminOf ? `Admin of ${adminOf}` : r.about.role === 'teacher' ? 'Teacher' : 'Learner'}</p>
       {r.copy.length > 0 && (
         <ol className="rq-copy" aria-label={r.kind === 'person' ? `What ${f} deleted or changed in the chat` : `The ${thing} and what came before it`}>
           {r.copy.map((l, i) => (
@@ -129,6 +134,8 @@ function OneReport({ r, team }: { r: Report; team: boolean }) {
 
 /** Closing asks what was done. The note stays with the report, for the people who read it. */
 function CloseReport({ r, onClose }: { r: Report; onClose: () => void }) {
+  // Its sender hears once (functions/safety/reports.js): when something was done, or else now.
+  const told = !!r.told || (!r.log && !!r.answeredBy);
   const [note, setNote] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const send = async () => {
     if (!note.trim() || busy) return;
@@ -148,6 +155,7 @@ function CloseReport({ r, onClose }: { r: Report; onClose: () => void }) {
         <textarea rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: I talked to the learner and told our safeguarding lead." />
       </label>
       <p className="hint">Everyone who reads this report sees your note, with your name. {r.about.name || 'The person it’s about'} and {r.by.name || 'the person who sent it'} don’t.</p>
+      <p className="hint">{told ? 'We’ve told' : 'We’ll tell'} {r.by.name || 'the person who sent it'}: “{newsLine({ id: r.id, to: '', at: 0, kind: 'result', what: r.kind, result: r.result === 'both' ? 'down' : r.result ?? 'none' })}”</p>
       {error && <p className="error" role="alert">{error}</p>}
     </Window>
   );

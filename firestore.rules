@@ -1453,11 +1453,19 @@ service cloud.firestore {
           && request.resource.data.events.size() <= 1600;
       }
     }
+    // A learner in a class of under 13s: their teachers are the only people they call, and a link is no way round it.
+    // Somebody who isn't signed in has no class we know, so for them a link stays what it is.
+    function isYoung(cls) { return cls.get('ages', '') == 'under13' || (cls.get('ages', '') == '' && cls.get(['learningProfile', 'ageGroup'], '') == 'Young learners'); }
+    function youngLearner() { return signedIn() && learnerAccount() && isYoung(classData(myClass())); }
+    function linkHasTeacher(l) {
+      return get(/databases/$(database)/documents/users/$(l.by)).data.get('role', '') == 'teacher'
+        || (l.get('chatId', null) is string && withOneTeacher(chatOf(l.chatId)));
+    }
     match /callLinks/{code} {
-      allow get: if true;
+      allow get: if !youngLearner() || resource == null || linkHasTeacher(resource.data);
       allow list: if false;
-      allow create: if working() && request.resource.data.by == request.auth.uid;
-      allow update: if working() && (resource.data.by == request.auth.uid
+      allow create: if working() && request.resource.data.by == request.auth.uid && (!youngLearner() || linkHasTeacher(request.resource.data));
+      allow update: if working() && (!youngLearner() || linkHasTeacher(request.resource.data)) && (resource.data.by == request.auth.uid
         // A meeting's guest link: whoever of the meeting starts it points the link at its room.
         || (resource.data.get('sessionId', null) is string
             && request.auth.uid in get(/databases/$(database)/documents/sessions/$(resource.data.sessionId)).data.get('attendees', [])
@@ -1642,12 +1650,29 @@ service cloud.firestore {
       let cls = classData(myClass());
       let o = orgPolicyOf(cls).get('messages', {});
       let m = talkOf(cls);
-      let young = cls.get('ages', '') == 'under13' || (cls.get('ages', '') == '' && cls.get(['learningProfile', 'ageGroup'], '') == 'Young learners');
-      let calls = [m.get('calls', young ? 'teachers' : 'free'), o.get('calls', 'free')];
-      // Never somebody they can't write to. Without a class chat, learners call their teachers only.
+      let calls = [m.get('calls', 'free'), o.get('calls', 'free')];
+      // Never somebody they can't write to. Without a class chat, learners call their teachers only. So do under 13s, whatever
+      // was chosen: in their own class, and in a chat that belongs to one.
       return c.createdBy != 'class' && talkIsOn(m, o) && !('off' in calls) && (withOneTeacher(c)
-        || (!('teachers' in calls) && m.get('chat', true) != false && o.get('chats', true) != false
+        || (!('teachers' in calls) && !isYoung(cls) && !youngChat(c) && m.get('chat', true) != false && o.get('chats', true) != false
           && (c.kind == 'group' ? m.get('mode', 'free') != 'teacher' && o.get('who', 'free') != 'teacher' : m.get('mode', 'free') == 'free' && o.get('who', 'free') == 'free')));
+    }
+    function youngChat(c) {
+      let id = c.get('classId', null);
+      return id is string && id != myClass() && exists(/databases/$(database)/documents/classes/$(id)) && isYoung(classData(id));
+    }
+    // The room is one our server gave this learner for this chat: it looked at everybody in it, as no rule can
+    // (reserveCallRooms in functions/learning/call-rooms.js).
+    function roomIsOurs(call) {
+      let own = call.get('room', '').matches('o-.*');
+      let r = own ? get(/databases/$(database)/documents/ownCalls/$(call.room)).data : get(/databases/$(database)/documents/callRooms/$(call.room)).data;
+      return r.by == request.auth.uid && (own ? r.chatId == resource.id && call.url == 'own:' + call.room : r.get('for', '') == 'chat:' + resource.id && call.url == r.url);
+    }
+    // In a call that is on, a learner only turns it down or ends it, and one that has ended stays so.
+    function learnerCall(c, call, before) {
+      return call.get('at', 0) == before.get('at', 0)
+        ? call.diff(before).affectedKeys().hasOnly(['ended', 'declined']) && (before.get('ended', null) == null || call.get('ended', null) != null)
+        : learnerMayCall(c) && roomIsOurs(call);
     }
     // A voice note: a small sound kept with the chat, its length and its levels. The organisation decides whether there are
     // any (policy.voiceNotes): a teacher's own, or the one a learner's class belongs to. Its words are the server's.
@@ -1671,7 +1696,7 @@ service cloud.firestore {
     function learnerMayStart(c) {
       let other = c.members.size() == 2 ? (c.members[0] == chatKey() ? c.members[1] : c.members[0]) : '';
       let role = c.roles.get(other, '');
-      return c.kind == 'dm' && c.createdBy == chatKey() && c.members.size() in [1, 2]
+      return c.kind == 'dm' && c.createdBy == chatKey() && c.members.size() in [1, 2] && !('call' in c)
         && c.members.hasAll([chatKey()]) && c.roles.get(chatKey(), '') == 'learner'
         && c.roles.keys().hasOnly(c.members) && c.roles.keys().hasAll(c.members)
         && ((c.members.size() == 1 && c.members[0] == chatKey())
@@ -1733,8 +1758,7 @@ service cloud.firestore {
         && (!('got' in changed) || ownChatMap(next, was, 'got', me))
         && (!('hidden' in changed) || ownChatMap(next, was, 'hidden', me))
         // a learner rings somebody only when the class allows it; answering and ending are always fine
-        && (!('call' in changed) || (sameCaller(next.call.get('by', ''), next.call, was.get('call', null), me) && (!learnerAccount() || next.call.get('by', '') != me
-          || next.call.get('at', 0) == was.get('call', {}).get('at', 0) || learnerMayCall(was))))
+        && (!('call' in changed) || (sameCaller(next.call.get('by', ''), next.call, was.get('call', null), me) && (!learnerAccount() || learnerCall(was, next.call, was.get('call', null) is map ? was.call : {}))))
         && (!('title' in changed) || (isTeacher() && was.kind == 'group' && was.createdBy != 'class'))
         && (!('last' in changed) || (next.get('last', {}).get('by', '') == me && chatWords(was, next.last.get('text', ''))))
         // blocked, or stopped from writing: they can still take their own message back
@@ -2555,7 +2579,8 @@ service cloud.firestore {
         && codeData(newTeacherCode(uid)).get('aiAccess', false) == true
         && request.resource.data.updatedBy == codeData(newTeacherCode(uid)).by;
       allow create, update: if aiAdmin()
-        && request.resource.data.keys().hasOnly(['enabled', 'updatedBy', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['enabled', 'from', 'updatedBy', 'updatedAt'])
+        && request.resource.data.get('from', 'hand') in ['plan', 'hand'] // the plan's, or chosen by hand (functions/ai/access.js)
         && request.resource.data.enabled is bool
         && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.updatedAt == request.time

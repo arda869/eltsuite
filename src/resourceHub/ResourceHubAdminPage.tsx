@@ -20,6 +20,7 @@ import { openMenuAt } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
 import { Chevron } from '../components/Chevron';
 import { ask } from '../lib/ask';
+import { askDeleteResource } from './askDeleteResource';
 import { collectionDraftFrom, createResourceDraft, deleteResource, getCollectionDraft, getResourceDraft, publishCollection, saveCollectionDraft, saveResourceDraft, subscribeNumberClaims, subscribePublishedResources, subscribeResourceDrafts, validateResource, type HubCollectionDraft, type HubEditorSection, type HubNumberClaim, type HubResourceDraft, type HubResourceEdition } from './hubEditorData';
 import { friendlyError, useKeptDraft } from './useKeptDraft';
 import { isOldDraft, publishFromLesson, purgeOldDrafts, sectionsFromLesson, sectionsHash } from './hubLessonLink';
@@ -199,10 +200,7 @@ function LinkedResource({ id, uid, onName }: { id: string; uid: string; /** Its 
   };
   const remove = async () => {
     const name = draft.title || `this ${kind}`;
-    const message = draft.publishedAt
-      ? `Delete “${name}” from the Resource Hub? It will be deleted for every teacher. Your lesson in My Files and the copies teachers made in Classes stay. You can’t undo this.`
-      : `Delete “${name}” from the Resource Hub? Your lesson in My Files stays. You can’t undo this.`;
-    if (!(await ask(message, { ok: `Delete ${kind}`, danger: true }))) return;
+    if (!(await askDeleteResource(name, kind, !!draft.publishedAt, !!draft.sourceFile))) return;
     try { gone.current = true; await deleteResource(draft.id); navigate('/resource-hub/admin', { replace: true }); }
     catch { gone.current = false; setError(`We couldn’t delete this ${kind}. Check your connection and try again.`); }
   };
@@ -266,7 +264,7 @@ function LinkedResource({ id, uid, onName }: { id: string; uid: string; /** Its 
       <fieldset className="rhe-visitor-field"><legend>On the public site</legend><label className="rhe-tick"><input type="checkbox" checked={!!draft.openToVisitors} onChange={event => setVisitor({ openToVisitors: event.target.checked })} /><span><b>Open to visitors</b><small>Visitors can read every page and try the activity as a learner without an account.</small></span></label><label className="rhe-tick"><input type="checkbox" checked={!!draft.onHomeAt} onChange={event => setVisitor({ onHomeAt: event.target.checked ? Date.now() : null })} /><span><b>Show on the homepage</b><small>{draft.onHomeAt ? `In “New in the Resource Hub” since ${new Date(draft.onHomeAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}. The newest four show.` : 'Shows in “New in the Resource Hub”. The newest four show, newest first.'}</small></span></label>{draft.publishedRevision == null && <p className="rhe-card-intro">Visitors see these changes after you publish.</p>}{visitorError && <p className="rhe-error" role="alert">{visitorError}</p>}</fieldset>
       {locked && <p className="rhe-card-intro">{isLesson ? 'The kind can’t change after you publish. You can still move a lesson to another collection.' : 'The kind, collection and number can’t change after you publish.'}</p>}
     </section>
-    <section className="rhe-edit-card"><h2>History</h2><p className="rhe-card-intro">Each time you publish, the Resource Hub keeps that copy. If you change the lesson later, the copy stays the same.</p>{editions.length ? <ul className="rhe-history">{editions.map((edition, index) => <li key={edition.edition}><strong>Edition {edition.edition}</strong><span>{new Date(edition.publishedAt).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>{index === 0 && <em>Published now</em>}</li>)}</ul> : <p>Nothing published yet.</p>}</section>
+    <section className="rhe-edit-card"><h2>History</h2><p className="rhe-card-intro">Each time you publish, the Resource Hub keeps that copy. If you change the lesson later, the copy stays the same.</p>{editions.length ? <ul className="rhe-history">{editions.map((edition, index) => <li key={edition.edition}><strong>Edition {editions.length - index}</strong><span>{new Date(edition.publishedAt).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>{index === 0 && <em>Published now</em>}</li>)}</ul> : <p>Nothing published yet.</p>}</section>
     {choosing && <LessonPicker uid={uid} current={draft.sourceFile} title={draft.sourceFile ? 'Link another lesson' : 'Link a lesson'} action="Link lesson" onPick={relink} onClose={() => setChoosing(false)} />}
     {phone && <PhoneFoot label="This lesson">{publishButton}</PhoneFoot>}
   </div>;

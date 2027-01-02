@@ -27,7 +27,7 @@ import { usePublishedHubResources } from './usePublishedHubResources';
 import { shownCollections, usePublishedHubCollections } from './usePublishedHubCollections';
 import { useHubPick, useHubUsage, rankUses, usesIn } from './hubHighlights';
 import { useTeachLive } from './hubTeachLive';
-import { HUB_LEVELS, levelTyped, suitsLevel } from './hubSearch';
+import { levelTyped, levelsWith, suitsLevel } from './hubSearch';
 import { classFacts, classFit } from './classFit';
 import { LevelChip } from './LevelChip';
 import '../pages/files-home.css';
@@ -223,6 +223,8 @@ export function ResourceHubPage() {
   const level = route.level || typedLevel;
   const terms = termsOf(query);
   const listOf: Record<ListKind, HubActivity[]> = { popular, picked, new: fresh };
+  // Only levels that have something: a press on one never finds nothing.
+  const levels = useMemo(() => levelsWith(activities, route.level), [activities, route.level]);
   const scope = route.list ? listOf[route.list] : route.saved ? savedList : route.mine ? addedList : route.recent ? recentList : selectedCollection ? activities.filter(item => item.collectionId === selectedCollection.id) : activities;
   const passes = (item: HubActivity) => (!route.lp || item.focus === route.lp)
     && (!route.time || !!TIMES.find(time => time.v === route.time)?.ok(item.minutes))
@@ -247,7 +249,7 @@ export function ResourceHubPage() {
   const filter = (key: Param, label: string, options: { v: string; label: string }[]) => <Select className={'ma-tool wide' + (value(key) ? ' on' : '')} label={label} placeholder={label} value={key === 'level' ? route.level : value(key)} options={[{ v: ANY, label: `Any ${label.toLowerCase()}` }, ...options]} onChange={next => change({ [key]: next === ANY ? '' : next })} listWidth={key === 'lp' ? 280 : undefined} />;
   const orders = [{ v: 'used' as Sort, label: 'Most used' }, { v: 'new' as Sort, label: 'Newest first' }, { v: 'title' as Sort, label: 'A to Z' }, ...(selectedCollection || route.list ? [{ v: 'order' as Sort, label: route.list ? 'As listed' : 'Collection order' }] : [])];
   const CHOICES: { key: Param; label: string; options: { v: string; label: string }[] }[] = [
-    { key: 'level', label: 'Level', options: HUB_LEVELS.map(item => ({ v: item, label: item })) },
+    { key: 'level', label: 'Level', options: levels.map(item => ({ v: item, label: item })) },
     { key: 'lp', label: 'Language point', options: distinct(item => item.focus).map(item => ({ v: item, label: item })) },
     { key: 'time', label: 'Time', options: TIMES.map(({ v, label }) => ({ v, label })) },
     { key: 'group', label: 'Grouping', options: distinct(item => grouping(item.interaction)).map(item => ({ v: item, label: item })) },
@@ -295,7 +297,7 @@ export function ResourceHubPage() {
   const chip = (label: string, on: boolean, onClick: () => void, count = 0) => <button type="button" className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={onClick}>{label}{count > 0 && <em>{count}</em>}</button>;
   const away = place !== 'home' && place !== 'search';
   const phoneNav = phone && <nav className="hb-phone" aria-label="Resource Hub">
-    <div role="group" aria-label="Levels">{HUB_LEVELS.map(item => <button key={item} type="button" aria-pressed={route.level === item} onClick={() => change({ level: route.level === item ? '' : item })}>{item}</button>)}</div>
+    <div role="group" aria-label="Levels">{levels.map(item => <button key={item} type="button" aria-pressed={route.level === item} onClick={() => change({ level: route.level === item ? '' : item })}>{item}</button>)}</div>
     <div className="is-places">{away && chip('Start', false, () => go({}))}{classPicker}<button type="button" className={place === 'collection' ? 'on' : ''} aria-haspopup="dialog" onClick={() => setBrowsing(true)}>Collections</button>{chip('Saved', place === 'saved', () => go({ saved: '1' }), savedList.length)}{chip('In my classes', place === 'mine', () => go({ mine: '1' }), addedList.length)}{chip('Recently opened', place === 'recent', () => go({ recent: '1' }))}</div>
   </nav>;
   let body: ReactNode;
@@ -379,8 +381,8 @@ export function ResourceHubPage() {
     </ul>
     <h2 className="hb-side-kick">Collections</h2>
     <ul>{collections.map(collection => { const count = activities.filter(item => item.collectionId === collection.id).length; return <li key={collection.id}><button type="button" className={'is-coll' + (route.collection === collection.id ? ' on' : '')} aria-current={route.collection === collection.id ? 'page' : undefined} onClick={() => openCollection(collection.id)}><img src={collectionArt(collection)} alt="" /><span>{collection.title}</span><em>{count || (published.items && !published.error ? 'Soon' : '')}</em></button></li>; })}</ul>
-    <h2 className="hb-side-kick" id="hb-side-levels">Levels</h2>
-    <div className="hb-side-levels" role="group" aria-labelledby="hb-side-levels">{HUB_LEVELS.map(item => <button key={item} type="button" aria-pressed={route.level === item} className={route.level === item ? 'on' : ''} style={{ '--lv': collectionLevelColour(item) } as CSSProperties} onClick={() => change({ level: route.level === item ? '' : item })}>{item}</button>)}</div>
+    {levels.length > 0 && <h2 className="hb-side-kick" id="hb-side-levels">Levels</h2>}
+    <div className="hb-side-levels" role="group" aria-labelledby="hb-side-levels">{levels.map(item => <button key={item} type="button" aria-pressed={route.level === item} className={route.level === item ? 'on' : ''} style={{ '--lv': collectionLevelColour(item) } as CSSProperties} onClick={() => change({ level: route.level === item ? '' : item })}>{item}</button>)}</div>
     {isSuper === true && <Link className="hb-side-admin" to="/resource-hub/admin">Publishing</Link>}
   </nav>;
 

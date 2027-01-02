@@ -41,7 +41,8 @@ import { canPlan, validateBrief, validate, checkSequence, outlineSchema, planSch
 import { generate as generateAny, teachingInstructions } from './provider.js';
 // Everything here makes a whole lesson: a slower model saved for one of its jobs is set aside for it.
 const generate = args => generateAny({ ...args, scope: 'lesson' });
-import { checkModel, isPilotTeacher, reserveBudget, settleBudget } from './budget.js';
+import { hasAi } from './access.js';
+import { checkModel, reserveBudget, settleBudget } from './budget.js';
 
 import { requestReadiness } from '../learning/reports.js';
 import { taskTools } from './task-tools.js';
@@ -65,8 +66,8 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   // Import a task: the same job for a class and for a lesson file in My Files.
   const importInto = place => (['rebuildPicture','rebuildPictureStatus'].includes(d.action) ? rebuildPicture : rebuildMaterials)(req, { db, uid, place, apiKey: undefined, model: model.value() });
   if (IMPORT_ACTIONS.includes(d.action) && d.fileId !== undefined) {
-    const [place, pilot] = await Promise.all([filePlace(db, uid, d.fileId), db.doc(`aiPilot/${uid}`).get()]);
-    if (enabled.value() !== 'true' || !isPilotTeacher(pilot.get('enabled'))) throw new HttpsError('failed-precondition', 'You can’t use the lesson assistant with this account yet.');
+    const [place, pilot, account] = await Promise.all([filePlace(db, uid, d.fileId), db.doc(`aiPilot/${uid}`).get(), db.doc(`accounts/${uid}`).get()]);
+    if (enabled.value() !== 'true' || !hasAi(pilot.data(), account.data())) throw new HttpsError('failed-precondition', 'You can’t use the lesson assistant with this account yet.');
     return importInto(place);
   }
   if (!id(d.classId)) fail('Choose a class.');
@@ -75,7 +76,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   ]);
   if (!canPlan(uid, profile.data(), account.data(), cls.data())) throw new HttpsError('permission-denied', 'You need teaching access to this class.');
   if (d.action === 'restoreAudioScript') return restorePreparedScript(db,uid,d.classId,d.mediaId);
-  if (enabled.value() !== 'true' || !isPilotTeacher(pilot.get('enabled'))) throw new HttpsError('failed-precondition', 'You can’t use the lesson assistant with this account yet.');
+  if (enabled.value() !== 'true' || !hasAi(pilot.data(), account.data())) throw new HttpsError('failed-precondition', 'You can’t use the lesson assistant with this account yet.');
   if (IMPORT_ACTIONS.includes(d.action)) return importInto(classPlace(cls));
   if (d.action === 'readiness') return requestReadiness(req,{db,uid,cls});
   if (['taskTools','taskToolsIdeas','taskToolsStatus','taskToolsApply','taskToolsUndo','taskToolsRetryMedia'].includes(d.action)) return taskTools(req,{db,uid,cls,apiKey:undefined,model:model.value()});
@@ -116,7 +117,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
     const item=cls.ref.collection('items').doc(itemId);
     await db.runTransaction(async tx => {
       const [j,old,c,p,a,g,last,media]=await Promise.all([tx.get(source),tx.get(item),tx.get(cls.ref),tx.get(profile.ref),tx.get(account.ref),tx.get(pilot.ref),tx.get(cls.ref.collection('items').orderBy('order','desc').limit(1)),tx.get(source.collection('media'))]);
-      if (!canPlan(uid,p.data(),a.data(),c.data()) || !isPilotTeacher(g.get('enabled'))) throw new HttpsError('permission-denied','Your teaching access changed.');
+      if (!canPlan(uid,p.data(),a.data(),c.data()) || !hasAi(g.data(), a.data())) throw new HttpsError('permission-denied','Your teaching access changed.');
       if (old.exists) return;
       if (j.get('status') !== 'completed' || j.get('action') !== 'activities' || j.get('classId') !== d.classId) fail('Prepare activities again.');
       const activities=readGenerationResult(j.data())?.activities, plan=j.get('sourcePlan'), type=creationTypeOf(j.get('creationType'));

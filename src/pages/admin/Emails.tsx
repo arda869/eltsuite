@@ -15,7 +15,7 @@ export function Emails() {
   const [saved, setSaved] = useState<Record<string, Saved> | null>(null), [failed, setFailed] = useState(false);
   useEffect(() => onSnapshot(collection(db, 'emailTemplates'), (s) => setSaved(Object.fromEntries(s.docs.map((d) => [d.id, d.data() as Saved]))), () => setFailed(true)), []);
   return (
-    <div className="hq-page em-list">
+    <div className="hq-page em-mails">
       <PageHead title="Emails" lede="Your own emails to teachers, and every email ELT Suite sends by itself. Open one to change its words, pictures and buttons. People get your version when you publish it." />
       {failed && <p className="error" role="alert">We couldn’t see which emails have changed. Check your connection and open the page again.</p>}
       <OwnEmails />

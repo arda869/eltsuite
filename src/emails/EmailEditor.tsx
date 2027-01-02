@@ -89,6 +89,8 @@ function Editor({ def, saved, path }: { def: EmailDef; saved: Saved; path: { lab
   };
   const step = (back: boolean) => { const u = undo.current, [from, to] = back ? [u.past, u.next] : [u.next, u.past], x = from.pop(); if (!x) return; to.push(latest.current); u.of = ''; latest.current = x; setT(x); setAt(null); };
   const blocks = t.blocks, i = blocks.findIndex((b) => b.id === sel), b = blocks[i];
+  // With nothing chosen, a new block goes after the last one that isn't the small print at the end.
+  const foot = blocks.findIndex((y) => y.type === 'footer'), last = (foot < 0 ? blocks.length : foot) - 1;
   const put = (x: Block, of = '') => change({ ...latest.current, blocks: latest.current.blocks.map((y) => (y.id === x.id ? x : y)) }, of);
   const focusOn = (id: string) => window.setTimeout(() => (document.querySelector(`#em-${id} [contenteditable], #em-${id} .em-press`) as HTMLElement | null)?.focus(), 60);
   const add = (type: BlockType, after: number, k?: string) => {
@@ -176,14 +178,14 @@ function Editor({ def, saved, path }: { def: EmailDef; saved: Saved; path: { lab
         onEnter={() => { set([...items.slice(0, k + 1), { runs: [] }, ...items.slice(k + 1)]); focusOn(`${x.id}-${k + 1}`); }} onEmptied={() => { if (items.length > 1) { set(items.filter((_, m) => m !== k)); focusOn(`${x.id}-${Math.max(0, k - 1)}`); } else take(n); }} /></li>;
     })}</ol>;
     const look = ['text', 'small', 'panel', 'footer'].includes(x.type);
-    return <Words def={def} runs={x.runs ?? []} look={look} label={name} placeholder={x.type === 'button' ? 'Words on the button' : `${name}. Type @ for a chip`} onRuns={(r) => put({ ...latest.current.blocks.find((y) => y.id === x.id)!, runs: r }, x.id)} onAt={chosen(x.id)} onEnter={() => add('text', n)} onEmptied={() => take(n)} />;
+    return <Words def={def} runs={x.runs ?? []} look={look} label={name} placeholder={x.type === 'button' ? 'Words on the button' : `${name}. Type @ for a name or a link`} onRuns={(r) => put({ ...latest.current.blocks.find((y) => y.id === x.id)!, runs: r }, x.id)} onAt={chosen(x.id)} onEnter={() => add('text', n)} onEmptied={() => take(n)} />;
   };
   const drop = (n: number) => ({ onDragOver: (e: DragEvent) => { if (dragging.current < 0) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); setOver(e.clientY > r.top + r.height / 2 ? n + 1 : n); }, onDrop: (e: DragEvent) => { e.preventDefault(); const from = dragging.current; if (from >= 0 && over >= 0) move(from, over > from ? over - 1 : over); dragging.current = -1; setOver(-1); } });
   const writing = (
     <div className="em-write">
       <div className="em-tools" role="toolbar" aria-label="Write" onMouseDown={(e) => { if (!(e.target as Element).closest('[data-focus]')) e.preventDefault(); }}>
-        <button type="button" className="btn small-btn" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, addItems(i < 0 ? blocks.length - 1 : i))}><UiIcon name="plus" size={16} /> Add a block</button>
-        <button type="button" className="btn small-btn" aria-haspopup="menu" disabled={!ed} onClick={(e) => chips(e.currentTarget)}>@ Insert a chip</button>
+        <button type="button" className="btn small-btn" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, addItems(i < 0 ? last : i))}><UiIcon name="plus" size={16} /> Add a block</button>
+        <button type="button" className="btn small-btn" aria-haspopup="menu" disabled={!ed} onClick={(e) => chips(e.currentTarget)}>@ Add a name or a link</button>
         <span className="em-gap" />
         {([['bold', 'Bold', 'toggleBold'], ['italic', 'Italic', 'toggleItalic']] as const).map(([k, name, run]) => <button key={k} type="button" className={'icon-btn' + (at?.look && ed?.isActive(k) ? ' on' : '')} aria-label={name} data-tip={name} aria-pressed={!!(at?.look && ed?.isActive(k))} disabled={!at?.look} onClick={() => ed!.chain().focus()[run]().run()}><UiIcon name={k} size={16} /></button>)}
         <button type="button" className="icon-btn" aria-label="Link" data-tip="Link" aria-haspopup="menu" disabled={!at?.look} onClick={(e) => goes(e.currentTarget)}><UiIcon name="link" size={16} /></button>
@@ -211,7 +213,7 @@ function Editor({ def, saved, path }: { def: EmailDef; saved: Saved; path: { lab
   const pane = (
     <div className="el-panel">
       {chip && <PSection title={chipName(def, chip.a ? { a: chip.a } : { c: chip.c })}>
-        {chip.a ? <PHint>The whole address of the link, for people whose button doesn’t work.</PHint> : <><PField key={'e' + chip.pos} label="Words when this chip is empty" value={chip.e} placeholder="Nothing" set={(e) => { setChip(chip, { e }); setAt({ ...at!, chip: { ...chip, e } }); }} /><PField key={'p' + chip.pos} label="Words just before it" value={chip.p} placeholder="Nothing" set={(p) => { setChip(chip, { p }); setAt({ ...at!, chip: { ...chip, p } }); }} /><PHint>These words show only when the chip isn’t empty: “at” before an organisation, for example.</PHint><PHint>{`In the example, this chip is “${def.examples[example]?.values[chip.c] || 'empty'}”.`}</PHint></>}
+        {chip.a ? <PHint>The whole address of the link, for people whose button doesn’t work.</PHint> : <><PField key={'e' + chip.pos} label="Words when this is empty" value={chip.e} placeholder="Nothing" set={(e) => { setChip(chip, { e }); setAt({ ...at!, chip: { ...chip, e } }); }} /><PField key={'p' + chip.pos} label="Words just before it" value={chip.p} placeholder="Nothing" set={(p) => { setChip(chip, { p }); setAt({ ...at!, chip: { ...chip, p } }); }} /><PHint>These words show only when the chip isn’t empty: “at” before an organisation, for example.</PHint><PHint>{`In the example, this chip is “${def.examples[example]?.values[chip.c] || 'empty'}”.`}</PHint></>}
       </PSection>}
       {b ? <BlockSettings key={b.id} def={def} b={b} put={(x) => put(x, 'set-' + x.id)} /> : !chip && <>
         <PSection title="This email"><PHint>{def.about}</PHint>{def.ends && <PHint>{def.ends}</PHint>}</PSection>

@@ -121,7 +121,7 @@ export function OrgRules({ d }: { d: OrgData }) {
           <Setting title="Learners can message" about="The most teachers can choose for a class.">
             <Select value={talk.who ?? 'free'} options={WHO.map((v) => ({ v, label: v === 'groups' ? 'Teachers, and groups teachers make' : WHO_NAMES[v] }))} onChange={(who) => setTalk({ who }, `Learners can message: ${WHO_NAMES[who].toLowerCase()}`)} label="Learners can message" />
           </Setting>
-          <Setting title="Learners can call" about="The most teachers can choose for a class.">
+          <Setting title="Learners can call" about="The most teachers can choose for a class. In a class of under 13s, learners can only call their teachers.">
             <Select value={talk.calls ?? 'free'} options={CALLS.map((v) => ({ v, label: CALL_NAMES[v] }))} onChange={(calls) => setTalk({ calls }, `Learners can call: ${CALL_NAMES[calls].toLowerCase()}`)} label="Learners can call" />
           </Setting>
           <Setting title="Learners can send" about="Choose what teachers can allow. Learners can always send words and emoji.">
@@ -433,7 +433,7 @@ export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
   const allowed = APP_LIST.filter((a) => (EARLY_APPS.has(a.k) ? org.allow?.apps?.[a.k] === true : org.allow?.apps?.[a.k] !== false));
   return (
     <div className="hq-page">
-      <PageHead title="Plan and limits" lede={`Your plan, how much space ${org.name} uses and how it’s shared out.`} />
+      <PageHead title="Plan and limits" lede={owner ? 'Its plan, how much space it uses and how it’s shared out.' : `Your plan, how much space ${org.name} uses and how it’s shared out.`} />
       <OrgLimitsPanel org={org} classes={d.classes} owner={owner} note={d.note} />
       <Panel title="Space">
         <p className="hq-spaceline">
@@ -538,7 +538,7 @@ function OwnerSettings({ d }: { d: OrgData }) {
           <b>Delete the organisation</b>
           <span>Its {plural(Object.keys(org.teachers).length, 'teacher')} keep their accounts and files, on the free plan.</span>
         </span>
-        <button type="button" className="btn small-btn danger" onClick={() => void ask(`Delete ${org.name}? Its teachers keep their accounts and files, on the free plan. Its invitations and codes stop working. You can’t undo this.`, { ok: 'Delete organisation' }).then((ok) => ok && void removeOrg(org))}>
+        <button type="button" className="btn small-btn danger" onClick={() => void ask(`Delete ${org.name}? It has ${plural(Object.keys(org.teachers).length, 'teacher')}, ${plural(d.classes.length, 'class', 'classes')} and ${plural(d.classes.reduce((n, c) => n + (c.learnerCount ?? 0), 0), 'learner')}. Its teachers keep their accounts, classes and files, on the free plan. Its invitations and codes stop working. You can’t undo this.`, { ok: 'Delete organisation' }).then((ok) => ok && void removeOrg(org))}>
           Delete
         </button>
       </div>

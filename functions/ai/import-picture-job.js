@@ -7,6 +7,7 @@ import {Timestamp} from 'firebase-admin/firestore';
 import {importTaskHash} from './import-review.js';
 import {IMPORT_TYPE_BY_KIND} from './import-types.js';
 import {validate} from './contract.js';
+import {hasAi} from './access.js';
 import {jpegSize} from './material-contract.js';
 import {usageContext,chargeFeature} from './feature-usage.js';
 import {mediaReservation} from './media-contract.js';
@@ -37,7 +38,7 @@ export async function rebuildPicture(req,{db,uid,place,apiKey,model}){
  const acquired=await db.runTransaction(async tx=>{
   const [p,b,u,a,g]=await Promise.all([tx.get(ref),tx.get(budget),tx.get(db.doc(`users/${uid}`)),tx.get(db.doc(`accounts/${uid}`)),tx.get(db.doc(`aiPilot/${uid}`))]);
   if(p.exists)return false;
-  if(!await place.open(tx,uid,u.data(),a.data())||g.get('enabled')!==true)throw new HttpsError('permission-denied','Your teaching access changed.');
+  if(!await place.open(tx,uid,u.data(),a.data())||!hasAi(g.data(),a.data()))throw new HttpsError('permission-denied','Your teaching access changed.');
   const cap=await monthCap(tx,db,policy);
   await chargeFeature(tx,db,policy,'lessonImage',{job:'importPicture'});
   const r=mediaReservation({kind:'image',model:imageModel},b.get('committedMicroUsd')??0,Date.now(),policy.isAdmin,cap);

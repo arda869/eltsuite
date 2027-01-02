@@ -31,6 +31,10 @@ try {
   await assertFails(setDoc(doc(owner, 'aiPilot', 'teacher'), { ...grant('owner'), enabled: 'true' }));
   await assertFails(setDoc(doc(owner, 'aiPilot', 'teacher'), grant('forged')));
   await assertFails(setDoc(doc(owner, 'aiPilot', 'teacher'), { ...grant('owner'), arbitrary: true }));
+  // Whether it is the plan's or was set by hand.
+  for (const from of ['plan', 'hand']) await assertSucceeds(setDoc(doc(owner, 'aiPilot', 'teacher'), { ...grant('owner'), from }));
+  await assertFails(setDoc(doc(owner, 'aiPilot', 'teacher'), { ...grant('owner'), from: 'school' }));
+  await assertFails(setDoc(doc(teacher, 'aiPilot', 'teacher'), { ...grant('teacher'), from: 'plan' }));
   await assertFails(deleteDoc(doc(teacher, 'aiPilot', 'teacher')));
   await assertSucceeds(getDoc(doc(owner, 'aiBudgets', '2026-10')));
   await assertFails(getDoc(doc(teacher, 'aiBudgets', '2026-10')));

@@ -54,8 +54,8 @@ const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 /** Found by its characters, its Jyutping (with or without tone numbers), what it means or a tag. */
 export const finds = (p: Phrase, q: string) => { const w = plain(q).trim(); return !w || [p.text, p.english, p.typed, p.jyutping, p.jyutping.replace(/[1-6]/g, ''), p.jyutping.replace(/[1-6 ]/g, ''), ...p.tags].some((s) => plain(s).includes(w)) || (!!bareText(w) && bareText(p.text).includes(bareText(w))); };
 
-type ListProps = { uid: string; book: Book; tags: string[]; tag: string; onTag: (t: string) => void; open: string | null; onOpen: (id: string) => void; onPractise: (kind: Kind) => void };
-export function PhraseList({ uid, book, tags, tag, onTag, open, onOpen, onPractise }: ListProps) {
+type ListProps = { uid: string; book: Book; tags: string[]; tag: string; onTag: (t: string) => void; open: string | null; onOpen: (id: string) => void; onPractise: (kind: Kind) => void; onNumbers: () => void };
+export function PhraseList({ uid, book, tags, tag, onTag, open, onOpen, onPractise, onNumbers }: ListProps) {
   const { phrases, settings } = book, { say, hear } = useStudies(), [q, setQ] = useState(''), shown = useMemo(() => phrases.filter((p) => (!tag || p.tags.includes(tag)) && finds(p, q)), [phrases, q, tag]);
   const sounds = useRowSounds(uid, shown, settings.voice), [chosen, setChosen] = useState<Set<string> | null>(null), list = useRef<HTMLUListElement>(null);
   const at = useRef({ shown, open, sounds, chosen }); at.current = { shown, open, sounds, chosen };
@@ -74,7 +74,7 @@ export function PhraseList({ uid, book, tags, tag, onTag, open, onOpen, onPracti
   const flip = (id: string) => setChosen((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (
     <>
-      {!chosen && <PractiseBox phrases={phrases} tag={tag} onPractise={onPractise} />}
+      {!chosen && <PractiseBox phrases={phrases} tag={tag} onPractise={onPractise} onNumbers={onNumbers} />}
       <div className="cy-find">
         <div className="cy-findrow">
           <label className="cy-search"><UiIcon name="search" size={18} /><input type="search" value={q} aria-label="Search your phrases" placeholder="Search" onChange={(e) => setQ(e.target.value)} /></label>
@@ -129,11 +129,11 @@ function Together({ uid, phrases, all, tags, onAll, onDone }: { uid: string; phr
   );
 }
 
-const KINDS: { v: Kind; label: string }[] = [{ v: 'mix', label: 'Mixed' }, { v: 'hear', label: 'Listen' }, { v: 'say', label: 'Speak' }, { v: 'match', label: 'Match' }, { v: 'read', label: 'Read' }];
+const KINDS: { v: Kind; label: string }[] = [{ v: 'mix', label: 'Mixed' }, { v: 'hear', label: 'Listen' }, { v: 'say', label: 'Speak' }, { v: 'reply', label: 'Replies' }, { v: 'match', label: 'Match' }, { v: 'read', label: 'Read' }];
 /** What is ready to practise, and the way in. */
-function PractiseBox({ phrases, tag, onPractise }: { phrases: Phrase[]; tag: string; onPractise: (kind: Kind) => void }) {
+function PractiseBox({ phrases, tag, onPractise, onNumbers }: { phrases: Phrase[]; tag: string; onPractise: (kind: Kind) => void; onNumbers: () => void }) {
   const studies = useStudies(), [kind, setKind] = useState<Kind>('mix'), from = useMemo(() => phrases.filter((p) => !tag || p.tags.includes(tag)), [phrases, tag]);
-  const kinds = KINDS.filter((k) => (k.v === 'read' ? from.some((p) => p.learn && p.jyutping) : k.v === 'match' ? from.filter((p) => p.jyutping && p.english).length >= 3 : true)), now = kinds.some((k) => k.v === kind) ? kind : 'mix';
+  const kinds = KINDS.filter((k) => (k.v === 'reply' ? from.some((p) => p.replies?.length) && from.filter((p) => p.jyutping && p.english).length >= 4 : k.v === 'read' ? from.some((p) => p.learn && p.jyutping) : k.v === 'match' ? from.filter((p) => p.jyutping && p.english).length >= 3 : true)), now = kinds.some((k) => k.v === kind) ? kind : 'mix';
   const ready = readyIn(from, knownOf(studies), now);
   if (!from.some((p) => p.jyutping && p.english)) return null;
   const words = [ready.due ? `${ready.due} to practise again` : '', ready.fresh ? `${ready.fresh} new${ready.due ? '' : ready.fresh === 1 ? ' phrase' : ' phrases'}` : ''].filter(Boolean).join(', ');
@@ -142,6 +142,7 @@ function PractiseBox({ phrases, tag, onPractise }: { phrases: Phrase[]; tag: str
       <div><p className="cy-ready">{words || (ready.next ? `Nothing is waiting. More comes back ${whenLabel(ready.next)}.` : 'Nothing is waiting.')}</p>{tag && <p className="cy-note">With the tag “{tag}”</p>}</div>
       <button type="button" className="btn primary" onClick={() => onPractise(now)}>{words ? 'Practise' : 'Practise anyway'}</button>
       {kinds.length > 1 && <Choice label="How to practise" value={now} onChange={setKind} options={kinds} className="is-full" />}
+      <button type="button" className="cy-link cy-tonumbers" onClick={onNumbers}><UiIcon name="timer" size={18} />Numbers and prices by ear</button>
     </section>
   );
 }

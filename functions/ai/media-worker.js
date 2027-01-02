@@ -6,6 +6,7 @@ import {preparedScript} from './prepared-script.js';
 import { prepareEditorialIllustration } from './illustration.js';
 import { prepareCommonsImage } from './commons.js';
 import { generate } from './provider.js';
+import { hasAi } from './access.js';
 import { PILOT_MODEL } from './budget.js';
 import { getAuth } from 'firebase-admin/auth';
 import { usageContext, chargeFeature, resumeFeature } from './feature-usage.js';
@@ -90,7 +91,7 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
    const snapshot=await tx.get(ref);if(snapshot.get('status')!=='queued')return null;
    const a=snapshot.data(),month=new Date().toISOString().slice(0,7),budget=db.doc(`${usagePolicy.isAdmin ? 'aiAdminBudgets' : 'aiBudgets'}/${month}`);
    const [b,p,account,cls,pilot]=await Promise.all([tx.get(budget),tx.get(db.doc(`users/${uid}`)),tx.get(db.doc(`accounts/${uid}`)),tx.get(db.doc(`classes/${a.classId}`)),tx.get(db.doc(`aiPilot/${uid}`))]);
-   if(!canPlan(uid,p.data(),account.data(),cls.data())||pilot.get('enabled')!==true)throw Error('Teaching access changed.');
+   if(!canPlan(uid,p.data(),account.data(),cls.data())||!hasAi(pilot.data(),account.data()))throw Error('Teaching access changed.');
    // A go that failed part way carries on with the credit it had.
    // What comes with a task belongs to the job that made the task, so it is never refused. Only a recording the
    // teacher asks to have made again is a job of its own.

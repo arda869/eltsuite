@@ -43,7 +43,7 @@ export function InvitePage() {
   if (!user && inv.status !== 'pending')
     return <SignIn intro={<InvitationOver title={inv.status === 'accepted' ? 'This invitation has already been used' : 'You said no to this invitation'} body={inv.status === 'accepted' ? `Sign in with ${inv.email} to go to ELT Suite.` : `Ask ${inv.byName || 'the admin'} for a new one if you change your mind.`} />} start={{ mode: 'signin', email: inv.email }} />;
   if (!user) return <SignIn intro={<About inv={inv} />} start={{ mode: inv.existing ? 'signin' : 'create', name: inv.name, email: inv.email }} />;
-  return <Answer inv={inv} me={{ uid: user.uid, email: user.email ?? '', name: profile?.displayName || user.displayName || inv.name, learner: isLearnerEmail(user.email) }} />;
+  return <Answer inv={inv} made={profile?.invite === inv.id} me={{ uid: user.uid, email: user.email ?? '', name: profile?.displayName || user.displayName || inv.name, learner: isLearnerEmail(user.email) }} />;
 }
 
 function Frame({ children, inv }: { children: React.ReactNode; inv?: OrgInvite }) {
@@ -159,7 +159,7 @@ function Moving({ from, me, onReady }: { from: Org; me: { uid: string; email: st
   );
 }
 
-function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string; name: string; learner: boolean } }) {
+function Answer({ inv, me, made }: { inv: OrgInvite; /** Their account was made on this invitation. */ made: boolean; me: { uid: string; email: string; name: string; learner: boolean } }) {
   const nav = useNavigate();
   const { signOutNow } = useAuth();
   const [busy, setBusy] = useState('');
@@ -168,6 +168,21 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
   const mine = me.email.toLowerCase() === inv.email;
   const asking = inv.status === 'pending' && mine && !me.learner;
   const { now: from, failed, again } = useOrgNow(me.uid, asking);
+  const yes = async () => {
+    setBusy('yes');
+    setError('');
+    try {
+      await acceptInvite(inv, me, from);
+      nav('/', { replace: true });
+    } catch (e) {
+      console.error(e);
+      setError(saidBy(e) || 'Something went wrong. Check your connection and try again, or ask the admin for a new invitation.');
+      setBusy('');
+    }
+  };
+  // They made their account on this invitation, which said all of this first: that was the yes. If joining fails, the page asks.
+  const [said, setSaid] = useState(false), joining = asking && from === null && made && !said;
+  useEffect(() => { if (joining) { setSaid(true); void yes(); } }, [joining]); // eslint-disable-line react-hooks/exhaustive-deps
   if (inv.status !== 'pending')
     return (
       <Frame inv={inv}>
@@ -217,18 +232,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
         </span>
       </Frame>
     );
-  const yes = async () => {
-    setBusy('yes');
-    setError('');
-    try {
-      await acceptInvite(inv, me, from);
-      nav('/', { replace: true });
-    } catch (e) {
-      console.error(e);
-      setError(saidBy(e) || 'Something went wrong. Check your connection and try again, or ask the admin for a new invitation.');
-      setBusy('');
-    }
-  };
+  if (made && !from && (joining || busy)) return <Loader full label={`Joining ${inv.orgName}`} />;
   const no = () => nav('/');
 
   return (

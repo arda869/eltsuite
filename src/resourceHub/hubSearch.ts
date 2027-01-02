@@ -22,6 +22,9 @@ export function levelsCovered(level: string): string[] {
 export const hubLevel = (level: string) => HUB_LEVELS.find((l) => l === level.toUpperCase().replace(/\s/g, '').replace(/[—/-]/g, '–')) ?? level;
 /** Whether a resource suits a chosen level. A2 finds everything that covers A2; A2–B1 needs both. */
 export const suitsLevel = (level: string, chosen: string) => { const covered = levelsCovered(level); return levelsCovered(chosen).every((l) => covered.includes(l)); };
+/** Every level somebody can look for, and those of them that find something (`now`: the one chosen, which stays). */
+export const LOOK_LEVELS = [...HUB_LEVELS, 'C1', 'C2'];
+export const levelsWith = (items: { level: string }[], now = '') => LOOK_LEVELS.filter((l) => l === now || items.some((x) => suitsLevel(x.level, l)));
 /** The level typed in a search: “A2–B1” or “A2/B1” is one level, otherwise the first code. */
 export function levelTyped(query: string): string {
   const both = query.match(/\bA2\s*[–—/-]\s*B1\b/i);

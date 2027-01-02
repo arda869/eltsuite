@@ -111,11 +111,13 @@ test('a month later is the same day, or the month’s last', () => {
 
 const live = (a, change) => { const x = { ...a, ...change }; for (const k of Object.keys(x)) if (x[k] === undefined) delete x[k]; return x; };
 test('a payment lifts a teacher and never puts them below the plan chosen by hand', () => {
-  // Free, pays for Teacher, stops: Free again, and no space is taken away.
+  // Free, pays for Teacher, stops: Free again, with the Free plan's space.
   let a = live({}, accountAfter({}, 'teacher')); assert.deepEqual(a, { plan: 'teacher', paidPlan: { plan: 'teacher', was: 'free', set: 'teacher' } });
   assert.equal(accountAfter(a, 'teacher'), null);
-  a = live(a, accountAfter(a, '')); assert.deepEqual(a, { plan: 'free', limitGb: 10 });
+  a = live(a, accountAfter(a, '')); assert.deepEqual(a, { plan: 'free' });
   assert.equal(accountAfter(a, ''), null);
+  // Space a super admin set by hand stays through all of it.
+  a = live({ limitGb: 25 }, accountAfter({ limitGb: 25 }, 'teacher')); a = live(a, accountAfter(a, '')); assert.deepEqual(a, { plan: 'free', limitGb: 25 });
   // Given Teacher with video by hand, then pays for something smaller, then stops.
   a = live({ plan: 'video' }, accountAfter({ plan: 'video' }, 'teacher')); assert.equal(a.plan, 'video'); a = live(a, accountAfter(a, '')); assert.deepEqual(a, { plan: 'video' });
   // Pays, then a super admin gives them more, then they stop paying.

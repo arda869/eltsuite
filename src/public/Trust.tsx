@@ -251,7 +251,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'we', h: 'What we do', body: <ul>
         <li>Learners join through their teacher or school, with a class or lesson code. There is no public list of learners.</li>
         <li>A learner’s class page, answers and profile picture aren’t open to the public.</li>
-        <li>In a lesson, video is only for online lessons. A teacher can also call a learner or a colleague. Each class has a setting for who its learners can call: nobody, only their teachers, or anyone they can message. A class of under 13s starts with only their teachers. Everyone can turn off their camera and microphone.</li>
+        <li>In a lesson, video is only for online lessons. A teacher can also call a learner or a colleague. Each class has a setting for who its learners can call: nobody, only their teachers, or anyone they can message. In a class of under 13s, learners can only ever call their teachers. The teacher and the organisation can’t allow more. Everyone can turn off their camera and microphone.</li>
         <li>When a lesson is recorded, everyone in the call sees that it is. Group rooms are never recorded.</li>
         <li>When a teacher listens to a group, the group sees that they’re there.</li>
         <li>Anyone can report or block someone who writes to them. A learner can’t block their own teacher, but can report them.</li>

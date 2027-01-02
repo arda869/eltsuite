@@ -97,7 +97,7 @@ export const aiWeekJourneys = (session, openComposer) => ({
     const s = await session(sharp(b), { owner: true }), p = s.p, dir = process.env.AI_WEEK_SHOTS;
     const pic = async (box, name) => { if (dir) { await p.waitForTimeout(400); await box.screenshot({ path: `${dir}/${name}.png` }); } };
     const saved = () => p.evaluate(() => JSON.parse(localStorage.mockfs)['aiWeeklySettings/control']);
-    await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs') || '{}'); fs['users/week-teacher'] = { role: 'teacher', displayName: 'Week teacher', email: 'week@example.test' }; localStorage.setItem('mockfs', JSON.stringify(fs)); });
+    await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs') || '{}'); fs['users/week-teacher'] = { role: 'teacher', displayName: 'Week teacher', email: 'week@example.test' }; fs['accounts/week-teacher'] = { plan: 'teacher' }; localStorage.setItem('mockfs', JSON.stringify(fs)); });
     await p.goto(`${BASE}/admin?tab=ai`);
     const panel = p.locator('.hq-panel', { has: p.getByRole('heading', { name: 'Weekly allowance of AI', exact: true }) });
     const teacher = panel.getByRole('textbox', { name: 'Teacher plan, dollars a week', exact: true }); await teacher.waitFor(); must(await teacher.inputValue() === '1.15', 'It doesn’t start at $1.15');

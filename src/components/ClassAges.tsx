@@ -48,9 +48,12 @@ export function AgesField({ value, org, onChange, admin = false }: { value?: Age
 type Talk = { messaging: ClassMessaging; discussion: ClassDiscussion };
 /** The settings that would change, each with what it would be. */
 function changes(now: Talk, ages: Ages, org: Limits | null) {
-  const next = startFor(ages, org), after = { messaging: { ...now.messaging, ...next.messaging }, discussion: { ...now.discussion, ...next.discussion } };
+  const next = startFor(ages, org);
+  // Under 13s call their teachers whatever is saved, so what was chosen stays for when the age changes.
+  if (ages === 'under13') delete next.messaging.calls;
+  const after = { messaging: { ...now.messaging, ...next.messaging }, discussion: { ...now.discussion, ...next.discussion } };
   const say = (t: Talk): [string, string][] => {
-    const m = messageRules(t, org), d = discussionRules(t, org), list = (names: string[]) => names.map((n) => (n === 'GIFs' ? n : n.toLowerCase())).join(', ') || 'only words and emoji', on = (v: boolean) => (v ? 'on' : 'off');
+    const m = messageRules({ ...t, ages }, org), d = discussionRules(t, org), list = (names: string[]) => names.map((n) => (n === 'GIFs' ? n : n.toLowerCase())).join(', ') || 'only words and emoji', on = (v: boolean) => (v ? 'on' : 'off');
     return [['Messages', on(m.on)], ['Class chat', on(m.chat)], ['Who can write in the class chat', m.write === 'teachers' ? 'only teachers' : 'teachers and learners'], ['Chat while you teach online', m.lesson === 'off' ? 'off' : m.lesson === 'teachers' ? 'only teachers' : 'teachers and learners'],
       ['Learners can message', WHO_NAMES[m.who].toLowerCase().replace(' i ', ' I ')], ['Learners can call', CALL_NAMES[m.calls].toLowerCase()], ['Learners can send', list(KINDS.filter((k) => !m.no.includes(k)).map((k) => KIND_NAMES[k]))],
       ['Discussion', on(d.on)], ['Learners can start discussions', on(d.starts)], ['Learners can reply to each other', on(d.replies)], ['Learners can add to posts', list(POST_KINDS.filter((k) => !d.no.includes(k)).map((k) => POST_NAMES[k]))]];

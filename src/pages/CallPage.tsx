@@ -28,7 +28,7 @@ export function CallPage() {
   const [params] = useSearchParams();
   const { user, profile, ready } = useAuth();
   const open = useOpenCall();
-  const [link, setLink] = useState<CallLink | null | undefined>(undefined);
+  const [link, setLink] = useState<CallLink | 'no' | null | undefined>(undefined);
   const [left, setLeft] = useState<OpenCall | null>(null);
   const was = useRef<OpenCall | null>(null);
   // Moved here from another tab: it takes the call over straight away.
@@ -85,6 +85,7 @@ export function CallPage() {
       </div>,
     );
   if (link === undefined || !ready) return shell(<div className="kp-card"><p className="hint">Opening the call…</p></div>);
+  if (link === 'no') return <CantOpen title="You can’t join this call" actions={<Link className="btn primary" to="/">Go to Home</Link>}>In your class, you can only join calls with your teacher. Ask your teacher if you need help.</CantOpen>;
   // A meeting's invitation, before the meeting has started: the same page lets them in when it does.
   const soon = !!link?.sessionId && (!link.url || Date.now() - link.at > ENDED_AFTER) && Date.now() - link.at < 120 * 86400e3;
   const next = link?.when && occurrences(link.when.map((w) => ({ ...w, id: '' }) as Session), Date.now() - 12 * 3600e3, Date.now() + 800 * 86400e3).find((o) => o.start + o.s.mins * 60000 > Date.now() - LATE);
@@ -126,7 +127,7 @@ function Lobby({ code, link, soon, next, onReady, name: known, signedIn, onJoin 
   };
   useEffect(() => {
     if (!soon) return void (waits && join());
-    const t = window.setInterval(() => void readCallLink(code).then((l) => { if (l?.url && Date.now() - l.at < ENDED_AFTER) onReady(l); }, () => {}), 8000);
+    const t = window.setInterval(() => void readCallLink(code).then((l) => { if (l && l !== 'no' && l.url && Date.now() - l.at < ENDED_AFTER) onReady(l); }, () => {}), 8000);
     return () => window.clearInterval(t);
   }, [code, soon]); // eslint-disable-line react-hooks/exhaustive-deps
   const first = link.byName.split(' ')[0] || 'the organiser', what = link.sessionId ? 'meeting' : 'call';

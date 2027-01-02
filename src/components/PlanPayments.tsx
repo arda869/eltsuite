@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ask } from '../lib/ask';
 import { useSuper, type Account } from '../lib/admin';
 import { askPayments, loadPaddle, money, onDay, usePaid, usePaySettings, type Every, type Paid, type PaySettings } from '../lib/payments';
-import { planOf, TEACHER_PLANS, type Plan } from '../lib/plans';
+import { planOf, spaceAfter, spaceOf, TEACHER_PLANS, type Plan } from '../lib/plans';
 import { Window } from './Window';
 import './plan-payments.css';
 
@@ -54,7 +54,8 @@ export default function PlanPayments({ uid, account, org }: { uid: string; accou
   };
   const run = async (action: 'cancel' | 'keep' | 'portal') => {
     if (busy) return;
-    if (action === 'cancel' && !(await ask(`Cancel your plan? ${paid?.until ? `You keep ${planOf(paid.plan).label} until ${onDay(paid.until)}. Then you’re` : 'You’ll be'} on the ${planOf(without(account)).label} plan. Your lessons and files all stay. We won’t take another payment.`, { ok: 'Cancel my plan', cancel: 'Go back', danger: true }))) return;
+    const after = without(account), space = spaceOf({ plan: after, limitGb: spaceAfter(account, after) });
+    if (action === 'cancel' && !(await ask(`Cancel your plan? ${paid?.until ? `You keep ${planOf(paid.plan).label} until ${onDay(paid.until)}. Then you’re` : 'You’ll be'} on the ${planOf(after).label} plan${space < spaceOf(account) ? `, with ${space} GB of space` : ''}. Your lessons and files all stay.${space < spaceOf(account) ? ` If they use more than ${space} GB, you can’t add new ones until you delete some.` : ''} We won’t take another payment.`, { ok: 'Cancel my plan', cancel: 'Go back', danger: true }))) return;
     before.current = heard; setBad(''); setBusy(action);
     // Opened now, by the click itself: a browser stops a page that opens later.
     const page = action === 'portal' ? window.open('', '_blank') : null;

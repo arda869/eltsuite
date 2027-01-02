@@ -1,13 +1,13 @@
 // What a class allows in messages and discussions, from its own settings inside its organisation's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discussionRules, hoursIn, isOpen, kindsIn, kindsInPost, mayCall, messageRules, opensAt, startFor, whyNot } from '../functions/messaging/class-rules.js';
+import { discussionRules, hoursIn, isOpen, kindsIn, kindsInPost, mayCall, mayJoin, messageRules, opensAt, startFor, whyNot } from '../functions/messaging/class-rules.js';
 
 const at = (s) => Date.parse(s), dm = (...roles) => ({ kind: 'dm', createdBy: 'x', members: roles.map((_, i) => 'k' + i), roles: Object.fromEntries(roles.map((r, i) => ['k' + i, r])) });
 const group = { ...dm('teacher', 'learner', 'learner'), kind: 'group' }, room = { ...group, createdBy: 'class' }, withTeacher = dm('teacher', 'learner'), mates = dm('learner', 'learner');
 
 test('a class with nothing saved is as it was, with a class chat, and without files', () => {
-  assert.deepEqual(messageRules({}, null), { on: true, chat: true, shown: true, write: 'all', lesson: 'all', who: 'free', calls: 'free', no: ['files'], hours: [] });
+  assert.deepEqual(messageRules({}, null), { on: true, chat: true, young: false, shown: true, write: 'all', lesson: 'all', who: 'free', calls: 'free', no: ['files'], hours: [] });
   assert.deepEqual(discussionRules({}, null), { on: true, starts: true, approval: false, replies: true, no: [], hours: [] });
   for (const c of [withTeacher, group, mates, room]) assert.equal(whyNot(messageRules({}), c, { now: 0 }), '');
 });
@@ -41,7 +41,14 @@ test('learners never call somebody they can’t write to, and a class of under 1
   assert.deepEqual(calls({ messaging: { mode: 'groups', calls: 'free' } }), [true, true, false], 'groups, not classmates');
   for (const c of [{ ages: 'under13' }, { learningProfile: { ageGroup: 'Young learners' } }]) assert.deepEqual(calls(c), [true, false, false], 'nobody chose, and they are under 13');
   assert.deepEqual(calls({ ages: 'teens', learningProfile: { ageGroup: 'Young learners' } }), [true, true, true], 'the teacher’s answer wins');
-  assert.deepEqual(calls({ ages: 'under13', messaging: { calls: 'free' } }), [true, true, true], 'a teacher’s own choice stays: the owner decides about it');
+  // The owner's decision: under 13s call their teachers only, whatever the teacher or the school chose.
+  const more = { mode: 'free', calls: 'free' }, school = { messages: { who: 'free', calls: 'free' } };
+  for (const c of [{ ages: 'under13' }, { learningProfile: { ageGroup: 'Young learners' } }]) assert.deepEqual(calls({ ...c, messaging: more }, school), [true, false, false], 'more was chosen before');
+  assert.deepEqual(calls({ ages: 'teens', messaging: more }, school), [true, true, true], 'another age, and the saved choice is back');
+  assert.equal(messageRules({ ages: 'under13', messaging: more }, school).who, 'free', 'messages stay as they were chosen');
+  const on = (by, c) => mayJoin(messageRules({ ages: 'under13', messaging: more }), { ...c, roles: { ...c.roles, t: 'teacher', x: 'learner' }, call: { by } });
+  assert.deepEqual([on('t', group), on('x', group), on('x', withTeacher)], [true, false, true], 'a call to join has a teacher');
+  assert.equal(mayJoin(messageRules({ ages: 'teens' }), { ...mates, call: { by: 'x' } }), true);
   assert.deepEqual(calls({ ages: 'under13', messaging: { calls: 'off' } }), [false, false, false]);
 });
 test('the class chat: who writes, and what an online lesson changes', () => {

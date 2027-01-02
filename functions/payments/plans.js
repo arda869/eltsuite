@@ -10,11 +10,9 @@ const RANK = ['free', 'teacher', 'ai', 'video', 'school'];
 /** How much a plan gives, to compare two. */
 export const rankOf = (plan) => Math.max(0, RANK.indexOf(plan));
 
-/** As spaceAfter in src/lib/plans.ts: a new plan never takes space away. undefined: the plan's own amount. */
+/** As spaceAfter in src/lib/plans.ts: the new plan's space, up or down, unless it was set by hand. undefined: the plan's own. */
 export function spaceAfter(a, to) {
-  const from = PLAN_GB[a?.plan] ?? PLAN_GB.free, now = a?.limitGb ?? from, gives = PLAN_GB[to];
-  if (now > gives) return now;
-  return a?.limitGb !== undefined && a.limitGb < from ? a.limitGb : undefined;
+  return a?.limitGb ?? (a?.plan === 'school' && to !== 'school' ? PLAN_GB.school : undefined);
 }
 
 /**

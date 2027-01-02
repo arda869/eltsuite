@@ -210,7 +210,8 @@ async function left(s, BASE, axe) {
   /** One move by a person on the plain or the 3D table, or the computer's own. */
   const move = async () => {
     const { state: { fish: f }, config } = await room(s.p), x = f.step === 'answer' ? f.seats.find(y => y.id === f.ask.to) : f.seats[f.turn], of = id => config.items.find(i => i.id === id);
-    if (f.step === 'won') return f;
+    // A lucky deal is won before she has had her turns: the cards are dealt again, and the computer still plays for her.
+    if (f.step === 'won') { await press(P.Sara, 'button', 'Deal again'); const next = (await until(s.p, 'the next round', x => x.round > f.round && x.step !== 'won')).state.fish; assert.ok(seat(next, 'Mia').gone && seat(next, 'Mia').computer, 'the computer plays for her in the next round too'); return next; }
     if (!x.computer) {
       const p = P[nameOf[x.id]], hand = f.hands[x.id], at3 = p === P.Leo, box = p.locator(at3 ? '.gft-hand' : '.gf-hand');
       if (f.step === 'ask') { const need = config.items.find(i => !hand.includes(i.id) && hand.some(id => of(id).match === i.match)), mine = of(hand.find(id => of(id).match === need.match)).title, to = f.seats.find(y => y.id !== x.id);

@@ -88,4 +88,41 @@ export const learnerWeekJourneys = ({ session, BASE, axe, out }) => ({
     await mia.goto(`${BASE}/discuss`); await mia.getByText('This class has ended', { exact: false }).first().waitFor(); await shot(mia, 'ended-discussion'); await mia.goto(`${BASE}/`); await mia.getByText('This class has ended', { exact: false }).first().waitFor(); await shot(mia, 'ended-home');
     return s;
   },
+  'Calls under 13: a class that allowed more is for teachers only now, the setting says why, and the choice is back with another age': async (b) => {
+    const s = await session(b), { p } = s, d = await seedPeople(p, BASE), C = 'classes/' + JSON.parse(await p.evaluate(() => localStorage.mockdemo)).classId;
+    const db = (f, a) => p.evaluate(({ f, a }) => { const fs = JSON.parse(localStorage.mockfs); const out = new Function('fs', 'a', f)(fs, a); localStorage.mockfs = JSON.stringify(fs); return out; }, { f, a });
+    const made = await db(`
+      const learners = Object.entries(fs).filter(([k, v]) => k.startsWith(a.C + '/learners/') && k.split('/').length === 4 && v.displayName).map(([k, v]) => ({ id: k.split('/')[3], name: v.displayName }));
+      const mia = learners.find((l) => l.name.startsWith('Mia')), leo = learners.find((l) => l.name.startsWith('Leo')), now = Date.now(), T = { id: 'teacher1', name: 'Arda' };
+      const chat = (id, kind, title, by, people) => { fs['chats/' + id] = { kind, title, createdBy: by, classId: a.C.split('/')[1], members: people.map((x) => x.id), names: Object.fromEntries(people.map((x) => [x.id, x.name])), roles: Object.fromEntries(people.map((x) => [x.id, x === T ? 'teacher' : 'learner'])), at: now - 9e5, lastAt: now - 1e5, seen: {}, last: { text: 'Hello', by: people[0].id, name: people[0].name } }; };
+      chat('mates', 'dm', '', mia.id, [mia, leo]); chat('club', 'group', 'Story club', 'teacher1', [T, mia, leo]);
+      fs[a.C] = { ...fs[a.C], ages: 'under13', messaging: { mode: 'free', chat: true, write: 'all', calls: 'free', no: [] } };
+      fs['callLinks/fromleo234'] = { url: 'mock:/x', title: 'Leo', kind: 'video', by: 'x', byName: 'Leo', at: now };
+      return { mia: mia.id, leo: leo.id, teacher: 'chats/' + a.chat };`, { C, chat: d.miaChat });
+    const mia = await learner(s, BASE, 'Mia', false), chatOf = async (id) => { await mia.goto(`${BASE}/messages?c=${id}`); await mia.locator('.pp-main .chat-head').waitFor(); await mia.locator('.pp-main .ProseMirror').first().waitFor(); await mia.waitForTimeout(600); return mia.locator('.pp-main .chat-head'); };
+    const rings = (q) => q.getByRole('button', { name: 'Video call', exact: true });
+    // Her teacher can be called. A classmate and the teacher's group can be written to, and not called: in the chat and in the menu.
+    await mia.bringToFront(); await rings(await chatOf(d.miaChat)).waitFor(); await shot(mia, 'under13-teacher');
+    for (const id of ['mates', 'club']) { assert.equal(await rings(await chatOf(id)).count(), 0, `a learner under 13 can ring ${id}`); await shot(mia, 'under13-' + id); }
+    const rows = async (words) => { await mia.locator('.pp-list .pp-row', { hasText: words, hasNotText: /Story club|class chat|Demo class/i }).first().click({ button: 'right' }); await mia.getByRole('menu').waitFor(); const r = await mia.getByRole('menuitem').allInnerTexts(); await mia.keyboard.press('Escape'); return r.join(); };
+    assert.match(await rows('Arda'), /Video call/); assert.doesNotMatch(await rows('Leo'), /(Audio|Video) call/, 'the menu rings a classmate');
+    // A call between learners that was on already doesn't ring for her, and she can't join. The teacher's does and she can.
+    const call = (id, by, name) => db(`fs['chats/' + a.id].call = { url: 'mock:/r-9', room: 'r-9', kind: 'video', by: a.by, byName: a.name, at: Date.now(), ended: null, declined: [] };`, { id, by, name });
+    await call('club', made.leo, 'Leo'); const club = await chatOf('club'); assert.equal(await club.getByRole('button', { name: 'Join' }).count(), 0, 'she can join a call between learners'); assert.equal(await mia.getByRole('button', { name: 'Not now' }).count(), 0, 'a call between learners rings');
+    await call('club', 'teacher1', 'Arda'); await (await chatOf('club')).getByRole('button', { name: 'Join' }).waitFor(); await mia.getByRole('button', { name: 'Not now' }).waitFor(); await shot(mia, 'under13-teacher-rings'); await db(`fs['chats/club'].call.ended = Date.now();`);
+    // A link the rules keep from her says so.
+    await mia.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'get', path: 'callLinks/', count: 9, code: 'permission-denied' }]))); await mia.goto(`${BASE}/call/fromleo234`); await mia.getByText('You can’t join this call').waitFor(); await axe(mia, 'A call that isn’t for a learner'); await shot(mia, 'under13-link'); await mia.evaluate(() => sessionStorage.removeItem('mockfs-faults'));
+    // The teacher: one answer, why, and nothing to choose.
+    await p.bringToFront(); const settings = async () => { await p.goto(`${BASE}/class/${C.split('/')[1]}`); await p.getByRole('button', { name: 'Class actions' }).click(); await p.getByRole('menuitem', { name: 'Class settings', exact: true }).click(); const box = p.locator('.cs-dialog'); await box.getByRole('tab', { name: 'Messages', exact: true }).click(); return box; };
+    let box = await settings(); const calls = () => box.locator('.talk-row', { hasText: 'Learners can call' }), choice = () => calls().locator('button, [role=combobox]').first();
+    await calls().getByText('This class is for under 13s, so learners can only call their teachers.').waitFor(); assert.match(await choice().innerText(), /Only teachers/); assert.ok(await choice().isDisabled(), 'the choice can be changed'); await calls().scrollIntoViewIfNeeded(); await shot(p, 'under13-setting'); await axe(p, 'Class settings, calls under 13');
+    // Another age, and back: what was saved is as it was.
+    const age = async (v) => { await box.getByRole('button', { name: 'Learners’ ages' }).or(box.getByRole('combobox', { name: 'Learners’ ages' })).first().click(); await p.getByRole('option', { name: v, exact: true }).click(); };
+    await age('13 to 17'); await p.waitForTimeout(300); assert.match(await choice().innerText(), /Anyone they can message/); assert.ok(!await choice().isDisabled()); await shot(p, 'under13-setting-teens'); await box.getByRole('button', { name: 'Save changes' }).click(); await box.waitFor({ state: 'detached' });
+    assert.equal(await db(`return fs[a].messaging.calls;`, C), 'free'); await mia.bringToFront(); await rings(await chatOf('mates')).waitFor(); await shot(mia, 'teens-mates');
+    // Under 13 again: the offer of starting settings doesn't say calls change, and using it keeps the saved choice.
+    await p.bringToFront(); box = await settings(); await age('Under 13'); await box.locator('.ages-offer').waitFor(); assert.equal(await box.locator('.ages-offer', { hasText: 'Learners can call' }).count(), 0); await box.getByRole('button', { name: 'Use the starting settings for under 13s' }).click(); await box.getByRole('button', { name: 'Save changes' }).click(); await box.waitFor({ state: 'detached' });
+    assert.deepEqual(await db(`const m = fs[a].messaging; return [fs[a].ages, m.calls, m.mode];`, C), ['under13', 'free', 'teacher']);
+    return s;
+  },
 });

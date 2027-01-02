@@ -7,6 +7,8 @@ import { WAS_WORDS } from './words';
 // The figures on the Progress page, all of them counted from the log: nothing is estimated. Free of React, so
 // test/cantonese/plan.test.mjs can check them.
 
+/** What was said into the microphone. */
+const SPOKEN = ['said', 'said-back'];
 /** A finished practice's own line has the same seconds as the lines in it. */
 const counted = (e: LogEvent) => e.did !== 'session';
 export const lastDays = (n: number, now = Date.now()) => Array.from({ length: n }, (_, i) => { const d = new Date(now); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (n - 1 - i)); return localDay(d.getTime()); });
@@ -19,7 +21,7 @@ export function daysOf(events: LogEvent[], days: string[]) {
 export function tonesOf(events: LogEvent[]) {
   const out = new Map<number, { told: number; clear: number; signs: Record<string, number> }>([1, 2, 3, 4, 5, 6].map((t) => [t, { told: 0, clear: 0, signs: {} }]));
   for (const e of events) {
-    if (e.did !== 'said' || !Array.isArray(e.unsure)) continue;
+    if (!SPOKEN.includes(e.did) || !Array.isArray(e.unsure)) continue;
     syllablesOf(e.jyutping).forEach((s, i) => { const t = out.get(toneOf(s)); if (!t || e.unsure!.includes(i) || e.hard?.some((h) => h.i === i && h.what === 'missing')) return; const off = e.hard?.find((h) => h.i === i && h.what === 'tone'); t.told++; if (off) { const w = off.sign ?? 'level'; t.signs[w] = (t.signs[w] ?? 0) + 1; } else t.clear++; });
   }
   return out;
@@ -29,10 +31,12 @@ const BAD = ['again', 'wrong', 'some parts unclear'], GOOD = ['got it', 'right',
 export function troubleOf(events: LogEvent[], most = 5) {
   const by = new Map<string, { id: string; bad: number; of: number; since: number; hard: Hard[]; off: boolean }>();
   for (const e of [...events].sort((a, b) => a.at - b.at)) {
-    if (!e.phrase || (!BAD.includes(e.result) && !GOOD.includes(e.result))) continue;
+    // A reply that wasn't followed is no trouble with the phrase itself.
+    // Nor does a try at a part say how the phrase goes.
+    if (!e.phrase || e.reply || e.did === 'said-part' || (!BAD.includes(e.result) && !GOOD.includes(e.result))) continue;
     const p = by.get(e.phrase) ?? { id: e.phrase, bad: 0, of: 0, since: 0, hard: [], off: false };
     p.of++; if (BAD.includes(e.result)) { p.bad++; p.since = 0; } else p.since++;
-    if (e.did === 'said') { p.off = (e.hard ?? []).some((h) => h.what !== 'stop'); p.hard = e.hard ?? []; }
+    if (SPOKEN.includes(e.did)) { p.off = (e.hard ?? []).some((h) => h.what !== 'stop'); p.hard = e.hard ?? []; }
     by.set(e.phrase, p);
   }
   return [...by.values()].filter((p) => p.off || (p.bad >= 2 && p.since < 2)).sort((a, b) => Number(b.off) - Number(a.off) || b.bad - a.bad || b.bad / b.of - a.bad / a.of).slice(0, most);
@@ -42,7 +46,7 @@ const soundName = (h: Hard) => { const w = splitOf(h.syllable), part = h.part; r
 /** The sounds that went wrong, the most frequent first. */
 export function soundsOf(events: LogEvent[], most = 4) {
   const by = new Map<string, { name: string; n: number; like: Set<string> }>();
-  for (const h of events.flatMap((e) => (e.did === 'said' ? e.hard ?? [] : []))) { if (h.what !== 'sound') continue; const name = soundName(h), x = by.get(name) ?? { name, n: 0, like: new Set<string>() }; x.n++; x.like.add(h.syllable); by.set(name, x); }
+  for (const h of events.flatMap((e) => (SPOKEN.includes(e.did) ? e.hard ?? [] : []))) { if (h.what !== 'sound') continue; const name = soundName(h), x = by.get(name) ?? { name, n: 0, like: new Set<string>() }; x.n++; x.like.add(h.syllable); by.set(name, x); }
   return [...by.values()].sort((a, b) => b.n - a.n).slice(0, most);
 }
 const WAS: Record<string, string> = { high: 'too high', low: 'too low', rise: 'not rising enough', fall: 'not falling enough', level: 'not level' };

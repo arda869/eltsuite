@@ -5,6 +5,7 @@ import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSna
 import { auth, db } from './firebase';
 import { useAuth } from './auth';
 import { OWNER_EMAIL } from './phonAudio';
+import { aiWithPlan, type AiGrant } from '../../functions/ai/access.js';
 import { ORG_PLANS, PLANS, TEACHER_PLANS, planOf, spaceAfter, spaceOf, type Plan } from './plans';
 
 // Running ELT Suite: every teacher's account (plan, space, paused or not, which apps they have),
@@ -262,10 +263,13 @@ export function noteSpace(uid: string, bytes: number) {
 }
 export const saveAccount = (t: Teacher, p: Partial<Account>) => setDoc(doc(db, 'accounts', t.uid), { ...p, name: t.name, email: t.email }, { merge: true });
 
-// A plan for a teacher on their own. No space is ever taken away by it (spaceAfter). `keeps` is what stays beyond the plan.
-export async function savePlan(t: Teacher, a: Account | undefined, plan: Plan) {
-  const keeps = spaceAfter(a, plan);
-  await saveAccount(t, { plan, limitGb: keeps ?? deleteField() } as unknown as Partial<Account>);
+// A plan for a teacher on their own: what it gives, up and down, except what was set by hand (spaceAfter, functions/ai/access.js).
+// Given a plan with AI, a teacher whose AI was off has it on.
+export async function savePlan(t: Teacher, a: Account | undefined, plan: Plan, by: string) {
+  const ai = aiWithPlan((await getDoc(doc(db, 'aiPilot', t.uid))).data() as AiGrant | undefined, plan), b = writeBatch(db);
+  b.set(doc(db, 'accounts', t.uid), { plan, limitGb: spaceAfter(a, plan) ?? deleteField(), name: t.name, email: t.email }, { merge: true });
+  if (ai) b.set(doc(db, 'aiPilot', t.uid), { ...ai, updatedBy: by, updatedAt: serverTimestamp() });
+  await b.commit();
 }
 // null: the plan's amount again.
 export const saveSpace = (t: Teacher, gb: number | null) => saveAccount(t, { limitGb: gb ?? deleteField() } as unknown as Partial<Account>);
@@ -759,7 +763,7 @@ export const orgHasRoom = (o: Org | null | undefined, k: LimitKey) => {
 export const limitMessage = (o: Org, k: LimitKey, to: 'teacher' | 'admin' | 'super' = 'teacher') => {
   const l = orgLimit(o, k) ?? 0;
   const what = LIMITS.find((x) => x.k === k)!;
-  if (k !== 'callMinutes' && to !== 'teacher') return `${o.name} has ${orgUsed(o, k)} ${what.unit} and its limit is ${l}. ${to === 'super' ? 'Raise the limit in Plan and limits.' : k === 'teachers' ? 'Ask ELT Suite for more, or remove a teacher first.' : 'Ask ELT Suite for more.'}`;
+  if (k !== 'callMinutes' && to !== 'teacher') return `${o.name} has ${orgUsed(o, k)} ${orgUsed(o, k) === 1 ? what.unit.replace(/(class)es$|s$/, '$1') : what.unit} and its limit is ${l}. ${to === 'super' ? 'Raise the limit in Plan and limits.' : k === 'teachers' ? 'Ask ELT Suite for more, or remove a teacher first.' : 'Ask ELT Suite for more.'}`;
   return k === 'callMinutes'
     ? `${o.name} has used its ${l} call minutes for this month. Calls open again on the 1st, or when ELT Suite raises the limit.`
     : `${o.name} has reached its limit of ${l} ${what.unit}. Ask an admin of ${o.name} to raise it with ELT Suite.`;

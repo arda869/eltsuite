@@ -149,6 +149,17 @@ test('real answers from AI chats: chatter, a code block, “Task 1”, rules bet
   assert.ok(!words(plain.tasks[1].content).includes('answer key'));
 });
 
+test('a recording says how its script shows only when the teacher chose it', () => {
+  const sound = (attrs) => ({ type: 'media', attrs: { media: '', kind: 'audio', title: 'At the station', ...attrs } }), back = (text) => one(text, 'media').attrs;
+  // Nobody chose: it follows the task's gaps (src/lib/scriptGaps.ts), and the text says nothing.
+  assert.equal(P.writeBlocks([sound({ scriptMode: 'karaoke', scriptAuto: true })]).trim(), '{recording: At the station}');
+  assert.equal(back('{recording: At the station}').scriptAuto, true);
+  for (const [mode, says] of [['karaoke', 'line by line'], ['show', 'shown'], ['none', 'hidden']]) {
+    const text = P.writeBlocks([sound({ scriptMode: mode, scriptAuto: false })]).trim(); assert.equal(text, `{recording: At the station; script: ${says}}`);
+    assert.equal(back(text).scriptAuto, false); assert.equal(back(text).scriptMode, mode);
+  }
+});
+
 test('a picture, a recording or a drawing leaves a readable placeholder that finds it again', () => {
   const picture = { type: 'picture', attrs: { id: 'p1', src: 'media:abc', alt: 'a red bus', size: 'l', crop: '1 2 3 4' } }, sound = { type: 'media', attrs: { media: 'm1', kind: 'audio', title: 'At the station', plays: 2 } };
   const content = [{ type: 'paragraph', content: [{ type: 'text', text: 'Look at ' }, picture] }, sound];

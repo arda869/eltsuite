@@ -124,7 +124,7 @@ try {
   // Payments off: nobody new, and those who pay can still see and stop their payments.
   await admin({ action: 'on', on: false }); assert.deepEqual(Object.keys(await read('admin/payments')).sort(), ['on', 'updatedAt']); await refuses(() => ask({ action: 'checkout', plan: 'teacher', every: 'month' }, ben), 'off'); await refuses(() => ask({ action: 'change', plan: 'teacher', every: 'month' }), 'off');
   p.renew(sub.id); await deliver(); assert.equal((await read('accounts/ana')).plan, 'ai', 'events still count'); await ask({ action: 'cancel' }); await deliver(); p.end(sub.id); await deliver((x) => [...x, ...x]);
-  assert.deepEqual(await read('accounts/ana'), { plan: 'free', limitGb: 10 }, 'Free again, with the space they had'); assert.equal((await read('payments/ana')).running, false);
+  assert.deepEqual(await read('accounts/ana'), { plan: 'free' }, 'Free again, with the Free plan’s space'); assert.equal((await read('payments/ana')).running, false);
   await admin({ action: 'check' }); await admin({ action: 'on', on: true });
 
   // A plan given by hand is never lowered, and a plan it already covers can't be bought.

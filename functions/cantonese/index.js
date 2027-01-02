@@ -7,6 +7,7 @@ import { selectCostFeature } from '../costs/context.js';
 import { fillPhrases } from './fill.js';
 import { hearPhrase } from './hear.js';
 import { ownerOf, useOne } from './owner.js';
+import { suggestReplies } from './replies.js';
 import { sheetWork } from './sheet.js';
 import { speakPhrase } from './speak.js';
 import { listVoices } from './voices.js';
@@ -21,6 +22,7 @@ const ownersOnly = (options, work) => onCall({ region: 'us-central1', secrets: [
   }
 });
 export const cantoneseFill = ownersOnly({ timeoutSeconds: 180 }, fillPhrases);
+export const cantoneseReplies = ownersOnly({ timeoutSeconds: 180 }, suggestReplies);
 export const cantoneseSpeak = ownersOnly({ timeoutSeconds: 120 }, speakPhrase);
 export const cantoneseHear = ownersOnly({ timeoutSeconds: 90 }, hearPhrase);
 export const cantoneseVoices = ownersOnly({ timeoutSeconds: 60 }, async (db, uid) => { await useOne(db, uid, 'voices'); return listVoices(); });

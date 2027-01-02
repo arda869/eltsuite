@@ -43,7 +43,14 @@ const VERBS: [RegExp, string][] = [
 ];
 const DANGER = /^(delete|remove|clear|leave|stop)\b/i;
 
+// A question opened by Enter in a box isn't answered by that same press: the press would go on to the button that has
+// the focus now, and the answer would be given before anyone had read the question.
+function askedByEnter() {
+  const e = window.event;
+  if (e instanceof KeyboardEvent && e.type === 'keydown' && e.key === 'Enter') e.preventDefault(), muteHeldEnter();
+}
 function open(r: Omit<Req, 'resolve'>) {
+  askedByEnter();
   return new Promise<unknown>((resolve) => {
     const req = { ...r, resolve };
     if (push) push(req);

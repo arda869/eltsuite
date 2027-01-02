@@ -40,11 +40,9 @@ export const PLANS: PlanInfo[] = [...TEACHER_PLANS, SCHOOL];
 export const planOf = (k?: string | null): PlanInfo => PLANS.find((p) => p.k === (k ?? 'free')) ?? PLANS[0];
 export const spaceOf = (a?: { plan?: Plan; limitGb?: number } | null) => a?.limitGb ?? planOf(a?.plan).gb;
 
-/** What a new plan does to a teacher's space. It never takes any away: more than the plan gives stays, as an amount
- *  of their own, until a super admin chooses the plan's amount. undefined: the plan's amount. */
+/** What a new plan does to a teacher's space: it becomes the new plan's, up or down. An amount a super admin set by hand
+ *  (`limitGb`) stays, and so do the 50 GB of the older School plan. No file is ever deleted: a teacher over their space
+ *  keeps every file and can't add more until there is room (scripts/space.mjs). undefined: the plan's amount. */
 export function spaceAfter(a: { plan?: Plan; limitGb?: number } | null | undefined, to: Plan): number | undefined {
-  const now = spaceOf(a), plan = planOf(to).gb;
-  if (now > plan) return now;
-  // An amount set by hand below the old plan's stays too: someone chose it.
-  return a?.limitGb !== undefined && a.limitGb < planOf(a.plan).gb ? a.limitGb : undefined;
+  return a?.limitGb ?? (a?.plan === 'school' && to !== 'school' ? planOf('school').gb : undefined);
 }
