@@ -21,10 +21,12 @@ try {
   const note = db => getDoc(doc(db, 'sharedDocs/file/taskNotes/task'));
   await assertSucceeds(note(owner));
   await assertSucceeds(note(colleague));
-  await assertSucceeds(getDoc(doc(learner, 'sharedDocs/file/tasks/task')));
+  // The task holds its answers: a learner gets it from our server without them (test/shared-lesson.mjs), never from here.
+  await assertFails(getDoc(doc(learner, 'sharedDocs/file/tasks/task')));
+  await assertSucceeds(getDoc(doc(learner, 'sharedDocs/file')));
   await assertFails(note(learner));
   await assertFails(setDoc(doc(learner, 'sharedDocs/file/taskNotes/forged'), { text: 'No' }));
-  console.log('PASS standalone notes: owner and teacher collaborator read; learner file member cannot read or write.');
+  console.log('PASS standalone notes: owner and teacher collaborator read; learner file member opens the file, not its tasks or notes.');
 } finally {
   await env.cleanup();
 }
