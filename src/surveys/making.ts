@@ -49,6 +49,8 @@ export function changeKind(q: SurveyQ, type: SurveyType): SurveyQ {
 }
 export const newSection = (): SurveySection => ({ id: 's' + newId(), title: '', text: '', questions: [] });
 export const blankSurvey = (): SurveyForm => cleanSurvey({ layout: 'one', look: 'professional', art: 'hills', sections: [{ id: 's' + newId(), title: '', text: '', questions: [newQuestion('single')] }] });
+/** Nothing is written in it yet, as it is when it is made. */
+export const isBlank = (s: SurveyForm) => { const all = questionsOf(s), q = all[0]; return s.sections.length === 1 && all.length === 1 && !s.intro.trim() && !s.sections[0].title.trim() && !s.sections[0].text.trim() && q.type === 'single' && !q.prompt.trim() && !q.help && !q.other && !q.options?.some((o) => o.trim()) && q.options?.length === 2; };
 /** A file's survey, made whole. */
 export const surveyOf = (raw: unknown): SurveyForm => cleanSurvey(raw);
 
@@ -150,6 +152,8 @@ export function before(s: SurveyForm, at: { q?: string; section?: string }): Sur
   return s.sections.slice(0, i + 1).flatMap((x) => x.questions);
 }
 
+/** Whether an answer can lead past a question: then nobody knows yet how many they get. */
+export const canSkip = (s: SurveyForm) => s.sections.some((x) => !!x.next?.length || x.questions.some((q) => q.showIf));
 /** About how long it takes, in minutes, as people read and answer it. */
 export function minutes(s: SurveyForm) {
   const secs = questionsOf(s).reduce((n, q) => n + (q.type === 'text' ? 40 : q.type === 'short' ? 18 : q.type === 'grid' ? 6 + 6 * (q.rows?.length ?? 1) : q.type === 'rank' ? 20 : 9), 10);

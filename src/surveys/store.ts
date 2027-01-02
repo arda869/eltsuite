@@ -57,7 +57,23 @@ export function useSurveyNews(uid: string | undefined): { id: string; title: str
 /** How many have answered, where that may be said: nothing about an anonymous survey while it is open. */
 export const countLine = (r: Round) => (r.few ? 'fewer than five answers' : r.hidden ? '' : answersCount(r.count));
 /** What closing an anonymous survey does, said before it is closed. */
-export const closeWords = (title: string) => `Close this survey? Nobody can answer “${title}” after that. If five people or more have answered, you see the results. If fewer have answered, nobody sees the answers. You can ask again later, in a new round. You can’t undo this.`;
+/** `known`: the page already says that enough people have answered. */
+export const closeWords = (title: string, known = false) => `Close this survey? Nobody can answer “${title}” after that. ${known ? '' : 'We can’t tell you yet if five people have answered. '}If five people or more have answered, you see the results. If fewer have answered, nobody sees the answers. You can ask again later, in a new round. You can’t undo this.`;
+/** A survey's name at the end of a sentence: one that ends with its own mark gets no full stop as well. */
+export const atEnd = (title: string) => `“${title}”${/[.?!…]$/.test(title.trim()) ? '' : '.'}`;
+/** What people are told about their names, in a message. */
+const seesNames = (anonymous: boolean) => (anonymous ? 'Your answers are anonymous.' : 'I can see your name with your answers.');
+/** The words over the survey in a chat: the first time, in a new round, and as a reminder, so nobody takes one for another. */
+export const askWords = {
+  first: (title: string, anonymous: boolean) => `Please answer this survey: ${atEnd(title)} ${seesNames(anonymous)}`,
+  again: (title: string, anonymous: boolean) => `Please answer this survey again: ${atEnd(title)} ${seesNames(anonymous)}`,
+  // Nobody can say who has answered an anonymous one, so its reminder goes to everybody and says so.
+  reminder: (title: string, anonymous: boolean) => (anonymous ? `A reminder for everyone. If you haven’t answered this survey yet, please answer it: ${atEnd(title)} ${seesNames(true)}` : `A reminder. You haven’t answered this survey yet: ${atEnd(title)} ${seesNames(false)}`),
+};
+/** What asking again does, said before it is done. An open anonymous round closes for good with it. */
+export const againWords = (title: string, s: SurveyState) => { const r = roundNow(s)!, next = `Round ${r.n + 1} starts with the questions as they are now`; return s.anonymous && openNow(r)
+  ? `Ask “${title}” again? ${next}, and round ${r.n} closes for good. If five people or more have answered round ${r.n}, you see its results. If fewer have answered, nobody sees the answers. You can’t undo this.`
+  : `Ask “${title}” again? ${next}, and round ${r.n} closes. The same people can answer, and your answers so far stay.`; };
 export const answersCount = (n: number) => (n === 1 ? '1 answer' : `${n} answers`);
 export const roundNow = (s?: SurveyState | null) => s?.rounds.at(-1);
 export const openNow = (r?: Round, now = Date.now()) => !!r?.open && !(r.closesAt && now >= r.closesAt) && !(r.most && r.count >= r.most);

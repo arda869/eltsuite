@@ -22,6 +22,8 @@ export function read(place: string): Held | null {
   try { const h = borrowed() ? null : JSON.parse(localStorage.getItem(place) ?? 'null') as Held | null; if (h && typeof h === 'object') return h; } catch { /* only this page has them */ }
   return here.get(place) ?? null;
 }
+/** Somebody signed in has begun this round of a survey here, and hasn't sent it. */
+export const begunHere = (id: string, uid: string | undefined, round: number, now = Date.now()) => { const h = uid ? read(mineAt(uid) + id) : null; return !!h && h.round === round && h.till > now && Object.keys(h.answers ?? {}).length > 0; };
 export function dropUnsent(place: string) { here.delete(place); try { localStorage.removeItem(place); } catch { /* nothing kept */ } }
 /** Who is signed in here now (lib/auth.tsx): what somebody else wrote goes, and so does what is too old. `left`: they have
  *  just signed out, so nothing stays, whichever way they came to it. */

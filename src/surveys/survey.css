@@ -135,6 +135,8 @@ textarea.svq-field { display: block; min-height: 128px !important; resize: none;
 .svq-write .svq-how { margin-top: 8px; }
 .svq-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .svq-steps .svq-opt, .svq-faces .svq-opt { justify-content: center; padding: 0 4px; text-align: center; }
+/* 10 is one number, never 1 over 0. */
+.svq-steps .svq-opt > span { white-space: nowrap; overflow-wrap: normal; }
 .svq-steps .svq-opt { min-height: 64px; font: 700 20px/1 var(--sans); font-variant-numeric: tabular-nums; }
 .svq-steps .svq-opt[data-on], .svq-faces .svq-opt[data-on] { background: var(--svy); color: #fff; }
 .svq-ends { display: flex; justify-content: space-between; gap: 24px; margin-top: 8px; color: var(--muted); font-size: 15px; }

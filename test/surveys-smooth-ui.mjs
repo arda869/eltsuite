@@ -17,7 +17,7 @@ const LONG = { v: 1, intro: '', layout: 'one', look: 'paper', art: 'mountain', a
 
 async function writing({ p, errors }, BASE) {
   const { id } = await sent(p, BASE); await p.evaluate(async ([id, form]) => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'); await db.doc(`sharedDocs/${id}`).update({ survey: form }); }, [id, LONG]);
-  await slow(p, 300); await p.goto(`${BASE}/doc/${id}`); const card = (n) => p.locator('.svc-card').nth(n); await card(4).waitFor(); await p.locator('.svc-now').getByText('Show the changes').waitFor();
+  await slow(p, 300); await p.goto(`${BASE}/doc/${id}`); const card = (n) => p.locator('.svc-card').nth(n); await card(4).waitFor(); await p.locator('.svc-now').getByText('Send the changes').waitFor();
   // Every page is as high from the start as when it is drawn, so the list on the left goes to the right place at once.
   const heights = () => p.locator('.svc-card .svc-sheet').evaluateAll((l) => l.map((x) => Math.round(x.offsetHeight / 4)));
   const before = await heights(); await p.locator('.svo-item .svo-row').nth(4).click(); await p.waitForTimeout(1200);

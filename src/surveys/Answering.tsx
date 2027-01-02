@@ -8,7 +8,7 @@ import { Chevron } from '../components/Chevron';
 import { UiIcon } from '../components/UiIcon';
 import { surveyColour } from './colour';
 import { AnswerInput, type Load } from './AnswerInput';
-import { minutes } from './making';
+import { canSkip, minutes } from './making';
 import { isTall, SayIn, sayIn, useSay, type More } from './pageWords';
 import type { About, Sent } from './store';
 import { lookOf, sizeOf, titleSize, useLook, useWholeWords } from './look';
@@ -85,7 +85,17 @@ function Pages({ survey: main, about, load, onSend, asksName, mine, preview, don
   const go = (to: string, w: 1 | -1) => { setWay(w); setFailed(''); setWrong({}); setAt(to); };
   // Each page starts at its top, and a screen reader starts with its heading.
   const moved = useRef(false);
-  useEffect(() => { if (!moved.current) { moved.current = true; return; } page.current?.scrollTo(0, 0); page.current?.querySelector<HTMLElement>('[data-start]')?.focus({ preventScroll: true }); }, [at]);
+  // One question to write an answer to: the cursor is in its box, which a screen reader reads with its question. Not with a
+  // finger, where a keyboard would come up over the page.
+  useEffect(() => { if (!moved.current) { moved.current = true; return; } page.current?.scrollTo(0, 0); const box = step?.questions.length === 1 && ['short', 'text', 'number'].includes(step.questions[0].type) && matchMedia('(hover: hover) and (pointer: fine)').matches && page.current?.querySelector<HTMLElement>('.svy-q .svq-field'); (box || page.current?.querySelector<HTMLElement>('[data-start]'))?.focus({ preventScroll: true }); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Escape closes the preview, and the button that opened it has the keyboard again.
+  const shut = useRef(preview?.onClose), before = useRef(document.activeElement as HTMLElement | null), closes = !!preview?.onClose; shut.current = preview?.onClose;
+  useEffect(() => {
+    if (!closes) return;
+    const was = before.current, key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); shut.current?.(); } };
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('keydown', key); was?.focus({ preventScroll: true }); };
+  }, [closes]);
   // A page that is no longer on the way (an answer before it changed) gives its place to the first.
   useEffect(() => { if (at !== 'cover' && at !== 'end' && i < 0) setAt(steps[0]?.key ?? 'cover'); }, [at, i]); // eslint-disable-line react-hooks/exhaustive-deps
   const back = () => go(i > 0 ? steps[i - 1].key : 'cover', -1);
@@ -132,7 +142,7 @@ function Pages({ survey: main, about, load, onSend, asksName, mine, preview, don
   return (
     <div className="svy-frame" data-sv-look={worn?.k ?? look} data-wait={worn ? undefined : ''}><div className="svy" lang={code} dir={dirOf(code)} data-tall={isTall(code) || undefined} data-two={code2 ? '' : undefined} data-light-ok="" data-at={at === 'cover' || at === 'end' ? at : 'step'} data-layout={survey.layout} data-words={sizeOf(step?.questions.map((q) => ({ ...q, prompt: q.prompt + (q2.get(q.id)?.prompt ?? '') })))} data-title={titleSize([title, title2].filter(Boolean).join(' '))} data-left={step ? Math.min(3, steps.length - 1 - i) : undefined} style={{ ['--svy' as string]: colour }}>
       {Page && <Page {...lk} />}
-      {preview && <div className="svy-preview" lang="en" dir="ltr" role="region" aria-label="Preview"><span><b>Preview</b> Try it each way. Nothing is sent.</span>{preview.onClose && <button type="button" className="btn small-btn" onClick={preview.onClose}>Close</button>}</div>}
+      {preview && <div className="svy-preview" lang="en" dir="ltr" role="region" aria-label="Preview"><span><b>Preview</b> Try different answers. Nothing is sent.</span>{preview.onClose && <button type="button" className="btn small-btn" onClick={preview.onClose}>Close</button>}</div>}
       <div className="svy-page" ref={page}>
         {at === 'cover' ? (
           <div className="svy-cover">
@@ -159,7 +169,7 @@ function Pages({ survey: main, about, load, onSend, asksName, mine, preview, don
                   : <><p>{two(!saved ? 'notKept' : unsent?.short ? 'onDeviceDays' : 'onDevice', { n: LINK_DAYS })}</p><button type="button" className="svy-back" onClick={() => setClearing(true)}><span>{two('again')}</span></button></>}
               </div>}
               {leave && <button type="button" className="svy-back svy-leave" onClick={leave}><span>{two('notNow')}</span></button>}
-              <p className="svy-long">{[code, ...(code2 ? [code2] : [])].map((c, k) => { const l = k ? sayIn(c, words) : say, line = `${l.t('questions', { n: all.length })} · ${l.t('minutes', { n: minutes(survey) })}`; return k ? <span key={c} className="svy-two" lang={c} dir={dirOf(c)}>{line}</span> : line; })}</p>
+              <p className="svy-long">{[code, ...(code2 ? [code2] : [])].map((c, k) => { const l = k ? sayIn(c, words) : say, line = `${l.t(canSkip(survey) ? 'upTo' : 'questions', { n: all.length })} · ${l.t('minutes', { n: minutes(survey) })}`; return k ? <span key={c} className="svy-two" lang={c} dir={dirOf(c)}>{line}</span> : line; })}</p>
               {foot && <div className="svy-foot">{foot}</div>}
             </form>
           </div>

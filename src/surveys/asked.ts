@@ -26,7 +26,7 @@ export function useAsked(id: string, title: string, state: SurveyState | null | 
   const tell = async (who: typeof asked, words: string): Promise<Told> => {
     const all: Told = { sent: [], notAllowed: [], failed: [] };
     if (!dir) return all;
-    for (const c of [...new Set(who.map((x) => x.classId))]) { const t = await sendEach(dir.me, who.filter((x) => x.classId === c).map((x) => x.p), () => placeCard({ kind: 'survey', title, to: answerPath(id, c) }, dir.me, words)); for (const k of ['sent', 'notAllowed', 'failed'] as const) all[k].push(...t[k]); }
+    for (const c of [...new Set(who.map((x) => x.classId))]) { const t = await sendEach(dir.me, who.filter((x) => x.classId === c).map((x) => x.p), () => placeCard({ kind: 'survey', title, to: answerPath(id, c) }, dir.me, words, words)); for (const k of ['sent', 'notAllowed', 'failed'] as const) all[k].push(...t[k]); }
     return all;
   };
   return { asked, left, tell, did, on: on && !!dir };

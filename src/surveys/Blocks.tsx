@@ -18,10 +18,10 @@ const WHY: Record<string, string> = {
   small: 'Some parts have fewer than five people, so they aren’t compared here. This is everyone together.',
   none: 'There is nothing to compare in this round. This is everyone together.',
 };
-/** Answers to an anonymous survey that are never shown, and why. */
+/** Answers to an anonymous survey that are never shown, and why: for its maker, and for whoever they show the dashboard to. */
 export const LEFT = {
-  in: 'Fewer than five of the people you asked by name or in a class answered, so what they said isn’t shown. These are the answers from the link.',
-  late: 'A few people answered after the last results you saw. Their answers aren’t shown, because you could work out who wrote them.',
+  in: 'Fewer than five of the people asked by name or in a class answered, so what they said isn’t shown. These are the answers from the link.',
+  late: 'A few people answered after the last results were shown. Their answers aren’t shown, because somebody could work out who wrote them.',
 };
 /** People who are in no part, because they didn't answer the question the parts are made from. */
 function leftOut(r: Reading) {

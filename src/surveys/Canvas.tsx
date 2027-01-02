@@ -10,7 +10,7 @@ import { AnswerInput, Mark } from './AnswerInput';
 import { surveyColour } from './colour';
 import { gripRow } from './grip';
 import { Grow } from './Grow';
-import { condWords, copyQuestion, mapQuestion, mapSection, minutes, moveQuestion, newSection, nudge, putBack, removeQuestion, removeSection, sectionBack, sectionName } from './making';
+import { condWords, copyQuestion, mapQuestion, mapSection, canSkip, minutes, moveQuestion, newSection, nudge, putBack, removeQuestion, removeSection, sectionBack, sectionName } from './making';
 import { Mark as SuiteMark } from '../components/Mark';
 import { useChoosing } from './press';
 import { lookOf, sizeOf, titleSize, useLook } from './look';
@@ -33,7 +33,7 @@ type Shared = { survey: SurveyForm; change: (s: SurveyForm) => void; space: stri
 /** The survey as it is when Undo is pressed, not when something was deleted. */
 type Latest = { current: SurveyForm };
 
-/** Choices written in place: Enter goes on to a new one, Backspace in an empty one takes it away, and a pasted list becomes many. */
+/** Choices written in place: Enter goes to the empty one below, or on to a new one, Backspace in an empty one takes it away, and a pasted list becomes many. */
 function Rows({ list, set, name, least, most, mark, onOrder, other, more, how }: { list: string[]; /** Words only. */ set: (l: string[]) => void; name: string; least: number; most: number; mark: (i: number) => ReactNode; /** The old place of each one, -1 for a new one: `words` are theirs now. */ onOrder: (order: number[], words: string[]) => void; /** After the last one: “Other…”. */ other?: ReactNode; /** Beside Add. */ more?: ReactNode; /** Over them: what people read. */ how?: string }) {
   const box = useRef<HTMLDivElement>(null);
   // The cursor is in the new line as soon as it is drawn: the next letter may already be on its way.
@@ -51,7 +51,7 @@ function Rows({ list, set, name, least, most, mark, onOrder, other, more, how }:
           <Grip label={`Move ${name} ${i + 1}`} onPointerDown={(e) => gripRow(e, { row: e.currentTarget.closest<HTMLElement>('.svc-row')!, onto: () => [...box.current!.querySelectorAll<HTMLElement>('.svc-row')], drop: (el, after) => move(i, Number(el.dataset.row) + (after ? 1 : 0)), landed: (el, after) => { const at = Number(el.dataset.row) + (after ? 1 : 0); return box.current?.querySelector<HTMLElement>(`:scope > [data-row="${i < at ? at - 1 : at}"]`) ?? null; } })} onKeyDown={moveKeys((w) => { if (i + w < 0 || i + w >= list.length) return; move(i, w > 0 ? i + 2 : i - 1); window.setTimeout(() => box.current?.querySelectorAll<HTMLElement>('.svc-grip')[i + w]?.focus(), 0); })} />
           {mark(i)}
           <Grow className="svc-in" oneLine value={o} maxLength={MOST.option} aria-label={`${name[0].toUpperCase() + name.slice(1)} ${i + 1}`} placeholder={`${name[0].toUpperCase() + name.slice(1)} ${i + 1}`} onText={(t) => set(list.map((x, k) => (k === i ? t : x)))}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { if (i === list.length - 1 || !e.shiftKey) insert(i + 1, ['']); } else if (e.key === 'Backspace' && !o && list.length > least) { e.preventDefault(); drop(i); } }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { const below = box.current?.querySelectorAll<HTMLTextAreaElement>('textarea')[i + 1]; if (i < list.length - 1 && !list[i + 1].trim()) below?.focus(); else if (i === list.length - 1 || !e.shiftKey) insert(i + 1, ['']); } else if (e.key === 'Backspace' && !o && list.length > least) { e.preventDefault(); drop(i); } }}
             onPaste={(e) => { const lines = e.clipboardData.getData('text').split(/\r?\n/).map((x) => x.replace(/^\s*(?:[-•*]|\(?[a-z0-9]{1,2}[.)])\s+/i, '').trim()).filter(Boolean); if (lines.length < 2) return; e.preventDefault(); if (o.trim()) insert(i + 1, lines); else { onOrder([...all.slice(0, i + 1), ...lines.slice(1).map(() => -1), ...all.slice(i + 1)].slice(0, most), [...list.slice(0, i), ...lines, ...list.slice(i + 1)].slice(0, most)); } }} />
           <Cross label={`Remove ${name} ${i + 1}`} disabled={list.length <= least} onClick={() => drop(i)} />
         </div>
@@ -83,7 +83,7 @@ function Pictures({ q, survey, change, space }: { q: SurveyQ } & Shared) {
 function Body({ q, survey, change, space }: { q: SurveyQ } & Shared) {
   const put = (patch: Partial<SurveyQ>) => change(mapQuestion(survey, q.id, (x) => ({ ...x, ...patch })));
   if (q.type === 'single' || q.type === 'multi' || q.type === 'rank') return (
-    <Rows list={q.options ?? []} name="choice" least={q.other ? 1 : 2} most={MOST.options} how={q.type === 'multi' ? 'You can choose more than one.' : q.type === 'rank' ? 'Press your number 1 first. Then press the next one.' : undefined} more={!q.other && q.type !== 'rank' && <button type="button" className="svc-add is-quiet" onClick={() => put({ other: true })}>Add “Other…”</button>} mark={(i) => (q.type === 'rank' ? <span className="svq-n" aria-hidden="true">{i + 1}</span> : <Mark square={q.type === 'multi'} />)} set={(options) => put({ options })} onOrder={(order, words) => change(reorder(survey, q.id, order, words))}
+    <Rows list={q.options ?? []} name="choice" least={q.other ? 1 : 2} most={MOST.options} how={q.type === 'multi' ? 'You can choose more than one.' : q.type === 'rank' ? 'Press your first choice. Then press your second, and so on.' : undefined} more={!q.other && q.type !== 'rank' && <button type="button" className="svc-add is-quiet" onClick={() => put({ other: true })}>Add “Other…”</button>} mark={(i) => (q.type === 'rank' ? <span className="svq-n" aria-hidden="true">{i + 1}</span> : <Mark square={q.type === 'multi'} />)} set={(options) => put({ options })} onOrder={(order, words) => change(reorder(survey, q.id, order, words))}
         other={q.other && <div className="svc-row svq-opt is-other"><span className="svc-grip" /><Mark square={q.type === 'multi'} /><span className="svc-in">Other… <small>People write their own</small></span><Cross label="Remove Other" disabled={(q.options?.length ?? 0) < 2} onClick={() => put({ other: undefined })} /></div>} />
   );
   if (q.type === 'grid') return (
@@ -157,7 +157,7 @@ export function Canvas({ survey, change, sel, onSel: onChoose, hold, space, titl
     const says = [q.needed && 'Needs an answer', q.showIf && `Shows when ${condWords(survey, q.showIf)}`].filter(Boolean) as string[];
     const words = (
       <section className="svy-q" data-kind={q.type} data-fit="">
-        <h2>{!one && <span className="svy-num">{n}</span>}<Grow className="svc-in svc-prompt" oneLine value={q.prompt} maxLength={MOST.prompt} aria-label={`Question ${n}`} placeholder="Write your question" onText={(prompt) => change(mapQuestion(survey, q.id, (x) => ({ ...x, prompt })))} /></h2>
+        <h2>{!one && <span className="svy-num">{n}</span>}<Grow className="svc-in svc-prompt" oneLine value={q.prompt} maxLength={MOST.prompt} aria-label={`Question ${n}`} placeholder="Write your question" onKeyDown={(e) => { if (e.key !== 'Enter' || e.nativeEvent.isComposing) return; const first = e.currentTarget.closest('.svy-q')?.querySelector<HTMLTextAreaElement>('.svc-rows textarea'); first?.focus(); first?.setSelectionRange(first.value.length, first.value.length); }} onText={(prompt) => change(mapQuestion(survey, q.id, (x) => ({ ...x, prompt })))} /></h2>
         {(on || q.help) && <div className="svy-help"><Grow className="svc-in svc-help" oneLine value={q.help ?? ''} maxLength={MOST.help} aria-label="A note under the question" placeholder="Add a note, if it helps" onText={(help) => change(mapQuestion(survey, q.id, (x) => ({ ...x, help: help || undefined })))} /></div>}
         <Body q={q} survey={survey} change={change} space={space} />
       </section>
@@ -222,7 +222,7 @@ export function Canvas({ survey, change, sel, onSel: onChoose, hold, space, titl
               <button type="button" className="svy-who svc-who" data-tip="Change who sees the answers" onClick={toSettings}><UiIcon name={anonymous ? 'lock' : 'person'} size={22} /><span>{anonymous ? <><b>Your answers are anonymous.</b> {teacher} can’t see who wrote them.</> : <b>{teacher} can see your name and your answers.</b>}</span></button>
               {asksName && !anonymous && <p className="svc-says"><span>People who open the link write their name first, so you don’t need to ask for it.</span></p>}
               <span className="svy-go" aria-hidden="true">Start</span>
-              <p className="svy-long">{all.length === 1 ? '1 question' : `${all.length} questions`} · about {mins === 1 ? '1 minute' : `${mins} minutes`}</p>
+              <p className="svy-long">{all.length === 1 ? '1 question' : canSkip(survey) ? `Up to ${all.length} questions` : `${all.length} questions`} · about {mins === 1 ? '1 minute' : `${mins} minutes`}</p>
             </div>
           </div>)}
         </header>

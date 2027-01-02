@@ -13,7 +13,8 @@ const tint = (t: StartTemplate) => ({ ['--app' as string]: APP_COLOUR[t.app] });
 // More templates: every template of an app in its groups on the left, and the chosen one's first page,
 // large, on the right. On a phone the page opens in place of the list.
 
-export function TemplateBrowser({ list, makeLabel, menu, onMake, onClose }: {
+export function TemplateBrowser({ title = 'More templates', list, makeLabel, menu, onMake, onClose }: {
+  title?: string;
   list: StartTemplate[];
   /** “Make this lesson” */
   makeLabel: (t: StartTemplate) => string;
@@ -37,7 +38,7 @@ export function TemplateBrowser({ list, makeLabel, menu, onMake, onClose }: {
     if (first && !groups.find((x) => x.name === g)?.items.includes(on)) setOn(first);
   };
   return (
-    <Window size="xl" steady title="More templates" onClose={onClose} className={'mk-win' + (looking ? ' looking' : '')} bodyClassName="wn-split mk-win-b"
+    <Window size="xl" steady title={title} onClose={onClose} className={'mk-win' + (looking ? ' looking' : '')} bodyClassName="wn-split mk-win-b"
       actions={<>
         <button type="button" className="btn ghost mk-back" onClick={() => setLooking(false)}><UiIcon name="back" size={16} /> All templates</button>
         <button type="button" className="btn primary" aria-haspopup={menu?.(on) ? 'menu' : undefined} onClick={(e) => onMake(on, e.currentTarget)}>{makeLabel(on)}{menu?.(on) && <Chevron />}</button>

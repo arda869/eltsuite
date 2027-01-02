@@ -22,7 +22,7 @@ import { surveyOf } from './making';
 import { viewWords } from '../../functions/surveys/languages.js';
 import { readyCodes } from '../../functions/surveys/translation.js';
 import { PickLanguage, SendLanguages, type LangChoice } from './SendLanguages';
-import { answerPath, closeWords, countLine, desk, linkTo, openNow, roundNow, useSurveyState, whyNot, type SurveyState } from './store';
+import { answerPath, askWords, closeWords, countLine, desk, linkTo, openNow, roundNow, useSurveyState, whyNot, type SurveyState } from './store';
 
 // The one window a survey is sent from: to a class (it stands in the class, and a message tells its learners), into a lesson,
 // or by a link or QR code. Who was asked, when it closes and Close the survey are here too, and the way to show the dashboard
@@ -61,9 +61,9 @@ export function SendSurvey({ d, title, state, anonymous, uid, before, into, onCo
   const send = async () => {
     const cls = picked.filter((k) => k.startsWith('c:')).map((k) => k.slice(2)), who = people(picked), all = picked.includes('org'), tells = tell && messages && !!dir;
     const names = picked.map((k) => options.find((o) => o.key === k)?.name ?? '').filter(Boolean).join(', ');
-    const words = note.trim() || `Please answer this survey: ${title}. ${anonymous ? 'Your answers are anonymous.' : 'I can see your name with your answers.'}`;
+    const words = note.trim() || askWords.first(title, anonymous); // over the card in the chat, and in the list of chats
     let missed = 0;
-    const post = async (list: Person[], classId?: string) => { if (!tells || !list.length) return; const t = await sendEach(dir!.me, list, () => placeCard({ kind: 'survey', title, to: answerPath(id, classId) }, dir!.me, words, note)).catch(() => ({ sent: [], notAllowed: [], failed: list })); missed += t.failed.length + t.notAllowed.length; };
+    const post = async (list: Person[], classId?: string) => { if (!tells || !list.length) return; const t = await sendEach(dir!.me, list, () => placeCard({ kind: 'survey', title, to: answerPath(id, classId) }, dir!.me, words, words)).catch(() => ({ sent: [], notAllowed: [], failed: list })); missed += t.failed.length + t.notAllowed.length; };
     const ok = await run(async () => {
       await before();
       // It stands in each class, and asks it from there: hiding or deleting it there stops that class's answers. One that has
