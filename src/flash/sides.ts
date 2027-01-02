@@ -131,6 +131,12 @@ export function gapOf(card: Card, example?: string): { field: string; text: stri
   return hit ? { field, text: g.text.trim(), ...hit } : null;
 }
 
+/** The example with its expression left out, in plain words: what a question asks. Empty when the expression isn't in it. */
+export function gappedExample(cfg: FlashConfig, card: Card): string {
+  const r = rolesOf(cfg), set = gapOf(card, r.example), field = set?.field ?? r.example; if (!field) return '';
+  const line = lineOf(card.f[field]), hit = set ?? findForm(line, r.target ? plainOf(card.f[r.target], { ipa: false }) : '');
+  return hit ? (line.slice(0, hit.start) + GAP + line.slice(hit.end)).replace(/\s+/g, ' ').trim() : '';
+}
 // A gap for words chosen in the example: the words as written there, and where they start.
 export function gapFor(sentence: CardValue | undefined, field: string, start: number, end: number): CardGap | null {
   const line = lineOf(sentence);
