@@ -36,7 +36,11 @@ export async function shrinkPhoto(f: File): Promise<File> {
   return small && (heic || small.size < f.size) ? small : withoutPlace(f);
 }
 
-export async function sendFile(classId: string, owner: string, learnerId: string, taskId: string, f: File, onProgress?: (p: number) => void, /** The lesson it is sent in: a closed one takes no new files. */ itemId = '', /** What it is for: 'say' is a pronunciation recording, which goes when its lesson does (lesson-deleted.js). */ use = ''): Promise<SentFile> {
+// Files on their way: the end of a lesson waits for them before it says that everything is saved.
+const going = new Set<Promise<unknown>>();
+export const filesSent = async () => { while (going.size) await Promise.allSettled([...going]); await new Promise((ok) => setTimeout(ok, 0)); };
+export function sendFile(...of: Parameters<typeof send>) { const p = send(...of); going.add(p); const done = () => void going.delete(p); p.then(done, done); return p; }
+async function send(classId: string, owner: string, learnerId: string, taskId: string, f: File, onProgress?: (p: number) => void, /** The lesson it is sent in: a closed one takes no new files. */ itemId = '', /** What it is for: 'say' is a pronunciation recording, which goes when its lesson does (lesson-deleted.js). */ use = ''): Promise<SentFile> {
   const bytes = new Uint8Array(await f.arrayBuffer());
   const ref = doc(collection(db, 'classes', classId, 'files'));
   const parts = Math.max(1, Math.ceil(bytes.length / PART));
