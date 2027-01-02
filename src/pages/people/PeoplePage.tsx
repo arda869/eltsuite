@@ -542,9 +542,9 @@ function People() {
             ) : (
               <div className="msg-empty">
                 <UiIcon name="message" size={30} />
-                <strong>Choose a chat, or start a new one</strong>
+                <strong>{dir?.mode === 'off' ? 'Choose a chat' : 'Choose a chat, or start a new one'}</strong>
                 <span className="hint">{dir?.over ? `${CLASS_OVER}. You can still read your messages.` : dir?.mode === 'teacher' ? 'Write to your teacher.' : 'Write to a classmate, a group or your teacher.'}</span>
-                <button type="button" className="btn" onClick={() => setCreating('chat')}>New chat</button>
+                {dir?.mode !== 'off' && <button type="button" className="btn" onClick={() => setCreating('chat')}>New chat</button>}
               </div>
             )}
           </main>

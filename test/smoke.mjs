@@ -10058,10 +10058,10 @@ const J = {
     await s.p.getByRole('button', { name: 'Later', exact: true }).click();
     await s.p.getByRole('button', { name: 'Account', exact: true }).click(); await s.p.getByRole('menuitem', { name: 'Change my PIN or password', exact: true }).click();
     const win = s.p.getByRole('dialog', { name: 'Change how I sign in' });
-    const change = async (now) => { await win.getByLabel('Your current PIN or password').fill(now); await win.getByLabel('New PIN (4 numbers)').fill('4321'); await win.getByLabel('Type it again').fill('4321'); await win.getByRole('button', { name: 'Save', exact: true }).click(); };
+    const change = async (now, enter) => { await win.getByLabel('Your current PIN or password').fill(now); await win.getByLabel('New PIN (4 numbers)').fill('4321'); await win.getByLabel('Type it again').fill('4321'); if (enter) await s.p.keyboard.press('Enter'); else await win.getByRole('button', { name: 'Save', exact: true }).click(); };
     await change('0000'); await win.getByText('That’s not your current PIN or password.', { exact: true }).waitFor();
     await drop('set', `classes/${s.demo.classId}/secrets/`); await change(l.pin); await win.getByText('We couldn’t save your new PIN or password. Check your internet and try again. Your old one still works.', { exact: true }).waitFor();
-    await change(l.pin); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
+    await change(l.pin, true); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
     return s;
   },
   'Minigames: every card says how the game can be played': async (b) => { const s = await session(b); await playWaysUi(s, BASE, axe, A11Y_FOUND); return s; },
