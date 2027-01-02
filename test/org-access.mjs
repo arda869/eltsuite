@@ -186,6 +186,20 @@ try {
   const reads = ['classes/p1', 'classes/o1', 'classes/o1/items/l1/tasks/t1', 'sharedDocs/f1', 'sharedDocs/f1/tasks/t1', 'sharedDocs/f2', 'sharedFolders/d1', `users/${p}/archive/a1`, `users/${p}/archiveFolders/af1`, 'orgs/school', 'chats/ch1', 'sessions/se1', 'studios/st1'];
   for (const [what, run] of Object.entries(writes)) await no('paused: ' + what, run);
   for (const path of reads) await yes('paused: reads ' + path, () => getDoc(doc(db, path)));
+  // A lesson file's tasks, sounds and what is said in them, one and all: their own and one shared with them, never a stranger's. Learners none of it.
+  const parts = ['tasks', 'mediaScripts', 'activityMedia', 'media'], file = (owner, members) => ({ owner, memberIds: Object.keys(members), members, title: 'Lesson', kind: 'lesson' });
+  const rows = (id) => Object.fromEntries(parts.map((part) => [`sharedDocs/${id}/${part}/x`, { title: 'X' }]));
+  await seed({ 'sharedDocs/mine': file(p, { lu: { role: 'view' } }), 'sharedDocs/given': file('ann', { [p]: { role: 'edit' }, lu: { role: 'view' } }), 'sharedDocs/other': file('ann', {}), ...rows('mine'), ...rows('given'), ...rows('other') });
+  const pupil = env.authenticatedContext('lu', { email: 'lu1@learners.lesson-lit.firebaseapp.com' }).firestore();
+  for (const part of parts) {
+    for (const id of ['mine', 'given']) {
+      await yes(`paused: reads ${part} in the lesson file “${id}”`, async () => { await getDoc(doc(db, `sharedDocs/${id}/${part}/x`)); await getDocs(collection(db, `sharedDocs/${id}/${part}`)); });
+      await no(`paused: changes ${part} in the lesson file “${id}”`, () => updateDoc(doc(db, `sharedDocs/${id}/${part}/x`), { title: 'New' }));
+      await no(`a learner lists ${part} in the lesson file “${id}”`, () => getDocs(collection(pupil, `sharedDocs/${id}/${part}`)));
+      if (part !== 'media') await no(`a learner opens ${part} in the lesson file “${id}”`, () => getDoc(doc(pupil, `sharedDocs/${id}/${part}/x`)));
+    }
+    await no(`paused: reads ${part} in a file that isn’t theirs`, () => getDoc(doc(db, `sharedDocs/other/${part}/x`)));
+  }
   // The same writes work once the account is turned back on (deleting last).
   await seed({ [`accounts/${p}`]: { org: 'school', suspended: false } });
   for (const [what, run] of Object.entries(writes).sort(([a], [b]) => Number(a.startsWith('deleting')) - Number(b.startsWith('deleting')))) await yes('turned back on: ' + what, run);

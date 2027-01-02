@@ -17,8 +17,10 @@ service cloud.firestore {
     // teacher still reads what is theirs; everything a teacher writes asks this or active().
     function working() { return signedIn() && (learnerAccount() || active()); }
     function hasRoom(uid) { return acct(uid).get('over', false) != true; }
-    function isTeacher() {
-      return active() && !learnerAccount()
+    function isTeacher() { return active() && teacherAccount(); }
+    // A teacher, paused or not: for reading only.
+    function teacherAccount() {
+      return signedIn() && !learnerAccount()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
     }
@@ -1841,8 +1843,8 @@ service cloud.firestore {
       function opensFile() { return signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds); }
       function filePart(part) { return part != 'comments' && part != 'taskNotes' && part != 'deletedTasks' && part != 'private' && part != 'study'; }
       match /{part}/{rowId} {
-        allow get: if filePart(part) && opensFile() && (!teachersPart(part) || isTeacher());
-        allow list: if filePart(part) && opensFile() && (!(teachersPart(part) || (part == 'media' && fileData().kind == 'lesson')) || isTeacher());
+        allow get: if filePart(part) && opensFile() && (!teachersPart(part) || teacherAccount());
+        allow list: if filePart(part) && opensFile() && (!(teachersPart(part) || (part == 'media' && fileData().kind == 'lesson')) || teacherAccount());
         allow write: if filePart(part) && working() && (!teachersPart(part) || isTeacher())
           && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
