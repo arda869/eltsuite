@@ -113,15 +113,18 @@ export async function markAgain(db, at) {
   throw Error('The answer key kept changing'); // tried again later (retry)
 }
 
+/** Nearly always the lesson is still being written, and nobody has answered it: one read, and no waiting. */
+export async function anyWork(db, { classId, itemId, taskId }) {
+  const root = db.doc(`classes/${classId}`), item = root.collection('items').doc(itemId);
+  if ((await root.collection('answers').where('taskId', '==', taskId).limit(1).get()).size) return true;
+  return (await item.get()).get('type') === 'exam' || !!(await item.collection('tasks').doc(taskId).get()).get('exam');
+}
+
 export async function keyChanged(db, event, wait = pause) {
   const after = event.data?.after;
   if (!after?.exists || Date.now() - Date.parse(event.time ?? '') > TOO_OLD_MS) return;
-  const { classId, itemId, taskId } = event.params, at = { classId, itemId, taskId }, root = db.doc(`classes/${classId}`);
-  // Nearly always the lesson is still being written, and nobody has answered it: one read, and no waiting.
-  if (!(await root.collection('answers').where('taskId', '==', taskId).limit(1).get()).size) {
-    const item = await root.collection('items').doc(itemId).get();
-    if (item.get('type') !== 'exam' && !(await after.ref.parent.parent.get()).get('exam')) return;
-  }
+  const { classId, itemId, taskId } = event.params, at = { classId, itemId, taskId };
+  if (!(await anyWork(db, at))) return;
   const ms = await markingStarts(db, at, after.data());
   if (ms === null) return;
   await wait(ms);
