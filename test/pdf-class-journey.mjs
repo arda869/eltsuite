@@ -89,6 +89,15 @@ export async function givenToClass(s, base, axe, found) {
   const last = () => mia.evaluate(() => { const r = [...document.querySelectorAll('.gv-page .pdf-page')].at(-1).getBoundingClientRect(), b = [...document.querySelectorAll('.gv-in')].at(-1).getBoundingClientRect(); return { end: Math.round(r.bottom), high: innerHeight, send: b.top >= 0 && b.bottom <= innerHeight && document.elementFromPoint(b.x + 8, b.y + b.height / 2)?.closest('.gv-in') != null }; });
   const before = await last(); assert.ok(before.end > before.high, 'the PDF is longer than the window'); await mia.mouse.move(600, 600); await mia.mouse.wheel(0, 300); await until(async () => (await last()).end <= before.end - 200, 'the wheel moves the PDF');
   await mia.keyboard.press('End'); await until(async () => { const x = await last(); return x.end <= x.high; }, 'End shows the end of the PDF'); await shot(mia, 'F2-learner-computer-end'); assert.ok((await last()).send, 'Hand in is in sight at the end of the PDF'); await mia.keyboard.press('Home'); await mia.waitForTimeout(300);
+  // The same on a small laptop, a large screen and a tablet on its side.
+  for (const [width, height] of [[1366, 768], [1280, 720], [1920, 1080], [1024, 768]]) {
+    await mia.setViewportSize({ width, height }); await mia.keyboard.press('Home'); await mia.waitForTimeout(500); const at = await last(), what = `${width}×${height}`; assert.ok(at.end > at.high, `${what}: longer than the window`);
+    await mia.mouse.move(width / 2, height / 2); await mia.mouse.wheel(0, 150); await until(async () => (await last()).end < at.end - 50, `${what}: the wheel`); const two = await last();
+    await mia.keyboard.press('PageDown'); await until(async () => (await last()).end < two.end - 50 || two.end <= two.high, `${what}: Page Down`); for (let was = NaN, now; (now = (await last()).end) !== was; was = now) await mia.waitForTimeout(250); /* still moving: a key pressed now may be lost */ await mia.keyboard.press('End'); await until(async () => { const x = await last(); return x.end <= x.high && x.send; }, `${what}: End, with Hand in in sight`);
+  }
+  await mia.setViewportSize({ width: 1180, height: 820 }); await mia.keyboard.press('Home'); await mia.waitForTimeout(300);
+  // What a learner writes is never changed.
+  await f.nth(6).click(); await mia.keyboard.type('Becuase teh recieve adn '); await mia.waitForTimeout(400); assert.equal(await f.nth(6).inputValue(), 'Becuase teh recieve adn '); assert.deepEqual(await f.nth(6).evaluate((e) => [e.spellcheck, e.getAttribute('autocorrect'), e.getAttribute('autocomplete')]), [false, 'off', 'off']);
   for (const [i, v] of ['have', 'ate', 'sushi', 'has been', 'have finished', 'have seen', 'I have been to Istanbul with my sister.'].entries()) await f.nth(i).fill(v);
   await mia.getByText('7 of 7 answered').waitFor();
   // Her pen and highlighter.
@@ -131,8 +140,17 @@ export async function givenToClass(s, base, axe, found) {
   await until(async () => await over.locator('.gv-ink path').count() === 5, 'three red marks'); await shot(p, 'b4-red-pen');
   if (axe) await axe(p, 'PDF: the red pen', found);
   await p.waitForTimeout(1500); assert.equal(await mia.locator('.gv-ink path').count(), 2, 'Mia doesn’t see them yet');
+  // The same copy from “Mark the answer” in the class: her lines and the teacher's, and the same pen.
+  const t = await ctx.newPage(), root = at.split('/items/')[0], mark = t.getByText('Mark the answer', { exact: true }); await t.setViewportSize({ width: 1366, height: 820 }); await t.goto(`${base}/dev.html?as=teacher`); await t.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') === 'teacher1', null, { timeout: 60000 }); await t.goto(`${base}/${root.replace('classes/', 'class/')}`); await mark.waitFor({ timeout: 90000 }); await shot(t, 'i3-class'); await mark.click({ timeout: 60000 });
+  const win2 = t.getByRole('dialog').filter({ hasText: 'Mia' }); await until(async () => await win2.locator('.gv-ink path').count() === 5, 'her lines and the red marks are in the marking window'); await win2.getByRole('button', { name: 'Red pen' }).click(); await shot(t, 'i3-mark-the-answer'); if (axe) await axe(t, 'Marking window: a PDF with the red pen', found);
+  await win2.getByRole('button', { name: 'Tick' }).click(); await win2.locator('.pdf-box[data-qid="pg2"]').evaluate((e) => e.scrollIntoView({ block: 'center' })); await t.waitForTimeout(400); const wb = await win2.locator('.pdf-box[data-qid="pg2"]').boundingBox(); await t.mouse.click(wb.x + wb.width * .9, wb.y + wb.height / 2); await until(async () => await win2.locator('.gv-ink path').count() === 6, 'a tick from here'); await t.waitForTimeout(1200); await win2.getByRole('button', { name: 'Undo', exact: true }).click(); await t.waitForTimeout(1200); await t.keyboard.press('Escape'); await t.waitForTimeout(500); await p.bringToFront();
+  // The bar has the red pen, not the tools for the teacher's own page.
+  assert.equal(await p.locator('.pds-quick').getByRole('radio', { name: 'Text box' }).count(), 0); await p.locator('.pds-quick').getByText('Mia’s copy').waitFor();
   await p.getByRole('button', { name: 'Give the copy back to Mia' }).click(); await p.getByRole('button', { name: 'Given back to Mia' }).waitFor();
   await until(async () => await mia.locator('.gv-ink path').count() === 5, 'now she does'); await mia.getByText(/given back your PDF/).waitFor(); await mia.bringToFront(); await shot(mia, 'c4-given-back'); await onPhone(mia, 'c4-phone'); if (axe) await axe(mia, 'Learner: a PDF given back, on a phone', found); await mia.setViewportSize({ width: 1180, height: 820 });
+  // Nothing waits for the teacher any more, and her Home says the PDF came back.
+  await t.bringToFront(); await t.reload(); await t.getByText('Things I have done').first().waitFor({ timeout: 60000 }); await t.waitForTimeout(1500); assert.equal(await mark.count(), 0, 'nothing to mark in the class'); await t.goto(base + '/'); await t.locator('main').waitFor(); await t.waitForTimeout(2500); assert.doesNotMatch(await t.locator('main').innerText(), /1 to mark/); await shot(t, 'i5-teacher-home'); await t.close();
+  await mia.bringToFront(); await mia.goto(base + '/'); await mia.locator('.gv-from').getByText(/Given back · 5 of 6 right/).waitFor({ timeout: 30000 }); await shot(mia, 'i5-learner-home'); await mia.goBack();
   await p.bringToFront(); await p.getByRole('button', { name: 'My PDF' }).click(); await over.waitFor({ state: 'detached' }); assert.equal(await p.locator('.pdf-box').count(), 7, 'the teacher’s own PDF is as it was');
   return known(s);
 }

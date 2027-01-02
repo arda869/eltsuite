@@ -189,3 +189,14 @@ test('each piece of work with files waits once, until the newest one has been an
   assert.deepEqual(filesWaiting({ ...file, marks: { u1: { score: 4 } } }), []);
   assert.equal(onlySay(answer({ toMark: ['s1', 'w1'], responses: say('a') })), null, 'writing beside it is marked in the marking window');
 });
+
+test('a learner’s PDF given back is marked: nothing waits, a mark or comment stays, and the learner is told each time', async () => {
+  const { copyBackMarks, copyBackAt, COPY } = await import('../src/lib/needs.ts');
+  const item = { id: 'i', type: 'practice', givenPdf: { task: 't' } }, a = { taskId: 't', itemId: 'i', learnerId: 'l', checked: true, toMark: ['w', 'v'], waiting: true, marks: { v: { score: 3, comment: 'Good' } } };
+  assert.equal(answerNeeds(a, item).mark, true);
+  const marks = copyBackMarks(a.marks, a.toMark, { by: 'Arda' }, 1000), back = { ...a, marks };
+  assert.equal(answerNeeds(back, item).mark, false); assert.equal(waitingFlag(back), false);
+  assert.deepEqual(marks.v, { score: 3, comment: 'Good' }); assert.equal(marks.w.score, null); assert.equal(copyBackAt(back), 1000); assert.equal(copyBackAt(a), 0);
+  // With only gaps nothing waited, and it is still told.
+  assert.equal(copyBackMarks({}, [], {}, 5)[COPY].given, true);
+});

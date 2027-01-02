@@ -43,6 +43,7 @@ import { theme } from '../lib/themes';
 import { isLive, joinTo, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
 import { Practise, dueWordCount, useFlash } from '../components/Practise';
+import { copyBackAt } from '../lib/needs';
 import { useNewFeedback } from '../lib/newFeedback';
 import { mistakesDue, useMistakes } from '../lib/mistakes';
 import { usePresenceBeat } from '../lib/presenceBeat';
@@ -206,7 +207,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     .map((i) => { const r = itemResult(i, answers, learnerId); return { i, r: i.type === 'flashcards' && decks?.[i.id] ? { ...r, status: decks[i.id].status } : r }; })
     .filter(({ i, r }) => !finished(i, r))
     .sort((a, b) => Number(dated(b.i)) - Number(dated(a.i)) || (dated(a.i) ? a.i.due! - b.i.due! : 0));
-  const fromTeacher = classOver ? [] : visible.filter((i) => i.givenPdf && !lockedItem(i)).map((i) => ({ i, r: itemResult(i, answers, learnerId), at: answers.find((a) => a.itemId === i.id)?.updatedAt?.toMillis?.() ?? 0 }))
+  const fromTeacher = classOver ? [] : visible.filter((i) => i.givenPdf && !lockedItem(i)).map((i) => ({ i, r: itemResult(i, answers, learnerId), back: Math.max(0, ...answers.filter((a) => a.itemId === i.id).map(copyBackAt)), at: answers.find((a) => a.itemId === i.id)?.updatedAt?.toMillis?.() ?? 0 })).map((x) => ({ ...x, at: Math.max(x.at, x.back) }))
     .map((x) => ({ ...x, done: x.r.status === 'submitted' || x.r.status === 'marked' })).filter((x) => !x.done || Date.now() - x.at < 7 * 86400000)
     .sort((a, b) => Number(a.done) - Number(b.done) || (a.done ? b.at - a.at : (a.i.due ?? Infinity) - (b.i.due ?? Infinity)));
   const firstName = name.split(' ')[0];
@@ -530,10 +531,10 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             <section className="lh-card gv-from">
               <h2>From your teacher</h2>
               <ul>
-                {fromTeacher.map(({ i, r, done }) => (
+                {fromTeacher.map(({ i, r, done, back }) => (
                   <li key={i.id}><Link to={`/learn/${i.id}`}>
                     <PdfTile />
-                    <span><b>{i.title}</b><small className={!done && isLate(serverNow(), i.due) ? 'late' : ''}>{done ? `Handed in${r.marking ? ` · ${MARKING_AGAIN}` : r.total && !r.toMark ? ` · ${r.score} of ${r.total} right` : ''}` : i.due ? (isLate(serverNow(), i.due) ? dueText(i.due, serverNow()) : `Hand in by ${shortDay(i.due)}`) : r.status === 'not-started' ? 'Not started' : 'Not handed in yet'}</small></span>
+                    <span><b>{i.title}</b><small className={!done && isLate(serverNow(), i.due) ? 'late' : ''}>{done ? `${back ? 'Given back' : 'Handed in'}${r.marking ? ` · ${MARKING_AGAIN}` : r.total && !r.toMark ? ` · ${r.score} of ${r.total} right` : ''}` : i.due ? (isLate(serverNow(), i.due) ? dueText(i.due, serverNow()) : `Hand in by ${shortDay(i.due)}`) : r.status === 'not-started' ? 'Not started' : 'Not handed in yet'}</small></span>
                   </Link></li>
                 ))}
               </ul>

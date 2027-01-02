@@ -22,7 +22,7 @@ const SINCE = Date.UTC(2026, 11, 18);
 const short = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 // The database gives a mark's fields back in any order.
 const sorted = (o?: object) => Object.entries(o ?? {}).sort(([a], [b]) => (a < b ? -1 : 1));
-const markIs = (m: Mark) => JSON.stringify([m.score ?? null, m.max ?? null, m.comment ?? '', sorted(m.crit), sorted(m.fields), m.say?.length ?? 0]);
+const markIs = (m: Mark) => JSON.stringify([m.score ?? null, m.max ?? null, m.comment ?? '', sorted(m.crit), sorted(m.fields), m.say?.length ?? 0, ...(m.at ? [m.at] : [])]);
 
 /** The marks and corrections a teacher gave on an answer. Work the learner sent back isn't news to them. */
 export function partsOf(a: AnswerDoc, since = SINCE): Part[] {

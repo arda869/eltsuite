@@ -3,7 +3,8 @@ import type { JSONContent } from '@tiptap/react';
 import { collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from '../../lib/firebase';
-import type { AnswerDoc } from '../../lib/tasks';
+import { COPY } from '../../lib/needs';
+import { copyGivenBack, type AnswerDoc } from '../../lib/tasks';
 import { partsOf, toBase64, type PageSize } from '../pdfData';
 
 // A PDF given to a class. The learners' copy is a task in the class with this PDF in it (functions/learning/
@@ -66,7 +67,7 @@ export function useGivenAnswers(g: Given | null): AnswerDoc[] | null {
 export type Line = { p: number; k: 'pen' | 'mark' | 'tick' | 'cross'; c: string; t: number; pts: number[] };
 export const readLines = (v: unknown): Line[] => { try { const l = JSON.parse(String(v ?? '[]')); return Array.isArray(l) ? l.filter((x) => x && Array.isArray(x.pts)) : []; } catch { return []; } };
 /** Where a learner's own lines are among their answers. */
-export const PEN = '_pen';
+export const PEN = COPY;
 export const penOf = (responses: Record<string, unknown> | undefined) => readLines((responses?.[PEN] as { pen?: string } | undefined)?.pen);
 
 const penAt = (kind: 'penMarks' | 'penGiven', classId: string, taskId: string, uid: string) => doc(db, 'classes', classId, kind, `${taskId}_${uid}`);
@@ -85,4 +86,5 @@ export async function giveBack(w: Whose, lines: Line[], by: string) {
   b.set(penAt('penMarks', w.classId, w.taskId, w.learnerUid), { ...record(w, lines, by), updatedAt: serverTimestamp() });
   b.set(penAt('penGiven', w.classId, w.taskId, w.learnerUid), { ...record(w, lines, by), at: Date.now() });
   await b.commit();
+  await copyGivenBack(w.classId, w.taskId, w.learnerUid, w.itemId);
 }
