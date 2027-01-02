@@ -1787,6 +1787,8 @@ function wayOf(kind, interaction, mode) {
   return rule.start;
 }
 var layoutOf2 = (kind, way) => roomLayout(ruleOf(kind), way);
+var playsAlone = (kind) => ruleOf(kind).allowed.includes("own") && layoutOf2(kind, "own") === "solo";
+var aloneInPractice = (kind) => ruleOf(kind).allowed.includes("own") && kind !== "bingo" && kind !== "speaking";
 var MODE_OF = { class: "class", groups: "groups", solo: "individual" };
 var DOMINO_PLAYS = { own: ["solo", "chain"], groups: ["team", "hands", "chain", "solo"], class: ["team", "hands", "chain", "solo"] };
 var dominoPlayFor = (way, saved) => {
@@ -5338,6 +5340,7 @@ export {
   accountWords,
   addTeam,
   allHandedIn,
+  aloneInPractice,
   auctionOutcome,
   bingoCards,
   bingoClaim,
@@ -5410,6 +5413,7 @@ export {
   parseItemList,
   parseSlot,
   plainText,
+  playsAlone,
   playsForTwo,
   randomGroups,
   randomPairs,

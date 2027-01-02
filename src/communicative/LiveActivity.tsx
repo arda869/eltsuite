@@ -20,7 +20,7 @@ import { ACTIVITY_LABELS, configFromNode, type ActivityConfig, type ActivityItem
 import type { ActivityAction, ActivityState } from './state';
 import { PAIR_PERSONAL_COMMANDS, pairShareBlocked } from './pairActivities';
 import { PairRoomsSummary } from './PairStage';
-import { wayOfSettings, type Interaction } from './way';
+import { playsAlone, wayOfSettings, type Interaction } from './way';
 import { isOnline, usePresence } from '../lib/presence';
 import { ask } from '../lib/ask';
 import { AddTeam, StartPane, TeamName, TeamsList, TeamsSwitch } from './TeamsPane';
@@ -31,7 +31,7 @@ import { PlayWith, TeacherPlays } from '../lib/playWith';
 import { PARTNER_KINDS } from './partnerKinds';
 import { learnersIn, mateIn } from './playPartner';
 
-type Room = { id: string; name: string; config: ActivityConfig; state: ActivityState };
+type Room = { id: string; name: string; config: ActivityConfig; state: ActivityState; /** Learners who play on their own now: this room keeps their place. */ away?: string[] };
 type LearnerView = { pending?: boolean; /** Waiting for a game between teams. */ teams?: boolean; message?: string; roomId?: string; config?: ActivityConfig; state?: ActivityState };
 const call = httpsCallable<Record<string, unknown>, { seq?: number }>(getFunctions(app, 'us-central1'), 'communicativeActivity');
 /** Nobody has joined: the same words as the service (functions/communicative/service.js). */
@@ -88,6 +88,8 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const [auto, setAuto] = useState<boolean | null>(null);
   const [asked, setAsked] = useState('');
   const [tries, setTries] = useState(0);
+  // Nobody else of their game is here, and the lesson isn't being taught: a learner can have a game of their own.
+  const [offer, setOffer] = useState(false), [teaching, setTeaching] = useState(false);
   // Play in teams: the switch and the teams as the teacher has just set them, until the run says the same.
   const [asTeams, setAsTeams] = useState<{ on: boolean; teams?: PlayTeam[] } | null>(null), teamsBack = useRef(false), teamsSaving = useRef<Promise<unknown>>(Promise.resolve());
   const sets = useGroupSets(classId ?? '');
@@ -109,9 +111,9 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   useEffect(() => {
     if (!teacher || !classId) return;
     const one = onSnapshot(collection(db, 'classes', classId, 'learners'), snapshot => { setRoster(snapshot.docs.map(d => ({id: d.id, uid: String(d.data().authUid ?? ''), name: String(d.data().displayName ?? 'Learner')}))); setRosterIn(true); });
-    const two = onSnapshot(doc(db, 'classes', classId, 'live', 'state'), snapshot => { setActiveGroup(snapshot.data()?.groupSetId ?? null); setLastTeams(snapshot.data()?.teams ?? null); const spot = snapshot.data()?.spotlight; setShown(spot && spot.taskId === taskId && spot.qid === activityId ? { roomId: spot.roomId, who: spot.who ?? null } : null); });
+    const two = onSnapshot(doc(db, 'classes', classId, 'live', 'state'), snapshot => { setActiveGroup(snapshot.data()?.groupSetId ?? null); setLastTeams(snapshot.data()?.teams ?? null); setTeaching(snapshot.data()?.teaching === true && snapshot.data()?.itemId === itemId); const spot = snapshot.data()?.spotlight; setShown(spot && spot.taskId === taskId && spot.qid === activityId ? { roomId: spot.roomId, who: spot.who ?? null } : null); });
     return () => { one(); two(); };
-  }, [teacher, classId, taskId, activityId]);
+  }, [teacher, classId, itemId, taskId, activityId]);
   useEffect(() => {
     if (!classId || !itemId || !taskId) return;
     // The task's own record; a learner who may not read it keeps the activity's own start.
@@ -126,7 +128,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     if (!waiting || !classId || !itemId || !taskId || !activityId || asked === askKey) return;
     setAsked(askKey);
     let again = 0;
-    call({ classId, itemId, taskId, activityId, op: 'open' }).then(r => { setAuto((r.data as { auto?: boolean }).auto !== false); if (!teacher && tries < 3) again = window.setTimeout(() => setTries(n => n + 1), 1500); })
+    call({ classId, itemId, taskId, activityId, op: 'open' }).then(r => { setAuto((r.data as { auto?: boolean }).auto !== false); setOffer((r.data as { alone?: boolean }).alone === true); if (!teacher && tries < 3) again = window.setTimeout(() => setTries(n => n + 1), 1500); })
       .catch(e => {
         if (teacher) { setAuto(false); setError(whyNot(e) || 'We couldn’t start this activity. Try again.'); }
         else if (tries < 3) again = window.setTimeout(() => setTries(n => n + 1), 1200);
@@ -137,10 +139,11 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   }, [waiting, classId, itemId, taskId, activityId, askKey, asked, tries, teacher]);
   // In pairs or groups, a learner whose partners aren't here is put with somebody who is (withSomebody, on the server):
   // asked as the activity opens, and once more in case somebody has come in since.
-  const inGroup = !teacher && view?.config?.settings.mode === 'groups' && view.state?.phase === 'running' ? view.roomId ?? '' : '';
+  const mode = view?.config?.settings.mode, alonePlay = playsAlone(config.kind), inGroup = !teacher && !!view?.state && (alonePlay ? mode !== 'individual' : mode === 'groups' && view.state.phase === 'running') ? view.roomId ?? '' : '';
   useEffect(() => {
+    setOffer(false);
     if (!inGroup || !classId || !itemId || !taskId || !activityId) return;
-    const ask = () => void call({ classId, itemId, taskId, activityId, op: 'open' }).catch(() => {}), one = window.setTimeout(ask, 300), two = window.setTimeout(ask, 25000);
+    const ask = () => void call({ classId, itemId, taskId, activityId, op: 'open' }).then(r => setOffer((r.data as { alone?: boolean }).alone === true), () => {}), one = window.setTimeout(ask, 300), two = window.setTimeout(ask, 25000);
     return () => { window.clearTimeout(one); window.clearTimeout(two); };
   }, [inGroup, classId, itemId, taskId, activityId]);
   // Someone else started it (the first learner to come in): why it couldn’t start before no longer applies.
@@ -149,7 +152,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   // When the teacher changes the Interaction, the groups or the versions, the run follows: at once while
   // nobody has played, and after that only when the teacher restarts it.
   const usedSet = sets.find(x => x.id === (taskWay.grouping ?? activeGroup));
-  const basis = teacher && meta && taskWay.interaction !== undefined ? `${taskWay.interaction}|${taskWay.grouping}|${activeGroup}|${taskWay.versions}|${JSON.stringify(usedSet?.groups.map(g => [g.id, g.members]) ?? null)}` : '';
+  const basis = teacher && meta && taskWay.interaction !== undefined ? `${taskWay.interaction}|${taskWay.grouping}|${activeGroup}|${teaching}|${taskWay.versions}|${JSON.stringify(usedSet?.groups.map(g => [g.id, g.members]) ?? null)}` : '';
   const lastBasis = useRef('');
   useEffect(() => {
     if (!basis || basis === lastBasis.current) return;
@@ -168,7 +171,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const lonely = teacher && way === 'groups' && there.length > 1 && PARTNER_KINDS.includes(config.kind) ? rooms.filter(r => !mateIn(r.state) && r.state.phase === 'running' && inRoom(r).length === 1).map(r => inRoom(r)[0]) : [];
   const steady = useSteady(lonely.map(p => p.id)), alone = lonely.filter(p => steady.includes(p.id)).slice(0, 1);
   const late = roster.filter(p => p.uid && !rooms.some(r => r.state.people.some(person => person.id === p.uid))).map(p => ({id: p.uid, name: p.name}));
-  const theirs = teacher && playing && PARTNER_KINDS.includes(config.kind) && !teams ? rooms.find(r => r.state.people.some(p => p.id === playing.uid)) : undefined;
+  const theirs = teacher && playing && PARTNER_KINDS.includes(config.kind) && !teams ? rooms.find(r => r.state.people.some(p => p.id === playing.uid) && !r.away?.includes(playing.uid)) : undefined;
   const room = theirs ?? rooms.find(r => r.id === selected) ?? rooms[0];
   // The seat follows the switch: taken when it is on and one learner is in the room, given up when it goes off, and taken again after a
   // restart. The service refuses what no longer fits, and what has changed asks again.
@@ -312,5 +315,6 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     </div>;
   }
   if (!view?.state || !view.config) return <div className="ca ca-start" data-at={activityId}><GameBox config={config} note={view?.message || 'Keep this page open. Your activity will appear here.'}><GameBoxWaiting>{view?.pending && view.teams ? 'Waiting for your teacher to start' : view?.pending ? 'Your group is not ready yet' : auto === false ? 'Waiting for your teacher to start' : 'Getting your activity ready…'}</GameBoxWaiting></GameBox>{error && <p role="alert">{error}{connectionFailed&&<button type="button" className="btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}</div>;
-  return <div data-at={activityId} data-point-room={pointRoom(view.config, view.roomId)} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={view.config} />}<ActivityStage classId={classId} config={view.config} state={view.state} selfId={user?.uid ?? ''} send={send} busy={busy && !robot} error={error} renderItem={renderItem} fit /></div>;
+  const ownGame = () => { setOffer(false); void request({ op: 'alone' }); };
+  return <div data-at={activityId} data-point-room={pointRoom(view.config, view.roomId)} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={view.config} />}{offer && inGroup && <div className="ca-own-game" role="status"><p>The others aren’t here now.</p><button type="button" className="btn primary" disabled={busy} onClick={ownGame}>Play on your own</button></div>}<ActivityStage classId={classId} config={view.config} state={view.state} selfId={user?.uid ?? ''} send={send} busy={busy && !robot} error={error} renderItem={renderItem} fit /></div>;
 }

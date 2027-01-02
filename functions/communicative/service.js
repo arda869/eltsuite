@@ -5,7 +5,7 @@ import { topicLetsIn } from '../learning/assessment.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 const randomInt = (min, max) => { if (max === undefined) { max = min; min = 0; } const range = max - min, limit = Math.floor(4294967296 / range) * range, buffer = new Uint32Array(1); do { globalThis.crypto.getRandomValues(buffer); } while (buffer[0] >= limit); return min + buffer[0] % range; };
-import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, pairShareBlocked, sealRoomState, unsealRoomState, hasSealedPart, layoutOf, wayOfSettings, randomPairs, randomGroups, groupSizeOf, lateRoom, joinFish, joinGrid, joinDominoes, TEAM_KINDS, cleanTeams, configForTeams, teamPlayer, PARTNER_KINDS, mateIn, learnersIn, seatMate, unseatMate } from './engine.js';
+import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, pairShareBlocked, sealRoomState, unsealRoomState, hasSealedPart, layoutOf, wayOfSettings, randomPairs, randomGroups, groupSizeOf, lateRoom, joinFish, joinGrid, joinDominoes, TEAM_KINDS, cleanTeams, configForTeams, teamPlayer, PARTNER_KINDS, mateIn, learnersIn, seatMate, unseatMate, playsAlone, aloneInPractice } from './engine.js';
 import { teachesNow } from '../learning/cover-rules.js';
 
 const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id);
@@ -38,7 +38,8 @@ async function access(db, auth, data) {
 function writeViews(tx, run, roomId, room, context, watchers = []) {
   // The canonical room is teacher-only. Each learner has a separate document;
   // no peer card or unrevealed opinion is present in its network payload.
-  for (const id of room.config.settings.playTeams ? watchers : room.state.people.map(p => p.id)) tx.set(run.collection('views').doc(id), clone({
+  // Someone who plays on their own now (playAlone) has the view of their own game, not of the one they left.
+  for (const id of room.config.settings.playTeams ? watchers : room.state.people.map(p => p.id).filter(id => !(room.away ?? []).includes(id))) tx.set(run.collection('views').doc(id), clone({
     roomId, roomName: room.name, config: projectPictures(configForLearner(room.config, room.state, id),context), state: stateForLearner(room.config, room.state, id),
     pending: false,
   }));
@@ -96,12 +97,13 @@ async function pairsOnTheSpot(a, people, now, size = 2) {
 const basisOf = (way, set, versions) => JSON.stringify([way, set?.id ?? null, (set?.groups ?? []).map(g => [g.id, [...(g.members ?? [])].sort()]), versions ?? null]);
 
 // The activity as it is saved in its task, checked and ready to start.
-async function savedActivity(db, a, data) {
+async function savedActivity(db, a, data, way) {
   const [source, task] = await Promise.all([a.taskRef.collection('private').doc('activities').get(), a.taskRef.get()]);
   const node = source.get('nodes')?.[data.activityId];
   if (!node) throw new HttpsError('failed-precondition', 'Save the activity before starting.');
   // The way comes from the task (its Interaction), then from what an older activity saved, then the kind's start.
-  const config = await rehomePictures(db,a,configFromNode(node, task.get('interaction'))), issues = validateActivity(config);
+  const practice = a.itemType !== 'lesson' && aloneInPractice(node.attrs?.kind);
+  const config = await rehomePictures(db,a,configFromNode(node, way ?? (practice ? 'own' : task.get('interaction')))), issues = validateActivity(config);
   if (issues.length) throw new HttpsError('failed-precondition', issues[0].message, { issues });
   if (new TextEncoder().encode(JSON.stringify(config)).length > 650000) throw new HttpsError('failed-precondition', 'The activity is too large to play live. Use uploaded pictures instead of pasted picture data.');
   return { task, config };
@@ -275,9 +277,9 @@ async function withSomebody(db, a, now, uid = a.uid, asked = false) {
     const snaps = (await tx.getAll(...ids.map(id => a.run.collection('rooms').doc(id)))).filter(s => s.exists);
     const teams = validId(meta.get('groupSetId')) ? await tx.get(a.root.collection('groupSets').doc(meta.get('groupSetId'))) : null;
     const all = snaps.map(s => ({ id: s.id, ref: s.ref, data: s.data(), played: s.get('state.seq') !== meta.get('startSeqs')?.[s.id] }));
-    const mine = all.find(r => r.data.state.people.some(p => p.id === uid));
+    const gone = (r, id) => (r.data.away ?? []).includes(id), mine = all.find(r => !gone(r, uid) && r.data.state.people.some(p => p.id === uid));
     if (!mine || (mine.played && !asked) || mine.data.config.settings.mode !== 'groups' || !PARTNER_KINDS.includes(mine.data.config.kind)) return;
-    const present = r => r.data.state.people.filter(p => here.has(p.id) || p.teacher).length;
+    const present = r => r.data.state.people.filter(p => (here.has(p.id) && !gone(r, p.id)) || p.teacher).length;
     if (present(mine) > 1) return;
     const others = all.filter(r => r !== mine && present(r) > 0 && !mateIn(r.data.state));
     const target = others.find(r => present(r) === 1 && !r.played) ?? others.sort((x, y) => x.data.state.people.length - y.data.state.people.length)[0];
@@ -309,11 +311,60 @@ async function withSomebody(db, a, now, uid = a.uid, asked = false) {
 // learner who is in none joins the smallest: nobody waits for the teacher. One who has a place, but nobody there with
 // them, is put with somebody (withSomebody).
 async function joinOnOpen(db, a, now) {
+  await backFromAlone(db, a, now, a.uid);
   const view = await a.run.collection('views').doc(a.uid).get();
   if (view.exists && view.get('pending') !== true) return withSomebody(db, a, now);
   if ((await a.run.get()).get('teams')) return watchTeams(db, a);
   try { await joinRun(db, a, a.uid, undefined, now, true); }
   catch (e) { if (!['failed-precondition', 'permission-denied'].includes(e?.code)) throw e; }
+}
+
+// ---- Playing alone: a learner at home opens a game that was made for partners, and nobody else is there. They can have a game of their
+// own (playsAlone). Their place in the old game stays as it was, with `away` on its room, and when the class is taught this lesson again
+// they are back in it.
+const liveNow = (live, itemId, now) => live.get('teaching') === true && live.get('itemId') === itemId && now - millis(live.get('updatedAt')) < 6 * 3600_000;
+const liveRef = a => a.root.collection('live').doc('state');
+
+/** The learner's room, when it was made for more than one, nobody else of it is here, and the lesson isn't being taught. */
+async function aloneIn(db, a, now) {
+  const [run, live] = await Promise.all([a.run.get(), liveRef(a).get()]);
+  if (!run.exists || run.get('teams') || liveNow(live, a.context.itemId, now)) return null;
+  const ids = run.get('roomIds') ?? [], rooms = ids.length ? await db.getAll(...ids.map(id => a.run.collection('rooms').doc(id))) : [];
+  const mine = rooms.find(r => (r.get('state.people') ?? []).some(p => p.id === a.uid) && !(r.get('away') ?? []).includes(a.uid));
+  if (!mine || mine.get('config.settings.mode') === 'individual' || !playsAlone(mine.get('config.kind'))) return null;
+  const here = await peopleHere(a, now);
+  return mine.get('state.people').some(p => p.id !== a.uid && !(mine.get('away') ?? []).includes(p.id) && (p.teacher || here.has(p.id))) ? null : mine;
+}
+
+async function playAlone(db, a, data, now) {
+  const mine = a.teacher ? null : await aloneIn(db, a, now);
+  if (!mine) return { alone: false };
+  const { config } = await savedActivity(db, a, data, 'own');
+  return db.runTransaction(async tx => {
+    const run = await tx.get(a.run), old = await tx.get(mine.ref), me = (old.get('state.people') ?? []).find(p => p.id === a.uid), id = `solo-${me?.learnerId}`, ref = a.run.collection('rooms').doc(id);
+    if (!run.exists || run.get('teams') || !me || !validId(id) || (run.get('roomIds') ?? []).includes(id)) return { alone: false };
+    const state = transition(config, initialActivity(config, [{ id: me.id, learnerId: me.learnerId, name: me.name }]), { type: 'start' }, { id: a.uid, teacher: true }, now);
+    tx.update(mine.ref, { away: [...new Set([...(old.get('away') ?? []), a.uid])] });
+    writeRoom(tx, ref, a.run, id, { name: me.name, config, state, alone: true }, a.context);
+    tx.update(a.run, { roomIds: [...run.get('roomIds'), id], [`startSeqs.${id}`]: state.seq, updatedAt: FieldValue.serverTimestamp() });
+    return { alone: true };
+  });
+}
+
+/** Once the lesson is taught, whoever was playing alone (or only `uid`) is with their group again. */
+async function backFromAlone(db, a, now, uid) {
+  const run = await a.run.get(), ids = run.get('roomIds') ?? [];
+  if (!run.exists || run.get('teams') || !ids.some(id => id.startsWith('solo-')) || !liveNow(await liveRef(a).get(), a.context.itemId, now)) return;
+  await db.runTransaction(async tx => {
+    const meta = await tx.get(a.run), all = meta.get('roomIds') ?? [], snaps = all.length ? await tx.getAll(...all.map(id => a.run.collection('rooms').doc(id))) : [];
+    const rooms = snaps.filter(s => s.exists).map(s => ({ id: s.id, ref: s.ref, data: s.data() })), back = id => !uid || id === uid;
+    const own = rooms.filter(r => r.data.alone && r.data.state.people.some(p => back(p.id))), left = rooms.filter(r => (r.data.away ?? []).some(back));
+    if (!own.length && !left.length) return;
+    await readSealed(tx, a.run, left);
+    for (const r of own) { tx.delete(r.ref); tx.delete(sealedRef(a.run, r.id)); }
+    for (const r of left) { r.data.away = r.data.away.filter(id => !back(id)); writeRoom(tx, r.ref, a.run, r.id, r.data, a.context); }
+    tx.update(a.run, { roomIds: all.filter(id => !own.some(r => r.id === id)), updatedAt: FieldValue.serverTimestamp() });
+  });
 }
 
 // Somebody takes a place in a room that is running: what their kind of activity gives a player comes with it.
@@ -432,7 +483,7 @@ async function playWith(db, a, data, now, teacherPlays) {
   const meta = await a.run.get(), ids = meta.get('roomIds') ?? [];
   if (!meta.exists || meta.get('teams') || !ids.length) return { playing: false };
   const rooms = await db.getAll(...ids.map(id => a.run.collection('rooms').doc(id)));
-  const here = a.teacher ? rooms.find(r => r.id === data.roomId) : rooms.find(r => (r.get('state.people') ?? []).some(p => p.id === a.uid && !p.teacher));
+  const here = a.teacher ? rooms.find(r => r.id === data.roomId) : rooms.find(r => (r.get('state.people') ?? []).some(p => p.id === a.uid && !p.teacher) && !(r.get('away') ?? []).includes(a.uid));
   if (!here?.exists) throw deny();
   const mate = mateIn({ people: here.get('state.people') ?? [] });
   if (!data.on && !mate) return { playing: false };
@@ -483,6 +534,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now(),
     // The teacher changed the Interaction, the groups or the versions. If nobody has made a move the activity is
     // regrouped by itself; once someone has played the game is kept, and the teacher is offered a restart.
     if (!a.teacher) throw deny();
+    await backFromAlone(db, a, now);
     const meta = await a.run.get();
     if (!meta.exists) return { regrouped: false };
     // A run started before runs kept what they were made from has no basis to compare with. Nothing is known to
@@ -504,18 +556,20 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now(),
     const existing = await a.run.get();
     if (existing.exists) {
       if (!a.teacher) await joinOnOpen(db, a, now);
-      return { started: true, auto: a.itemType === 'lesson' };
+      return { started: true, auto: a.itemType === 'lesson', ...(!a.teacher && await aloneIn(db, a, now) ? { alone: true } : {}) };
     }
     if (a.itemType !== 'lesson') {
-      // Self-practice keeps the teacher's Start, but a timer is a tool with nothing shared to hold back, and the
+      // In self-practice a learner is alone, so what can be done alone starts when they open it. The rest keeps the teacher's Start, but a timer is a tool with nothing shared to hold back, and the
       // teacher's own timer has no Start to press: it starts for whoever opens it.
       const source = await a.taskRef.collection('private').doc('activities').get();
-      if (source.get('nodes')?.[data.activityId]?.attrs?.kind !== 'speaking') return { started: false, auto: false };
+      const kind = source.get('nodes')?.[data.activityId]?.attrs?.kind;
+      if (kind !== 'speaking' && !aloneInPractice(kind)) return { started: false, auto: false };
     }
     try { await startRun(db, a, data, now, false); }
     catch (e) { if (e?.code !== 'already-exists') throw e; if (!a.teacher) await joinOnOpen(db, a, now); }
-    return { started: true, auto: true };
+    return { started: true, auto: true, ...(!a.teacher && await aloneIn(db, a, now) ? { alone: true } : {}) };
   }
+  if (op === 'alone') return playAlone(db, a, data, now);
   if (op === 'allRooms' || op === 'pairOpinions' || op === 'spotlight') {
     if (!a.teacher) throw deny();
     const roster = op === 'pairOpinions' ? await a.root.collection('learners').get() : null;

@@ -28,6 +28,10 @@ export function wayOf(kind: string, interaction: unknown, mode?: unknown): Inter
 }
 /** How the rooms are made for a kind done this way. */
 export const layoutOf = (kind: string, way: Interaction): RoomLayout => roomLayout(ruleOf(kind), way);
+/** Whether one learner can do it with nobody else there: on their own, each has a game or a copy of their own. */
+export const playsAlone = (kind: string): boolean => ruleOf(kind).allowed.includes('own') && layoutOf(kind, 'own') === 'solo';
+/** Self-practice is done alone, so what can be done alone is, and starts when the learner opens it. Bingo needs a caller, and a timer isn't work. */
+export const aloneInPractice = (kind: string): boolean => ruleOf(kind).allowed.includes('own') && kind !== 'bingo' && kind !== 'speaking';
 const MODE_OF: Record<RoomLayout, Mode> = { class: 'class', groups: 'groups', solo: 'individual' };
 
 /** Dominoes: the ways of playing that make sense for the way the task is done. A learner on their own
