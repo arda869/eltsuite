@@ -104,7 +104,7 @@ async function dashboard(s, BASE, axe) {
   await v.goto(`${BASE}/dashboard/${token}`); await v.getByRole('heading', { name: 'After the course', level: 1 }).waitFor(); await v.getByText('Written answers aren’t shown here.', { exact: false }).waitFor(); const said = await v.locator('body').innerText();
   assert.doesNotMatch(said, /Learner \d|Part \d|teacher@example/); assert.match(said, /Report this dashboard/); await axe(v, 'A dashboard as it is shared'); for (const w of [390, 320]) { await v.setViewportSize({ width: w, height: 740 }); assert.ok(await wide(v) <= 0, `sideways at ${w}`); } await axe(v, 'A shared dashboard on a phone');
   await win.getByText('Show what people wrote').click(); await until(p, () => p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`surveys/${id}`].board.words, id), 'words shown'); await v.reload(); await v.getByText('Part 1', { exact: true }).first().waitFor();
-  await win.getByLabel('Who can open it with the link').click(); await p.getByRole('option', { name: 'Only the people above' }).click(); await p.getByRole('button', { name: 'Turn off the link' }).click(); await win.getByText('Turn on a link to show it to anyone', { exact: false }).waitFor(); await v.reload(); await v.getByRole('heading', { name: 'You can’t open this dashboard' }).waitFor();
+  await win.getByLabel('Who can open it with the link').click(); await p.getByRole('option', { name: 'Nobody: the link is off' }).click(); await p.getByRole('button', { name: 'Turn off the link' }).click(); await win.getByText('Turn on a link to show it to anyone', { exact: false }).waitFor(); await v.reload(); await v.getByRole('heading', { name: 'You can’t open this dashboard' }).waitFor();
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
