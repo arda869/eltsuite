@@ -17,7 +17,11 @@ async function answer(p, right = true) {
   return word;
 }
 const open = (p) => p.locator('.mini-grid button:not(.is-x):not(.is-o)');
-const mine = (p, words) => until(p, `“${words}” does not come`, async () => (await plate(p)).includes(words));
+/** What the plate said along the way is told when the words never come. */
+const mine = async (p, words) => {
+  const seen = [];
+  await until(p, `“${words}” does not come`, async () => { const t = (await plate(p)).replace(/\s+/g, ' ').trim(); if (seen.at(-1) !== t) seen.push(t); return t.includes(words); }).catch((e) => { throw Error(`${e.message}. It said: ${seen.slice(0, 6).join(' / ')}`); });
+};
 
 /** One learner against the computer: turns, a wrong answer, a line, and all of it in the teacher’s pane. */
 export async function board({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
@@ -121,10 +125,11 @@ export async function tray({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
 const filled = (l) => l[1].replace('…', () => l[0].split(' | ')[0]);
 const RUN = [['is | are | am', 'She … ill.'], ['are | is | am', 'We … late.'], ['am | is | are', 'I … here.']];
 const LONG = { timeout: 60_000 };
-/** The question on the board, once it is asked: its line. The gap in it is drawn as a line to fill. */
+/** The question on the board, once it is asked: its line. The gap in it is drawn as a line to fill. What is said about the
+ * question before (“The answer is “She is ill.””) has its words too, with the gap filled: that is no question. */
 async function asked(p) {
   let line = null;
-  await until(p, 'the question does not come', async () => { const t = await plate(p); line = RUN.find((x) => t.includes(x[1].split('… ')[1])) ?? null; return !!line && (await gates(p).count()) === 3; }, 60_000);
+  await until(p, 'the question does not come', async () => { const t = await plate(p); line = /\bgap\b/.test(t) ? RUN.find((x) => t.includes(x[1].split('… ')[1])) ?? null : null; return !!line && (await gates(p).count()) === 3; }, 60_000);
   return line;
 }
 const gates = (p) => p.locator('.mini-choices.is-tracks button:enabled, .mini-hits button');

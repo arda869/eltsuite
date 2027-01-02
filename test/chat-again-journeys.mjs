@@ -99,7 +99,8 @@ export const chatAgainJourneys = ({ session, BASE }) => ({
       const was = await files(), url = p.url(); await p.keyboard.type('Mia, here is the phone number. No need to call. Good luck', { delay: 90 }); await p.waitForTimeout(700);
       need(await files() === was && p.url() === url, `${at}: ${await files() - was} files were made, at ${p.url()}`); need(!await p.locator('.ctx-letters').count() && !await p.getByRole('dialog').count(), at + ': something is open');
     }
-    const was = await files(); await p.keyboard.press('n'); await p.getByRole('menu', { name: 'New…' }).waitFor(); await p.keyboard.press('d'); await p.waitForURL('**/doc/**'); need(await files() === was + 1, 'N then D made no document');
+    // After a word, a letter is a shortcut again once the typing has paused (800 ms, lib/shortcuts.ts).
+    await p.waitForTimeout(900); const was = await files(); await p.keyboard.press('n'); await p.getByRole('menu', { name: 'New…' }).waitFor(); await p.keyboard.press('d'); await p.waitForURL('**/doc/**'); need(await files() === was + 1, 'N then D made no document');
     return s;
   },
   'Chat question: the first answer counts, a later right one says so, and the number beside a wrong choice is plain': async (b) => {
