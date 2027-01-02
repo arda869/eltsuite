@@ -107,7 +107,7 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     const shut = (want, k = key) => p.waitForFunction(([k, want]) => (JSON.parse(localStorage.mockfs)[k].shut?.why ?? '') === want, [k, want], { polling: 300 });
     // Archived: the question says what happens, and the chats are apart for both, only to read.
     await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: 'Class actions' }).click(); await p.getByRole('menuitem', { name: /^Archive class/ }).click();
-    await p.getByText(/the class’s chats are under Past classes in People/).waitFor(); await p.getByRole('dialog').getByRole('button', { name: 'Archive', exact: true }).click(); await shut('archived');
+    await p.getByText(/People can only read the class’s chats, under Past classes in People/).waitFor(); await p.getByRole('dialog').getByRole('button', { name: 'Archive', exact: true }).click(); await shut('archived');
     await p.goto(`${BASE}/people`); await fold(p).waitFor(); need(await fold(p).getAttribute('aria-expanded') === 'false' && !await row.count() && !await p.getByRole('button', { name: /^Messages, \d/ }).count(), 'A past class’s chat is still with the others, or counts as unread.');
     if (axe) await axe(p, 'People with Past classes', out);
     await fold(p).click(); await row.click(); const main = p.locator('.pp-main'); await main.getByText('This class is archived. You can read this chat, but nobody can write in it.').waitFor(); await main.getByText('Is there homework?').waitFor();

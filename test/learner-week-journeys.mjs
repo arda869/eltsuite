@@ -84,7 +84,7 @@ export const learnerWeekJourneys = ({ session, BASE, axe }) => ({
     for (const [name, mimeType] of [['essay.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'], ['speaking.mp3', 'audio/mpeg']]) { await mia.locator('input[type=file][accept*=".docx"]').last().setInputFiles({ name, mimeType, buffer: Buffer.from('not empty') }); await mia.getByRole('button', { name: `Download ${name}` }).waitFor(); }
     await shot(mia, 'files-sent');
     // The class ends: Home, Messages and Discussion say it, and nothing offers to write.
-    await change(C, { status: 'archived' }); await mia.goto(`${BASE}/messages`); await mia.getByText('This class has ended', { exact: false }).first().waitFor(); assert.equal(await mia.getByRole('button', { name: 'New chat' }).count(), 0, 'New chat, with nobody to write to'); await shot(mia, 'ended-messages');
+    await change(C, { status: 'archived' }); await mia.goto(`${BASE}/messages`); await mia.getByText('This class has ended', { exact: false }).first().waitFor(); await mia.getByRole('button', { name: 'New chat' }).waitFor({ state: 'detached', timeout: 8000 }); await mia.getByText('You can still read your messages', { exact: false }).first().waitFor(); await shot(mia, 'ended-messages');
     await mia.goto(`${BASE}/discuss`); await mia.getByText('This class has ended', { exact: false }).first().waitFor(); await shot(mia, 'ended-discussion'); await mia.goto(`${BASE}/`); await mia.getByText('This class has ended', { exact: false }).first().waitFor(); await shot(mia, 'ended-home');
     return s;
   },
