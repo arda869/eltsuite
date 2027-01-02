@@ -302,7 +302,7 @@ try {
   const styleCards = newClass.locator('.lesson-style-option'), cardTop = () => styleCards.first().evaluate((e) => Math.round(e.getBoundingClientRect().top));
   await styleCards.first().evaluate((e) => { let s = e.parentElement; while (s && !(s.scrollHeight > s.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(s).overflowY))) s = s.parentElement; s.scrollTop += e.getBoundingClientRect().bottom - s.getBoundingClientRect().top - 60; });
   await p.waitForTimeout(300);
-  const wasAt = await cardTop(), styleName = await styleCards.nth(2).locator('.lesson-style-option__label').boundingBox();
+  const wasAt = await cardTop(), styleName = await styleCards.filter({ hasText: 'Exam Prep' }).locator('.lesson-style-option__label').boundingBox();
   await p.mouse.click(styleName.x + 20, styleName.y + 12); await p.waitForTimeout(600);
   assert.equal(await newClass.getByRole('radio', { name: 'Exam Prep' }).isChecked(), true);
   assert.equal(await cardTop(), wasAt, 'Make a class jumps when a lesson style is chosen');
