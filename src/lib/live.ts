@@ -4,6 +4,7 @@ import { db } from './firebase';
 import { serverNow } from './serverTime';
 import { clearSignals } from './session';
 import { keptBefore } from './lastTime';
+import type { Had } from './sessions';
 import type { PdfPlace } from './pdfPlace';
 
 // Where the teacher is in a lesson. One document per class.
@@ -94,6 +95,12 @@ export function isLive(s: LiveState | null | undefined) {
 
 /** The lesson last taught live in a class, once it is over. */
 export const taughtIn = (s: LiveState | null | undefined) => (s && !isLive(s) ? keptBefore(s)?.itemId : undefined);
+/** The lesson a class has had, and when it ended: its time isn't next or now any more, also when it ended early (comingUp). */
+export function hadIn(s: LiveState | null | undefined): Had | undefined {
+  const last = s && !isLive(s) ? keptBefore(s) : null, ended = last?.updatedAt?.toMillis?.();
+  return last && ended ? { itemId: last.itemId, ended } : undefined;
+}
+export const hadInEach = (live: Record<string, LiveState | null>) => Object.fromEntries(Object.entries(live).map(([id, s]) => [id, hadIn(s)]));
 /** The same for each class. */
 export const taughtInEach = (live: Record<string, LiveState | null>) => Object.fromEntries(Object.entries(live).map(([id, s]) => [id, taughtIn(s)]));
 /** Follow me is on when a lesson starts, unless the teacher turned it off in this class last time. */

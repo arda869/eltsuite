@@ -53,7 +53,7 @@ import { CallHistoryPage } from './timetable/CallHistory';
 import { useCalls } from './timetable/useCalls';
 import { OnNow, useRooms, VideoRooms } from './timetable/VideoRooms';
 import { useInVideo } from '../lib/presence';
-import { liveRef, taughtInEach } from '../lib/live';
+import { hadInEach, liveRef, taughtInEach } from '../lib/live';
 import { useGroupSets } from '../lib/groups';
 import { GroupsDialog } from '../components/GroupsDialog';
 import { strongAccent } from '../lib/lessonStyle';
@@ -245,7 +245,7 @@ function Week() {
     return clashLine(at, others, classes ?? []);
   };
   // The next time of a class, when no lesson was chosen for it: the next lesson in its list, as on Home and the class's own page.
-  const firsts = useMemo(() => new Map(comingUp(sessions.filter((s) => s.kind === 'class'), Object.fromEntries(active.map((c) => [c.id, items[c.id] ?? []]))).reverse().map((x) => [x.classId!, x])), [sessions, items, active, Math.floor(Date.now() / 60000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const firsts = useMemo(() => new Map(comingUp(sessions.filter((s) => s.kind === 'class'), Object.fromEntries(active.map((c) => [c.id, items[c.id] ?? []])), undefined, undefined, hadInEach(live)).reverse().map((x) => [x.classId!, x])), [sessions, items, active, live, Math.floor(Date.now() / 60000)]); // eslint-disable-line react-hooks/exhaustive-deps
   const nextInList = useSuggested([...firsts].filter(([, x]) => !x.item).map(([id]) => id), items, taughtInEach(live));
   const fromList = (o: Occurrence) => { const id = o.s.classId ?? '', x = firsts.get(id); return !itemOf(o) && !o.off && x?.o?.s.id === o.s.id && x.at === o.start ? nextInList[id] : undefined; };
   const start = (o: Occurrence) => void startSession(o, itemOf(o) ?? fromList(o), cls(o.s.classId), me, navigate, !teachesOnline(o));

@@ -41,7 +41,7 @@ import { canPrint, canTeachLive, modeOfItem, type LessonMode } from '../lib/less
 import { newFileRows } from '../lib/newFileMenu';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, answerNeeds, filesWaiting, groupKey, sayPage } from '../lib/needs';
-import { isLive, taughtInEach } from '../lib/live';
+import { isLive, hadInEach, taughtInEach } from '../lib/live';
 import { teacherSaid } from '../lib/teacherName';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { readNamesAhead } from '../lib/fileNames';
@@ -137,11 +137,11 @@ export function HomePage() {
   const sessions = useMemo(() => (withCalendar ? planned.filter((x) => withClasses || !x.classId) : []), [planned, withCalendar, withClasses]);
   const coming = useMemo(() => {
     const mine = Object.fromEntries(active.map((c) => [c.id, items[c.id] ?? []]));
-    return comingUp(sessions, mine).map((x): Coming => {
+    return comingUp(sessions, mine, undefined, undefined, hadInEach(live)).map((x): Coming => {
       const c = active.find((k) => k.id === x.classId);
       return { ...x, c, title: x.item?.title ?? (x.o ? titleOf(x.o, mine[x.classId ?? ''], c?.name) : '') };
     });
-  }, [active, items, sessions]);
+  }, [active, items, sessions, live]);
   const next = coming[0] as Coming | undefined;
   // A time without a lesson, or no time at all, offers the next one in the class's list. It is only offered: nothing is saved.
   const { c: teachIn, item: offered, loaded: offeredIn } = useNextToTeach(active, items, next, taughtInEach(live));
