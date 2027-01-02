@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties, type TextareaHTMLAttributes } from 'react';
 
 // Where the browser can do it, the box follows its words by itself: also when a look arrives and its letters are larger.
-const ITSELF = CSS.supports('field-sizing', 'content');
+const ITSELF = typeof CSS !== 'undefined' && CSS.supports('field-sizing', 'content');
 
 /** A box for text that is always as high as its words, so writing on a page looks like the page. */
 export function Grow({ onText, oneLine = false, onKeyDown, rows = 1, style, ...rest }: { onText: (t: string) => void; /** Enter doesn't start a new line. */ oneLine?: boolean } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange'>) {
