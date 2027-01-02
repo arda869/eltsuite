@@ -1,3 +1,4 @@
+import { TimeField } from './TimeField';
 import { useState } from 'react';
 import { Select } from './Select';
 import { UiIcon } from './UiIcon';
@@ -41,20 +42,22 @@ function Chips<K extends string>({ title, about, org, all, names, no, onChange }
 const USUAL: [number, number][] = [[420, 1260], [480, 1200], [480, 1080]];
 /** When learners can write: any time, the usual times, or the teacher's own. `most`: no longer than this. */
 export function HoursSelect({ value, most, label, onChange, className }: { value?: Hours | null; most?: Hours | null; label: string; onChange: (h: Hours | null) => void; className?: string }) {
-  const [own, setOwn] = useState(false), zone = value?.tz ?? most?.tz ?? myZone();
+  const [own, setOwn] = useState(false), [typed, setTyped] = useState<{ from?: string; to?: string }>({}), zone = value?.tz ?? most?.tz ?? myZone();
   const inside = (from: number, to: number) => !most || (from >= most.from && to <= most.to);
   const key = (h: { from: number; to: number }) => `${h.from}-${h.to}`;
   const list = [...USUAL.map(([from, to]) => ({ from, to })), ...(value ? [{ from: value.from, to: value.to }] : [])].filter((h, i, a) => inside(h.from, h.to) && (!most || key(h) !== key(most)) && a.findIndex((x) => key(x) === key(h)) === i);
   const put = (from: number, to: number) => onChange(hoursIn(from, to, zone));
   const read = (v: string) => { const [h, m] = v.split(':').map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null; };
   const now = value ?? { from: most?.from ?? 420, to: most?.to ?? 1260 }, time = (min: number) => timeText(Math.min(min, 1439)).padStart(5, '0');
+  // What was typed stays as it is, also while the two don't make sense together yet.
+  const type = (p: { from?: string; to?: string }) => { const t = { ...typed, ...p }; setTyped(t); change(t.from === undefined ? now.from : read(t.from), t.to === undefined ? now.to : read(t.to)); };
   const change = (from: number | null, to: number | null) => { if (from !== null && to !== null && from < to && inside(from, to)) put(from, to); };
   return (
     <span className={'talk-hours ' + (className ?? '')}>
       <Select value={own ? 'own' : value && inside(value.from, value.to) ? key(value) : 'any'} label={label} listWidth={230}
         options={[{ v: 'any', label: most ? hoursText(most) : 'Any time' }, ...list.map((h) => ({ v: key(h), label: hoursText(h) })), { v: 'own', label: 'Choose the times…' }]}
-        onChange={(v) => { setOwn(v === 'own'); if (v === 'any') return onChange(null); if (v === 'own') return value ? undefined : put(now.from, now.to); const [a, b] = v.split('-').map(Number); put(a, b); }} />
-      {own && <span className="talk-own">From <input type="time" aria-label="From" step={900} defaultValue={time(now.from)} onChange={(e) => change(read(e.target.value), now.to)} /> to <input type="time" aria-label="To" step={900} defaultValue={time(now.to)} onChange={(e) => change(now.from, read(e.target.value))} /></span>}
+        onChange={(v) => { setOwn(v === 'own'); setTyped({}); if (v === 'any') return onChange(null); if (v === 'own') return value ? undefined : put(now.from, now.to); const [a, b] = v.split('-').map(Number); put(a, b); }} />
+      {own && <span className="talk-own">From <TimeField label="From" step={900} value={typed.from ?? time(now.from)} onChange={(from) => type({ from })} /> to <TimeField label="To" step={900} value={typed.to ?? time(now.to)} onChange={(to) => type({ to })} /></span>}
     </span>
   );
 }

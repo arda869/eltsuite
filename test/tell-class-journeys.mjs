@@ -23,10 +23,10 @@ export const tellClassJourneys = {
     await undo.click(); await toast.waitFor({ state: 'detached' });
 
     // Changed twice: one message, with the latest time. Nothing goes until Send.
-    await open('2027-03-24'); await change(/^This one and the ones after/, () => form.locator('input[type=time]').fill('19:00'));
+    await open('2027-03-24'); await change(/^This one and the ones after/, () => form.locator('input.time-field').fill('19:00'));
     await tell.waitFor(); await p.waitForTimeout(600);
     await box.first().click(); await card.waitFor(); await card.getByRole('button', { name: 'Edit', exact: true }).click(); await ask.getByRole('radio', { name: /^Every time/ }).click(); await ask.getByRole('button', { name: 'Change', exact: true }).click();
-    await form.locator('input[type=time]').fill('19:30'); await form.getByRole('button', { name: 'Save', exact: true }).click(); await form.waitFor({ state: 'detached' });
+    await form.locator('input.time-field').fill('19:30'); await form.getByRole('button', { name: 'Save', exact: true }).click(); await form.waitFor({ state: 'detached' });
     await tell.click(); await win.getByText(/^Goes to the class chat of B1 Evening, to \d+ learners?\.$/).waitFor();
     assert.match(await words.inputValue(), /^Hello everyone\.\nFrom Wednesday 24 March, our Wednesday classes start at 19:30, not 18:00\.\nThis is (.+ time|your teacher’s time)\.$/);
     await win.getByRole('button', { name: 'Cancel' }).click(); await win.waitFor({ state: 'detached' }); assert.equal((await sent()).length, 0, 'nothing is sent by itself');

@@ -1,3 +1,4 @@
+import { TimeField } from '../../components/TimeField';
 import { MultiSelect, Select } from '../../components/Select';
 import { ClassSelect } from '../../components/ClassPick';
 import { useState, type CSSProperties } from 'react';
@@ -89,7 +90,7 @@ export function QuickCreate({ start: from, end: till, classes, colleagues, lastC
           {longDay(start)}
           <br />
           <span className="ttb-quick-times">
-            <input type="time" step={300} aria-label="Starts" value={clock(start).padStart(5, '0')} onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (e.target.value) set(atMinutes(startOfDay(start), h * 60 + m), mins); }} />
+            <TimeField label="Starts" step={300} value={clock(start).padStart(5, '0')} onChange={(v) => { const [h, m] = v.split(':').map(Number); if (v) set(atMinutes(startOfDay(start), h * 60 + m), mins); }} />
             <Select label="How long" value={String(mins)} options={[...new Set([...MINS, mins])].sort((a, b) => a - b).map((m) => ({ v: String(m), label: lengthText(m) }))} onChange={(v) => set(start, Number(v))} />
           </span>
           {theirs.length > 0 && (

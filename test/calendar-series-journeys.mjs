@@ -36,7 +36,7 @@ export const calendarSeriesJourneys = {
     await ask.getByRole('radio', { name: /^This one and the ones after/ }).click(); await ask.getByRole('button', { name: 'Change', exact: true }).click();
     const form = p.locator('.ttb-dialog'); await form.getByText('The lessons before Wed 17 Mar stay as they are.').waitFor();
     assert.equal(await form.getByLabel('How many times').inputValue(), '8');
-    await form.locator('input[type=time]').fill('19:00'); await form.getByRole('button', { name: 'Save', exact: true }).click(); await form.waitFor({ state: 'detached' });
+    await form.locator('input.time-field').fill('19:00'); await form.getByRole('button', { name: 'Save', exact: true }).click(); await form.waitFor({ state: 'detached' });
     now = await sessions(p); const [old, later] = [now.find((x) => x.id === 'w'), now.find((x) => x.id !== 'w')];
     assert.deepEqual([now.length, old.repeat.count, old.start, later.start, later.repeat.count, later.from], [2, 4, was[0].start, at('2027-03-17T19:00'), 8, 'w']);
     assert.equal(await lesson(p, d, 'job'), at('2027-03-17T19:00'), 'the lesson goes with its time');
@@ -126,8 +126,8 @@ export const calendarSeriesJourneys = {
     assert.equal(await where(), 'In person'); await pick('B1 Evening'); assert.equal(await where(), 'Online', 'it follows the class'); await pick('Ana'); assert.equal(await where(), 'In person');
     await form.getByText('Learners see when the class is. If you choose a lesson, they see its name too, unless the lesson is hidden. Start teaching then opens the lesson live.').waitFor();
     // Over Ana's own lesson: one line, and nothing asked.
-    await pick('B1 Evening'); await form.locator('.ttb-when input[type=time]').fill('11:30'); const clash = form.getByText('You have Ana at that time.'); await clash.waitFor();
-    await form.locator('.ttb-when input[type=time]').fill('12:00'); await clash.waitFor({ state: 'detached' }); await form.locator('.ttb-when input[type=time]').fill('10:30'); await clash.waitFor();
+    await pick('B1 Evening'); await form.locator('.ttb-when input.time-field').fill('11:30'); const clash = form.getByText('You have Ana at that time.'); await clash.waitFor();
+    await form.locator('.ttb-when input.time-field').fill('12:00'); await clash.waitFor({ state: 'detached' }); await form.locator('.ttb-when input.time-field').fill('10:30'); await clash.waitFor();
     // Chosen by hand, it stays.
     await form.getByRole('radio', { name: 'In person' }).click(); await pick('Ana'); await pick('B1 Evening'); assert.equal(await where(), 'In person');
     await form.getByRole('button', { name: 'Add', exact: true }).click(); await form.waitFor({ state: 'detached' });
