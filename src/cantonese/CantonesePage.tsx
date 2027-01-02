@@ -17,6 +17,7 @@ import { Progress } from './Progress';
 import { SettingsPage } from './SettingsPage';
 import { useSheet } from './sheet';
 import type { Side } from './spacing';
+import { Numbers } from './Numbers';
 import './cantonese.css';
 
 // Cantonese: the owner's own app for learning spoken Cantonese. Only the owner's account opens it (main.tsx, firestore.rules
@@ -37,7 +38,7 @@ type Place = 'phrases' | 'stats' | 'settings';
 function Cantonese({ uid }: { uid: string }) {
   const { log } = useStudies(), book = useBook(uid), { phrases, settings } = book, [at, setAt] = useSearchParams(), wide = useMedia('(min-width: 1000px)');
   const open = phrases.find((p) => p.id === at.get('p')) ?? null, [problem, setProblem] = useState(''), sheet = useSheet(uid, book.ready ? settings.sheet ?? null : null), tags = useMemo(() => [...new Set(phrases.flatMap((p) => p.tags))].sort((a, b) => a.localeCompare(b)), [phrases]);
-  const place: Place = at.has('stats') ? 'stats' : at.has('settings') ? 'settings' : 'phrases', practise = at.get('practise') as Kind | null, tag = tags.includes(at.get('tag') ?? '') ? at.get('tag')! : '';
+  const place: Place = at.has('stats') ? 'stats' : at.has('settings') ? 'settings' : 'phrases', practise = at.get('practise') as Kind | 'numbers' | null, tag = tags.includes(at.get('tag') ?? '') ? at.get('tag')! : '';
   const turnTo = (to: Place) => setAt(to === 'phrases' ? {} : { [to]: '' });
   // What was done goes to the sheet when the app is left, and after a practice.
   useEffect(() => { log.onAway = () => { if (log.lines) sheet.write(); }; return () => { log.onAway = () => {}; }; }, [log, sheet]);
@@ -72,16 +73,17 @@ function Cantonese({ uid }: { uid: string }) {
       {tabs}
       <AddBox tags={tags} tag={tag} onAdd={add} onOpen={go} onTagged={(ids) => void Promise.all(ids.map((id) => { const p = phrases.find((x) => x.id === id); return p && change(uid, id, { tags: [...new Set([...p.tags, tag])] }); })).catch((e) => console.error(e))} onAll={() => setAt(wide && at.get('p') ? { p: at.get('p')! } : {})} />
       {problem && <p className="cy-says is-off" role="alert">{problem} <button type="button" className="cy-link" onClick={() => again(phrases.filter((p) => p.state === 'waiting').map((p) => p.id))}>Try again</button></p>}
-      <PhraseList uid={uid} book={book} tags={tags} tag={tag} onTag={(t) => setAt((was) => { const n = new URLSearchParams(was); if (t) n.set('tag', t); else n.delete('tag'); return n; }, { replace: true })} open={wide ? open?.id ?? null : null} onOpen={go} onPractise={(kind) => setAt(tag ? { practise: kind, tag } : { practise: kind })} />
+      <PhraseList uid={uid} book={book} tags={tags} tag={tag} onTag={(t) => setAt((was) => { const n = new URLSearchParams(was); if (t) n.set('tag', t); else n.delete('tag'); return n; }, { replace: true })} open={wide ? open?.id ?? null : null} onOpen={go} onNumbers={() => setAt(tag ? { practise: 'numbers', tag } : { practise: 'numbers' })} onPractise={(kind) => setAt(tag ? { practise: kind, tag } : { practise: kind })} />
     </div>
   );
   const page = (p: Phrase) => <PhrasePage key={p.id} uid={uid} p={p} settings={settings} tags={tags} phrases={phrases} twin={phrases.find((x) => x.id !== p.id && !!p.text && bareText(x.text) === bareText(p.text)) ?? null} onOpen={go} onGone={() => go(null)} onAgain={() => again([p.id])} />;
   const over = practise || (!wide && open);
   return (
     <div className={'shell cy' + (wide ? ' is-wide' : '')}>
-      {over ? <TopBar title={practise ? 'Practise' : 'Phrase'} path={[{ label: 'Cantonese', to: '/cantonese' }]} file /> : <TopBar />}
+      {over ? <TopBar title={practise === 'numbers' ? 'Numbers by ear' : practise ? 'Practise' : 'Phrase'} path={[{ label: 'Cantonese', to: '/cantonese' }]} file /> : <TopBar />}
       <PageFrame kind="plain" label="Cantonese">
         {!book.ready ? <p className="cy-quiet">{book.failed ? 'We couldn’t open your phrases. Check your connection and open this page again.' : 'One moment…'}</p>
+          : practise === 'numbers' ? <Numbers uid={uid} settings={settings} onDone={() => setAt(tag ? { tag } : {})} onOver={sheet.write} />
           : practise ? <Practice uid={uid} book={book} tag={tag} kind={practise} onDone={() => setAt(tag ? { tag } : {})} onOver={sheet.write} />
             : place === 'stats' ? <div className="cy-list is-wide">{tabs}<Progress uid={uid} book={book} onOpen={(id) => setAt({ p: id })} /></div>
               : place === 'settings' ? <div className="cy-list">{tabs}<SettingsPage uid={uid} book={book} sheet={sheet} /></div>

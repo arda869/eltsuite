@@ -134,7 +134,7 @@
 .cy-tile.is-sound .ui-icon { position: static; flex: none; color: inherit; }
 .cy-tile.is-sound.is-done { justify-content: flex-start; color: var(--ink); cursor: pointer; }
 .cy-matchsays { min-height: 24px; margin: 0; text-align: center; }
-.cy-over { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 620px; margin: 32px auto; text-align: center; }
+.cy-over { display: flex; width: 100%; min-width: 0; flex-direction: column; align-items: center; gap: 16px; max-width: 620px; margin: 32px auto; text-align: center; }
 .cy-over h1 { margin: 0; font: 500 28px/1.3 var(--serif); }
 .cy-over > p { margin: 0; }
 .cy-overdo { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
@@ -225,6 +225,66 @@
 .cy-level i b.on { background: var(--cy-deep); }
 .cy-level small { margin-left: 8px; color: var(--muted); font-size: 14px; }
 
+/* ---- what people say back */
+.cy-replies { display: flex; flex-direction: column; gap: 8px; }
+.cy-replies h2 { margin: 0; color: var(--muted); font: 400 14px/1.5 var(--sans); }
+.cy-replies ul { margin: 0; padding: 0; list-style: none; }
+.cy-replies li { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 4px 12px; align-items: start; padding: 12px 0; }
+.cy-replies li + li { border-top: 1px solid var(--hair); }
+.cy-replies li > .cy-edit { grid-column: 1 / -1; }
+.cy-replywords { display: flex; flex-direction: column; gap: 2px; }
+.cy-replywords small { color: var(--muted); font-size: 14px; }
+.cy-replywords small b { color: var(--ink); font-weight: 600; }
+.cy-replyabout { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; grid-column: 2 / -1; color: var(--muted); font-size: 13px; }
+.cy-replyabout .cy-level, .cy-replyabout .cy-level small { font-size: 13px; }
+.cy-link.is-icon { justify-content: center; width: 44px; padding: 0; }
+.cy-replydo { display: flex; flex-wrap: wrap; gap: 0 8px; margin-left: -12px; }
+.cy-edit select, .cy-second select { width: 100%; height: 48px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--paper); color: var(--ink); font-size: 16px; }
+.cy-second { display: flex; flex-direction: column; gap: 4px; max-width: 420px; }
+.cy-second span { color: var(--muted); font-size: 14px; }
+
+/* ---- a short exchange: what is said on the right, what somebody answers on the left */
+.cy-talk { display: flex; flex: 1; flex-direction: column; gap: 16px; }
+.cy-turn { display: flex; flex-direction: column; gap: 4px; box-sizing: border-box; min-width: 200px; max-width: min(88%, 460px); padding: 12px 16px; border-radius: 20px; animation: cy-in var(--t-show) var(--e-out); }
+.cy-turn p { margin: 0; }
+.cy-turn.is-me { align-self: flex-end; border-bottom-right-radius: 6px; background: var(--cy-tint); }
+.cy-turn.is-them { align-self: flex-start; border: 1px solid var(--hair-strong); border-bottom-left-radius: 6px; }
+.cy-turn > p:not([class]), .cy-turn div > p:not([class]) { font-size: 17px; }
+.cy-turnwho { color: var(--muted); font-size: 13px; }
+.cy-turnwait { font: 500 20px/1.35 var(--serif); }
+.cy-turnend { margin: 0; color: var(--muted); text-align: center; }
+.cy-turn .cy-says.cy-sum { min-height: 0; max-width: none; margin: 4px 0 0; padding: 8px 0 0; border-top: 1px solid var(--hair-strong); font-size: 15px; text-align: left; }
+.cy-turn .cy-try { background: var(--paper); }
+.cy-turn > .cy-link { align-self: flex-start; margin-left: -12px; }
+.cy-talk > .cy-options { margin: 0 auto; }
+@media (max-width: 640px) { .cy-choice.is-full:has(> :nth-child(6)) { display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 10px; } }
+
+/* ---- numbers by ear */
+.cy-kinds { flex: none; justify-content: safe center; min-width: 0; max-width: 100%; }
+.cy-tonumbers { margin: -8px 0 -8px -12px; }
+.cy-bigplay { display: grid; place-items: center; width: 96px; height: 96px; margin: 24px auto; border: 0; border-radius: 50%; background: var(--app-deep, #b4435c); color: #fff; cursor: pointer; }
+.cy-bigplay:disabled { opacity: .5; }
+.cy-numtype { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; width: 100%; max-width: 400px; margin: 0 auto; }
+.cy-numtype label span { display: block; margin-bottom: 6px; color: var(--muted); font-size: 14px; }
+.cy-numtype input { box-sizing: border-box; width: 100%; height: 56px; padding: 0 16px; border: 1px solid var(--field-line); border-radius: 12px; background: var(--paper); color: var(--ink); font-size: 24px; font-variant-numeric: tabular-nums; }
+.cy-numtype .btn { min-height: 56px; padding: 0 20px; }
+.cy-numtype .cy-says { grid-column: 1 / -1; }
+.cy-options.is-numbers { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 400px; margin: 0 auto; }
+.cy-options.is-numbers button { font-size: 20px; font-variant-numeric: tabular-nums; text-align: center; }
+.cy-numhow { align-self: center; margin: 24px auto 0; }
+.cy-numsays { display: flex; flex-direction: column; gap: 8px; align-items: center; margin: 16px auto; text-align: center; }
+.cy-numsays p { margin: 0; }
+.cy-numsays .cy-itext { font-size: 22px; }
+.is-numbers .cy-top h1 { margin: 8px 0 0; font: 500 40px/1.2 var(--serif); font-variant-numeric: tabular-nums; }
+
+/* ---- used with someone */
+.cy-used { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; margin-left: -12px; color: var(--muted); font-size: 14px; }
+.cy-used .cy-link { font-size: 14px; font-weight: 500; }
+.cy-used > span { padding-left: 12px; }
+.cy-used form { display: flex; flex: 1 1 260px; gap: 8px; padding-left: 12px; }
+.cy-used input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--paper); color: var(--ink); font-size: 16px; }
+.cy-used form .btn { min-height: 44px; }
+
 /* ---- progress */
 .cy-list.is-wide { max-width: 1040px; }
 .cy-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 40px 48px; padding: 8px 4px 24px; }
@@ -313,12 +373,24 @@
 /* ---- the sound picture */
 .cy-say { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: 16px; }
 .cy-view { align-self: center; }
-.cy-pic { display: flex; flex-direction: column; align-items: center; gap: 24px; width: 100%; }
+.cy-pic { display: flex; flex-direction: column; align-items: center; gap: 24px; width: 100%; touch-action: pan-y; }
 .cy-row { position: relative; display: flex; align-items: stretch; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
 .cy-canvas { position: absolute; z-index: 1; top: 0; left: -10px; pointer-events: none; }
 .cy-cell { position: relative; display: flex; flex: none; flex-direction: column; align-items: center; gap: 4px; padding: 0 0 12px; border: 0; border-radius: 14px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background var(--t-show) var(--e-out); }
 .cy-cell[data-lit], .cy-cell.is-chosen { background: var(--cy-tint); }
-.cy-cell.is-picked { box-shadow: inset 0 -2px var(--cy-deep); }
+.cy-cell.is-chosen { border-radius: 0; box-shadow: inset 0 2px var(--cy-deep), inset 0 -2px var(--cy-deep); }
+.cy-cell.is-chosen.is-first { border-radius: 14px 0 0 14px; box-shadow: inset 2px 0 var(--cy-deep), inset 0 2px var(--cy-deep), inset 0 -2px var(--cy-deep); }
+.cy-cell.is-chosen.is-last { border-radius: 0 14px 14px 0; box-shadow: inset -2px 0 var(--cy-deep), inset 0 2px var(--cy-deep), inset 0 -2px var(--cy-deep); }
+.cy-cell.is-chosen.is-first.is-last { border-radius: 14px; box-shadow: inset 0 0 0 2px var(--cy-deep); }
+.cy-cell.is-chosen .cy-jyut, .cy-cell.is-chosen .cy-char { color: var(--cy-deep); }
+.cy-cell:focus-visible, .cy-tcell:focus-visible { z-index: 3; }
+/* What is chosen, in words, or how to choose. Always there, so that nothing under it moves. */
+.cy-part { display: flex; align-items: center; justify-content: center; min-height: 44px; margin: 4px 0 0; scroll-margin-bottom: calc(var(--cy-bar, 76px) + 16px); color: var(--muted); font-size: 14px; text-align: center; }
+.cy-part b { color: var(--ink); font-size: 16px; }
+.cy-part .cy-link { justify-content: center; padding: 0 10px; }
+.cy-part .cy-link.is-icon { width: 44px; padding: 0; }
+.cy-part .cy-repeat { margin-left: 8px; }
+.cy-part .cy-repeat.on { background: var(--cy-tint); color: var(--cy-deep); }
 .cy-tone { display: block; flex: none; overflow: visible; }
 .cy-tone-stave { fill: none; stroke: var(--hair-strong); stroke-width: 1; stroke-dasharray: 1 3; stroke-linecap: round; }
 .cy-tone-line { fill: none; stroke: var(--cy-deep); stroke-width: 3; stroke-linecap: round; }
@@ -360,11 +432,12 @@
 
 /* ---- real timing */
 .cy-timing { display: flex; flex-direction: column; gap: 8px; width: 100%; text-align: center; }
-.cy-time { position: relative; box-sizing: border-box; width: 100%; padding: 0 10px 0 48px; }
+.cy-time { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; box-sizing: border-box; width: 100%; padding: 0 10px 0 48px; }
 .cy-time > div { position: relative; }
 .cy-time canvas { position: absolute; z-index: 1; top: 0; left: -10px; pointer-events: none; }
 .cy-tcell { position: absolute; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; }
-.cy-tcell:hover { background: var(--cy-tint); }
+.cy-tcell:hover, .cy-tcell.is-chosen { background: var(--cy-tint); }
+.cy-tcell.is-chosen { border-radius: 0; box-shadow: inset 0 2px var(--cy-deep), inset 0 -2px var(--cy-deep); }
 .cy-tcell > span { position: absolute; z-index: 2; left: 50%; display: flex; justify-content: center; transform: translateX(-50%); }
 .cy-tname .cy-jyut { order: 0; color: var(--ink); font-size: 14px; font-weight: 600; line-height: 20px; }
 .cy-tsign { height: 20px; align-items: center; color: var(--muted); font-size: 14px; }

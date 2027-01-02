@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
-import { hasHan, meaningsOf, syllablesOf, tidyJyutping } from '../../functions/cantonese/jyutping.js';
+import { bareText, hasHan, meaningsOf, syllablesOf, tidyJyutping } from '../../functions/cantonese/jyutping.js';
 import type { HeardSyllable } from '../../functions/cantonese/heard.js';
 import type { Part } from '../../functions/cantonese/sounds.js';
 import { sayingFrom, sayingsIn, sayingsOf, type Did } from '../../functions/cantonese/levels.js';
 import { aiCallable } from '../lib/aiYes';
 import { db } from '../lib/firebase';
 import type { Range, Sign, Span } from './melody';
+import type { NumberForm, NumberKind } from '../../functions/cantonese/numbers.js';
 import type { Progress } from '../flash/evidence';
 import { localDay } from '../lib/days';
 import type { SayProgress, Side } from './spacing';
@@ -16,18 +17,24 @@ import type { SayProgress, Side } from './spacing';
 
 export type Try = { at: number; clear: boolean; tones: { i: number; syllable: string; tone: number; as?: number; sign?: Sign }[]; sounds?: { i: number; syllable: string; as?: string; part?: Part; missing?: boolean }[]; missed: number[]; stops: number[] };
 export type Better = { text: string; jyutping: string; english: string; why: string };
+/** What the learner could then say: a phrase of their own, or a short turn. */
+export type Back = { phrase: string } | { text: string; jyutping: string; english: string };
+/** What somebody would say back to a phrase. by: who wrote it, or changed it last. */
+export type Reply = { id: string; text: string; jyutping: string; english: string; when: string; by: 'ai' | 'hand'; /** Meanings it doesn't have, to choose from. */ not?: string[]; back: Back | null };
 export type Phrase = {
   id: string; text: string; jyutping: string; english: string; /** How it is used: the AI's, until it is changed by hand. */ note: string; /** The owner's own note. */ mine?: string; typed: string; better: Better | null;
   tags: string[]; tagsAt?: number; /** “Recognise the characters”. */ learn: boolean; learnAt?: number;
   own: Partial<Record<'text' | 'jyutping' | 'english' | 'note', 'hand' | 'sheet'>>; state: 'waiting' | 'ready' | 'failed'; problem: string;
   row: { n: number; gone?: boolean; added?: boolean } | null; /** Deleted here, and kept only so that its row in the sheet doesn't bring it back. */ hidden?: boolean; /** Syllables whose reading isn't in our list. */ unsure?: number[]; made: number; changed: number; tries?: Try[];
+  replies?: Reply[]; /** The words AI was asked about: with other words it is asked again. */ repliesFor?: string; /** Replies the owner deleted, which AI doesn't bring back. */ repliesGone?: string[];
+  /** When the owner said it to somebody, and a line on how it went. */ used?: { at: number; note: string }[];
 };
 export type SheetLink = { id: string; tab: number; title: string; tabTitle: string; columns: Record<string, number>; editor: boolean; progress: boolean; readAt?: number; wroteAt?: number; problem?: string };
-export type Settings = { voice?: string; learn?: boolean; range?: Range; sheet?: SheetLink | null };
-export type SoundDoc = { phrase: string; voice: string; text: string; jyutping: string; audio: string; seconds: number; spans: Span[] | null; made: number };
-export type TakeDoc = { phrase: string; at: number; audio: string; seconds: number; jyutping: string; heard: HeardSyllable[] | null; text: string };
+export type Settings = { voice?: string; /** The voice that answers. */ voice2?: string; learn?: boolean; range?: Range; sheet?: SheetLink | null };
+export type SoundDoc = { phrase: string; voice: string; text: string; jyutping: string; audio: string; seconds: number; /** When each syllable is said, from the service or from listening to it. */ spans: Span[] | null; /** Syllables that begin inside a word that was heard as one: where isn't known. */ joined?: number[]; /** It was listened to for its syllables, so it isn't asked again. */ timed?: number; made: number };
+export type TakeDoc = { phrase: string; at: number; audio: string; seconds: number; jyutping: string; heard: HeardSyllable[] | null; text: string; /** Only these syllables of the phrase were said. */ part?: [number, number] };
 export type Hard = { i: number; syllable: string; what: 'tone' | 'sound' | 'missing' | 'stop'; tone?: number; /** The tone it was nearer to, or for a sound the syllable that was heard. */ as?: number | string; sign?: Sign; part?: Part; missing?: boolean };
-export type LogEvent = { id: string; at: number; zone: string; session: string; phrase: string; text: string; jyutping: string; english: string; did: Did; result: string; hard: Hard[]; seconds: number; /** How well the phrase is known afterwards. None for a line without a phrase. */ level?: number; /** What that is about: saying it, following it by ear, or reading it. Older lines have none, or read. */ side?: Side; read?: boolean; times?: number; from?: 'list'; /** Syllables whose tone we couldn't tell. */ unsure?: number[]; logged?: string };
+export type LogEvent = { id: string; at: number; zone: string; session: string; phrase: string; /** It was about a reply to that phrase. */ reply?: string; text: string; jyutping: string; english: string; did: Did; result: string; hard: Hard[]; seconds: number; /** How well the phrase is known afterwards. None for a line without a phrase. */ level?: number; /** What that is about: saying it, following it by ear, or reading it. Older lines have none, or read. */ side?: Side; read?: boolean; times?: number; from?: 'list'; /** A number followed by ear: what it was, how it was said, and the wrong answer. */ number?: { kind: NumberKind; form: NumberForm; given?: string }; /** Syllables whose tone we couldn't tell. */ unsure?: number[]; logged?: string };
 
 const top = (uid: string) => doc(db, 'cantonese', uid);
 const part = (uid: string, kind: string, id: string) => doc(db, 'cantonese', uid, kind, id);
@@ -61,16 +68,20 @@ export function useSoundDoc(uid: string, phrase: Phrase | undefined, voice: stri
 
 const goodOf = (list: SoundDoc[], p: Phrase, voice?: string) => list.filter((s) => s.text === p.text && s.jyutping === p.jyutping && (!voice || s.voice === voice)).sort((a, b) => b.made - a.made)[0];
 /** The same once, for a phrase that isn't open: its sound is made when there is none. */
-export async function keptSound(uid: string, p: Phrase, voice?: string): Promise<SoundDoc | undefined> {
-  return goodOf((await getDocs(query(collection(db, 'cantonese', uid, 'sounds'), where('phrase', '==', p.id)))).docs.map((d) => d.data() as SoundDoc), p, voice);
+export async function keptSound(uid: string, p: Words, voice?: string): Promise<SoundDoc | undefined> {
+  return goodOf((await getDocs(query(collection(db, 'cantonese', uid, 'sounds'), ...(p.number ? [where('phrase', '==', ''), where('text', '==', p.text)] : [where('phrase', '==', p.id)])))).docs.map((d) => d.data() as SoundDoc), p, voice);
 }
 /** Words beside a phrase, in a note or a better way to say it: kept with the phrase, and not its own sound. */
-export type Words = Phrase & { other?: true };
+export type Words = Phrase & { other?: true; /** Somebody else says it: the voice that answers. */ second?: true; /** A number, which belongs to no phrase. */ number?: true };
+export const numberWords = (q: { text: string; jyutping: string }, second: boolean): Words => ({ ...EMPTY, id: '', text: q.text, jyutping: q.jyutping, number: true, ...(second ? { second } : {}) }) as Words;
+export const replyWords = (p: Phrase, r: { text: string; jyutping: string; english: string }): Words => ({ ...p, text: r.text, jyutping: r.jyutping, english: r.english, other: true, second: true });
+/** The voice that answers, once there is one that isn't the phrases' own. */
+export const secondOf = (s: Settings) => (s.voice2 && s.voice2 !== s.voice ? s.voice2 : undefined);
 export async function soundDocOf(uid: string, p: Words, voice?: string): Promise<SoundDoc> {
-  const was = await keptSound(uid, p, voice);
+  const was = p.second && !voice ? undefined : await keptSound(uid, p, voice);
   if (was) return was;
-  await speak({ phrase: p.id, ...(voice ? { voice } : {}), ...(p.other ? { other: { text: p.text, jyutping: p.jyutping } } : {}) });
-  const made = await keptSound(uid, p, voice);
+  const { data } = await speak({ ...(p.number ? { number: { text: p.text, jyutping: p.jyutping } } : { phrase: p.id }), ...(voice ? { voice } : {}), ...(p.other ? { other: { text: p.text, jyutping: p.jyutping } } : {}), ...(p.second ? { second: true as const } : {}) });
+  const made = await keptSound(uid, p, data.voice ?? voice);
   if (!made) throw Error('We couldn’t find this sound. Try again.');
   return made;
 }
@@ -94,9 +105,12 @@ export async function splitStudy(uid: string) {
 
 type Voices = { voices: { id: string; name: string; service: string; about?: string }[]; problems: string[] };
 export const fill = aiCallable<{ phrases: string[] }, { done: string[]; failed: string[] }>('cantoneseFill', { timeout: 120000 });
-export const speak = aiCallable<{ phrase?: string; phrases?: string[]; voice?: string; again?: true; other?: { text: string; jyutping: string } }, { sound?: string; sounds?: Record<string, string>; failed?: string[] }>('cantoneseSpeak', { timeout: 90000 });
+/** Asks AI what people would say back. again: also for a phrase it was asked about before. */
+export const suggest = aiCallable<{ phrases: string[]; again?: true }, { done: string[]; failed: string[] }>('cantoneseReplies', { timeout: 120000 });
+export const wantsReplies = (p: Phrase) => p.state === 'ready' && !!p.text && !!p.jyutping && !!p.english && p.repliesFor !== bareText(p.text);
+export const speak = aiCallable<{ phrase?: string; number?: { text: string; jyutping: string }; phrases?: string[]; voice?: string; again?: true; timing?: true; second?: true; other?: { text: string; jyutping: string } }, { sound?: string; timed?: boolean; voice?: string; sounds?: Record<string, string>; failed?: string[] }>('cantoneseSpeak', { timeout: 90000 });
 export const voicesNow = aiCallable<object, Voices>('cantoneseVoices');
-export const hear = aiCallable<{ phrase: string; audio: string }, { text: string; heard: HeardSyllable[]; second?: unknown }>('cantoneseHear', { timeout: 60000 });
+export const hear = aiCallable<{ phrase: string; audio: string; other?: { text: string; jyutping: string } }, { text: string; heard: HeardSyllable[]; second?: unknown }>('cantoneseHear', { timeout: 60000 });
 export const sheetWork = aiCallable<Record<string, unknown>, Record<string, unknown>>('cantoneseSheet', { timeout: 90000 });
 /** What to tell the owner when a job didn't work: the server's own words, when it has some. */
 export const sorry = (e: unknown, otherwise: string) => { const m = (e as { message?: string })?.message ?? ''; return / /.test(m) && !/internal|deadline|INTERNAL/.test(m) ? m : otherwise; };
@@ -139,7 +153,7 @@ export const setSettings = (uid: string, to: Partial<Settings>) => setDoc(top(ui
 export async function remove(uid: string, gone: Phrase[]) {
   for (const { id, row } of gone) {
     const sounds = await getDocs(query(collection(db, 'cantonese', uid, 'sounds'), where('phrase', '==', id)));
-    await Promise.all([...sounds.docs.map((d) => deleteDoc(d.ref)), deleteDoc(part(uid, 'takes', `${id}~first`)), deleteDoc(part(uid, 'takes', `${id}~last`))]);
+    await Promise.all([...sounds.docs.map((d) => deleteDoc(d.ref)), deleteDoc(part(uid, 'takes', `${id}~first`)), deleteDoc(part(uid, 'takes', `${id}~last`)), deleteDoc(part(uid, 'takes', `${id}~part`))]);
     // One that is in the owner's sheet only hides here: the sheet is the owner's, and would bring it back.
     await (row ? updateDoc(part(uid, 'phrases', id), { hidden: true, changed: Date.now() }) : deleteDoc(part(uid, 'phrases', id)));
   }
@@ -153,12 +167,14 @@ export async function keepTake(uid: string, p: Phrase, take: TakeDoc) {
   if (!(await getDoc(first)).exists()) await setDoc(first, clean(take));
   await setDoc(part(uid, 'takes', `${p.id}~last`), clean(take));
 }
+/** The last try at a part has a place of its own, so it never takes that of the whole phrase. */
+export const keepPartTake = (uid: string, take: TakeDoc) => setDoc(part(uid, 'takes', `${take.phrase}~part`), clean(take));
 export function useTakes(uid: string, id: string) {
-  const [takes, setTakes] = useState<{ first: TakeDoc | null; last: TakeDoc | null } | null>(null);
+  const [takes, setTakes] = useState<{ first: TakeDoc | null; last: TakeDoc | null; part: TakeDoc | null } | null>(null);
   useEffect(() => {
     setTakes(null);
     let on = true;
-    void Promise.all(['first', 'last'].map((k) => getDoc(part(uid, 'takes', `${id}~${k}`)))).then(([a, b]) => { if (on) setTakes({ first: (a.data() as TakeDoc) ?? null, last: (b.data() as TakeDoc) ?? null }); }).catch((e) => { console.error(e); if (on) setTakes({ first: null, last: null }); });
+    void Promise.all(['first', 'last', 'part'].map((k) => getDoc(part(uid, 'takes', `${id}~${k}`)))).then(([a, b, c]) => { if (on) setTakes({ first: (a.data() as TakeDoc) ?? null, last: (b.data() as TakeDoc) ?? null, part: (c.data() as TakeDoc) ?? null }); }).catch((e) => { console.error(e); if (on) setTakes({ first: null, last: null, part: null }); });
     return () => { on = false; };
   }, [uid, id]);
   return [takes, setTakes] as const;

@@ -19,7 +19,7 @@ export type Range = { mid: number; wide: number };
 /** A whole recording to draw: a height every HOP seconds, in semitones from the speaker's middle, null where there is no pitch. */
 export type Drawn = { spans: Span[]; curve: (number | null)[] };
 /** stops: after which syllables there was a silence that the voice doesn't have. */
-export type Melody = { mine: Drawn; voice: Drawn; tones: ToneResult[]; stops: number[]; range: Range | null };
+export type Melody = { mine: Drawn; voice: Drawn; tones: ToneResult[]; stops: number[]; range: Range | null; /** Whether each syllable is where the line-up put it: speech to text, if it gave times, agrees. */ found: boolean[] };
 
 /** The six tones as people in Hong Kong say them, in semitones from the middle of a voice with an ordinary range: where each
  *  begins, its halfway point and where it ends. */
@@ -54,6 +54,24 @@ function saidIn(t: Track, at: Span, short = false): Said {
     return near.length ? median(near.map(([, v]) => v)) : null;
   });
   return { line, rough: share, frames: got.length };
+}
+/** Each syllable's own steady part. Where one syllable ends is never known to the frame, and a voice slides to the next tone in a
+ *  few hundredths of a second, much faster than any tone moves by itself. What comes after such a slide at the end of a syllable
+ *  belongs to the next one, and what comes before one at its beginning to the one before. */
+const SLIDE = 1.2, ACROSS = 3;
+export function steadyIn(t: Track, spans: Span[]): Span[] {
+  const raw = [...t.hz].map((hz) => (hz ? semis(hz) : null)), c = raw.map((v, f) => (v === null ? null : median(heardIn(raw.slice(Math.max(0, f - 2), f + 3)))));
+  /** Whether the pitch is somewhere else a moment later (or, with -1, was a moment before), also across a short silence. */
+  const slides = (f: number, way: 1 | -1, usual: number) => { if (c[f] === null || c[f] === undefined) return false; for (let k = ACROSS; k <= 8; k++) { const v = c[f + k * way]; if (v === undefined) return false; if (v !== null) return Math.abs(v - c[f]!) > SLIDE + usual; } return false; };
+  return spans.map((s, i) => {
+    let a = Math.round(s.start / HOP), b = Math.min(c.length, Math.round(s.end / HOP)); const most = Math.min(12, Math.floor((b - a) * 0.35));
+    // A tone that rises or falls moves too: only what is much faster than the syllable itself is a slide.
+    const moves: number[] = []; for (let f = a; f + ACROSS < b; f++) { const u = c[f], v = c[f + ACROSS]; if (u !== null && v !== null) moves.push(Math.abs(v - u)); }
+    const usual = moves.sort((x, y) => x - y)[Math.floor(moves.length * 0.65)] * 1.4 || 0;
+    if (i < spans.length - 1) for (let f = b - most; f < b; f++) if (slides(f, 1, usual)) { b = f + 1; break; }
+    if (i) for (let f = a + most; f >= a; f--) if (slides(f, -1, usual)) { a = f; break; }
+    return { start: Math.max(s.start, a * HOP), end: Math.min(s.end, b * HOP) };
+  });
 }
 /** Syllables that end in -p, -t or -k. */
 const cut = (syllable: string) => /[ptk][1-6]$/.test(syllable);
@@ -120,8 +138,9 @@ export function splitUp(x: Float32Array, rate: number, n: number): Span[] {
 }
 
 /** A pitch to draw: without the single wild moments every pitch tracker has, and in gaps where the voice has none. */
-export function drawn(t: Track, r: { mid: number | null; wide: number }): (number | null)[] {
-  const raw = [...t.hz].map((hz) => (hz && r.mid !== null ? (semis(hz) - r.mid) / r.wide : null)), calm: (number | null)[] = raw.map((v, i) => {
+export function drawn(t: Track, r: { mid: number | null; wide: number }, steady: Span[]): (number | null)[] {
+  const own = new Uint8Array(t.hz.length); for (const s of steady) own.fill(1, Math.round(s.start / HOP), Math.round(s.end / HOP));
+  const raw = [...t.hz].map((hz, f) => (hz && own[f] && r.mid !== null ? (semis(hz) - r.mid) / r.wide : null)), calm: (number | null)[] = raw.map((v, i) => {
     if (v === null) return null;
     const near = heardIn(raw.slice(Math.max(0, i - 3), i + 4)), mid = median(near);
     return near.length < 4 || Math.abs(mid) > 11 ? null : mid;
@@ -140,8 +159,14 @@ export function drawn(t: Track, r: { mid: number | null; wide: number }): (numbe
 }
 /** One recording of a phrase, to draw: where its syllables are and its melody. */
 export function drawVoice(x: Float32Array, rate: number, syllables: string[], given?: Span[]): Drawn {
-  const spans = given?.length === syllables.length ? given : splitUp(x, rate, syllables.length), t = pitchOf(x, rate);
-  return { spans, curve: drawn(t, rangeOf(spans.map((s) => saidIn(t, s)), syllables.map((s) => partsOf(s)?.tone ?? 0))) };
+  const spans = given?.length === syllables.length ? given : splitUp(x, rate, syllables.length), t = pitchOf(x, rate), steady = steadyIn(t, spans);
+  return { spans, curve: drawn(t, rangeOf(steady.map((s) => saidIn(t, s)), syllables.map((s) => partsOf(s)?.tone ?? 0)), steady) };
+}
+
+/** Where the middle of a voice is in a whole phrase, and how far it goes: what a part of that phrase is measured against. */
+export function rangeIn(x: Float32Array, rate: number, syllables: string[], spans: Span[]): Range | undefined {
+  const t = pitchOf(x, rate), r = rangeOf(steadyIn(t, spans).map((s, i) => saidIn(t, s, cut(syllables[i]))), syllables.map((s) => partsOf(s)?.tone ?? 0));
+  return r.mid === null ? undefined : { mid: r.mid, wide: r.wide };
 }
 
 /** What was different: first whether it goes the right way, then how high it is. */
@@ -160,12 +185,12 @@ function beginOf(line: Line, tone: number): { begin?: 'high' | 'low' } {
 
 /** voiceSpans: when each syllable is said in the voice's sound, if the service gave it. mineSpans: the same for the recording,
  *  from speech to text (null where it heard nothing). own: this speaker's middle and width from earlier recordings. */
-type Given = { voice: Float32Array; mine: Float32Array; rate: number; syllables: string[]; voiceSpans?: Span[]; mineSpans?: (Span | null)[]; own?: Range };
+type Given = { voice: Float32Array; mine: Float32Array; rate: number; syllables: string[]; voiceSpans?: Span[]; mineSpans?: (Span | null)[]; own?: Range; /** Only a part of a phrase: where the voice's middle is in the whole of it. With so little to measure by, less is claimed. */ partOf?: Range };
 
 /** How near to the voice's line, in semitones, counts as lying on it. */
 const ON_LINE = 1.25;
 /** Two recordings of one phrase, side by side. */
-export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, own }: Given): Melody {
+export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, own, partOf }: Given): Melody {
   const n = syllables.length, tones = syllables.map((s) => partsOf(s)?.tone ?? 0), known = voiceSpans?.length === n, spans = known ? voiceSpans! : splitUp(voice, rate, n);
   const tv = pitchOf(voice, rate), tm = pitchOf(mine, rate), [va, vb] = speaking(tv), [ma, mb] = speaking(tm);
   // Lined up by what is said, then checked against the times speech to text gave.
@@ -177,7 +202,7 @@ export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, 
     const heard = mineSpans?.[i];
     return !!heard && Math.min(s.end, heard.end) - Math.max(s.start, heard.start) < 0.25 * Math.min(s.end - s.start, heard.end - heard.start);
   });
-  const sv = spans.map((s, i) => saidIn(tv, s, cut(syllables[i]))), sm = found.map((s, i) => saidIn(tm, s, cut(syllables[i]))), rv = rangeOf(sv, tones);
+  const ownV = steadyIn(tv, spans), ownM = steadyIn(tm, found), sv = ownV.map((s, i) => saidIn(tv, s, cut(syllables[i]))), sm = ownM.map((s, i) => saidIn(tm, s, cut(syllables[i]))), rv = partOf ? { ...partOf, from: n } : rangeOf(sv, tones);
   const set = (s: Said, r: { mid: number | null; wide: number }): Line => s.line.map((v) => (v === null || r.mid === null ? null : (v - r.mid) / r.wide));
   const lv = sv.map((s) => set(s, rv)), wants = lv.map(meanOf), rm = rangeOf(sm, tones, -1, own, wants);
 
@@ -203,7 +228,7 @@ export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, 
     // Below the bottom of the voice is still the lowest tone: nobody hears it as anything else.
     if (tone === 4 && meanOf(line)! < -4 && (line.at(-1) ?? 0) <= (line[0] ?? 0) + 0.5) return { ...base, verdict: 'clear' };
     // Less is claimed when the syllables' places were only guessed, and with little else in the phrase to measure against.
-    const careful = (known ? 0 : 0.35) + (r.from < 4 ? 0.4 : 0);
+    const careful = (known ? 0 : 0.35) + (r.from < 4 ? 0.4 : 0) + (partOf ? 0.3 : 0);
     if (expected <= 2.1 && expected <= other.d + 0.45) return { ...base, verdict: 'clear' };
     if (other.d + 1.15 + careful < expected && other.d < 2.4) return { ...base, verdict: 'like', ...(others[1].d - other.d > 0.4 ? { as: other.k } : {}), sign: signOf(line, tone), by: expected, ...beginOf(line, tone) };
     return expected < 1.5 ? { ...base, verdict: 'clear' } : unsure;
@@ -227,5 +252,5 @@ export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, 
     return most * HOP;
   };
   const middle = (s: Span) => (s.start + s.end) / 2, stops = spans.slice(0, -1).flatMap((s, i) => (quiet(tm, middle(found[i]), middle(found[i + 1])) > quiet(tv, middle(s), middle(spans[i + 1])) + 0.16 ? [i] : []));
-  return { mine: { spans: found, curve: drawn(tm, fair) }, voice: { spans, curve: drawn(tv, rv) }, tones: results, stops, range: fair.mid === null || fair.from < 3 ? null : { mid: fair.mid, wide: fair.wide } };
+  return { mine: { spans: found, curve: drawn(tm, fair, ownM) }, voice: { spans, curve: drawn(tv, rv, ownV) }, tones: results, stops, found: astray.map((x) => !x), range: fair.mid === null || fair.from < 3 ? null : { mid: fair.mid, wide: fair.wide } };
 }

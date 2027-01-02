@@ -2,8 +2,10 @@
 import { createHash } from 'node:crypto';
 import { readWav, wavOf } from '../pronunciation/measure.js';
 import { hasHan, isJyutping, pairUp, tidyJyutping } from './jyutping.js';
+import { SAID } from './numbers.js';
 import { okId, say, useOne } from './owner.js';
-import { listVoices, speakWith, voiceOf } from './voices.js';
+import { timeSound } from './timing.js';
+import { listVoices, otherVoice, speakWith, voiceOf } from './voices.js';
 
 const LONGEST = 20, FINE = 10; // seconds: with less than FINE it is kept at 24 kHz
 
@@ -32,6 +34,7 @@ function soundIn({ bytes, pcm, rate }) {
 }
 
 const going = new Map(); // the same sound asked for twice at once is made once
+const once = (key, work) => { if (!going.has(key)) going.set(key, work().finally(() => going.delete(key))); return going.get(key); };
 export const AHEAD = 12;
 /** Fetched ahead for the rows of a list, a few at a time. One that fails is left for when it is asked for; being too busy stops the rest. */
 async function speakMany(db, uid, data, deps) {
@@ -49,29 +52,47 @@ async function speakMany(db, uid, data, deps) {
 
 export async function speakPhrase(db, uid, data, deps = {}) {
   if (Array.isArray(data?.phrases)) return speakMany(db, uid, data, deps);
-  if (!okId(data?.phrase)) throw say('invalid-argument', 'Choose a phrase to listen to.');
-  const home = db.doc(`cantonese/${uid}`), d = await home.collection('phrases').doc(data.phrase).get(), at = d.data();
+  // A number belongs to no phrase. Its sound stays, so that the same one in the same voice is made once.
+  const number = data?.number ? numberOf(data.number) : null;
+  if (!number && !okId(data?.phrase)) throw say('invalid-argument', 'Choose a phrase to listen to.');
+  const home = db.doc(`cantonese/${uid}`), at = number ?? (await home.collection('phrases').doc(data.phrase).get()).data();
   if (!at) throw say('not-found', 'This phrase isn’t here any more.');
-  const p = data.other ? besideOf(data.other) : at;
+  const p = !number && data.other ? besideOf(data.other) : at, of = number ? '' : data.phrase;
   if (!p.text || !isJyutping(p.jyutping)) throw say('failed-precondition', 'This phrase isn’t ready yet. It needs its Cantonese and its Jyutping first.');
   let voice = data.voice ?? (await home.get()).get('voice');
+  // A reply is said by somebody else. Which voice that is stays, once it is chosen.
+  if (data.second === true) voice = await secondVoice(home, voice, deps);
   if (!voice) voice = (await listVoices(deps)).voices[0]?.id;
   if (!voice) throw say('failed-precondition', 'No Cantonese voice is set up yet.', 'not-set-up');
   if (!voiceOf(voice)) throw say('invalid-argument', 'We don’t know this voice. Choose another one.');
-  const id = `${data.phrase}~${voice}${data.other ? '~' + createHash('sha256').update(`${p.text}|${p.jyutping}`).digest('hex').slice(0, 12) : ''}`, ref = home.collection('sounds').doc(id);
+  const id = `${number ? 'number' : data.phrase}~${voice}${number || data.other ? '~' + createHash('sha256').update(`${p.text}|${p.jyutping}`).digest('hex').slice(0, 12) : ''}`, ref = home.collection('sounds').doc(id);
+  const who = data.second === true ? { voice } : {};
+  // Where its syllables are, for a voice that doesn't say: asked for when a part of it is wanted.
+  if (data.timing === true) return { sound: id, timed: await once(`${uid}|${id}|timing`, () => timeSound(db, uid, ref, deps)) };
   if (data.again !== true) {
     const kept = (await ref.get()).data();
-    if (kept && kept.text === p.text && kept.jyutping === p.jyutping) return { sound: id, made: false };
+    if (kept && kept.text === p.text && kept.jyutping === p.jyutping) return { sound: id, ...who, made: false };
   }
   const key = `${uid}|${id}|${p.text}|${p.jyutping}`;
-  if (!going.has(key)) going.set(key, make(db, uid, ref, voice, data.phrase, p, deps, data.again === true).finally(() => going.delete(key)));
-  return { sound: id, made: await going.get(key) };
+  return { sound: id, ...who, made: await once(key, () => make(db, uid, ref, voice, of, p, deps, data.again === true)) };
 }
-/** Cantonese beside a phrase: in its note, or a more usual way to say it. Its sound is kept with the phrase and goes with it. */
-function besideOf(other) {
+async function secondVoice(home, first, deps) {
+  const was = (await home.get()).get('voice2');
+  if (voiceOf(was) && was !== first) return was;
+  const { voices } = await listVoices(deps), other = otherVoice(voices, first ?? voices[0]?.id) ?? first ?? voices[0]?.id;
+  if (other) await home.set({ voice2: other }, { merge: true });
+  return other;
+}
+/** Cantonese beside a phrase: in its note, a more usual way to say it, or a reply to it. Its sound is kept with the phrase and goes with it. */
+export function besideOf(other) {
   const text = typeof other?.text === 'string' ? other.text.trim() : '', jyutping = tidyJyutping(other?.jyutping);
   if (!hasHan(text) || text.length > 60 || !isJyutping(jyutping) || !pairUp(text, jyutping).fits) throw say('invalid-argument', 'We can’t say this. It needs its Cantonese and its Jyutping.');
   return { text, jyutping };
+}
+/** A number in words: only the characters our own rules use (numbers.js), and the letter of a bus. */
+export function numberOf({ text, jyutping } = {}) {
+  if (typeof text !== 'string' || text.length > 40 || [...text].some(c => !SAID.has(c) && !/[A-Z，]/.test(c))) throw say('invalid-argument', 'We can’t say this number.');
+  return besideOf({ text, jyutping });
 }
 /** The same words in the same voice, kept with another phrase: that sound is used, not made again. */
 async function twin(ref, voice, p) {

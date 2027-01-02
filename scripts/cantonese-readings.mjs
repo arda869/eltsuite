@@ -16,10 +16,12 @@ writeFileSync(new URL('../functions/cantonese/readings.js', import.meta.url), `/
 // by CanCLID, CC BY 4.0. Changed: only the characters and syllables, without the rarest readings.
 const MAIN = '${pack(main)}';
 const MORE = '${pack(more)}';
+// Ours, for everyday speech: how these are really read in Hong Kong, which the list doesn't have. The first ones come first.
+const FIRST = 'aa3呀 aa1呀 aa6呀 lo1囖 wan2揾', ALSO = 'gam2咁';
 let all;
 function read() {
   all = new Map();
-  for (const part of [MAIN, MORE]) for (const group of part.split(' ')) {
+  for (const part of [FIRST, MAIN, MORE, ALSO]) for (const group of part.split(' ')) {
     const [, syllable, chars] = /^([a-z]+[1-6])(.+)$/u.exec(group);
     for (const c of chars) { const was = all.get(c); if (was) was.push(syllable); else all.set(c, [syllable]); }
   }

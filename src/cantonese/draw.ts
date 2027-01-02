@@ -26,6 +26,9 @@ export function open(canvas: HTMLCanvasElement, inner: number, height: number) {
 }
 export const xOf = (cols: Column[], t: number) => { const c = cols.find((k) => t < k.to) ?? cols.at(-1)!; return c.left + Math.max(0, Math.min(1, (t - c.from) / (c.to - c.from))) * c.width; };
 
+/** What is drawn from `a` to `b` goes pale. */
+export function fadeOut(c: CanvasRenderingContext2D, a: number, b: number, height: number) { c.save(); c.globalCompositeOperation = 'destination-out'; c.globalAlpha = 0.72; c.fillRect(a, 0, b - a, height); c.restore(); }
+
 /** Faint lines where a high, a middle and a low tone lie. */
 export function stave(c: CanvasRenderingContext2D, colours: Colours, width: number, top: number, height: number) {
   c.strokeStyle = colours.line; c.lineWidth = 1; c.setLineDash([1, 5]); c.lineCap = 'round';
@@ -47,11 +50,28 @@ export function strokes(sound: Pick<Sound, 'curve'>, cols: Column[], top: number
     for (let f = a; f <= b; f++) {
       const v = curve[f];
       if (v === null) { if (++gap > 3 && run.length) { out.push(run); run = []; } continue; }
+      // Nobody knows yet where its syllables are, but a jump is the way from one to the next, not a part of either.
+      if (Number.isNaN(v)) { if (run.length) out.push(run); run = []; continue; }
       gap = 0; run.push([joined ? xOf(cols, f * HOP) : inside([cols[k]], f * HOP, pad), yOf(v, top, height)]);
     }
     if (run.length) out.push(run);
   });
   return out.filter((r) => r.length > 2);
+}
+/** Faster than this, in semitones a second, a voice is on its way to another tone. */
+const SLIDE = 38;
+/** What the microphone heard so far as a melody: at the places `along` gives, joined where the voice runs on,
+ *  and broken (NaN) where it is on its way to another tone. */
+export function liveCurve(points: { t: number; hz: number; loud: number }[], n: number, along: (t: number) => number, height: (hz: number) => number | null) {
+  const curve: (number | null)[] = new Array(n).fill(null), loud = new Float32Array(n), top = Math.max(-34, ...points.map((p) => p.loud));
+  const at = points.map((p) => (p.hz ? height(p.hz) : null)), speed = points.map((p, k) => { const a = at[k - 1], b = at[k]; return a === null || a === undefined || b === null ? 0 : (b - a) / Math.max(0.02, p.t - points[k - 1].t); }), fast = (k: number) => Math.abs(speed[k] ?? 0) > SLIDE;
+  // The listening smears a jump over two or three moments: what goes on the same way beside it belongs to it.
+  const slide = (k: number) => fast(k) || (Math.abs(speed[k]) > SLIDE / 2 && [k - 1, k + 1].some((j) => fast(j) && Math.sign(speed[j]) === Math.sign(speed[k])));
+  points.forEach((p, k) => {
+    const last = points[k - 1], f = Math.min(n - 1, Math.round(along(p.t) / HOP)), g0 = last ? Math.round(along(last.t) / HOP) : f, a = at[k - 1] ?? null, b = at[k], joined = a !== null && b !== null && Math.abs(a - b) < 2.5 && f - g0 < 14;
+    for (let g = Math.max(0, g0 + 1); g <= f; g++) { curve[g] = b === null ? null : slide(k) ? NaN : joined ? a + ((b - a) * (g - g0)) / Math.max(1, f - g0) : b; loud[g] = 10 ** ((p.loud - top) / 28); }
+  });
+  return { curve, loud };
 }
 /** While recording, a second always takes the same room: a little less than in the voice's own, because a learner takes longer.
  *  Once the line is at the end it moves along. gone: how long it has been. long: how much time there is room for. */
