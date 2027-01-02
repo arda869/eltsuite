@@ -66,12 +66,22 @@ try {
     await set(`${at}/tasks/t3`, { order: 2, kind: 'task', title: 'At the museum', instructions: 'Talk to your partner.', content: { type: 'doc', content: [communicativeFixture('cue')] } });
   }, demo);
   const outs = [], go = async (path) => { outs.push(...await page.evaluate(() => window.__out ?? [])); await page.goto(base + path); await page.locator('.as-learner-btn').waitFor({ timeout: 60000 }); await page.waitForTimeout(2500); };
-  // The editor adds a lesson's own summary the first time it opens, so each is opened once before anything is compared.
+  // The first time a lesson opens, its editor keeps what there is to do in it (`work`), and a few seconds later its words
+  // for Search (src/search/lessonIndex.ts). Each is opened once and has both before anything is compared: nothing in a
+  // lesson may change after that.
+  step = 'each lesson’s own summary and words for Search';
+  const settled = (path) => page.waitForFunction((at) => {
+    const fs = JSON.parse(localStorage.getItem('mockfs') ?? '{}'), it = fs[at];
+    return !!it?.searchAt && !!fs[`${at}/private/words`] && (at.startsWith('sharedDocs/') || (it.work?.of === at.split('/').pop() && it.work.n === it.taskCount));
+  }, path, { timeout: 60000 });
+  const item = (id) => `classes/${demo.classId}/items/${id}`;
   await go(`/class/${demo.classId}/lesson/exam1`);
+  await settled(item('exam1'));
   await go('/doc/desk1');
+  await settled('sharedDocs/desk1');
   await page.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
   await page.locator('.as-learner-btn').waitFor({ timeout: 60000 });
-  await page.waitForTimeout(2500);
+  await settled(item(demo.itemId));
   const before = await database();
 
   step = 'one learner’s device';
