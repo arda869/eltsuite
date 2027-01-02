@@ -170,7 +170,7 @@ async function programsInMessages(s, BASE, axe) {
   await p.locator('input[type=file][multiple]').first().setInputFiles(PLAIN); await w.getByRole('button', { name: /^Share (1|a|the)?.*file|^Share$/ }).last().click(); await w.waitFor({ state: 'detached' }); await p.locator('.msg-file, .msg').filter({ hasText: 'homework' }).first().waitFor();
   // A learner's goes straight into the chat.
   const l = await learner(s, BASE, 'Mia', false); await chat(l); const msgs = await keys(l, /^chats\/|\/msgs\//), pick = l.locator('input[type=file][accept*=".pdf"]').first();
-  await pick.setInputFiles(SETUP); await l.getByText('You can only send documents here', { exact: false }).waitFor();
+  await pick.setInputFiles(SETUP); await l.getByText('You can only send documents and sound files here', { exact: false }).waitFor();
   await pick.setInputFiles(DRESSED); await l.getByText('This file is a program. A program can harm someone’s computer, so you can’t send it.').waitFor(); await pic(l, 'program-chat-learner');
   assert.equal(await keys(l, /^chats\/|\/msgs\//), msgs); await noneKept(l);
   await pick.setInputFiles(DOCX); await l.locator('.chat-file').filter({ hasText: 'homework.docx' }).waitFor(); assert.equal(await l.getByText('This file is a program', { exact: false }).count(), 0, 'the old reason stays');

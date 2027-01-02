@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { deleteDoc, doc, getDoc, getDocs, orderBy, query, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocs, orderBy, query, writeBatch } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { bodyRef, fileLessonOf, lessonBase, tasksCol, type Task } from '../lib/tasks';
 import { kvGet, kvSet } from './kv';
@@ -16,8 +16,11 @@ const lessonRef = ({ classId, itemId }: Place) => { const file = fileLessonOf(cl
 
 export async function writeWords(at: Place, tasks: TaskWords[]) {
   // A lesson with nothing in it keeps nothing, so an empty file made a moment ago still goes by itself (tidyFile).
-  await (tasks.length ? setDoc(wordsRef(at), { tasks, at: Date.now() }) : deleteDoc(wordsRef(at)));
-  await updateDoc(lessonRef(at), { searchAt: Date.now() });
+  // One write, so a lesson that has just been deleted, here or by somebody else, leaves no words behind.
+  const both = writeBatch(db), now = Date.now();
+  if (tasks.length) both.set(wordsRef(at), { tasks, at: now }); else both.delete(wordsRef(at));
+  both.update(lessonRef(at), { searchAt: now });
+  await both.commit();
 }
 
 const SETTLED = 4000, APART = 60_000;

@@ -8199,7 +8199,7 @@ const J = {
       await join.click();
       said.push(await s.p.getByRole('alert').innerText());
     }
-    if (new Set(said).size !== 1 || !said[0].includes('Check your code, your name and your')) throw Error('The join form should say the same thing whichever part is wrong: ' + said.join(' | '));
+    if (new Set(said).size !== 1 || said[0] !== 'That didn’t work. Type your name the same as on your card, or ask your teacher. Check your code and your PIN.') throw Error('The join form should say the same thing whichever part is wrong: ' + said.join(' | '));
     // Six numbers join a live lesson or a game: a code that is there says its own reason, and only a code that isn't says so.
     await s.p.goto(`${BASE}/join`);
     await codeBox.fill('482193');
