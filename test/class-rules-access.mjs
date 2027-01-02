@@ -30,7 +30,7 @@ const send = (uid, by, id, body = BODY.words, more = {}) => {
   b.update(doc(f, 'chats/' + id), { lastAt: at, last: { id: mid, text: body.text, name: names[by], by, mentions: [] }, [`seen.${by}`]: at });
   return b.commit().then(() => mid);
 };
-const ring = (id) => updateDoc(doc(as('u-mia'), 'chats/' + id), { call: { by: 'mia', name: 'Mia', kind: 'audio', at: Date.now(), room: 'r' } });
+const ring = (id) => updateDoc(doc(as('u-mia'), 'chats/' + id), { call: { by: 'mia', name: 'Mia', kind: 'audio', at: Date.now(), room: 'r-' + id, url: 'https://rooms/' + id } });
 const is = async (allowed, act, what) => { try { await (allowed ? assertSucceeds : assertFails)(act()); } catch (e) { throw new Error(`${what}: should be ${allowed ? 'allowed' : 'refused'}. ${e.message.slice(0, 300)}`); } };
 const utc = new Date(), min = utc.getUTCHours() * 60 + utc.getUTCMinutes();
 if (min > 1430) { console.log('Too close to midnight UTC: wait a few minutes.'); await new Promise((r) => setTimeout(r, 11 * 60_000)); }
@@ -64,6 +64,8 @@ try {
     for (const t of ['ana', 'ben', 'eve']) { await setDoc(doc(db, 'users', t), { role: 'teacher' }); await setDoc(doc(db, 'accounts', t), {}); }
     for (const l of ['mia', 'leo', 'zoe']) { await setDoc(doc(db, 'users/u-' + l), { role: 'learner', learnerId: l, classId: l === 'zoe' ? 'c2' : 'c1' }); await setDoc(doc(db, `classes/${l === 'zoe' ? 'c2' : 'c1'}/learners/${l}`), { displayName: names[l], authUid: 'u-' + l }); await setDoc(doc(db, `classes/${l === 'zoe' ? 'c2' : 'c1'}/members/u-${l}`), { learnerId: l }); }
     await setDoc(doc(db, 'classes/c2'), { name: 'Other', teacherId: 'eve' });
+    // The rooms our server gave Mia, one for each chat.
+    for (const id of Object.keys(CHATS)) await setDoc(doc(db, 'callRooms/r-' + id), { state: 'used', by: 'u-mia', for: 'chat:' + id, url: 'https://rooms/' + id });
   });
 
   // ---- a class with nothing saved, and the settings classes had before
@@ -80,7 +82,7 @@ try {
   // ---- what a class for under 13s starts with
   const young = startFor('under13'); await agrees('under 13', { messaging: young.messaging }, true);
   await agrees('only teachers write in the class chat', { messaging: { write: 'teachers' } });
-  for (const a of [{ ages: 'under13' }, { ages: 'teens' }, { learningProfile: { ageGroup: 'Young learners' } }]) { await agrees(`calls where nobody chose, ${JSON.stringify(a)}`, { ages: a }); await agrees('and where the teacher did', { ages: a, messaging: { calls: 'free' } }); }
+  for (const a of [{ ages: 'under13' }, { ages: 'teens' }, { learningProfile: { ageGroup: 'Young learners' } }]) { await agrees(`calls where nobody chose, ${JSON.stringify(a)}`, { ages: a }); await agrees('and where the teacher did', { ages: a, messaging: { calls: 'free' } }); await agrees('and where the school did too', { ages: a, messaging: { mode: 'free', calls: 'free' }, policy: { messages: { who: 'free', calls: 'free' } } }); }
   for (const messaging of [{ chat: false, calls: 'free' }, { mode: 'teacher', calls: 'free' }, { mode: 'groups', calls: 'free' }]) await agrees(`calls to people they can write to, ${JSON.stringify(messaging)}`, { messaging });
   await agrees('class chats off in the school', { messaging: { calls: 'free' }, policy: { messages: { chats: false } } });
   await agrees('nobody calls', { messaging: { calls: 'off' } }); await agrees('calls to teachers', { messaging: { calls: 'teachers' } });

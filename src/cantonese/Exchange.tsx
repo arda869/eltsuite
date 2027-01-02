@@ -73,7 +73,7 @@ function MyTurn({ uid, settings, player, slow, onSlow, bar, onHard, reply, words
   const listen = () => { if (player.playing) { player.stop(); return; } if (!sound) return; heard.current = true; player.play(whole(sound), { slow }); };
   const say = () => { if (recording) saying.stop(); else { heard.current = false; player.stop(); if (line.current && !line.current.ended) line.current.drop(); line.current = log.begin(words, did, { side: 'say', ...(words.other ? { reply } : {}) }, { wait: true }); saying.start(); } };
   return (
-    <div className={'cy-turn is-me' + (now ? ' is-now' : '')}>
+    <div className="cy-turn is-me">
       <p className="cy-turnwho">{label}</p>
       {shown ? <Lines text={words.text} jyutping={words.jyutping} english={words.english} learn={!words.other && words.learn} /> : <p>{meaningsOf(words.english).first}</p>}
       {recording || busy ? <p className="cy-note" role="status">{busy ? 'One moment…' : state === 'asking' ? 'Waiting for your microphone…' : 'Say it now. Press Stop when you finish.'}</p>
