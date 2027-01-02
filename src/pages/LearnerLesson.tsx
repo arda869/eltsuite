@@ -1,3 +1,4 @@
+import { useFollowPdf } from '../lib/pdfPlace';
 import { openedHere } from '../lib/openedHere';
 import { allUnheard } from '../lib/pack';
 import { isMarked } from '../lib/needs';
@@ -406,6 +407,7 @@ export function LearnerLesson() {
   useEffect(() => {
     if (synced && syncTo) setCurrent(syncTo);
   }, [synced, syncTo]);
+  useFollowPdf(synced && !roomTarget, syncTo, live?.pdf);
   const [params, setParams] = useSearchParams();
   // A lesson joined with a code (lib/lessonSession.ts): no video call, no class around it, and an end.
   const session = c?.session;

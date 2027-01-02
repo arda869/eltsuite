@@ -1,3 +1,4 @@
+import { useLeadPdf } from '../lib/pdfPlace';
 import { lessonOpen, lessonSpace } from '../lib/media';
 import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
 import { firstSaid } from '../lib/teacherName';
@@ -731,6 +732,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teachingHere, selected]);
 
+  // Follow me: a learner's PDF goes where the teacher's goes.
+  useLeadPdf(teachingHere && !!live?.sync && !live?.syncRoom, selected, live?.pdf, (pdf) => void setLive(classId, { pdf }).catch(() => {}));
   const [params, setParams] = useSearchParams(), teachTaken = useRef<URLSearchParams | null>(null);
   // Home and the lesson's card show its pages: this one may change until the teacher leaves it.
   useEffect(() => {
