@@ -38,7 +38,7 @@ export const offDaysJourneys = {
     await p.goto(`${BASE}/timetable?day=2027-04-21`); await box.first().click(); await card.getByText('Cancelled', { exact: true }).waitFor(); await card.getByRole('button', { name: 'Put it back' }).click(); await toast.getByText('Wed 21 Apr is on again').waitFor(); await settle(p);
     await box.first().click(); await card.getByRole('button', { name: 'Cancel this lesson' }).waitFor();
     // Removed for good from a cancelled one: gone from the calendar, still not taught.
-    await p.goto(`${BASE}/timetable?day=2027-04-14`); await box.first().click(); await card.getByRole('button', { name: 'Remove from the calendar (Delete)' }).click(); await toast.getByText('Removed Wed 14 Apr').waitFor(); assert.equal(await box.count(), 0); assert.ok((await read(p, 'sessions/w')).skip.includes(5));
+    await p.goto(`${BASE}/timetable?day=2027-04-14`); await box.first().click(); await card.getByRole('button', { name: 'Remove from the calendar (Delete)' }).click(); await toast.getByText('Removed Wed 14 Apr').waitFor(); await box.first().waitFor({ state: 'detached' }); assert.equal(await box.count(), 0); assert.ok((await read(p, 'sessions/w')).skip.includes(5));
     await toast.getByRole('button', { name: 'Undo' }).click(); await box.first().waitFor();
   },
   'Calendar: days without lessons cancel the classes in them, say how many, can be told to each class, and give everything back': async (s, BASE) => {

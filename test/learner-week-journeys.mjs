@@ -7,7 +7,7 @@ import { learner } from './rooms-journeys.mjs';
 const shot = async (p, name) => { if (!process.env.WEEK_SHOTS) return; await p.bringToFront(); await p.waitForTimeout(500); await p.screenshot({ path: `${process.env.WEEK_SHOTS}${name}.png` }); };
 const kept = (p, re) => p.evaluate((re) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => new RegExp(re).test(k)).map(([path, v]) => ({ path, ...v })), re);
 
-export const learnerWeekJourneys = ({ session, BASE, axe }) => ({
+export const learnerWeekJourneys = ({ session, BASE, axe, out }) => ({
   'The class notebook: it says who sees it, My words holds my own words, and a learner can’t take the class’s page away': async (b) => {
     const s = await session(b), { p } = s;
     const mia = await learner(s, BASE, 'Mia', false); await mia.bringToFront(); await mia.goto(`${BASE}/notebook`); await mia.locator('.cnb-sheet').waitFor({ timeout: 60000 });
@@ -73,10 +73,10 @@ export const learnerWeekJourneys = ({ session, BASE, axe }) => ({
     await mia.goto(`${BASE}/`); const row = mia.locator('.lh-past li', { hasText: 'All done' }); await row.getByText('8 of 10 points').waitFor(); await shot(mia, 'work-done'); await row.getByRole('link').click(); await mia.getByText('8 of 10 points').waitFor(); await shot(mia, 'results');
     // The mark and the comment first, and her words once.
     await mia.goto(`${BASE}/learn/past?task=w1`); const q = mia.locator('.writing-q'); await q.getByText('A lovely story.').waitFor(); await q.locator('.wr-review').waitFor();
-    assert.ok(await q.evaluate((e) => !!(e.querySelector('.t-mark').compareDocumentPosition(e.querySelector('.wr-review')) & 4)), 'the notes come before the mark'); assert.equal(await q.locator('textarea').count(), 0, 'her writing is there twice'); await axe(mia, 'Writing with feedback'); await shot(mia, 'feedback');
+    assert.ok(await q.evaluate((e) => !!(e.querySelector('.t-mark').compareDocumentPosition(e.querySelector('.wr-review')) & 4)), 'the notes come before the mark'); assert.equal(await q.locator('textarea').count(), 0, 'her writing is there twice'); await axe(mia, 'Writing with feedback', out); await shot(mia, 'feedback');
     await mia.goto(`${BASE}/`); await mia.getByRole('heading', { name: /^Hello/ }).waitFor(); await mia.waitForTimeout(1500); assert.equal(await mia.getByText('Feedback to read').count(), 0, 'what she read is new again');
     // Her languages, found with the word she would look for.
-    await mia.goto(`${BASE}/settings`); await mia.getByPlaceholder('Find a setting').fill('language'); await mia.getByText('Language for translations').first().waitFor(); const add = mia.getByRole('button', { name: 'Add a language', exact: true }); await add.scrollIntoViewIfNeeded(); await add.click(); await mia.keyboard.type('Canton'); await mia.keyboard.press('Enter'); await mia.locator('.lang-chip', { hasText: 'Cantonese' }).waitFor(); await axe(mia, 'A learner’s languages'); await shot(mia, 'language');
+    await mia.goto(`${BASE}/settings`); await mia.getByPlaceholder('Find a setting').fill('language'); await mia.getByText('Language for translations').first().waitFor(); const add = mia.getByRole('button', { name: 'Add a language', exact: true }); await add.scrollIntoViewIfNeeded(); await add.click(); await mia.keyboard.type('Canton'); await mia.keyboard.press('Enter'); await mia.locator('.lang-chip', { hasText: 'Cantonese' }).waitFor(); await axe(mia, 'A learner’s languages', out); await shot(mia, 'language');
     assert.ok((await kept(mia, `^${C}/learners/`)).some((l) => l.displayName?.startsWith('Mia') && l.langs?.includes('Cantonese')), 'her language is not kept');
     // Files are off until the teacher turns them on, and the menu says so.
     await mia.goto(`${BASE}/messages`); await mia.locator('.pp-list .pp-row', { hasText: 'Arda' }).first().click(); await mia.locator('.chat-box').getByRole('button', { name: 'Add', exact: true }).click(); const menu = mia.getByRole('menu'); await menu.getByText('Files are off. Ask your teacher.').waitFor(); await shot(mia, 'files-off'); await mia.keyboard.press('Escape');

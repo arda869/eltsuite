@@ -51,7 +51,7 @@ async function carryOn(s, BASE) {
   const { p, demo: d } = s, id = await file(p, 'Older lesson'), at = `classes/${d.classId}/items/${d.itemId}`; await file(p, 'Newer lesson');
   const named = async () => (await p.locator('.hm-rows li').first().innerText()), home = async () => { await p.goto(`${BASE}/`); await p.locator('.hm-rows li').first().waitFor({ timeout: 60000 }); };
   await p.evaluate((id) => { const fs = JSON.parse(localStorage.mockfs); for (const [k, v] of Object.entries(fs)) if (/^sharedDocs\/[^/]+$/.test(k)) v.updatedAt = { __ts: Date.now() - (k.endsWith(id) ? 9 : 2) * 864e5 }; localStorage.mockfs = JSON.stringify(fs); }, id);
-  await p.reload(); await home();
+  await home(); // not a reload: the first page's address may still be the one that fills the database again
   // Looking at a lesson isn't work.
   const body = p.locator('.frame-body .ProseMirror:visible').first(), write = async () => { const edit = p.getByRole('button', { name: 'Edit task', exact: true }); if (await edit.isVisible()) await edit.click(); await body.click({ timeout: 60000 }); }; await p.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`); await rows(p).nth(3).waitFor({ timeout: 60000 }); await p.waitForTimeout(2500); assert.equal((await read(p, at)).worked, undefined, 'opening it counted as work');
   // Every write of the lesson's record is counted: many words, one of them.

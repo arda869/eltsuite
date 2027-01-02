@@ -12760,7 +12760,7 @@ const J = {
   ...sharedLearnerJourneys({ session, BASE }),
   ...settingsTypingJourneys({ session, BASE }),
   ...unsentWorkJourneys({ session, axe, BASE, out: A11Y_FOUND }),
-  ...learnerWeekJourneys({ session, BASE, axe }),
+  ...learnerWeekJourneys({ session, BASE, axe, out: A11Y_FOUND }),
   ...secondDayJourneys({ session, BASE }),
   ...collabMendedJourneys({ session, BASE }),
   ...resultsJourneys({ session, BASE, axe, A11Y_FOUND }),
