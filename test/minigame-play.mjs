@@ -281,6 +281,8 @@ export async function inTheEditor({ ctx, p: T, demo: d }, BASE, { shots } = {}) 
   await T.locator('.task-editor').getByText('No words yet').or(T.locator('.task-editor .mini')).first().waitFor();
   // Its settings are on the right, and what it shows changes as they are filled in.
   const side = T.locator('.mini-words'); await side.waitFor();
+  // The choice of game comes first, as in the file, then its words, then how it is played.
+  assert.deepEqual(await T.evaluate(() => [...document.querySelectorAll('.mini-pick, .mini-words, [aria-label="Time"], [role=switch][aria-label="Sound"]')].map((e) => e.className.toString().match(/mini-(pick|words)/)?.[1] ?? 'played').filter((x, i, a) => x !== a[i - 1])), ['pick', 'words', 'played'], 'the order of a game’s settings');
   await side.getByLabel('Word 1', { exact: true }).fill('airport'); await side.getByLabel('Clue 1', { exact: true }).fill('A place where planes land.');
   await side.getByLabel('Word 2', { exact: true }).fill('ticket'); await side.getByLabel('Clue 2', { exact: true }).fill('You need it to travel.');
   await until(T, 'the game does not show the words it was given', async () => /2 words/.test(await T.locator('.task-editor .mini').first().innerText()));

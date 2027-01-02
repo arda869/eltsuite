@@ -1,13 +1,15 @@
 import {normalise, splitKey} from '../lib/questions';
 import { calledCards, cardFace, cardWonBy, facesPair, openLine, sameOrder, tilesJoin } from './sameCard';
 import { pairConfigForLearner, pairStart, pairStateForLearner, pairTransition, type PairAction, type PairState } from './pairActivities';
-import { passWriteForLearner, passStoriesOn, startPassWrite, writeLine, type PassStory } from './passWrite';
+import { passWriteForLearner, passIfAll, passStoriesOn, startPassWrite, writeLine, type PassStory } from './passWrite';
 import { checkTiles, dealTiles, moveTile, solveTiles, tilesForLearner, turnTile } from './tiles';
 import { callSnap, dealSnap, snapForLearner, turnSnapCard, type SnapCall, type SnapCard } from './snap';
 import { startFish, fishForLearner, fishItemsForLearner, fishTransition, newFish, type FishAction, type FishState } from './goFish';
 import { newGrid, isGrid, type GridState } from './gridgame/game';
 import { gridForLearner, gridTransition, startGrid, type GridAction } from './gridgame/play';
-import { cancelCounter, proposeCounter, startCounters, voteCounter, type CounterMove, type CounterResult } from './counters';
+import { fittingTile, waitsInTurn, waitsOn, type CarryAction } from './carryOn';
+import { CARRY_WAIT } from './computerPlayer';
+import { cancelCounter, decideCounter, proposeCounter, settleCounter, startCounters, voteCounter, type CounterMove, type CounterResult } from './counters';
 import { bingoCards, bingoClaim, checkDominoes, dominoTiles, shuffled, validateActivity, type ActivityConfig, type Participant, boardJumps, boardStyleOf, boardMoverOf, mazeStart, mazeFinish, mazeAdjacent, hasActivityKey } from './model';
 
 export type ActivityState = {
@@ -20,6 +22,8 @@ export type ActivityState = {
   responseChecks?: Record<string, { correct: boolean | null; fields: Record<string, boolean>; message?: string }>;
 
   /** What a teacher who played had of their own (playPartner.ts). Never sent to a learner. */ away?: Record<string, Record<string, unknown>>;
+  /** People the others carried on without, until they are back (carryOn.ts), and since when everyone has waited for the same person. */ gone?: string[]; waitFrom?: number;
+  /** Pass and write, on a learner's device: who hasn't passed their story on yet. */ waits?: string[];
   seq: number; phase: 'ready' | 'running' | 'revealed' | 'ended'; people: Participant[]; turn: number;
   positions: Record<string, number>; skip: Record<string, boolean>; scores: Record<string, number>; die: number | null;
   // Board with a coin: the last flip. `die` then holds the squares it moved (1 or 2).
@@ -87,6 +91,7 @@ export type ActivityAction =
   | { type: 'counterPropose'; counter: string; to: string }
   | { type: 'counterVote'; moveId: number; accept: boolean }
   | { type: 'counterCancel' | 'counterPass' }
+  | CarryAction
   | FishAction
   | GridAction
   | PairAction;
@@ -136,6 +141,38 @@ const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.l
 /** What a Pelmanism card shows. */
 const deckFace = (c: ActivityConfig, s: ActivityState, id: string) => { const at = s.deckMap?.[id] ?? { itemId: id.slice(0, -2), side: id.endsWith(':b') ? 'b' as const : 'a' as const }; return cardFace(c.items.find(i => i.id === at.itemId), at.side); };
 
+/** A tile goes down on the line, or on this learner's own, and the turn passes to the next person with tiles. */
+function putTile(c: ActivityConfig, s: ActivityState, who: string, tileId: string, end: 'start' | 'end'): void {
+  const play = c.settings.dominoPlay;
+  if (!s.hands || !s.line) return;
+  const hand = s.hands[who] ?? [];
+  if (!hand.includes(tileId)) throw new Error('You don’t have that tile.');
+  const line = play === 'solo' ? s.lines?.[who] ?? [] : s.line;
+  // It fits when the halves that touch are a pair, whichever tile with those words it is.
+  const fits = !line.length || (end === 'end' ? tilesJoin(c.items, line[line.length - 1], tileId) : tilesJoin(c.items, tileId, line[0]));
+  if (!fits) throw new Error('That tile doesn’t fit there. Try the other end, or another tile.');
+  s.hands = { ...s.hands, [who]: hand.filter((id) => id !== tileId) };
+  const placed = end === 'end' ? [...line, tileId] : [tileId, ...line], rest = play === 'solo' ? s.hands[who] : Object.values(s.hands).flat();
+  const opened = openLine(c.items, placed, rest), next = opened ?? placed, over = !rest.length || !opened;
+  if (play === 'solo') s.lines = { ...s.lines, [who]: next }; else s.line = next;
+  if ((!s.hands[who].length || (play === 'solo' && over)) && !s.finished?.includes(who)) { s.finished = [...(s.finished ?? []), who]; s.scores = { ...s.scores, [who]: (s.scores[who] ?? 0) + Math.max(1, s.people.length - (s.finished.length - 1)) }; }
+  if (play === 'solo') { if (s.people.every((p) => !s.hands![p.id] || s.finished?.includes(p.id))) { s.checked = true; s.correct = true; s.phase = 'revealed'; } }
+  else if (over) { s.checked = true; s.correct = true; s.phase = 'revealed'; }
+  else if (play !== 'team' && s.people.length) { for (let k = 0; k < s.people.length; k++) { s.turn = (s.turn + 1) % s.people.length; if ((s.hands[currentPerson(s)!.id] ?? []).length) break; } }
+}
+/** The computer plays the tiles of whoever has gone: one that fits when it is their turn, or the turn passes. As a team, every tile that fits when nobody here has one. */
+function playForGone(c: ActivityConfig, s: ActivityState): void {
+  if (c.kind !== 'dominoes' || !s.hands || !s.gone?.length) return;
+  const team = c.settings.dominoPlay === 'team', here = s.people.filter(p => !s.gone!.includes(p.id));
+  for (let n = 0, passed = 0; n < c.items.length * 2 + s.people.length && s.phase === 'running' && passed < s.people.length; n++) {
+    if (team && here.some(p => fittingTile(c, s, p.id))) return;
+    const id = team ? s.gone.find(x => fittingTile(c, s, x)) : currentPerson(s)?.id;
+    if (!id || !s.gone.includes(id)) return;
+    const tile = fittingTile(c, s, id);
+    if (tile) { putTile(c, s, id, tile.tileId, tile.end); passed = 0; } else { s.turn = (s.turn + 1) % s.people.length; passed++; }
+  }
+}
+
 // This transition runs against the canonical state, inside the live service's transaction.
 // A client supplies intent, not replacement scores or another learner's responses.
 export function transition(c: ActivityConfig, state: ActivityState, a: ActivityAction, actor: ActivityActor, now: number, random: () => number = Math.random): ActivityState {
@@ -151,11 +188,29 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     for (let n = 0; n < s.people.length * 2; n++) {
       s.turn = (s.turn + 1) % s.people.length;
       const id = currentPerson(s)!.id;
+      if (s.gone?.includes(id)) continue;
       if (!s.skip[id]) break;
       delete s.skip[id];
     }
   };
+  // Whoever does something is here again, whatever the others thought.
+  const back = !!s.gone?.includes(actor.id);
+  if (back) s.gone = s.gone!.filter(id => id !== actor.id);
   switch (a.type) {
+    case 'back': break;
+    case 'carryOn': {
+      // Once, for good: nobody waits for them from here, until they are back.
+      running();
+      const who = waitsOn(c, s);
+      if (!who.length || (!actor.teacher && who.includes(actor.id))) throw new Error('The game has moved on.');
+      if (!actor.teacher && now - (s.waitFrom ?? 0) < CARRY_WAIT) throw new Error('Give them a little longer.');
+      s.gone = [...new Set([...(s.gone ?? []), ...who])];
+      if (c.kind === 'passWrite') passIfAll(c, s);
+      else if (s.counterMove) { const ok = decideCounter(c, s, s.counterMove); if (ok !== null) { settleCounter(c, s, ok); if (s.phase === 'running') advance(); } }
+      else if (c.kind === 'dominoes') playForGone(c, s);
+      else if (who.includes(currentPerson(s)?.id ?? '')) { if (c.kind === 'memory') s.faceUp = []; s.die = null; advance(); }
+      break;
+    }
     case 'start':
       teacherOnly();
       if (validateActivity(c).length) throw new Error(validateActivity(c)[0].message);
@@ -281,26 +336,13 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       if (play !== 'team' && play !== 'solo') ownTurn(); // As a team or on your own, there are no turns.
       if (c.kind !== 'dominoes' || !s.hands || !s.line) throw new Error('There are no tiles in this activity.');
       const who = actor.teacher && play !== 'solo' && play !== 'team' ? currentPerson(s)?.id ?? '' : actor.teacher ? (a.who ?? '') : actor.id;
-      const hand = s.hands[who] ?? [];
-      if (!hand.includes(a.tileId)) throw new Error('You don’t have that tile.');
-      const line = play === 'solo' ? s.lines?.[who] ?? [] : s.line;
-      // It fits when the halves that touch are a pair, whichever tile with those words it is.
-      const fits = !line.length || (a.end === 'end' ? tilesJoin(c.items, line[line.length - 1], a.tileId) : tilesJoin(c.items, a.tileId, line[0]));
-      if (!fits) throw new Error('That tile doesn’t fit there. Try the other end, or another tile.');
-      s.hands = { ...s.hands, [who]: hand.filter((id) => id !== a.tileId) };
-      const placed = a.end === 'end' ? [...line, a.tileId] : [a.tileId, ...line], rest = play === 'solo' ? s.hands[who] : Object.values(s.hands).flat();
-      const opened = openLine(c.items, placed, rest), next = opened ?? placed, over = !rest.length || !opened;
-      if (play === 'solo') s.lines = { ...s.lines, [who]: next }; else s.line = next;
-      if ((!s.hands[who].length || (play === 'solo' && over)) && !s.finished?.includes(who)) { s.finished = [...(s.finished ?? []), who]; s.scores = { ...s.scores, [who]: (s.scores[who] ?? 0) + Math.max(1, s.people.length - (s.finished.length - 1)) }; }
-      if (play === 'solo') { if (s.people.every((p) => !s.hands![p.id] || s.finished?.includes(p.id))) { s.checked = true; s.correct = true; s.phase = 'revealed'; } }
-      else if (over) { s.checked = true; s.correct = true; s.phase = 'revealed'; }
-      else if (play !== 'team' && s.people.length) { for (let k = 0; k < s.people.length; k++) { s.turn = (s.turn + 1) % s.people.length; if ((s.hands[currentPerson(s)!.id] ?? []).length) break; } }
+      putTile(c, s, who, a.tileId, a.end); playForGone(c, s);
       break;
     }
     case 'pass':
       running(); ownTurn();
       if (c.kind !== 'dominoes' || !s.hands) throw new Error('There’s nothing to pass.');
-      s.turn = (s.turn + 1) % Math.max(1, s.people.length);
+      s.turn = (s.turn + 1) % Math.max(1, s.people.length); playForGone(c, s);
       break;
     case 'order':
       running();
@@ -478,7 +520,10 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     }
     case 'counterPropose': {
       running(); if (c.kind !== 'counters') throw new Error('Use the controls for this activity.');
-      ownTurn(); proposeCounter(c, s, currentPerson(s)!.id, a.counter, a.to, state.seq + 1); break;
+      ownTurn(); proposeCounter(c, s, currentPerson(s)!.id, a.counter, a.to, state.seq + 1);
+      // Everyone else has gone: nobody is left to ask.
+      if (s.gone?.length && decideCounter(c, s, s.counterMove!)) { settleCounter(c, s, true); if (s.phase === 'running') advance(); }
+      break;
     }
     case 'counterVote': {
       running(); if (c.kind !== 'counters' || (!actor.teacher && !member)) throw new Error('Use the controls for this activity.');
@@ -496,6 +541,8 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       if (!fishTransition(c, s, a, actor, now, random) && !gridTransition(c, s, a, actor, now, random) && !pairTransition(c, state, s, a, actor)) throw new Error('Choose an available action.');
   }
   if (!actor.teacher) s.actorRevisions = { ...s.actorRevisions, [actor.id]: (state.actorRevisions?.[actor.id] ?? 0) + 1 };
+  // How long everyone has waited: since somebody else is waited for, or since the one they wait for did something.
+  if (waitsInTurn(c)) { const before = waitsOn(c, state); if (s.waitFrom === undefined || actor.teacher || back || before.includes(actor.id) || before.join() !== waitsOn(c, s).join()) s.waitFrom = now; }
   s.seq = state.seq + 1;
   return s;
 }
@@ -613,7 +660,7 @@ export function nextRoller(c: ActivityConfig, state: ActivityState): string | un
   if (state.die === null) return currentPerson(state)?.id;
   const t = structuredClone(state);
   if (c.items[t.positions[currentPerson(t)?.id ?? ''] ?? 0]?.special !== 'again' && t.people.length) {
-    for (let n = 0; n < t.people.length * 2; n++) { t.turn = (t.turn + 1) % t.people.length; const id = currentPerson(t)!.id; if (!t.skip[id]) break; delete t.skip[id]; }
+    for (let n = 0; n < t.people.length * 2; n++) { t.turn = (t.turn + 1) % t.people.length; const id = currentPerson(t)!.id; if (t.gone?.includes(id)) continue; if (!t.skip[id]) break; delete t.skip[id]; }
   }
   return currentPerson(t)?.id;
 }

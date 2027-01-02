@@ -14,6 +14,8 @@ export const COMPUTER_NAMES = ['Robin', 'Alex', 'Sam', 'Jo', 'Max', 'Kim'];
 export const COMPUTERS = { min: 1, max: 3, standard: 2 } as const;
 /** How long a computer player seems to think, in milliseconds. */
 export const THINKING = 1000;
+/** How long nothing has to happen before the others can carry on without somebody. The same in every game (carryOn.ts). */
+export const CARRY_WAIT = 45_000;
 
 export const isComputer = (id: string | undefined) => !!id && /^computer-\d+$/.test(id);
 /** 0, 1, 2 for the first, second and third computer player: which voice and which colour it has. */

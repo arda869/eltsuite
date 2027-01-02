@@ -13,7 +13,7 @@
 // its own hand and what was said aloud: who asked whom, for which card, and the answer.
 import { shortName } from '../lib/shortNames';
 import { askedFor, howMany, itIs, nounOf, type HowMany } from '../lib/nounPhrase';
-import { chooseOne, computerCount, computerPlayers, isComputer, remembered } from './computerPlayer';
+import { CARRY_WAIT, chooseOne, computerCount, computerPlayers, isComputer, remembered } from './computerPlayer';
 import { shuffled, type ActivityConfig, type ActivityIssue, type ActivityItem, type Participant } from './model';
 import type { ActivityState } from './state';
 
@@ -22,9 +22,9 @@ export const FISH_SEATS = 6;
 /** Alone, a learner sits down with three computer players: four people with five cards each. */
 export const FISH_COMPUTERS = 3;
 /** How long nothing has to happen before anyone at the table can help the game along. */
-export const FISH_WAIT = 45_000;
+export const FISH_WAIT = CARRY_WAIT;
 
-export type FishSeat = { id: string; name: string; who: string[]; computer?: boolean };
+export type FishSeat = { id: string; name: string; who: string[]; computer?: boolean; /** Everyone of this hand has gone, and the others carried on: the computer plays it (`computer`) until one of them is back. */ gone?: boolean };
 export type FishAsk = { n: number; from: string; to: string; card: string };
 /** The last answer. `back` is the card given in return: only the two seats it moved between are told which. */
 export type FishAnswer = FishAsk & { yes: boolean; back?: string };
@@ -39,10 +39,12 @@ export type FishState = {
   wins: Record<string, number>; winner: string | null; set: string | null;
   /** People the teacher has taken out: they get no cards until they are brought back. */
   out: string[];
+  /** People the others carried on without, until they are back. */
+  gone?: string[];
 };
 export type FishAction =
   | { type: 'fishAsk'; to: string; card: string } | { type: 'fishAnswer' } | { type: 'fishPlease' } | { type: 'fishGive'; card: string }
-  | { type: 'fishDeal' } | { type: 'fishComputer'; n: number } | { type: 'fishHelp'; n: number } | { type: 'fishOut'; id: string; out: boolean };
+  | { type: 'fishDeal' } | { type: 'fishComputer'; n: number } | { type: 'fishHelp'; n: number } | { type: 'fishBack' } | { type: 'fishOut'; id: string; out: boolean };
 
 // The sets ----------------------------------------------------------------------------
 
@@ -137,6 +139,21 @@ export function wholeSet(c: ActivityConfig, hand: readonly string[]): string | n
 }
 const sorted = (c: ActivityConfig, hand: readonly string[]) => { const at = new Map(c.items.map((i, n) => [i.id, n])); return [...hand].sort((a, b) => (at.get(a) ?? 0) - (at.get(b) ?? 0)); };
 
+/** The seats with the computer in the place of everyone who has gone. */
+const filledIn = (seats: FishSeat[], gone: readonly string[] = []): FishSeat[] => seats.map(x => {
+  if (x.computer && !x.gone) return x;
+  const { computer: _c, gone: _g, ...seat } = x; void _c; void _g;
+  return x.who.length && x.who.every(id => gone.includes(id)) ? { ...seat, computer: true, gone: true } : seat;
+});
+/** Nobody waits for this hand any more: the computer plays it. Anyone of a team could have answered, so a team goes as one. */
+function carryOn(f: FishState, seat: FishSeat) { f.gone = [...new Set([...(f.gone ?? []), ...seat.who])]; f.seats = filledIn(f.seats, f.gone); }
+/** They are back, with the cards their hand holds now. */
+function comeBack(f: FishState, person: string): boolean {
+  if (!f.gone?.includes(person)) return false;
+  f.gone = f.gone.filter(id => id !== person); f.seats = filledIn(f.seats, f.gone);
+  return true;
+}
+
 export const newFish = (): FishState => ({ round: 0, step: 'wait', seats: [], turn: 0, n: 0, at: 0, hands: {}, sizes: {}, ask: null, last: null, log: [], wins: {}, winner: null, set: null, out: [] });
 
 /** The start: straight to the cards, or first a look at the pictures. */
@@ -148,7 +165,7 @@ export function startFish(c: ActivityConfig, s: ActivityState, now: number, rand
 /** Deals a round to everyone who is playing. Nobody is dealt a whole set. */
 export function dealFish(c: ActivityConfig, s: ActivityState, now: number, random: () => number = Math.random) {
   const f = s.fish ??= newFish();
-  const seats = fishSeats(c, s.people.filter(p => !f.out.includes(p.id))), all = fullSets(c.items), count = seats.length ? setsInPlay(seats.length, all.length) : 0;
+  const seats = filledIn(fishSeats(c, s.people.filter(p => !f.out.includes(p.id))), f.gone), all = fullSets(c.items), count = seats.length ? setsInPlay(seats.length, all.length) : 0;
   Object.assign(f, { ask: null, last: null, log: [], winner: null, set: null, seats, at: now, n: f.n + 1 });
   if (!count) { Object.assign(f, { step: 'wait', hands: {}, sizes: {} }); return; }
   // The same number each, and one more for the first few where the cards don't go evenly: a different few each round.
@@ -187,7 +204,7 @@ function next(s: ActivityState) { const f = s.fish!; f.turn = (f.turn + 1) % Mat
 function won(s: ActivityState, seat: string, set: string) {
   const f = s.fish!, who = seatById(f, seat)!;
   Object.assign(f, { step: 'won', winner: seat, set });
-  for (const id of who.computer ? [who.id] : who.who) f.wins = { ...f.wins, [id]: (f.wins[id] ?? 0) + 1 };
+  for (const id of who.who.length ? who.who : [who.id]) f.wins = { ...f.wins, [id]: (f.wins[id] ?? 0) + 1 };
 }
 
 function ask(c: ActivityConfig, s: ActivityState, to: string, card: string) {
@@ -260,7 +277,10 @@ export function fishTransition(c: ActivityConfig, s: ActivityState, a: { type: s
   const act = a as FishAction;
   if (c.kind !== 'goFish' || !s.fish) throw new Error('Use the controls for this activity.');
   if (s.phase !== 'running') throw new Error('Wait for your teacher to start.');
-  const f = s.fish, mover = fishMover(f), mine = !!mover && (actor.teacher || mover.who.includes(actor.id));
+  const f = s.fish;
+  // Whoever does something is here again, whatever the others thought.
+  const back = act.type !== 'fishComputer' && comeBack(f, actor.id);
+  const mover = fishMover(f), mine = !!mover && (actor.teacher || mover.who.includes(actor.id));
   const at = (step: FishStep, wait: string) => { if (f.step !== step || !mover) throw new Error(wait); if (mover.computer || !mine) throw new Error(step === 'answer' ? `${mover.name} answers this one.` : 'Wait for your turn.'); };
   switch (act.type) {
     case 'fishAsk': at('ask', 'Wait for your turn.'); ask(c, s, String(act.to), String(act.card)); break;
@@ -270,12 +290,15 @@ export function fishTransition(c: ActivityConfig, s: ActivityState, a: { type: s
     case 'fishComputer':
       if (!mover?.computer || act.n !== f.n) throw new Error('Wait for the next turn.');
       computerMove(c, s, random); break;
+    case 'fishBack': if (!back) return true; break;
     case 'fishHelp':
-      // Nobody waits for somebody who has gone: after a while anyone at the table can move the game on, and the
-      // teacher can at once. The answer is still the true one, and a card given back is taken by chance.
+      // Nobody waits for somebody who has gone: after a while anyone at the table can carry on without them for good,
+      // and the computer plays their hand until they are back. The teacher moves the game on at once, by one step: the
+      // answer is still the true one, and a card given back is taken by chance.
       if (!mover || mover.computer || act.n !== f.n) throw new Error('The game has moved on.');
       if (!actor.teacher && mine) throw new Error('It’s your turn.');
       if (!actor.teacher && now - f.at < FISH_WAIT) throw new Error(`Give ${mover.name} a little longer.`);
+      if (!actor.teacher) { carryOn(f, mover); break; }
       if (f.step === 'answer') answer(s);
       else if (f.step === 'please') please(c, s);
       else if (f.step === 'give') give(c, s, shuffled(f.hands[mover.id].filter(id => id !== f.last!.card), random)[0]);
@@ -290,6 +313,7 @@ export function fishTransition(c: ActivityConfig, s: ActivityState, a: { type: s
       if (!s.people.some(p => p.id === act.id)) throw new Error('Choose a learner in this game.');
       if (act.out && s.people.filter(p => !f.out.includes(p.id) && p.id !== act.id).length < 1) throw new Error('Someone has to play, so keep at least one player.');
       f.out = act.out ? [...new Set([...f.out, act.id])] : f.out.filter(id => id !== act.id);
+      if (f.gone) f.gone = f.gone.filter(id => id !== act.id);
       if (f.step === 'look') break;
       dealFish(c, s, now, random); return true;
     default: return false;
@@ -301,7 +325,7 @@ export function fishTransition(c: ActivityConfig, s: ActivityState, a: { type: s
 /** Somebody joins a game that is running: they get cards at the next deal, or now if a person was playing alone. */
 export function joinFish(c: ActivityConfig, s: ActivityState, now: number, random: () => number = Math.random) {
   const f = s.fish;
-  if (c.kind === 'goFish' && f && s.phase === 'running' && f.step !== 'look' && (f.step === 'wait' || f.seats.some(x => x.computer))) dealFish(c, s, now, random);
+  if (c.kind === 'goFish' && f && s.phase === 'running' && f.step !== 'look' && (f.step === 'wait' || f.seats.some(x => x.computer && !x.gone))) dealFish(c, s, now, random);
 }
 
 // What a learner is sent ---------------------------------------------------------------------

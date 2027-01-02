@@ -140,6 +140,12 @@ export const setGameJourneys = ({ session, BASE, axe }) => {
             const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), rgb = (x) => { c.clearRect(0, 0, 1, 1); c.fillStyle = x; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; }, lum = (v) => v.slice(0, 3).map((x) => x / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((t, x, i) => t + x * [0.2126, 0.7152, 0.0722][i], 0);
             return [...document.querySelectorAll('.talk-ask :is(button, p)')].map((e) => { let n = e; while (n.parentElement && rgb(getComputedStyle(n).backgroundColor)[3] < 200) n = n.parentElement; const x = lum(rgb(getComputedStyle(e).color)), y = lum(rgb(getComputedStyle(n).backgroundColor)), r = e.getBoundingClientRect(); return { t: e.textContent.trim(), on: (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05), h: r.height, button: e.tagName === 'BUTTON', in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 }; });
           });
+          // Nothing shows through it or stands behind it.
+          assert.deepEqual(await p.evaluate(() => {
+            const ask = document.querySelector('.talk-ask'), a = ask.getBoundingClientRect(), c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(ask).backgroundColor; c.fillRect(0, 0, 1, 1); const solid = c.getImageData(0, 0, 1, 1).data[3] === 255;
+            const under = [...ask.closest('.gg-acts, .gft-acts, .gf-acts').querySelectorAll('p, button, input')].filter((e) => !ask.contains(e) && e.checkVisibility({ visibilityProperty: true })).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; }).map((e) => e.textContent);
+            return { solid, under };
+          }), { solid: true, under: [] }, `${what}: the notice covers what is behind it`);
           if (SHOTS) await p.screenshot({ path: `${SHOTS}/microphone-${game}-${look}-${width}-${theme}.png` });
           assert.ok(seen.some((x) => x.t === 'Type instead'), `${what}: ${JSON.stringify(seen)}`);
           for (const x of seen) { assert.ok(x.on >= 4.5, `${what}: “${x.t}” is ${x.on.toFixed(1)}:1`); if (x.button) assert.ok(x.h >= 43.5 && x.in, `${what}: “${x.t}” is ${x.h} high, ${x.in ? 'on' : 'off'} the screen`); }

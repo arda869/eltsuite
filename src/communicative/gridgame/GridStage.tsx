@@ -8,6 +8,7 @@ import { isMiniLook } from '../../minigames/model';
 import type { Sound } from '../../minigames/sound';
 import { MiniStyle } from '../../minigames/together';
 import { computerNumber } from '../computerPlayer';
+import { useBack } from '../PlayOn';
 import type { ActivityConfig } from '../model';
 import { useCalled, usePinned } from '../players';
 import type { ActivityAction, ActivityState } from '../state';
@@ -50,8 +51,7 @@ export function GridStage(p: Props) {
   useEffect(() => { setSlow(false); setTell(''); setTyped(''); setFlip(false); if (wasTurn.current !== turnKey) { wasTurn.current = turnKey; setGuessing(false); if (!g?.slip) setCell(null); } const t = window.setTimeout(() => setSlow(true), GRID_WAIT + 1000); return () => window.clearTimeout(t); }, [key, turnKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opened again after the others carried on without them: they play their own part from here.
-  const back = useRef(false);
-  useEffect(() => { if (back.current || !g || !canAct || s.phase !== 'running') return; back.current = true; if (!teacher && SIDES.some((id) => g.sides[id].gone?.includes(selfId))) send({ type: 'gridBack' }); }, [g, canAct, s.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  useBack(!!g && canAct && s.phase === 'running', !!g && !teacher && SIDES.some((id) => g.sides[id].gone?.includes(selfId)), () => send({ type: 'gridBack' }));
 
   // The computer's voice.
   const aloud = useRef<SayAloud | null>(null), talking = useRef(0), spoken = useRef(key);

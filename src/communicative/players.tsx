@@ -143,7 +143,7 @@ export function usePinned(ref: RefObject<HTMLElement | null>, on = true) {
 }
 
 /** The slim strip of a board game on a phone: whose turn it is, and the die. */
-function TurnStrip({ who, name, colour, self, said, action }: { who?: Player; /** What they are called in this game. */ name?: string; colour?: number; self: boolean; /** The action says who it is for (“Roll for Team B”), so the strip doesn’t say it again. */ said?: boolean; action: ReactNode }) {
+function TurnStrip({ who, name, colour, self, said, action, carry }: { carry?: ReactNode; who?: Player; /** What they are called in this game. */ name?: string; colour?: number; self: boolean; /** The action says who it is for (“Roll for Team B”), so the strip doesn’t say it again. */ said?: boolean; action: ReactNode }) {
   const strip = useRef<HTMLDivElement>(null);
   usePinned(strip);
   // Rolling brings the whole board into view, so the learner sees where their counter lands.
@@ -156,22 +156,22 @@ function TurnStrip({ who, name, colour, self, said, action }: { who?: Player; /*
   };
   return <div className="as-strip" ref={strip} role="group" aria-label="Whose turn it is" onClickCapture={show}>
     {who && <><PlayerPiece player={who} colour={colour} size={36} />{!said && <b className="as-strip-turn">{self ? 'Your turn' : `${name ?? callName(who)}’s turn`}</b>}</>}
-    {action}
+    {action}{carry}
   </div>;
 }
 
 /** The composed side of an activity: players, the card, the main action, on one calm surface. */
-export function ActivitySide({ players, card, action, label = 'Your game', turn, brief, begun, said }: { /** On that line: whose turn it is. */ said?: ReactNode; /** On a phone, one line of players with what to do folded under it. */ brief?: boolean; /** Play has begun. */ begun?: boolean; players?: ReactNode; card?: ReactNode; action?: ReactNode; label?: string;
+export function ActivitySide({ players, card, action, label = 'Your game', turn, brief, begun, said, carry }: { /** Carrying on without somebody who has gone (PlayOn.tsx), always where it can be seen. */ carry?: ReactNode; /** On that line: whose turn it is. */ said?: ReactNode; /** On a phone, one line of players with what to do folded under it. */ brief?: boolean; /** Play has begun. */ begun?: boolean; players?: ReactNode; card?: ReactNode; action?: ReactNode; label?: string;
   /** On a phone, the action leaves the side for a strip that stays in view, with the player whose turn it is. */ turn?: { who?: Player; name?: string; colour?: number; self: boolean; said?: boolean } }) {
   const phone = usePhone();
   // On a phone what to do folds away once play has begun, so the cards come near the top. A tap shows it again.
   const [shut, setShut] = useState<boolean | null>(null), folded = shut ?? !!begun;
-  if (turn && phone) return <aside className="as-side as-pinned" aria-label={label}><div className="as-rest">{players}<div className="as-card">{card}</div></div><TurnStrip {...turn} action={action} /></aside>;
+  if (turn && phone) return <aside className="as-side as-pinned" aria-label={label}><div className="as-rest">{players}<div className="as-card">{card}</div></div><TurnStrip {...turn} action={action} carry={carry} /></aside>;
   if (phone && brief) return <aside className="as-side as-brief" aria-label={label}>
     <div className={'as-line' + (said ? ' has-said' : '')}>{players}{said && <span className="as-said">{said}</span>}<button type="button" className="as-what" aria-expanded={!folded} onClick={() => setShut(!folded)}>What to do<Chevron open={!folded} /></button></div>
-    {!folded && <div className="as-card">{card}</div>}{action}
+    {!folded && <div className="as-card">{card}</div>}{action}{carry}
   </aside>;
-  return <aside className="as-side" aria-label={label}>{players}<div className="as-card">{card}</div>{action}</aside>;
+  return <aside className="as-side" aria-label={label}>{players}<div className="as-card">{card}</div>{action}{carry}</aside>;
 }
 
 /**

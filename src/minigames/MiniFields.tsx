@@ -183,32 +183,43 @@ function WordList({ game: given, onChange, space, long: tooLong }: Fields & { sp
 
 const TIMES: [number, string][] = [[0, 'No time limit'], [60, '1 minute'], [120, '2 minutes'], [180, '3 minutes'], [300, '5 minutes'], [600, '10 minutes']];
 
+/** Which game it is. The same in a file and in a lesson. */
+export function MiniPick({ game, onChange }: Fields) {
+  const line = useId(), usual = useContext(MiniStyle);
+  return (
+    <fieldset className="mini-pick">
+      <legend>Game</legend>
+      {miniGroups().map((s, _, all) => (
+        <div key={s.k} role="group" aria-label={s.name}>
+          {all.length > 1 && <h4>{s.name}</h4>}
+          <div className="mini-games">
+            {s.games.map((g) => (
+              <label key={g.k} className={game.game === g.k ? 'on' : ''}>
+                <input type="radio" name="mini-game" checked={game.game === g.k} aria-describedby={game.game === g.k ? line : undefined} onChange={() => { const next = changeGame(game, g.k), said = changeSays(game, next); onChange(next); if (said) showUndo(said, () => onChange(game)); }} />
+                <img src={pictureOf(g.k, game.look ?? usual)} alt="" />
+                <b>{g.name}</b>
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="mini-line" id={line}><PlayWays ways={waysOfMini(game.game)} /><p className="hint">{MINI_GAMES.find((g) => g.k === game.game)?.line}</p></div>
+    </fieldset>
+  );
+}
+
 /** Which game, and how it is played. `first` goes above it, for a file's title. */
 export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactNode }) {
+  return <div className="mini-opts">{first}<MiniPick game={game} onChange={onChange} /><MiniPlayed game={game} onChange={onChange} /></div>;
+}
+
+/** How it is played: its look, its time and its switches. */
+export function MiniPlayed({ game, onChange }: Fields) {
   const s = game.settings, line = useId(), usual = useContext(MiniStyle), { rush, hide, plain, each } = kindOf(game.game), long = miniGroup(game.game) === 'sentences';
   const set = (patch: Partial<MiniGame['settings']>) => onChange({ ...game, settings: { ...s, ...patch } });
   const listed = (all: [number, string][], v: number, say: (n: number) => string) => (all.some(([n]) => n === v) ? all : [...all, [v, say(v)] as [number, string]]);
   return (
-    <div className="mini-opts">
-      {first}
-      <fieldset className="mini-pick">
-        <legend>Game</legend>
-        {miniGroups().map((s, _, all) => (
-          <div key={s.k} role="group" aria-label={s.name}>
-            {all.length > 1 && <h4>{s.name}</h4>}
-            <div className="mini-games">
-              {s.games.map((g) => (
-                <label key={g.k} className={game.game === g.k ? 'on' : ''}>
-                  <input type="radio" name="mini-game" checked={game.game === g.k} aria-describedby={game.game === g.k ? line : undefined} onChange={() => { const next = changeGame(game, g.k), said = changeSays(game, next); onChange(next); if (said) showUndo(said, () => onChange(game)); }} />
-                  <img src={pictureOf(g.k, game.look ?? usual)} alt="" />
-                  <b>{g.name}</b>
-                </label>
-              ))}
-            </div>
-          </div>
-        ))}
-        <div className="mini-line" id={line}><PlayWays ways={waysOfMini(game.game)} /><p className="hint">{MINI_GAMES.find((g) => g.k === game.game)?.line}</p></div>
-      </fieldset>
+    <>
       {MINI_GAMES.find((g) => g.k === game.game)?.looks && <label className="field"><span>Look</span>
         <NSelect aria-label="Look" value={game.look ?? ''} onChange={(e) => { const { look, ...rest } = game; onChange(e.target.value ? { ...rest, look: e.target.value as MiniLook } : rest); }}><option value="">The same as the class</option>{MINI_LOOKS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}</NSelect>
       </label>}
@@ -223,6 +234,6 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
       <MiniSentenceFields game={game} onChange={onChange} />
       {!hide?.includes('shuffle') && <label className="switch-row"><span>{game.game === 'odd' ? 'Shuffle the sets' : game.game === 'track' || kindOf(game.game).card ? 'Shuffle the questions' : `Shuffle the ${long ? 'sentences' : 'words'}`}</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>}
       <label className="switch-row"><span>Sound</span><input type="checkbox" role="switch" checked={s.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>
-    </div>
+    </>
   );
 }
