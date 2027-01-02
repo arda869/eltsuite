@@ -14,12 +14,12 @@ if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown',
 // A phone's sheet went under a finger. The second of two quick taps on it would land on what it covered (the bar at the bottom,
 // a button of the page), so there it does nothing. Only the second tap of a double tap, in the same place, after one on the very
 // sheet that has gone: a later tap, one somewhere else, a swipe or a scroll goes on as ever, and so does a sheet that can be caught.
-const TWICE = 400, SAME = 48; // ms from tap to tap, and px apart
+const TWICE = 600, SAME = 24; // ms from tap to tap, and px apart: the button beside it starts further away
 const SHEETS = '.pho-over, .wn-back, .ctx-sheet, .ctx-scrim';
 type Press = { x: number; y: number; at: number; sheet: Element; /** Every sheet there was then: a newer one takes taps at once. */ open: Set<Element> };
 const sheetAt = (e: Event) => (e.target as Element).closest?.(SHEETS) ?? null;
+let last: Press | null = null, before: Press | null = null; // the last press, when it was on a sheet; and the one this press repeats
 if (typeof window !== 'undefined') {
-  let last: Press | null = null, before: Press | null = null; // the last press, when it was on a sheet; and the one this press repeats
   window.addEventListener('pointerdown', (e) => {
     const sheet = onPhone() ? sheetAt(e) : null;
     before = last && e.timeStamp - last.at < TWICE && Math.hypot(e.clientX - last.x, e.clientY - last.y) < SAME ? last : null;
@@ -32,6 +32,9 @@ if (typeof window !== 'undefined') {
     if (type === 'click') before = null;
   }, true);
 }
+
+/** The phone's Back was pressed (backStep.ts): no double tap has that in the middle, so the next tap is a new one wherever it lands. */
+export function tapIsOver() { last = before = null; }
 
 // `data-at-once` on something: it goes without a fade. The rest load or play again when copied, or are too long to copy for a fade.
 const NOT = 'iframe, video, audio, object, embed';
