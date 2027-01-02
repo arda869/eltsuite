@@ -1,5 +1,5 @@
 // Chooses the Interaction of a task nobody has chosen one for (lib/interactionChoice.ts has the rules), and checks one the
-// teacher chose. A short while after the writing stops, and when the teacher leaves the task: first from its words, here in
+// teacher chose. A short while after the writing stops, and when the teacher leaves a task they wrote in: first from its words, here in
 // the browser; then, when they don't say, by asking our server (functions/ai/interaction.js), which is sent the task's words
 // and nothing else. Nothing waits for it: a task opened in a lesson before there is an answer is done the way its kind
 // starts with, and stays that way for the lesson.
@@ -32,6 +32,8 @@ export function toSend(w: Words, names: string[]) {
   return { title: clear(w.title.slice(0, 120)), instruction: clear(w.instructions.slice(0, 400)), kinds: kindsIn(w.content), text: clear(wordsIn(w.content).slice(0, 600)), ways: interactionRule(w.content).allowed };
 }
 const call = httpsCallable<ReturnType<typeof toSend>, Answer>(getFunctions(app, 'us-central1'), 'taskInteraction', { timeout: 15000 });
+/** Everything written in it, to see whether it has changed. */
+const allOf = (w: Words) => JSON.stringify([w.title, w.instructions, kindsIn(w.content), wordsIn(w.content)]);
 // The same words are asked about once while the page is open; the server keeps its answers too.
 const asked = new Map<string, Promise<Answer>>();
 function ask(w: Words, names: string[]): Promise<Answer> {
@@ -80,14 +82,22 @@ export function useChooseInteraction(input: Input) {
     await setTaskFlags(last.current.classId, last.current.itemId, id, { interactionNote: { of, ...(then.interactionNote?.kept ? { kept: then.interactionNote.kept } : {}), ...(better ? { to: answer.way, toWhy: answer.reason ?? '' } : {}) } }).catch(() => {});
   };
 
-  // The task being written: after a pause, and at once when the teacher goes to another one or leaves the lesson.
+  // The task the teacher opened: after a pause, and at once when they wrote in it and go to another one or leave the lesson.
+  // Passing through a task, or deleting another, changes nothing in it.
   const { task, now, on, teaching } = input, main = task ? familyOf(input.tasks, task)[0] ?? task : undefined, id = main?.id ?? '';
   const words = useRef<{ id: string; w: Words } | null>(null);
   words.current = now && id ? { id, w: now } : null;
-  const waits = useRef<{ id: string; w: Words } | null>(null);
+  const waits = useRef<{ id: string; w: Words; wrote: boolean } | null>(null);
+  // The task on this screen, and its words as it opened. One that came up because another was deleted was opened by nobody.
+  const visit = useRef({ id: '', item: '', by: true, was: null as string | null });
+  const at = visit.current, other = at.item !== input.itemId;
+  if (task && (other || at.id !== task.id)) visit.current = { id: task.id, item: input.itemId, by: other || !at.id || input.tasks.some((t) => t.id === at.id), was: null };
+  if (now && id) visit.current.was ??= allOf(now);
   useEffect(() => {
     if (!on || teaching || !words.current) return;
-    waits.current = words.current;
+    const wrote = visit.current.was !== null && allOf(words.current.w) !== visit.current.was;
+    if (!visit.current.by && !wrote) return;
+    waits.current = { ...words.current, wrote };
     const t = window.setTimeout(() => { const x = waits.current; waits.current = null; if (x) void settle(x.id, x.w); }, PAUSE);
     return () => window.clearTimeout(t);
   }, [on, teaching, id, now?.title, now?.instructions, now?.content, main?.interactionBy, main?.interaction]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -95,9 +105,9 @@ export function useChooseInteraction(input: Input) {
   if (before.current !== id) {
     const left = waits.current;
     before.current = id;
-    if (left && left.id !== id) { waits.current = null; queueMicrotask(() => void settle(left.id, left.w)); }
+    if (left && left.id !== id) { waits.current = null; if (left.wrote) queueMicrotask(() => void settle(left.id, left.w)); }
   }
-  useEffect(() => () => { const x = waits.current; waits.current = null; if (x) void settle(x.id, x.w); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { const x = waits.current; waits.current = null; if (x?.wrote) void settle(x.id, x.w); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The lesson starts: what the words say is chosen for every task that has nothing, and the rest are asked about now, so
   // most have an answer before they are opened. One screen does it: the one that teaches.

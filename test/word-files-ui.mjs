@@ -209,6 +209,8 @@ try {
   await d.setViewportSize({ width: 390, height: 780 }); await d.waitForTimeout(500);
   await d.keyboard.press('Escape'); await shot('phone');
   const fits = () => d.evaluate(() => { const b = document.querySelector('.wf-win').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth; });
+  // A document opens to be read on a phone: Edit brings the menus that change or check it, Tools among them.
+  await d.getByRole('button', { name: 'Edit', exact: true }).click(); await d.getByRole('button', { name: 'Done', exact: true }).waitFor();
   await pick(d, 'Tools', 'Compare documents…'); await cmp.waitFor(); await shot('compare-phone-dark'); assert.ok(await fits(), 'Compare fits a phone');
   await cmp.getByRole('button', { name: 'Close' }).first().click();
   await pick(d, 'File', 'Download', 'With a password…'); await win.waitFor(); await shot('download-phone-dark'); assert.ok(await fits(), 'Download fits a phone');

@@ -8620,14 +8620,18 @@ const J = {
       await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length < n, count);
     };
     const back = async (how) => { await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length === n, count, { timeout: 10000 }).catch(() => { throw Error(`The task should come back ${how}.`); }); if (await list() !== before) throw Error(`The task came back ${how}, but not as it was.`); };
-    await picks.nth(1).click({ position: NAME }); await p.waitForTimeout(500);
+    // The one opened has its interaction chosen for the teacher a moment later: everything is compared from then on.
+    await picks.nth(1).click({ position: NAME });
+    await p.waitForFunction(({ classId, itemId }) => { const id = document.querySelectorAll('.task-pick')[1].closest('.task-row').dataset.task, t = JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${id}`]; return t && t.interactionBy !== 'open'; }, s.demo, { timeout: 20000 });
     const count = await picks.count(), before = await list(), docs = await saved();
     if (docs === '[]') throw Error('The test found no saved tasks to compare.');
     await remove();
     await p.getByRole('status').filter({ hasText: 'Deleted' }).getByRole('button', { name: 'Undo' }).click();
     await back('from the notice');
     if (await saved() !== docs) throw Error('The task, its answers and its notes should be saved again exactly as they were.');
-    await remove(); await p.keyboard.press('Control+z'); await back('with Ctrl+Z');
+    // The next task comes up in its place. Nobody opened it, so nothing is chosen for it, however long it is there.
+    await remove(); await p.waitForTimeout(5500); await p.keyboard.press('Control+z'); await back('with Ctrl+Z');
+    if (await saved() !== docs) throw Error('Deleting a task and bringing it back should change no other task.');
     await remove();
     await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Edit' }).click();
     await p.getByRole('menuitem', { name: /^Restore “/ }).click();
