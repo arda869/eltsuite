@@ -1179,7 +1179,7 @@ export function MediaArchive() {
         </span>
         <span role="gridcell" className="hint">Folder</span>
         <span role="gridcell" className="hint">{nItems(countIn(f))}</span>
-        <span role="gridcell"/>
+        <span role="gridcell" className="ma-lplace"/>
         <span role="gridcell"/>
         {phone && <span role="gridcell" className="ma-lmore-c"><button type="button" className="ma-lmore" aria-label={`More for ${leafOf(f)}`} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), openMenuAt(e.currentTarget, picks.several('f:' + f, folderMenu(f))))}><UiIcon name="more" size={18} /></button></span>}
       </div>
@@ -1211,7 +1211,7 @@ export function MediaArchive() {
         {en.item?.duration ? ' · ' + fmtTime(en.item.duration) : ''}
       </span>
       <span role="gridcell" className="hint">{en.task ? (en.task.uses.length ? `${en.task.uses.length} ${en.task.uses.length === 1 ? 'lesson' : 'lessons'}` : '·') : en.item?.link ? 'Link' : formatBytes(en.size)}</span>
-      <span role="gridcell" className="hint" data-tip={en.folder || undefined}>{en.folder ? leafOf(en.folder) : '·'}</span>
+      <span role="gridcell" className="hint ma-lplace" data-tip={en.folder || undefined}>{en.folder ? leafOf(en.folder) : '·'}</span>
       <span role="gridcell" className="hint">{dayOf(en.at)}</span>
       {phone && <span role="gridcell" className="ma-lmore-c"><button type="button" className="ma-lmore" aria-label={`More for ${en.name}`} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), openMenuAt(e.currentTarget, picks.several(en.key, entryMenu(en))))}><UiIcon name="more" size={18} /></button></span>}
     </div>
@@ -1379,7 +1379,7 @@ export function MediaArchive() {
                 {phone && <RowSwipe menu={(k) => { const e = shown.find((x) => x.key === k); return e ? entryMenu(e) : k.startsWith('f:') ? folderMenu(k.slice(2)) : []; }} />}
                 <div className={'ma-list' + (phone ? ' ma-phone' : details || (folder && !filtering && !recent && !starredView) ? ' no-place' : '')} role="grid" aria-multiselectable="true" aria-label="Files" style={phone ? undefined : columns.style}>
                   {!phone && <span className="ma-lrow ma-lhead" role="row" onContextMenu={(e) => openMenu(e, [{ label: 'Reset column widths', icon: 'sync', onClick: columns.reset }])}>
-                    {([['Name','name'],['Kind','type'],['Size','size'],['Folder',''],['Changed','new']] as [string,Sort|''][]).map(([label,by],i)=>{const on=!!by&&by===sort,up=by==='name'||by==='type'?!back:back;return <span key={label} role="columnheader" aria-sort={on?(up?'ascending':'descending'):undefined}>{by?<button type="button" className={'ma-sorter'+(on?' on':'')} onClick={()=>sortBy(by)}>{label}{on&&<Chevron open={up} size={13}/>}</button>:label}{columns.handle(i)}</span>;})}
+                    {([['Name','name'],['Kind','type'],['Size','size'],['Folder',''],['Changed','new']] as [string,Sort|''][]).map(([label,by],i)=>{const on=!!by&&by===sort,up=by==='name'||by==='type'?!back:back;return <span key={label} role="columnheader" className={label==='Folder'?'ma-lplace':undefined} aria-sort={on?(up?'ascending':'descending'):undefined}>{by?<button type="button" className={'ma-sorter'+(on?' on':'')} onClick={()=>sortBy(by)}>{label}{on&&<Chevron open={up} size={13}/>}</button>:label}{columns.handle(i)}</span>;})}
                   </span>}
                   {subFolders.flatMap((f) => folderRows(f, 0))}
                   {groups.map(([g, list]) => (

@@ -5,14 +5,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fixData, formsOf } from '../src/spelling/fixData.ts';
 import { Fixer } from '../src/spelling/fixEngine.ts';
-import { typoCorrection } from '../src/spelling/model.ts';
 import { wordBefore } from '../src/spelling/fixText.ts';
 
 const file = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), rows = (f) => file(f).split('\n').filter((l) => l && !l.startsWith('#'));
 let data = null;
 export const dataFor = (v = 'en-GB') => fixData(file(`public/spelling/${v}.aff`), file(`public/spelling/${v}.dic`), file('public/typos/en.txt'));
 export const fixer = (v) => new Fixer(v ? dataFor(v) : (data ??= dataFor()));
-/** The 21 words it knew before, on Space. */
+/** The words it knew before the fixer was made, kept here to measure against. The app no longer has them. */
+const KNEW = { teh: 'the', adn: 'and', hte: 'the', thier: 'their', recieve: 'receive', recieved: 'received', becuase: 'because', beacuse: 'because', seperate: 'separate', definately: 'definitely', occured: 'occurred', untill: 'until', wich: 'which', woudl: 'would', shoudl: 'should', coudl: 'could', langauge: 'language', exmaple: 'example', studnet: 'student', studnets: 'students', teachre: 'teacher' };
+const typoCorrection = (word) => { const fixed = KNEW[word.toLowerCase()]; if (!fixed) return null; return word === word.toUpperCase() ? fixed.toUpperCase() : /^[A-Z]/.test(word) ? fixed[0].toUpperCase() + fixed.slice(1) : fixed; };
+/** Those words, on Space. */
 export const oldFixer = { find: ({ word, end }) => { const text = !end || end === ' ' ? typoCorrection(word) : null; return text ? { text } : null; } };
 
 /** Types a line a key at a time, and gives the line and every fix. */
