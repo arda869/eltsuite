@@ -1024,7 +1024,7 @@ export function MediaArchive() {
       const t = e.cls.schedule, due = e.cls.due;
       if (t && t >= today0 && t < today0 + 7 * 864e5) return { reason: `Teaching it ${ahead(t, now)} · ${e.cls.className}`, at: t, soon: true };
       if (due && due >= today0 && due < today0 + 7 * 864e5) return { reason: `Due ${ahead(due, now)} · ${e.cls.className}`, at: due, soon: true };
-      return { reason: dated(`Added to ${e.cls.className}`, e.at), at: e.at, soon: false };
+      return { reason: dated(e.cls.worked ? `Changed in ${e.cls.className}` : `Added to ${e.cls.className}`, e.at), at: e.at, soon: false };
     }
     if (e.hand) return { reason: dated(`${e.hand.learner} added it`, e.at), at: e.at, soon: false };
     if (e.doc) {

@@ -13,6 +13,7 @@ import { fileLinkRows, learnersLinkRow } from '../lib/shareLink';
 import { asHow, dateRow, lessonRows, type LessonCan } from '../lib/lessonMenu';
 import { setHidden, setSeen } from '../lib/lessonSeen';
 import { LessonSeen } from '../components/LessonSeen';
+import { useWorkedAt } from '../lib/workedAt';
 import { byTouch, PageSwipe, useBackCloses } from '../lib/touch';
 import { E, T, lessMotion } from '../lib/motion';
 import { useLeaving } from '../lib/leaving';
@@ -410,7 +411,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [keptTasks, setTasks] = useState<Task[]>([]);
   const { steps, run } = useAhead<TaskStep>('.task-row');
   // What is done to a task that is itself still on its way goes after it.
-  const keep = useCallback<Keep>((step, work, now) => run(step, work, now && ![...Object.keys(step.change ?? {}), ...(step.gone ?? [])].some((id) => making.current.has(id))), [run]);
+  const worked = useWorkedAt(classId, itemId, useAuth().user?.uid);
+  const keep = useCallback<Keep>((step, work, now) => { const done = run(step, work, now && ![...Object.keys(step.change ?? {}), ...(step.gone ?? [])].some((id) => making.current.has(id))); done.then(worked, () => {}); return done; }, [run, worked]);
   const rawTasks = useMemo(() => tasksAhead(keptTasks, steps), [keptTasks, steps]);
   useEffect(() => flagsShownBy((c, i, id, patch, write) => (c === classId && i === itemId ? keep({ change: { [id]: patch } }, write, true) : write())), [classId, itemId, keep]);
   // Tasks on their way to being kept: what is written in one waits for it.
@@ -1199,7 +1201,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setNotesDoc(doc);
     window.clearTimeout(notesTimer.current);
     const id = task?.id;
-    notesPending.current = id ? () => void saveNotes(classId, itemId, id, text, doc).catch(() => {}) : null;
+    notesPending.current = id ? () => void saveNotes(classId, itemId, id, text, doc).then(worked, () => {}) : null;
     notesTimer.current = window.setTimeout(flushNotes, 700);
   };
   const notesEditor = (cls: string, placeholder: string, writeNow = false) =>
@@ -1742,6 +1744,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         return false;
       }
       failed.current.delete(taskId);
+      worked();
       if (!pending.current.has(taskId)) {
         try { localStorage.removeItem(draftStorageKey(taskId)); localStorage.removeItem(draftStorageKey(taskId) + ':from'); localStorage.removeItem(draftStorageKey(taskId) + ':reworded'); } catch { /* Firestore has the saved copy. */ }
       }

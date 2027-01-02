@@ -95,6 +95,8 @@ function useTaskNames(paths: string[]) {
 type Coming = Next & { title: string; c?: ClassDoc };
 const colours = (c?: ClassDoc) => (c ? { ['--cc' as string]: theme(c.themeColor).accent, ['--accent' as string]: theme(c.themeColor).accent } : {}) as CSSProperties;
 const madeAt = (i: Item) => (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0;
+/** When a class's lesson was last worked on, or made. */
+const workedAt = (i: Item) => Math.max(madeAt(i), i.worked?.at ?? 0);
 const lessonAt = (c: ClassDoc, i: Item) => `/class/${c.id}/lesson/${i.id}`;
 
 export function HomePage() {
@@ -175,9 +177,14 @@ export function HomePage() {
   // A lesson file that a class has its lesson from: the class's lesson is the one to carry on with, never both. Lessons added
   // before the file was noted on them are known by their name.
   const inClassOf = (d: SharedDoc) => d.kind !== 'lesson' || d.owner !== uid ? undefined : active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type !== 'material' && (i.fromFile ? i.fromFile === d.id : !/^(untitled.*)?$/i.test(d.title.trim()) && i.title.trim() === d.title.trim())).map((i) => ({ c, i, at: madeAt(i) }))).sort((a, b) => b.at - a.at)[0];
-  const onward = recent.map((d) => ({ d, own: inClassOf(d) })).filter((x, k, all) => !x.own || all.findIndex((y) => y.own?.i.id === x.own!.i.id) === k);
+  // The lessons in their classes that they worked on go among the files, by the time of that work.
+  const onward = useMemo(() => {
+    const files = recent.map((d) => { const own = inClassOf(d); return { d: d as SharedDoc | null, own, at: Math.max(d.updatedAt?.toMillis?.() ?? 0, own?.i.worked?.at ?? 0) }; });
+    const inClasses = active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type !== 'material' && i.worked?.by === uid).map((i) => ({ d: null as SharedDoc | null, own: { c, i, at: madeAt(i) }, at: i.worked!.at })));
+    return [...files, ...inClasses].sort((a, b) => b.at - a.at).filter((x, k, all) => !x.own || all.findIndex((y) => y.own?.i.id === x.own!.i.id) === k).slice(0, 4);
+  }, [recent, active, items, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   // A teacher with no files of their own carries on with the lessons in their classes, newest first.
-  const lessons = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson').map((i) => ({ c, i, at: madeAt(i) }))).sort((a, b) => b.at - a.at).slice(0, 4), [active, items]);
+  const lessons = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson').map((i) => ({ c, i, at: workedAt(i) }))).sort((a, b) => b.at - a.at).slice(0, 4), [active, items]);
   const rows = useHomeRows(uid, teacherSaid(user));
   const makeFile = useMakeFile(), nearMake = () => { if (uid) { readNamesAhead({ owner: uid }); fetchFilePage(); } };
   const make = (k: DocKind, mode?: LessonMode) => {
@@ -342,7 +349,7 @@ export function HomePage() {
           {look ? <LookRound step={demo.step} error={demoError} onTry={() => void demo.make()} /> : <section className="hm-sheet" aria-labelledby="hm-files">
             {head('hm-files', 'Carry on with', '/my-files', 'My Files', appOn('files'))}
             {docs.mine === null || docs.withMe === null || (looking && !recent.length) ? <p className="hm-none" role="status">One moment…</p> : recent.length ? (
-              <div className="hm-rows">{phone && <RowSwipe />}<ul>{onward.map(({ d, own }) => own ? lessonRow(own.c, own.i, d.updatedAt?.toMillis?.() ?? own.at) : (
+              <div className="hm-rows">{phone && <RowSwipe />}<ul>{onward.map(({ d, own, at }) => own ? lessonRow(own.c, own.i, at || own.at) : d && (
                 <li key={d.id} data-menu-row={phone || undefined}>
                   <FileLink to={`/doc/${d.id}`} onClick={(e) => openDocPicture(d, recent, e) && e.preventDefault()}>
                     <FileIcon kind={d.kind as FileKind} sub={d.ltype} size={36} />
