@@ -33,39 +33,49 @@ export function stave(c: CanvasRenderingContext2D, colours: Colours, width: numb
   c.setLineDash([]);
 }
 
-/** The melody as runs of points, a run for each stretch with a pitch. Gaps too short to hear are joined. */
-function runs(sound: Pick<Sound, 'curve'>, cols: Column[], top: number, height: number) {
-  const out: [number, number][][] = [];
-  if (!cols.length) return out;
-  const a = Math.max(0, Math.ceil(cols[0].from / HOP)), b = Math.min(sound.curve.length - 1, Math.floor(cols.at(-1)!.to / HOP));
-  let run: [number, number][] = [], gap = 0;
-  for (let f = a; f <= b; f++) {
-    const v = sound.curve[f];
-    if (v === null) { if (++gap > 3 && run.length) { out.push(run); run = []; } continue; }
-    gap = 0; run.push([xOf(cols, f * HOP), yOf(v, top, height)]);
-  }
-  if (run.length) out.push(run);
+/** The same inside the syllable's own piece of line, which leaves `pad` free at both sides. */
+export const inside = (cols: Column[], t: number, pad: number) => { const c = cols.find((k) => t < k.to) ?? cols.at(-1)!, p = Math.min(pad, c.width * 0.25); return c.left + p + Math.max(0, Math.min(1, (t - c.from) / (c.to - c.from))) * (c.width - p * 2); };
+/** The melody as strokes of points, one for each syllable and for each stretch with a pitch in it. A voice slides from one tone to
+ *  the next: that isn't the tone, and drawn it looks like one, so it is left out. Gaps too short to hear are joined.
+ *  joined: one line through all of it, for a recording whose syllables aren't known yet. */
+export function strokes(sound: Pick<Sound, 'curve'>, cols: Column[], top: number, height: number, { pad = 0, joined = false } = {}) {
+  const out: [number, number][][] = [], { curve } = sound, parts = joined && cols.length ? [[cols[0].from, cols.at(-1)!.to]] : cols.map((c) => [c.from, c.to]);
+  parts.forEach(([from, to], k) => {
+    let a = Math.max(0, Math.round(from / HOP)), b = Math.min(curve.length - 1, Math.round(to / HOP) - (joined ? 0 : 1)), run: [number, number][] = [], gap = 0;
+    const has = (f: number) => curve[f] !== null && curve[f] !== undefined;
+    if (!joined && b - a > 9) { if (a > 0 && has(a - 1) && has(a)) a += 3; if (has(b) && has(b + 1)) b -= 2; }
+    for (let f = a; f <= b; f++) {
+      const v = curve[f];
+      if (v === null) { if (++gap > 3 && run.length) { out.push(run); run = []; } continue; }
+      gap = 0; run.push([joined ? xOf(cols, f * HOP) : inside([cols[k]], f * HOP, pad), yOf(v, top, height)]);
+    }
+    if (run.length) out.push(run);
+  });
   return out.filter((r) => r.length > 2);
 }
+/** While recording, a second always takes the same room: a little less than in the voice's own, because a learner takes longer.
+ *  Once the line is at the end it moves along. gone: how long it has been. long: how much time there is room for. */
+export const PACE = 0.62;
+export const liveAt = (t: number, gone: number, long: number) => t * PACE - Math.max(0, gone * PACE - long);
 function trace(c: CanvasRenderingContext2D, pts: [number, number][]) {
   c.beginPath(); c.moveTo(...pts[0]);
   for (let i = 1; i < pts.length - 1; i++) c.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
   c.lineTo(...pts.at(-1)!);
 }
 /** The voice's melody: a soft wide ribbon, lighter where it is high. upTo: how far across it is lit. */
-export function ribbon(c: CanvasRenderingContext2D, colours: Colours, sound: Sound, cols: Column[], { top, height, wide = 15, pale = 0.2, full = 1, upTo = Infinity, after = -Infinity }: { top: number; height: number; wide?: number; pale?: number; full?: number; upTo?: number; after?: number }) {
-  const all = runs(sound, cols, top, height), g = c.createLinearGradient(0, yOf(5.5, top, height), 0, yOf(-6, top, height));
+export function ribbon(c: CanvasRenderingContext2D, colours: Colours, sound: Sound, cols: Column[], { top, height, wide = 15, pale = 0.2, full = 1, upTo = Infinity, pad = wide / 2 + 1 }: { top: number; height: number; wide?: number; pale?: number; full?: number; upTo?: number; pad?: number }) {
+  const all = strokes(sound, cols, top, height, { pad }), g = c.createLinearGradient(0, yOf(5.5, top, height), 0, yOf(-6, top, height));
   g.addColorStop(0, colours.high); g.addColorStop(1, colours.low);
   c.save(); c.strokeStyle = g; c.lineWidth = wide; c.lineCap = c.lineJoin = 'round';
   const all0 = () => all.forEach((r) => { trace(c, r); c.stroke(); });
   // One layer for the whole ribbon: where runs meet, a see-through colour would show twice.
   c.globalAlpha = pale; all0();
-  if (upTo > -Infinity) { c.save(); c.beginPath(); c.rect(Math.max(-50, after), top - 40, Math.min(5000, upTo) - Math.max(-50, after), height + 80); c.clip(); c.globalAlpha = full; all0(); c.restore(); }
+  if (upTo > -Infinity) { c.save(); c.beginPath(); c.rect(-50, top - 40, Math.min(5000, upTo) + 50, height + 80); c.clip(); c.globalAlpha = full; all0(); c.restore(); }
   c.restore();
 }
 /** The owner's melody: a crisp line, with a little paper round it so that it is clear over the ribbon. */
-export function line(c: CanvasRenderingContext2D, colours: Colours, sound: Pick<Sound, 'curve'>, cols: Column[], { top, height, lit = 1 }: { top: number; height: number; lit?: number }) {
-  const all = runs(sound, cols, top, height);
+export function line(c: CanvasRenderingContext2D, colours: Colours, sound: Pick<Sound, 'curve'>, cols: Column[], { top, height, lit = 1, pad = 0, joined = false }: { top: number; height: number; lit?: number; pad?: number; joined?: boolean }) {
+  const all = strokes(sound, cols, top, height, { pad, joined });
   c.save(); c.lineCap = c.lineJoin = 'round'; c.globalAlpha = lit;
   c.strokeStyle = colours.paper; c.lineWidth = 7; all.forEach((r) => { trace(c, r); c.stroke(); });
   c.strokeStyle = colours.ink; c.lineWidth = 3; all.forEach((r) => { trace(c, r); c.stroke(); });

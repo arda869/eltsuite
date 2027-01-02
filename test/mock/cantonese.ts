@@ -12,20 +12,20 @@ import { say } from '../cantonese/voice.mjs';
 
 type Line = [text: string, jyutping: string, english: string, note?: string, better?: { text: string; jyutping: string; english: string; why: string }];
 export const LINES: Line[] = [
-  ['唔該', 'm4 goi1', 'Thank you / Excuse me', 'For a service or a small favour. For a present, people say 多謝.'],
+  ['唔該', 'm4 goi1', 'Thank you / Excuse me', 'For a service or a small favour, and to get past somebody. For a present, people say 多謝 (do1 ze6).'],
   ['我想要杯凍檸茶', 'ngo5 soeng2 jiu3 bui1 dung3 ning2 caa4', 'I’d like an iced lemon tea', '', { text: '唔該，凍檸茶', jyutping: 'm4 goi1 dung3 ning2 caa4', english: 'An iced lemon tea, please', why: 'Shorter, and how most people order.' }],
   ['你食咗飯未呀？', 'nei5 sik6 zo2 faan6 mei6 aa3', 'Have you eaten yet? (a friendly hello)', 'Said to people you know, around a mealtime.'],
   ['洗手間喺邊度呀？', 'sai2 sau2 gaan1 hai2 bin1 dou6 aa3', 'Where’s the toilet?'],
   ['今日好熱呀', 'gam1 jat6 hou2 jit6 aa3', 'It’s really hot today'],
   ['聽日見', 'ting1 jat6 gin3', 'See you tomorrow'],
   ['幾多錢呀？', 'gei2 do1 cin2 aa3', 'How much is it?'],
-  ['你今日食咗飯未呀？', 'nei5 gam1 jat6 sik6 zo2 faan6 mei6 aa3', 'Have you eaten today?'],
+  ['我哋聽日去邊度食飯呀？', 'ngo5 dei6 ting1 jat6 heoi3 bin1 dou6 sik6 faan6 aa3', 'Where shall we eat tomorrow?'],
   ['早晨', 'zou2 san4', 'Good morning'],
-  ['唔使客氣', 'm4 sai2 haak3 hei3', 'You’re welcome'],
-  ['對唔住', 'deoi3 m4 zyu6', 'Sorry'],
-  ['埋單', 'maai4 daan1', 'The bill, please'],
-  ['等一陣', 'dang2 jat1 zan6', 'Wait a moment'],
-  ['冇問題', 'mou5 man6 tai4', 'No problem'],
+  ['唔使客氣', 'm4 sai2 haak3 hei3', 'You’re welcome', 'After thanks. Shorter, with friends: 唔使 (m4 sai2).'],
+  ['對唔住', 'deoi3 m4 zyu6', 'Sorry', 'A real apology. To get past somebody or to get attention, people say 唔好意思 (m4 hou2 ji3 si1).'],
+  ['埋單', 'maai4 daan1', 'The bill, please', 'To the waiter, often with 唔該 (m4 goi1) first.'],
+  ['等一陣', 'dang2 jat1 zan6', 'Wait a moment', 'On its own it can sound short. 唔該等等 (m4 goi1 dang2 dang2) is softer.'],
+  ['冇問題', 'mou5 man6 tai4', 'No problem', 'When somebody asks for something: sure, that’s fine. After thanks, people say 唔使客氣 (m4 sai2 haak3 hei3).'],
   ['好好食', 'hou2 hou2 sik6', 'It’s delicious'],
   ['我哋走啦', 'ngo5 dei6 zau2 laa1', 'Let’s go (said to friends)'],
   ['我聽唔明', 'ngo5 teng1 m4 ming4', 'I don’t understand (what you said)'],
@@ -61,13 +61,13 @@ export async function answer(name: string, d: any): Promise<unknown> {
     for (const id of d.phrases) {
       const p = (await getDoc(at(u, 'phrases', id))).data() as any, typed = (p.typed || p.text).trim(), l = LINES.find(([t, , e]) => t.replace(/[？，]/g, '') === typed.replace(/[？?，,]/g, '') || e.toLowerCase().startsWith(typed.toLowerCase().replace(/[.?!]$/, '')));
       if (!l) { await updateDoc(at(u, 'phrases', id), { state: 'failed', problem: 'We couldn’t fill this in. Check the spelling, then try again.' }); continue; }
-      await updateDoc(at(u, 'phrases', id), sure({ text: p.own?.text ? p.text : hasHan(typed) ? typed : l[0], jyutping: p.own?.jyutping ? p.jyutping : l[1], english: p.own?.english ? p.english : l[2], note: l[3] ?? '', better: l[4] ?? null, state: 'ready', problem: '' }));
+      await updateDoc(at(u, 'phrases', id), sure({ text: p.own?.text ? p.text : hasHan(typed) ? typed : l[0], jyutping: p.own?.jyutping ? p.jyutping : l[1], english: p.own?.english ? p.english : l[2], ...(p.own?.note ? {} : { note: l[3] ?? '' }), better: l[4] ?? null, state: 'ready', problem: '' }));
     }
     return { done: d.phrases, failed: [] };
   }
   if (name === 'cantoneseSpeak') {
     if (d.phrases) { const sounds: Record<string, string> = {}; for (const id of d.phrases) sounds[id] = ((await answer(name, { phrase: id, voice: d.voice })) as any).sound; return { sounds, made: d.phrases.length, failed: [] }; }
-    const p = (await getDoc(at(u, 'phrases', d.phrase))).data() as any, voice = d.voice || 'google:yue-HK-made-up', id = `${d.phrase}~${voice}`;
+    const p = d.other ?? (await getDoc(at(u, 'phrases', d.phrase))).data() as any, voice = d.voice || 'google:yue-HK-made-up', id = `${d.phrase}~${voice}${d.other ? '~' + d.other.jyutping.replace(/ /g, '') : ''}`;
     const made = say(p.jyutping, { middle: voice.includes('low') ? 118 : 205, throat: 1.12, pace: 0.25, rate: 24000 });
     await setDoc(at(u, 'sounds', id), { phrase: d.phrase, voice, text: p.text, jyutping: p.jyutping, audio: url(made.samples, 24000), seconds: made.samples.length / 24000, spans: made.spans, read: 'jyutping', made: Date.now() });
     return { sound: id, made: true };
@@ -113,7 +113,7 @@ export async function seedOwner() {
   await setDoc(doc(db as never, 'users', 'teacher1'), { role: 'teacher', displayName: 'Owner', email: OWNER });
   const { applyAttempt } = await import('../../src/flash/evidence'), { levelOf } = await import('../../functions/cantonese/levels.js');
   let n = 7; const chance = () => (n = (n * 16807) % 2147483647) / 2147483647;
-  const DAY = 864e5, now = Date.now(), tagged: Record<string, string[]> = { 我想要杯凍檸茶: ['food'], 你食咗飯未呀: ['food', 'friends'], 埋單: ['food'], 好好食: ['food'], 你今日食咗飯未呀: ['food'], 我哋走啦: ['friends'], 聽日見: ['friends'], '洗手間喺邊度呀': ['out and about'], 幾多錢呀: ['out and about'] }, learn = new Set(['唔該', '早晨', '埋單', '洗手間喺邊度呀']);
+  const DAY = 864e5, now = Date.now(), tagged: Record<string, string[]> = { 我想要杯凍檸茶: ['food'], 你食咗飯未呀: ['food', 'friends'], 埋單: ['food'], 好好食: ['food'], 我哋聽日去邊度食飯呀: ['food', 'friends'], 我哋走啦: ['friends'], 聽日見: ['friends'], '洗手間喺邊度呀': ['out and about'], 幾多錢呀: ['out and about'] }, learn = new Set(['唔該', '早晨', '埋單', '洗手間喺邊度呀']);
   const study: Record<'speak' | 'read', Record<string, any>> = { speak: {}, read: {} }, bare = (t: string) => t.replace(/[？，]/g, '');
   for (const [i, l] of LINES.entries()) await setDoc(at('teacher1', 'phrases', 'p' + i), sure({ text: l[0], jyutping: l[1], english: l[2], note: l[3] ?? '', typed: l[0], better: l[4] ?? null, tags: tagged[bare(l[0])] ?? [], learn: learn.has(bare(l[0])), own: {}, state: 'ready', problem: '', row: null, made: now - 22 * DAY + i * 36e5, changed: now }));
   const SIGNS = { 1: 'low', 2: 'rise', 3: 'high', 4: 'fall', 5: 'rise', 6: 'high' } as Record<number, string>;
