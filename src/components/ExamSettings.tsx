@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { updateItem, type Item } from '../lib/classes';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { ask, tell } from '../lib/ask';
@@ -91,7 +92,7 @@ export function ExamSettings({ classId, item, task, roster }: { classId: string;
             <input type="checkbox" checked={scripts} onChange={(e) => setScripts(e.target.checked)} />
           </label>
           <span className="hint">
-            {runs.length} started · {done} handed in. Each learner can take the {scope.word} once.
+            {runs.length} started · {done ? <Link to={`/class/${classId}?tab=reports&item=${item.id}`}>{done} handed in</Link> : '0 handed in'}. Each learner can take the {scope.word} once.
           </span>
           {minutes && <ExtraTimes classId={classId} scope={{ ...scope, minutes }} itemId={item.id} runs={runs} roster={roster} />}
           <ReleaseResults classId={classId} item={item} task={task} again={again} />

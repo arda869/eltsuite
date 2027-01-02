@@ -13,7 +13,7 @@ import { taskWork } from './live/words';
 import { allHeard, hearKey, ListeningCheck, toHear, type Listening } from './ListeningCheck';
 import { AddToLesson } from '../tools/AddToLesson';
 import type { Place } from '../tools/toLesson';
-import type { SentPoint } from '../lib/practiseAgain';
+import { toPractise, type SentPoint } from '../lib/practiseAgain';
 import { DEFAULT_WAY, type Way } from '../lib/listeningWays';
 import { liveCallable, useLiveAi, wasStopped } from './live/run';
 import type { JSONContent } from '@tiptap/react';
@@ -115,7 +115,7 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,points,test,onClose,o
  const reads=mode==='practice'?'AI will read what you chose and the class’s level and age group, without learners’ names.':`AI will read ${mode==='answers'?'this lesson':'this task, the lesson'} and your class profile.`;
  const stays=mode==='practice'?test?`The ${test} stays as it is. A new lesson is hidden until you show it.`:'Learners get nothing until you add the task to a lesson.':mode==='edit'?'Your task stays as it is until you use the new version.':'Nothing changes until you use the new version.';
  const own=['edit','differentiate'].includes(mode)?original:undefined;
- const askedFor=mode==='differentiate'?[selected?.kind==='challenge'?'More challenge':'More support',direction.trim()].filter(Boolean).join('. '):mode==='practice'?[points?.length===1?'1 thing to practise':`${points?.length} things to practise`,direction.trim()].filter(Boolean).join('. '):direction.trim()||undefined;
+ const askedFor=mode==='differentiate'?[selected?.kind==='challenge'?'More challenge':'More support',direction.trim()].filter(Boolean).join('. '):mode==='practice'?[toPractise(points??[]),direction.trim()].filter(Boolean).join('. '):direction.trim()||undefined;
  return <LocalActivityMode.Provider value={true}><AiTaskWindow title={labels[mode]} sub={own?`“${own.title||'This task'}”`:undefined} place={place} onClose={onClose} onMinimise={activity.minimise} minimised={activity.minimised} closeDisabled={working}
   note={nothingMissing?undefined:asking?`${reads} ${stays}`:ready?stays:'Your lesson stays as it is.'}
   actions={actions} nowStays={mode==='edit'} asked={askedFor} onChange={busy?undefined:askAgain}

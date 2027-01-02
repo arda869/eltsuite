@@ -379,7 +379,7 @@ export function LearnerLesson() {
   // Taught live, a learner who reloads or comes back is in the task they were in (keptPlace), until the lesson ends.
   useEffect(() => {
     if (liveKnown && user && itemId && (current || !liveHere)) keepPlace(user.uid, itemId, liveHere ? current : '');
-    // On their own, a reload does the same. An exam opens as it always has.
+    // On their own, a reload does the same. A test has its own rule, where its state is known (below).
     if (liveKnown && user && itemId && current && !liveHere && item && item.type !== 'exam') keepOwnPlace(user.uid, itemId, current);
   }, [liveKnown, liveHere, current, itemId, user?.uid, item?.type]); // eslint-disable-line react-hooks/exhaustive-deps
   // A Flashcards race the teacher started in this live lesson: the questions come to this screen.
@@ -917,6 +917,9 @@ export function LearnerLesson() {
   const examState = !scope ? 'none' : run === undefined ? 'loading' : run === null || (run.waits && scope.minutes && !run.submittedMs) ? 'before' : run.submittedMs ? (examShared ? 'released' : 'submitted') : 'running';
   const lessonChat = useLearnerLessonChat(classId, live, liveHere && !session && examState !== 'running');
   examStateNow.current = examState;
+  // A reload in the middle of a test goes back to the part they were in. Once it is handed in, its results start at the first.
+  const testPlace = item?.type !== 'exam' || liveHere ? null : examState === 'running' ? current : examState === 'submitted' ? '' : null;
+  useEffect(() => { if (user && itemId && testPlace !== null && current) keepOwnPlace(user.uid, itemId, testPlace); }, [testPlace, current, itemId, user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   // The clock doesn't wait, so one press of a phone's Back is never enough to leave (as while teaching live).
   useBackCloses(examState === 'running', () => showToast(left === null ? 'Press Back again to leave. Your answers are kept.' : 'Press Back again to leave. Your time keeps running.', true), 3000);
   const examIn = scope?.kind === 'item' && (examState === 'submitted' || examState === 'released');

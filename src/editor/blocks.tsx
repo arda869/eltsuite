@@ -315,7 +315,7 @@ export const Order = Node.create({
 
 // Long answer ------------------------------------------------------------------------------
 
-const MARKED = [['none', 'One mark'], ['cambridge', 'Cambridge-style, 4 × 5'], ['custom', 'My own criteria']] as const;
+const MARKED = [['none', 'One mark for the whole text'], ['cambridge', 'Cambridge-style, 4 × 5'], ['custom', 'My own criteria']] as const;
 type WritingForm = { attrs: Record<string, any>; update: (p: Record<string, unknown>) => void; /** Puts what learners read above the writing. */ before?: (content: JSONContent[]) => void }; // eslint-disable-line @typescript-eslint/no-explicit-any
 function WritingSettings({ attrs, update, before }: WritingForm) {
   const gets = cleanFeedback(attrs.getsBack), [saved, setSaved] = useState(false);

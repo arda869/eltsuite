@@ -420,7 +420,7 @@ export async function lessonPdf(classId: string, itemId: string, key: boolean): 
   const versions = printedVersions(l.tasks).map((v) => ({ letter: v.letter ?? '', items: flattenWithSections(l.tasks, v.ids, style) })), every = versions.flatMap((v) => v.items);
   if (!every.some((x) => x.kind === 'task')) throw new Error('empty');
   const [media, sounds] = await Promise.all([sheetPictures(space, every), sheetSounds(space, every)]);
-  const o = { lessonStyle: style, header: true, key, qr: false, paper: 'A4' as const, columns: 1 as const, density: l.density, accent: theme(home?.themeColor as ThemeKey).accent, origin: location.origin, media, sounds };
+  const o = { lessonStyle: style, header: true, key, qr: false, paper: 'A4' as const, columns: 1 as const, density: l.density, minutes: l.minutes, accent: theme(home?.themeColor as ThemeKey).accent, origin: location.origin, media, sounds };
   return [{ name: pdfName(l.title) + '.pdf', data: await worksheetPdf(versions.length > 1 ? allVersionsHtml(l.title, versions, o) : worksheetHtml(l.title, versions[0].items, o)) }];
 }
 /** A Collab document as a Word file by itself. */

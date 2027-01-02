@@ -44,7 +44,7 @@ export function youngSheetCss(origin = '') {
    only small things are solid (discs, labels, the title plate, a table's head row). */
 .band:not(.ws-band) .band-title { min-width: 0; margin-left: calc(-1 * var(--side)); }
 .band:not(.ws-band) .band-title h1 { width: fit-content; max-width: 100%; padding: 1.8mm 8mm 2mm var(--side); border-radius: 0 6mm 6mm 0; background: var(--accent-strong); color: #fff; overflow-wrap: anywhere; }
-.band .collection-name { margin-left: var(--side); }
+.band .collection-name, .band .wsh-time { margin-left: var(--side); }
 .unit.task { padding-bottom: 8mm; }
 .ex-head { align-items: center; gap: 3mm; margin-bottom: 3mm; font: 800 14pt/1.25 Karla, sans-serif; }
 .ex-n { display: inline-grid; place-items: center; flex: none; width: 8mm; height: 8mm; min-width: 8mm; border-radius: 50%; background: var(--accent-strong); color: #fff; font: 800 12pt/1 Karla, sans-serif; }

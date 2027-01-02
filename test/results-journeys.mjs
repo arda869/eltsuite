@@ -76,13 +76,27 @@ export const resultsJourneys = ({ session, BASE, axe = async () => {}, A11Y_FOUN
       await reports(p, d); await until(p, 'no results page', async () => /For everyone|No results yet|Nobody/.test(await says(p))); await p.goto(`${BASE}/class/${d.classId}`); await until(p, 'it counts the whole class', async () => /Unit 4 test.{0,80}0 of 1 done/.test(await says(p)));
       const home = async (name, yes) => {
         const M = await learner(s, name); await M.goto(`${BASE}/`); await M.getByText('For everyone').first().waitFor({ timeout: 60000 }).catch(() => {}); await M.getByRole('tab', { name: 'Self-practice' }).or(M.getByRole('button', { name: 'Self-practice', exact: true })).first().click().catch(() => {}); await M.waitForTimeout(800);
-        const t = await says(M); assert.ok(t.includes('For everyone'), `${name} has no self-practice at all`); assert.equal(t.includes('Unit 4 test'), yes, `${name}: ${t.slice(0, 600)}`); await shot(M, `test-for-one-${yes ? 'theirs' : 'others'}`); return M;
+        const later = M.getByRole('dialog').getByRole('button', { name: 'Later' }); await later.click({ timeout: 4000 }).catch(() => {}); const t = await says(M); assert.ok(t.includes('For everyone'), `${name} has no self-practice at all`); assert.equal(t.includes('Unit 4 test'), yes, `${name}: ${t.slice(0, 600)}`); if (yes !== (name === 'Mia')) await shot(M, `test-for-one-${yes ? 'theirs' : 'others'}`); return M;
       };
       await (await home(ken.first, true)).close(); const M = await home('Mia', false);
       // Opened by its address, it says so.
       await M.goto(`${BASE}/learn/unit`); await M.getByText('There is nothing for you to do here.').waitFor({ timeout: 60000 }); assert.equal(await M.getByText('hasn’t added tasks').count(), 0); await M.close();
       // Set for everyone again: it is there.
       await set(null); await p.goto(`${BASE}/class/${d.classId}/lesson/unit`); await until(p, 'it still says it is for one', async () => !(await store(p, I)).work?.only); await (await home('Mia', true)).close(); return s;
+    },
+    'Tests: after a reload a learner goes on in the part they were in, and the teacher goes from who handed in to the results': async (b) => {
+      const s = await session(b), { p, demo: d } = s, [mia] = await clear(p, d, [{ id: 'unit', title: 'Unit 4 test', tasks: [GAPS, { ...GAPS, title: 'The weekend before' }, LETTER], due: +new Date('2027-05-06T23:59'), ...asTest() }]), run = async () => store(p, `classes/${d.classId}/examRuns/i_unit_${mia.uid}`);
+      const M = await learner(s, 'Mia'), part = async () => quietly(await M.locator('.task-row.on, [aria-current="step"], [aria-current="true"], [aria-current="page"]').first().innerText()), clock = async () => { const [m, sec] = (await M.locator('.exam-clock, .exam-timer, [role=timer]').first().innerText()).match(/(\d+):(\d+)/).slice(1).map(Number); return m * 60 + sec; };
+      await M.goto(`${BASE}/learn/unit`); await M.getByRole('button', { name: 'Start the test' }).click({ timeout: 60000 }); await M.locator('.gap-input').first().fill('went'); const began = (await run()).startMs;
+      await M.getByRole('button', { name: /A message to a friend/ }).first().click(); const words = M.locator('textarea, .writing-box [contenteditable=true]').first(); await words.click(); await M.keyboard.type('Dear Anna, we went to the sea.'); const left = await clock();
+      // At once, before anything has had time to be saved by itself.
+      await M.reload(); await words.waitFor({ timeout: 60000 }); await until(M, 'another part is open', async () => (await part()).includes('A message to a friend')); await until(M, 'the words are lost', async () => /Dear Anna, we went to the sea\./.test(await words.evaluate((x) => x.value ?? x.innerText)));
+      const now = await clock(); assert.ok(now <= left && now > left - 90, `the clock: ${left}, then ${now}`); assert.equal((await run()).startMs, began); await shot(M, 'test-goes-on-after-a-reload');
+      await M.getByRole('button', { name: /Last weekend/ }).first().click(); await until(M, 'the first part lost its answer', async () => (await M.locator('.gap-input').first().inputValue()) === 'went');
+      await put(p, { [`classes/${d.classId}/examRuns/i_unit_${mia.uid}`]: { submittedMs: Date.now() } }); await M.close();
+      // The teacher: “1 handed in” opens the results of this test.
+      await pane(p, d, 'unit'); const link = p.getByRole('link', { name: '1 handed in' }); await link.scrollIntoViewIfNeeded(); await shot(p, 'handed-in-is-a-link'); await link.click(); await p.waitForURL(/tab=reports&item=unit/); await until(p, 'not the results of the test', async () => /of \d+ handed in the test/.test(await says(p)));
+      return s;
     },
     'Writing a task: the arrow keys go out of a gap and on into the sentence': async (b) => {
       const s = await session(b), { p, demo: d } = s; await clear(p, d, [{ id: 'typed', title: 'Typed', tasks: [{ title: 'A gap', content: [para(text('Have you '))] }] }]);

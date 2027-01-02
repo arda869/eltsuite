@@ -3314,10 +3314,10 @@ const J = {
     const editor=s.p.locator('.frame-inner .ProseMirror').first();
     await editor.click();
     await s.p.waitForFunction(()=>document.querySelector('.frame-inner .ProseMirror')?.getAttribute('spellcheck')==='true');
-    // The spelling row says what the class does; Its own spelling opens the questions.
+    // The spelling row says what the class does; Choose by question opens the questions.
     const pane=s.p.getByRole('complementary',{name:'Task settings',exact:true});
     await pane.getByRole('button',{name:'Spelling: Spelling isn’t checked',exact:true}).click();
-    await pane.getByRole('option',{name:/^Its own spelling/}).click();
+    await pane.getByRole('option',{name:/^Choose by question/}).click();
     await pane.locator('.tp-spell:has-text("Your class doesn’t check spelling.")').waitFor();
     const exception=s.p.getByRole('checkbox',{name:'Override class spelling for question 1'});
     await exception.check();
@@ -3647,7 +3647,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.locator('.task-list').first().waitFor().then(()=>s.p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('button',{name:/^Spelling:/}).click();
-    await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('option',{name:/^Its own spelling/}).click();
+    await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('option',{name:/^Choose by question/}).click();
     if(await s.p.locator('.question-spelling-toggle').count()!==1)throw Error('Choice question has an irrelevant spelling setting');
     await openPlanning(s.p);await aiJob(s.p,'Edit with AI').click();
     const dialog=s.p.getByRole('dialog',{name:'Edit with AI',exact:true});
