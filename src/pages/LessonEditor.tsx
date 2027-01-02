@@ -3718,6 +3718,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           itemId={itemId}
           taskId={task.id}
           title={draft.title}
+          now={draft}
           onClose={() => setVersionsOpen(false)}
           onRestore={async (v) => {
             await addVersion(classId, itemId, task.id, { title: draft.title, instructions: draft.instructions, instrDoc: draft.instrDoc ?? null, content: draft.content, by: (user?.displayName || '') + ' (before restoring)' }).catch(() => {});
