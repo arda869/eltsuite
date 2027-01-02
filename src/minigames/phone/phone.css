@@ -97,6 +97,7 @@ html:root .mini-scene.is-other.is-beside img + img { --at: calc(50vh * var(--r))
 /* The keyboard is up: the question stays at the top and what is typed in stands on the keyboard. The picture keeps its shape behind them. */
 .mini.is-app[data-typing] { top: var(--seen-top, 0); bottom: auto; height: var(--seen-h, 100dvh); }
 .mini.is-app[data-typing] .mini-over { inset: auto calc(8px + var(--sr)) 8px calc(8px + var(--sl)) !important; width: auto !important; height: auto !important; z-index: 2; }
+.mini.is-app .mini-ask.is-type { box-sizing: border-box; width: 100%; max-width: 480px; } /* there is room to write before the box is touched too */
 .mini.is-app[data-typing] .mini-over .mini-ask { width: 100%; max-width: none; }
 .mini.is-app .mini-ask.is-type :is(form, label) { flex-wrap: nowrap; min-width: 0; max-width: 100%; }
 .mini.is-app .mini-ask.is-type label { flex: 1 1 auto; }
