@@ -53,7 +53,10 @@ export async function manyBefore(s, base) {
     const game = (id, k) => ({ type: 'miniGame', attrs: { id, board: false, mini: { game: k, title: '', look: 'adult', items: sampleSet(k).items, settings: { ...MINI_SETTINGS } } } });
     await f.setDoc(f.doc({}, 'classes', classId, 'items', itemId, 'tasks', 'games'), { kind: 'task', order: 95, title: 'Three games', content: { type: 'doc', content: [game('g1', 'balloon'), game('g2', 'fruit'), game('g3', 'bridge')] } });
   }, demo);
-  await p.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher&task=games`); await p.locator('.mini-card').first().waitFor({ timeout: 60000 });
+  // The first tab writes too. What it writes over is put back by this page (test/mock/store.ts), if this page is still here.
+  const kept = () => p.evaluate(({ classId, itemId }) => !!JSON.parse(localStorage.mockfs)[`classes/${classId}/items/${itemId}/tasks/games`], demo);
+  await p.waitForTimeout(600); assert.ok(await kept(), 'the task with the games was not kept');
+  await p.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher&task=games`); await p.locator('.mini-card').first().waitFor({ timeout: 60000 }).catch(async (e) => { throw Error(`${e.message}\nThe task is ${await kept() ? 'there' : 'gone'}. The page says: ${(await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 400)}`); });
   for (let i = 0; i < 3; i++) { await p.locator('.mini-outer').nth(i).scrollIntoViewIfNeeded(); await p.locator('.mini-outer').nth(i).locator('.mini-scene img').waitFor({ timeout: 60000 }); }
   await p.waitForTimeout(500); const n = await p.evaluate(() => [__gl.most, __gl.open(), __gl.frames]); await p.waitForTimeout(800);
   assert.deepEqual(n.slice(0, 2), [1, 0], 'one at a time, and none left'); assert.equal(await p.evaluate(() => __gl.frames), n[2]);
