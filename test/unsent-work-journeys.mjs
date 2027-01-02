@@ -49,7 +49,9 @@ export const unsentWorkJourneys = ({ session, axe, BASE, out }) => ({
     const other = await p.evaluate(({ c, me }) => Object.entries(JSON.parse(localStorage.mockfs)).find(([k, v]) => k.startsWith(`classes/${c}/learners/`) && k.split('/').length === 4 && v.authUid && v.authUid !== me)[1].authUid, { c: demo.classId, me });
     const o = await as(s.ctx, BASE, other, '/learn/sayit?task=sayit0'); await mic(o).waitFor(); await o.waitForTimeout(1500); assert.equal(await tries(o).count(), 0); await o.close();
     // One is sent: it is the only one, and the rest are gone.
-    await p.bringToFront(); await p.getByRole('button', { name: 'Send try 2' }).click(); await until(p, 'it is sent', async () => (await get(p, `classes/${demo.classId}/answers/sayit0_${me}`))?.responses?.say1?.files?.length === 1);
+    // A microphone that isn't allowed: how to allow it.
+    await p.bringToFront(); await p.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError'); }; }); await mic(p).click(); await p.getByText('The microphone is blocked. Allow it in the address bar, then try again.').waitFor();
+    await p.getByRole('button', { name: 'Send try 2' }).click(); await until(p, 'it is sent', async () => (await get(p, `classes/${demo.classId}/answers/sayit0_${me}`))?.responses?.say1?.files?.length === 1);
     await p.waitForTimeout(800); await p.goto(at); await p.locator('.sy-steps').waitFor(); await p.waitForTimeout(1200); assert.equal(await tries(p).count(), 0); assert.equal(await p.getByText(/haven’t sent/).count(), 0);
     return s;
   },
@@ -91,7 +93,7 @@ export const unsentWorkJourneys = ({ session, axe, BASE, out }) => ({
     await p.getByText('We couldn’t start the conversation. It isn’t your microphone. Try again in a minute.').first().waitFor(); await p.waitForTimeout(800); await shot(p, 'voice-not-started');
     for (const wrong of [/Failed to|RTCPeer|SessionDescription/, /We didn’t hear you/]) assert.equal(await p.getByText(wrong).count(), 0, String(wrong));
     await p.reload(); await p.getByRole('button', { name: /^(Start speaking|Practise again)$/ }).waitFor(); await p.waitForTimeout(1200); assert.equal(await p.getByText('We didn’t hear you').count(), 0, 'after a reload');
-    // A microphone that isn't allowed says where to allow it, here and in a pronunciation practice.
+    // A microphone that isn't allowed says where to allow it, here as in a pronunciation practice.
     await p.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError'); }; });
     await p.getByRole('radio', { name: 'Giving reasons', exact: true }).check(); await p.getByRole('button', { name: /^(Start speaking|Practise again)$/ }).click(); await p.getByText(/Allow it in the address bar/).first().waitFor();
     return s;
@@ -112,11 +114,13 @@ export const unsentWorkJourneys = ({ session, axe, BASE, out }) => ({
     const s = await session(b, { as: 'Mia' }), { p, demo } = s, c = `classes/${demo.classId}`, teacherId = (await get(p, c)).teacherId; p.setDefaultTimeout(60000); await p.setViewportSize({ width: 1200, height: 850 });
     await seed(p, demo, 'hand', 'Two friends', [{ title: 'Your recording', asks: 'Record yourself and send the file.', content: [{ type: 'upload', attrs: { id: 'u1', note: 'Your recording', kinds: ['sound'], maxFiles: 1, maxMB: 5, points: 5 } }] }]);
     await p.goto(`${BASE}/learn/hand?task=hand0`); await p.locator('.up input[type=file]').first().setInputFiles({ name: 'dialogue.wav', mimeType: 'audio/wav', buffer: Buffer.alloc(4000) }); await p.getByText('dialogue.wav').first().waitFor(); await p.getByRole('button', { name: 'Hand in', exact: true }).click();
-    await p.getByText('Your teacher has your recording').waitFor(); await shot(p, 'has-your-recording'); await p.goto(`${BASE}/`); await p.getByText(/What’s next/i).first().waitFor();
+    await p.getByText('Your teacher has your recording').waitFor(); await shot(p, 'has-your-recording');
+    // The learner has gone to another tab, with the task still open in this one: what comes back while nobody looks isn't read.
+    await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
     const t = await as(s.ctx, BASE, teacherId, '/'), line = t.getByRole('link', { name: /handed in dialogue\.wav/ }); await line.waitFor(); await shot(t, 'home-line'); await line.click();
     const box = t.getByRole('dialog').filter({ hasText: 'Mia' }); await box.waitFor(); await box.getByText('dialogue.wav').first().waitFor(); await shot(t, 'home-opens-work'); await axe(t, 'Work opened from Home', out);
     await box.locator('input').first().fill('4'); await box.locator('textarea').first().fill('Clear and friendly.'); await box.getByRole('button', { name: 'Done', exact: true }).click(); await box.waitFor({ state: 'detached' });
-    await p.bringToFront(); const card = p.getByRole('link', { name: /has looked at your work/ }); await card.waitFor(); await p.getByText('Feedback to read').first().waitFor(); await shot(p, 'home-looked-at'); await card.click(); await p.getByText('Clear and friendly.').waitFor(); await p.getByText(/has looked at your recording/).waitFor();
+    await p.waitForTimeout(2500); await p.bringToFront(); await p.goto(`${BASE}/`); const later = p.getByRole('button', { name: 'Later', exact: true }); await later.waitFor({ timeout: 8000 }).then(() => later.click(), () => {}); const card = p.getByRole('link', { name: /has looked at your work/ }); await card.waitFor(); await p.getByText('Feedback to read').first().waitFor(); await shot(p, 'home-looked-at'); await card.click(); await p.getByText('Clear and friendly.').waitFor(); await p.getByText(/has looked at your recording/).waitFor();
     return s;
   },
 });
