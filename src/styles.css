@@ -5275,7 +5275,10 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 .ma-lthumb { width: 30px; height: 26px; border-radius: 5px; object-fit: cover; flex: none; box-shadow: 0 0 0 1px var(--hair); }
 .ma-lname .file-ic { margin: 0 4px; }
 .ma-ltag { flex: none; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); color: var(--accent); font-size: 12px; }
-.ma-lrow .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ma-lrow .hint, .ma-main .ma-lrow .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Inside a folder, or with the details open (they say where it is), the Folder column would only repeat itself. */
+.ma-list.no-place:not([style*='--resource-columns']) .ma-lrow { grid-template-columns: minmax(0, 1fr) 110px 80px 80px; }
+.ma-list.no-place:not([style*='--resource-columns']) .ma-lrow > :nth-child(4) { display: none; }
 @media (max-width: 760px) { .ma-lrow { grid-template-columns: minmax(0, 1fr) 80px; } .ma-lrow > :nth-child(n+3) { display: none; } }
 .ma-time { position: relative; display: flex; flex-direction: column; gap: 26px; padding-left: 22px; }
 .ma-time::before { content: ''; position: absolute; left: 5px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent) 10%, transparent)); }

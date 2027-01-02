@@ -1,3 +1,4 @@
+import { copyName } from '../lib/copyName';
 import { useLeadPdf } from '../lib/pdfPlace';
 import { lessonOpen, lessonSpace } from '../lib/media';
 import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
@@ -2069,7 +2070,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     insertBefore.current = before;
     try {
       if (found.kind === 'hub') { await addFromHub(found.tasks); recordResourceMetric(found.activity.id, 'copy'); return; }
-      const id = await copyTaskIn(found.classId, found.itemId, found.taskId, classId, itemId, found.classId === classId && found.itemId === itemId ? ' (copy)' : '', 'copy');
+      const id = await copyTaskIn(found.classId, found.itemId, found.taskId, classId, itemId, found.classId === classId && found.itemId === itemId, 'copy');
       await finishInserted([id]);
       showToast(`Added “${found.title}”.`);
     } catch (e) { insertBefore.current = null; throw e; }
@@ -2188,7 +2189,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       if (split) keys[f.id] = withActivities({ ...split.key }, split.activities);
       return { ...f, title: d.title, instructions: d.instructions, instrDoc: d.instrDoc ?? null, content: split?.content ?? d.content };
     }));
-    const sets = now.map((fam, i) => copiesOf(classId, itemId, fam, places[i])), to = sets.flatMap((c) => c.to), opens = one && t.kind !== 'section' && !now.flat().some((f) => hasCollab(f.content));
+    const sets = now.map((fam, i) => copiesOf(classId, itemId, fam, places[i], rawTasks.map((x) => x.title ?? ''))), to = sets.flatMap((c) => c.to), opens = one && t.kind !== 'section' && !now.flat().some((f) => hasCollab(f.content));
     if (!isFile) ids.forEach((id, i) => keys[id] && rememberKey(classId, itemId, to[i], keys[id], {}));
     const work = keep({ add: sets.flatMap((c) => c.tasks), change: orders(others) }, async () => {
       for (const id of ids) if (!(await saveOne(id))) throw new Error('This task isn’t saved yet.');
@@ -2747,7 +2748,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   </span>;
   const inClassHere = !isFile && !session && !viewer && !!c && !!item, own = inClassHere && canEdit;
   const copyHere = file ? () => void flush().then((ok) => { if (!ok) throw new Error('unsaved'); return copyBeside(file, { uid: user!.uid, name: user!.displayName || 'Teacher' }); }).then(() => showToast('The copy is in My Files.')).catch(() => setCopyMsg('We couldn’t make the copy. Try again. Your lesson is still here.'))
-    : () => void copyLesson(classId, itemId, classId, { title: `${item!.title} (copy)` }).then(() => setCopyMsg('The copy is in this class. Learners can’t see it until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy. Try again. Your lesson is still here.'));
+    : () => void copyLesson(classId, itemId, classId, { title: copyName(item!.title) }).then(() => setCopyMsg('The copy is in this class. Learners can’t see it until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy. Try again. Your lesson is still here.'));
   // The lesson's rows in every menu of this page: File, ••• and a phone's sheet (lib/lessonMenu.ts has their names and order).
   const binHere = keeps && canEdit && !viewer && !session;
   const lessonCan: LessonCan = !item ? {} : {

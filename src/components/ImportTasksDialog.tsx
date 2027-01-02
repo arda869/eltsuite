@@ -85,7 +85,7 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart, ta
     const put = onStart(), from = lessons.find((l) => l.id === fromItem)?.title ?? 'another lesson';
     let made: string[] = [];
     void copying(chosen.length === 1 ? chosen[0].title || 'Untitled task' : `${chosen.length} tasks from “${from}”`, async (at) => {
-      made = await copyTasks(fromClass, fromItem, chosen.map((t) => t.id), classId, itemId, fromClass === classId && fromItem === itemId ? ' (copy)' : '', collab, at);
+      made = await copyTasks(fromClass, fromItem, chosen.map((t) => t.id), classId, itemId, fromClass === classId && fromItem === itemId, collab, at);
       await put(made);
       return made[0];
     }, (id, job) => setJob(job, { says: `In “${title}”`, open: () => navigate(`/class/${classId}/lesson/${itemId}?task=${id}`) }), NOT_COPIED);

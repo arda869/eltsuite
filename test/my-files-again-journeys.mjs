@@ -86,7 +86,75 @@ async function sharedFolder(s, BASE, axe) {
   await tile('Made before').click({ button: 'right' }); await row('Move out of the folder').click(); await until(p, 'its maker keeps one from before', async () => { const d = await at('old'); return !d.folder && d.members['t-tomas']?.role === 'edit' || d; }); assert.equal(await p.getByText('1 selected').count(), 0);
 }
 
+/** Long names, the details, a folder's name that is taken, the apps grid, programs, and Back after a sound is added. */
+async function small(s, BASE) {
+  const { p } = s, LONG = 'Printouts, cards and everything else I use with the Tuesday evening adults at Harbour School, with the keys';
+  await files(s, `const LONG = ${JSON.stringify(LONG)}; file('w', 'pdf', 'worksheet', { memberIds: ['teacher2'], members: { teacher2: { role: 'view', name: 'Tomás Rivera' } } }); file('a', 'lesson', 'When can we meet?', { path: LONG, standaloneLesson: true, mode: 'f2f' }); file('b', 'doc', 'Plan', { path: LONG }); fs['users/teacher1/folders/x'] = { path: LONG };`);
+  await p.setViewportSize({ width: 1366, height: 768 }); await p.goto(`${BASE}/my-files?show=files`);
+  const row = (t) => p.locator('.ma-files [data-sel]').filter({ hasText: t }).first(), tall = (l) => l.evaluate((e) => Math.round(e.getBoundingClientRect().height));
+  await row('worksheet').waitFor();
+  assert.equal(await row('worksheet').getByLabel('Shared').count(), 1, 'a file somebody else has has no sign of it');
+  await p.getByRole('group', { name: 'Show files as' }).getByRole('button').first().click();
+  await p.getByRole('button', { name: 'Details' }).click(); await p.waitForTimeout(400); await pic(p, 'details-tools'); const listAt = () => p.evaluate(() => Math.round(document.querySelector('.ma-files').getBoundingClientRect().top)), top = await listAt(); await row('worksheet').click(); await p.waitForTimeout(300); await pic(p, 'details-open');
+  const gap = await p.evaluate(() => document.querySelector('.ma-files').getBoundingClientRect().top - document.querySelector('.ma-selbar').getBoundingClientRect().bottom);
+  assert.equal(await listAt(), top, 'the list moves when a file is chosen'); assert.ok(gap < 32, `${gap}px of nothing under the bar`);
+  assert.ok(await p.locator('.ma-selbar .btn').evaluateAll((l) => l.every((b) => b.scrollWidth <= b.clientWidth + 1 && getComputedStyle(b).fontSize !== '0px')), 'the bar’s buttons have no words');
+  await p.getByRole('button', { name: 'Details' }).click();
+  await row('Printouts').getByRole('button', { name: /What’s in/ }).click(); await row('Plan').waitFor(); await pic(p, 'long-folder');
+  assert.ok(await tall(row('Plan')) <= 44 && await tall(row('When can we meet?')) <= 44, 'a long folder name makes the rows tall');
+  // A name that is taken: the words have room, and the box stays where it was.
+  await p.getByRole('button', { name: 'New folder' }).first().click();
+  const box = p.getByRole('dialog').getByRole('textbox'); await box.waitFor(); await p.waitForTimeout(500); const before = Math.round((await box.boundingBox()).y);
+  await box.fill(LONG); await p.keyboard.press('Enter'); await p.getByRole('alert').filter({ hasText: 'already here' }).waitFor(); await pic(p, 'folder-taken');
+  await p.waitForTimeout(300); assert.ok(Math.abs((await box.boundingBox()).y - before) <= 1, 'the box moves for the error');
+  assert.ok(await p.locator('.ask .wn-body').evaluate((e) => e.scrollHeight <= e.clientHeight + 1), 'the error has no room');
+  await box.fill('Spring'); await p.keyboard.press('Enter');
+  await p.waitForFunction(() => document.activeElement?.getAttribute('data-sel') === 'f:Spring'); await pic(p, 'folder-made');
+  // The apps grid from the keyboard.
+  const grid = p.getByRole('button', { name: 'All apps' }), on = () => p.evaluate(() => document.activeElement.textContent.trim());
+  await grid.focus(); await p.keyboard.press('Enter'); await p.getByRole('menuitem').first().waitFor();
+  const names = await p.locator('.apps-grid-menu .menu-app').allInnerTexts(); await p.waitForTimeout(50);
+  assert.equal(await on(), names[0].trim()); await p.keyboard.press('ArrowRight'); assert.equal(await on(), names[1].trim()); await p.keyboard.press('ArrowDown'); assert.equal(await on(), names[4].trim()); await pic(p, 'apps-grid'); const ring = await p.evaluate(() => { const e = document.activeElement, c = getComputedStyle(e); return `${c.outlineStyle} ${c.outlineWidth}`; }); assert.match(ring, /^solid 2px/, 'no clear ring: ' + ring);
+  await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('End'); assert.equal(await on(), names.at(-1).trim()); await p.keyboard.press('Home'); assert.equal(await on(), names[0].trim());
+  await p.keyboard.press('Escape'); assert.equal(await p.locator('.apps-grid-menu:not([data-leaving])').count(), 0); assert.equal(await grid.evaluate((e) => e === document.activeElement), true);
+  // A program isn't kept, and a file with no ending is.
+  const add = async (...list) => { const [c] = await Promise.all([p.waitForEvent('filechooser'), (async () => { await p.getByRole('button', { name: '+ New' }).first().click(); await p.getByRole('menuitem', { name: /Upload files/ }).click(); })()]); await c.setFiles(list); };
+  await add({ name: 'setup.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ\x90\x00\x03') }, { name: 'attendance', mimeType: '', buffer: Buffer.from('Mia, Leo') });
+  await p.getByText(/it’s a program or a script/i).first().waitFor(); await row('attendance').waitFor(); await pic(p, 'program-refused');
+  assert.equal(await row('setup').count(), 0); assert.match(await row('attendance').innerText(), /File/);
+  assert.ok(!/setup\.exe/.test(JSON.stringify(await stored(p))), 'the program was kept');
+}
+/** One sound opens by itself: Back is My Files again. */
+async function soundBack(s, BASE) {
+  const { p } = s, rate = 8000, n = rate * 2, b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(6000 * Math.sin(i / 6)), 44 + i * 2);
+  await files(s, `file('w', 'pdf', 'worksheet');`);
+  await p.goto(`${BASE}/classes`); await p.goto(`${BASE}/my-files?show=files`); await p.locator('.ma-files [data-sel]').first().waitFor();
+  const [c] = await Promise.all([p.waitForEvent('filechooser'), (async () => { await p.getByRole('button', { name: '+ New' }).first().click(); await p.getByRole('menuitem', { name: /Upload files/ }).click(); })()]);
+  await c.setFiles({ name: 'dialogue.wav', mimeType: 'audio/wav', buffer: b });
+  const editor = p.getByRole('dialog', { name: 'Recording editor' }); await editor.waitFor(); await p.waitForTimeout(2500);
+  await p.goBack(); await p.waitForTimeout(800); if (await p.getByRole('button', { name: /Leave|Don’t save/ }).count()) await p.getByRole('button', { name: /Leave|Don’t save/ }).first().click();
+  await editor.waitFor({ state: 'detached' }); assert.match(p.url(), /my-files\?show=files/); await p.locator('.ma-files [data-sel]').first().waitFor(); await pic(p, 'back-after-sound');
+  await p.goBack(); await p.waitForURL(/classes/);
+}
+
+/** A double click on Copy is one press: the lesson behind the window stays shut. */
+async function copyTwice(s, BASE) {
+  const { p } = s, d = await files(s, `fs['classes/two'] = { ...fs[C], name: 'A2 Morning', code: 'TWOTWO' }; for (let i = 0; i < 9; i++) fs[C + '/items/more' + i] = { ...fs[C + '/items/job'], title: 'Lesson ' + i, order: 20 + i };`);
+  await p.setViewportSize({ width: 1366, height: 768 }); await p.goto(`${BASE}/class/${d.C.split('/')[1]}`);
+  await p.getByRole('button', { name: /^(More|Options).*A job interview/ }).first().click(); await p.getByRole('menuitem', { name: /Copy to another class/ }).click();
+  const w = p.getByRole('dialog', { name: /Copy/ }), copy = w.getByRole('button', { name: 'Copy', exact: true }); await copy.waitFor(); await pic(p, 'copy-window'); await w.getByText('A2 Morning').first().click(); await until(p, 'Copy can be pressed', () => copy.isEnabled()); const at = p.url(), b = await copy.boundingBox();
+  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2]; await p.mouse.move(x, y);
+  await p.evaluate(() => { window.__hits = 0; document.addEventListener('click', (e) => { if (!e.target.closest('.wn-back')) window.__hits++; }); });
+  await p.mouse.dblclick(x, y); await w.waitFor({ state: 'detached' }); await p.waitForTimeout(900);
+  assert.equal(p.url(), at, 'the lesson behind the window opened'); assert.equal(await p.evaluate(() => window.__hits), 0, 'the second press landed behind the window');
+}
+
 export const myFilesAgainJourneys = {
+  'small things in My Files: long names, details, a taken name, the apps grid and programs': small,
+  'a double click on Copy copies once and opens nothing': copyTwice,
+  'Back after a sound is added is My Files': soundBack,
   'My Files again: files go into a shared folder, and a colleague’s document there stays theirs': sharedFolder,
   'My Files again: Search finds a sentence in a lesson, in a class and in a file, and opens at its task': lessonWords,
   'My Files again: the words in an uploaded PDF are found': pdfWords,

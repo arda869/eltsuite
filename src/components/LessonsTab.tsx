@@ -1,3 +1,4 @@
+import { copyName } from '../lib/copyName';
 import { CoverCard, TaughtBefore } from './CoverCard';
 import { asHow, dateRow, lessonRows } from '../lib/lessonMenu';
 import { setSeen } from '../lib/lessonSeen';
@@ -154,7 +155,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
       rename: named && !(given && tool === 'link') && (() => void askText(item.type === 'lesson' ? 'Name the lesson' : 'New name', item.title, { ok: 'Save' }).then((v) => { const title = v?.trim(); if (title && title !== item.title) save({ title }, 'rename it'); })),
       // What an app made has no lesson type.
       type: !alone && further(b, kindChoices(kind, (to) => void changeKind(c.id, item, to).catch(() => failed('change it')), true)),
-      copy: () => void copyAs(kind === 'exam' ? 'exam' : 'same', `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Copied'),
+      copy: () => void copyAs(kind === 'exam' ? 'exam' : 'same', copyName(item.title), kind === 'exam' ? 'Copied as self-practice' : 'Copied'),
       copyAs: !alone && further(b, kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).filter((x) => x === 'sep' || x.tone !== kind)),
       toOtherClass,
       topic: topics.length > 0 && further(b, [...topics.map((t) => ({ label: t.name, checked: item.topicId === t.id, onClick: () => item.topicId !== t.id && toTopic(t.id) })), { label: 'Not in a topic', checked: !topics.some((t) => t.id === item.topicId), onClick: () => item.topicId && toTopic(null) }]),

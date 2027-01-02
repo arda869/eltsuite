@@ -195,7 +195,7 @@ export function MediaArchive() {
   const phone = usePhone();
   const touch = typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches;
   const navigate = useNavigate();
-  const { search: address } = useLocation();
+  const { search: address, state: pageState } = useLocation();
   const place = useMemo(() => placeIn(address), [address]);
   const { section, folder, recent, starred: starredView, library: libraryId } = place;
   // Going somewhere in My Files is a step the browser's Back takes back. Two changes made together are one step.
@@ -219,6 +219,8 @@ export function MediaArchive() {
   const keptMarkers = useFolders(uid);
   const shares = useMyShares(uid);
   const sharedIds = useMemo(() => new Set((shares ?? []).map((s) => s.src?.archiveId).filter(Boolean) as string[]), [shares]);
+  /** A file of yours that somebody else has too. */
+  const isShared = (e: Entry) => (e.item ? sharedIds.has(e.item.id) : !!e.doc && !e.foreign && (e.doc.memberIds ?? []).some((id) => id !== uid));
   const [cutIds,setCutIds]=useState<string[]>([]);
   useEffect(()=>{if(!uid)return;try{const v=JSON.parse(sessionStorage.getItem('elt.resources.cut.'+uid)||'[]');setCutIds(Array.isArray(v)?v.filter(x=>typeof x==='string'):[]);}catch{setCutIds([]);}},[uid]);
   const setCut=(ids:string[])=>{setCutIds(ids);try{if(uid)sessionStorage.setItem('elt.resources.cut.'+uid,JSON.stringify(ids));}catch{}};
@@ -263,6 +265,14 @@ export function MediaArchive() {
   // On a phone Details is a sheet about one thing. Nothing is chosen for it, so nothing else comes with it.
   const [about, setAbout] = useState('');
   const [dialog, setDialog] = useState<{ tab: MediaTab; file?: File } | null>(null);
+  // The editor of a sound or video opens over this page: it is a step of its own, so the browser's Back closes it and
+  // the files are here. Closed with its own button, that step goes too.
+  const stepOn = !!(pageState as { making?: boolean } | null)?.making, wasMaking = useRef(false);
+  const openDialog = (d: NonNullable<typeof dialog>) => { navigate(addressOf(at.current), { state: { making: true } }); setDialog(d); };
+  useEffect(() => {
+    const was = wasMaking.current; wasMaking.current = stepOn;
+    if (was && !stepOn) setDialog(null); else if (stepOn && !dialog) navigate(-1);
+  }, [stepOn, dialog]); // eslint-disable-line react-hooks/exhaustive-deps
   const [over, setOver] = useState(false);
   const [moving, setMoving] = useState<{ list: Entry[]; folders: string[] } | null>(null);
   const [editing, setEditing] = useState<string | null>(null); // a library task open in its window
@@ -297,7 +307,7 @@ export function MediaArchive() {
     const files = Array.from(list);
     if (!files.length || !uid) return;
     const alone = opensAlone(files);
-    if (alone && uploadKind(files[0]) !== 'pdf') return setDialog({ tab: 'upload', file: files[0] });
+    if (alone && uploadKind(files[0]) !== 'pdf') return openDialog({ tab: 'upload', file: files[0] });
     const to = inClasses(folder) ? '' : folder;
     const how = { me: { uid, name: user?.displayName || 'Teacher' }, folder: to, picture: quality(), sound: savedQ() };
     const ids = addJobs(files.map((f) => ({ way: 'up' as const, name: f.name, state: 'waiting' as const })));
@@ -314,7 +324,7 @@ export function MediaArchive() {
       const at = (part: number): void => { if (jobOf(id)?.state === 'stopped') throw new Stopped(); setJob(id, part < 1 ? { part } : { part, says: 'Finishing…', stop: undefined }); };
       const left = await uploadEach([f], async () => { made = (await saveUpload(f, kind, { ...how, at, ...line })) || ''; });
       if (jobOf(id)?.state === 'stopped') return;
-      if (left.length) return setJob(id, { state: 'failed', says: undefined, stop: undefined, why: left[0].why.charAt(0).toUpperCase() + left[0].why.slice(1), again: () => { setJob(id, { state: 'waiting', why: undefined, again: undefined }); inTurn(() => one(f, id)); } });
+      if (left.length) return setJob(id, { state: 'failed', says: undefined, stop: undefined, why: left[0].why.charAt(0).toUpperCase() + left[0].why.slice(1), again: left[0].never ? undefined : () => { setJob(id, { state: 'waiting', why: undefined, again: undefined }); inTurn(() => one(f, id)); } });
       setJob(id, { state: 'done', part: 1, says: undefined, stop: undefined, ...(made ? { open: () => navigate(`/doc/${made}`) } : {}) });
       return made;
     };
@@ -487,11 +497,13 @@ export function MediaArchive() {
     if (!path) return;
     if (inside !== folder) openFolder(inside);
     if (section !== 'media') return;
-    if (!phone) return setSel(new Set(['f:' + path]));
-    // On a phone the page goes to it and it lights up for a moment, and New stays where it was.
+    if (!phone) setSel(new Set(['f:' + path]));
+    // The keyboard goes to it, so the next key is the folder's. On a phone the page goes to it and it lights up for a
+    // moment, and New stays where it was.
     const made = 'f:' + path, show = (tries: number) => {
       const row = document.querySelector<HTMLElement>(`[data-sel="${CSS.escape(made)}"]`);
-      if (row) { row.scrollIntoView({ block: 'nearest' }); row.setAttribute('data-flash', ''); window.setTimeout(() => row.removeAttribute('data-flash'), 1600); } else if (tries) window.setTimeout(() => show(tries - 1), 100);
+      if (row && !phone) row.focus();
+      else if (row) { row.scrollIntoView({ block: 'nearest' }); row.setAttribute('data-flash', ''); window.setTimeout(() => row.removeAttribute('data-flash'), 1600); } else if (tries) window.setTimeout(() => show(tries - 1), 100);
     };
     window.setTimeout(() => show(20), 60);
   };
@@ -910,7 +922,7 @@ export function MediaArchive() {
     ...(phone ? photos.rows : []),
     uploadRow,
     'sep',
-    ...newFileRows((k, mode) => void makeDoc(k, mode), { own: { recording: () => setDialog({ tab: 'record' }), video: () => open('/media/video/new') }, on: appOn }),
+    ...newFileRows((k, mode) => void makeDoc(k, mode), { own: { recording: () => openDialog({ tab: 'record' }), video: () => open('/media/video/new') }, on: appOn }),
   ];
   useShortcutPlace(['files', 'start']);
   useNewHere(inClasses(folder) ? [] : [{ label: 'Folder', letter: 'F', icon: 'folder', run: () => void newFolder() }]);
@@ -1069,7 +1081,7 @@ export function MediaArchive() {
       {e.item?.duration ? <span className="ma-dur">{fmtTime(e.item.duration)}</span> : null}
       <span className="ma-badges">
         {starred.includes(e.key) && <span className={'ma-shared ma-starred' + madeNow('star' + e.key)} role="img" aria-label="Starred"><UiIcon name="star" size={11} /></span>}
-        {e.item && sharedIds.has(e.item.id) && <SharedMark />}
+        {isShared(e) && <SharedMark />}
         {(e.item?.script?.length ?? 0) > 0 && <span className="ma-badge" data-tip="Has a transcript"><UiIcon name="script" size={11} /></span>}
       </span>
     </>
@@ -1182,7 +1194,7 @@ export function MediaArchive() {
         {en.item && en.kind === 'image' && (en.item.thumb || en.item.link) ? <img className="ma-lthumb" src={en.item.thumb || en.item.link} alt="" draggable={false} /> : <FileIcon kind={en.kind} size={phone ? 24 : 18} sub={iconSub(en)} />}
         {phone ? <span className="ma-lstack">{nameOf(en.key, en.name, 'ma-lname-t')}<span className="ma-lmeta">{[kindOf(en), en.at ? dayOf(en.at) : ''].filter(Boolean).join(' · ')}</span></span> : nameOf(en.key, en.name, 'ma-lname-t')}
         {starred.includes(en.key) && <span className={'ma-star' + madeNow('star' + en.key)} aria-label="Starred" role="img"><UiIcon name="star" size={14} /></span>}
-        {en.item && sharedIds.has(en.item.id) && <SharedMark />}
+        {isShared(en) && <SharedMark />}
         {en.task && en.task.uses.length > 0 && (
           <span className="ma-linked" data-tip={`Linked in ${en.task.uses.length} ${en.task.uses.length === 1 ? 'lesson' : 'lessons'}`}>
             <ChainIcon />
@@ -1199,7 +1211,7 @@ export function MediaArchive() {
         {en.item?.duration ? ' · ' + fmtTime(en.item.duration) : ''}
       </span>
       <span role="gridcell" className="hint">{en.task ? (en.task.uses.length ? `${en.task.uses.length} ${en.task.uses.length === 1 ? 'lesson' : 'lessons'}` : '·') : en.item?.link ? 'Link' : formatBytes(en.size)}</span>
-      <span role="gridcell" className="hint">{en.folder ? leafOf(en.folder) : '·'}</span>
+      <span role="gridcell" className="hint" data-tip={en.folder || undefined}>{en.folder ? leafOf(en.folder) : '·'}</span>
       <span role="gridcell" className="hint">{dayOf(en.at)}</span>
       {phone && <span role="gridcell" className="ma-lmore-c"><button type="button" className="ma-lmore" aria-label={`More for ${en.name}`} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), openMenuAt(e.currentTarget, picks.several(en.key, entryMenu(en))))}><UiIcon name="more" size={18} /></button></span>}
     </div>
@@ -1365,7 +1377,7 @@ export function MediaArchive() {
                 </div>
               ) : view === 'list' ? (<div className="ma-swipes">
                 {phone && <RowSwipe menu={(k) => { const e = shown.find((x) => x.key === k); return e ? entryMenu(e) : k.startsWith('f:') ? folderMenu(k.slice(2)) : []; }} />}
-                <div className={'ma-list' + (phone ? ' ma-phone' : '')} role="grid" aria-multiselectable="true" aria-label="Files" style={phone ? undefined : columns.style}>
+                <div className={'ma-list' + (phone ? ' ma-phone' : details || (folder && !filtering && !recent && !starredView) ? ' no-place' : '')} role="grid" aria-multiselectable="true" aria-label="Files" style={phone ? undefined : columns.style}>
                   {!phone && <span className="ma-lrow ma-lhead" role="row" onContextMenu={(e) => openMenu(e, [{ label: 'Reset column widths', icon: 'sync', onClick: columns.reset }])}>
                     {([['Name','name'],['Kind','type'],['Size','size'],['Folder',''],['Changed','new']] as [string,Sort|''][]).map(([label,by],i)=>{const on=!!by&&by===sort,up=by==='name'||by==='type'?!back:back;return <span key={label} role="columnheader" aria-sort={on?(up?'ascending':'descending'):undefined}>{by?<button type="button" className={'ma-sorter'+(on?' on':'')} onClick={()=>sortBy(by)}>{label}{on&&<Chevron open={up} size={13}/>}</button>:label}{columns.handle(i)}</span>;})}
                   </span>}

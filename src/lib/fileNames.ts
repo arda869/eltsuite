@@ -1,10 +1,13 @@
 import { collection, doc, getDoc, getDocs, query, runTransaction, where, type DocumentData, type DocumentReference, type QueryDocumentSnapshot } from 'firebase/firestore';
+import { copyName, isCopyName } from './copyName';
 import { auth, db } from './firebase';
 
 export type FileScope = { owner: string; folder?: string; path?: string };
 export const normalFileName = (s: string) => s.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
 export const uniqueFileName = (name: string, used: Set<string>) => {
   if (!used.has(normalFileName(name))) return name;
+  // A copy beside another copy: “(copy 2)”, not “(copy) (2)”.
+  if (isCopyName(name)) { let n = name; do n = copyName(n); while (used.has(normalFileName(n))); return n; }
   const ext = /\.[a-z0-9]{1,8}$/i.exec(name)?.[0] ?? '';
   const stem = ext ? name.slice(0, -ext.length) : name;
   for (let n = 2; ; n++) { const v = `${stem} (${n})${ext}`; if (!used.has(normalFileName(v))) return v; }
