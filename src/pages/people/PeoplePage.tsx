@@ -18,6 +18,7 @@ import { dockOpen } from '../../components/ChatDock';
 import { openMenuAt, type MenuItem } from '../../components/ContextMenu';
 import { ChatWords } from '../../components/Coming';
 import { Loader } from '../../components/Loader';
+import { CLASS_OVER } from '../../lib/classes';
 import { callRows } from '../../components/Rooms';
 import { useOpenCall } from '../../lib/calls';
 import { db } from '../../lib/firebase';
@@ -405,7 +406,7 @@ function People() {
         : show === 'learners' ? (dir?.loading ? 'One moment…' : 'No learners yet. Add learners to a class to see them here.')
           : show === 'groups' ? `No groups yet. Start one with ${phone ? 'New' : '+'}.`
             : teacher ? `No chats yet. Start one with ${phone ? 'New' : '+'}.`
-              : dir?.mode === 'off' ? 'You can’t write to anyone now.' : dir?.mode === 'teacher' ? 'No messages yet. Write to your teacher.' : 'No messages yet. Write to a classmate or your teacher.';
+              : dir?.over ? `${CLASS_OVER}.${past.length ? ' You can still read your messages. They are under Past classes.' : ''}` : dir?.mode === 'off' ? 'You can’t write to anyone now.' : dir?.mode === 'teacher' ? 'No messages yet. Write to your teacher.' : 'No messages yet. Write to a classmate or your teacher.';
 
   const first1 = (l: MenuItem[]) => (l[0] as Exclude<MenuItem, 'sep'>).onClick;
   const plusRef = useRef<HTMLButtonElement>(null); // a window opened from the menu gives the focus back here
@@ -465,11 +466,11 @@ function People() {
       <TopBar {...(teacher ? {} : { title: 'Messages' })} />
       {!user || !me ? (
         <Loader label={teacher ? 'Opening People' : 'Opening your messages'} />
-      ) : !teacher && dir?.mode === 'off' && !past.length ? (
+      ) : !teacher && dir?.mode === 'off' && !past.length && !(dir.over && chats?.length) ? (
         <div className="msg-empty msg-off">
           <UiIcon name="message" size={30} />
-          <strong>Messages are off for your class</strong>
-          <span className="hint">Your teacher has turned off messages. You can still use the discussion board.</span>
+          <strong>{dir.over ? CLASS_OVER : 'Messages are off for your class'}</strong>
+          <span className="hint">{dir.over ? 'You can’t write messages any more.' : 'Your teacher has turned off messages. You can still use the discussion board.'}</span>
         </div>
       ) : (
         <div className={'msg pp' + (mid === 'chat' ? ' has-chat' : (mid === 'invite' || home) ? ' has-main' : '') + (aside ? ' has-pane' : '') + (onePane ? '' : panels.cls)} style={onePane ? undefined : panes.style}>
@@ -542,7 +543,7 @@ function People() {
               <div className="msg-empty">
                 <UiIcon name="message" size={30} />
                 <strong>Choose a chat, or start a new one</strong>
-                <span className="hint">{dir?.mode === 'teacher' ? 'Write to your teacher.' : 'Write to a classmate, a group or your teacher.'}</span>
+                <span className="hint">{dir?.over ? `${CLASS_OVER}. You can still read your messages.` : dir?.mode === 'teacher' ? 'Write to your teacher.' : 'Write to a classmate, a group or your teacher.'}</span>
                 <button type="button" className="btn" onClick={() => setCreating('chat')}>New chat</button>
               </div>
             )}

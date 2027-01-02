@@ -19,7 +19,7 @@ import type { Person } from './chat';
 // Who I can write to, in groups: my colleagues and the learners and teachers of each class
 // (for a teacher); my classmates and teachers (for a learner).
 
-export type Directory = { me: Person; groups: { id: string; label: string; people: Person[] }[]; loading?: boolean; error?: string; retry?: () => void; learnerElements?: boolean; mode?: MessagingMode; /** For a learner: what their class allows. */ rules?: MessageRules; /** For a learner: the organisation their class belongs to. */ orgId?: string; nameFor?: (key: string, name: string) => string };
+export type Directory = { me: Person; groups: { id: string; label: string; people: Person[] }[]; loading?: boolean; error?: string; retry?: () => void; learnerElements?: boolean; mode?: MessagingMode; /** For a learner: their class has ended, so there is nobody to write to. */ over?: boolean; /** For a learner: what their class allows. */ rules?: MessageRules; /** For a learner: the organisation their class belongs to. */ orgId?: string; nameFor?: (key: string, name: string) => string };
 
 // Keep the most recent completed list while navigating between apps and share dialogs.
 // Every opening still refreshes it, so changes to a class or colleague are picked up.
@@ -50,7 +50,7 @@ export function useDirectory(): Directory | null {
         // Names as the class shows them to learners; who learners may write to.
         const me: Person = { key: profile.learnerId, name: shownName(profile.displayName, profile.learnerId, cd), role: 'learner', classId: profile.classId };
         const shown = cd?.org ? (await getDoc(doc(db, 'orgs', cd.org, 'shown', 'messages')).catch(() => null))?.data() as Shown | undefined : undefined;
-        const rules = messageRules(cd, shown), mode: MessagingMode = rules.on ? rules.who : 'off';
+        const rules = messageRules(cd, shown), over = cd?.status === 'archived', mode: MessagingMode = rules.on && !over ? rules.who : 'off';
         const teachers: Person[] = cd ? [...(hasTeacher(cd) ? [{ key: cd.teacherId, name: cd.teacherName || 'Your teacher', role: 'teacher' as const }] : []), ...Object.entries(cd.coTeachers ?? {}).filter(([, t]) => t.role === 'co').map(([k, t]) => ({ key: k, name: t.name || 'Teacher', role: 'teacher' as const })), ...coveringNow(cd, serverNow()).map(([k, t]) => ({ key: k, name: t.name, role: 'teacher' as const, until: t.until }))] : [];
         const code = cd?.classCode ? await getDoc(doc(db, 'classCodes', cd.classCode)).catch(() => null) : null;
         const roster = ((code?.data()?.roster ?? []) as { id: string; name: string }[]).filter((r) => r.id !== me.key).sort((a, b) => a.name.localeCompare(b.name));
@@ -60,6 +60,7 @@ export function useDirectory(): Directory | null {
             learnerElements: !rules.no.includes('questions'),
             rules,
             mode,
+            ...(over ? { over } : {}),
             ...(cd?.org ? { orgId: cd.org } : {}),
             nameFor: (k, n) => shownName(n, k, cd),
             groups:

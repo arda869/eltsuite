@@ -40,7 +40,7 @@ import { miniLookOf, strongAccent } from '../lib/lessonStyle';
 import { onGamePhone } from '../minigames/phone/phone';
 import { dueText, shownItems, whatNext } from '../lib/lessonOpen';
 import { theme } from '../lib/themes';
-import { isLive, joinTo, liveRef, type LiveState } from '../lib/live';
+import { hadIn, isLive, joinTo, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
 import { Practise, dueWordCount, useFlash } from '../components/Practise';
 import { copyBackAt } from '../lib/needs';
@@ -60,13 +60,16 @@ import { examWord, GROUP_LABEL, GROUP_ONE, groupOf, GROUPS, isAlone, isWork, isS
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { useOf } from '../flash/deck';
 import { DEFAULT_DONE, learnerStatus, type LearnerRecord } from '../flash/classReport';
-import { toCorrect } from '../lib/toCorrect';
+import { hasTeacher } from '../../functions/orgs/no-teacher.js';
+import { allSent, toCorrect } from '../lib/toCorrect';
+import { keptPlace } from '../lib/livePlace';
+import { tidy } from '../lib/lessonEnd';
 import { reviewPlan } from '../flash/review';
-import { itemResult, learnerStatusText, isIn, nowPct, useMyAnswersState, type ItemResult, type Status } from '../lib/reports';
+import { itemResult, learnerStatusText, isIn, nowPct, pointsOf, useMyAnswersState, type ItemResult, type Status } from '../lib/reports';
 import { says, tasksSay, type WorkUnit } from '../lib/lessonWork';
 import { UiIcon } from '../components/UiIcon';
 import { newHere } from '../lib/openedHere';
-import { learnerCount, lessonMark, useReadUnits, type LessonMark } from '../lib/learnerCount';
+import { firstToDo, learnerCount, lessonMark, useReadUnits, type LessonMark } from '../lib/learnerCount';
 import { shortDay } from '../pdf/given/words';
 import { answerPath } from '../surveys/store';
 import { begunHere } from '../surveys/unsentPlaces';
@@ -148,8 +151,10 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // On a phone the lessons have a place of their own in the bar.
   const [params, setParams] = useSearchParams(), shelf = onGamePhone(), onGames = shelf && !classIsOver(c) && params.get('part') === 'games', phone = usePhone(), onlyLessons = phone && params.get('show') === 'lessons';
   const t = theme(c?.themeColor);
+  const teacherName = hasTeacher(c) ? (c as (ClassDoc & { teacherName?: string }) | null)?.teacherName : undefined;
   // An archived class: nothing to do, practise or come to any more. What they did, and what was written on it, stays to read.
   const classOver = classIsOver(c);
+  const teachers = c ? [c.teacherId, ...Object.keys(c.coTeachers ?? {}), ...Object.keys(c.coverTeachers ?? {})] : [];
   const visible = shownItems(items, topics);
   // A lesson with printouts is done on paper in class: it shows its name and date, and doesn't open. A
   // learner who answered it on screen before can still open their answers.
@@ -235,6 +240,15 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const pathOf = (i: Item) => (i.id.startsWith('survey:') ? answerPath(i.id.slice(7), classId) : `/learn/${i.id}`);
   const askMark = (i: Item): LessonMark | null => { const a = askOf(i); return a ? a.done ? { state: 'done', text: 'Done' } : begun(a) ? { state: 'part', text: 'You’ve started this' } : { state: 'new', text: 'New' } : null; };
   for (const i of [...openRow, ...bare]) { const a = askOf(i); if (a && (a.open || a.done)) work.push({ i, r: itemResult(i, [], learnerId), status: a.done ? 'submitted' : begun(a) ? 'in-progress' : 'not-started', due: null, at: 0, made: a.at }); }
+  // Carry on goes to the task they were in, in this tab; otherwise to the first one not done yet.
+  const carryTo = (i: Item, status: string) => {
+    const open = status === 'in-progress' && !inWords(i) && !keptPlace(user?.uid, i.id) ? firstToDo(i, answers, learnerId ?? '', read[i.id]) : '';
+    return pathOf(i) + (open ? `?task=${encodeURIComponent(open)}` : '');
+  };
+  // The page at the end of a lesson has what they got and what their teacher wrote. An exam or a word set has its own.
+  const doneAt = (i: Item) => pathOf(i) + (i.type === 'exam' || inWords(i) || i.id.startsWith('survey:') || i.tool ? '' : '?end');
+  // Only what their teacher marked by hand, which the task itself shows too; what the app checked is on the page.
+  const gotOf = (i: Item, r: ItemResult) => { const p = r.held || r.marking ? null : pointsOf(allSent(answers).filter((a) => a.itemId === i.id).map((a) => ({ ...a, score: 0, total: 0, blank: {} }))); return p?.total ? `Marked · ${tidy(p.score)} of ${tidy(p.total)} points` : ''; };
   const nextUp = classOver ? null : whatNext(work.filter((w) => w.status !== 'not-started' || w.i.type !== 'lesson' || !(w.i.schedule?.at && w.i.schedule.at > serverNow())));
   const allDone = !classOver && !nextUp && !sentBack.length && !!decks && work.some((w) => isIn(w.status));
   // The newest begun and not saying what is in them: an older one is counted by its number of tasks.
@@ -244,7 +258,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // What comes next, the same as the teacher sees: a time in the timetable with its lesson, and its video room when it is
   // online, or a lesson with a time of its own. Only lessons shown to learners. In the learner's own time zone.
   const sessions = useClassSessions(classId);
-  const next = classOver ? undefined : comingUp(sessions, { [classId ?? '']: visible })[0], nextSession = next?.o, nextLesson = next?.item;
+  const next = classOver ? undefined : comingUp(sessions, { [classId ?? '']: visible }, undefined, undefined, { [classId ?? '']: hadIn(live) })[0], nextSession = next?.o, nextLesson = next?.item;
   // A class that would be before it, or soon, and is cancelled: nobody waits for it.
   const off = classOver ? undefined : cancelledIn(sessions, Date.now(), Math.min(next?.at ?? Infinity, Date.now() + 14 * 864e5))[0];
   const soon = !!nextLesson && next!.at - Date.now() < 15 * 60000;
@@ -337,7 +351,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           </section>}
     </>
   );
-  const words = !classOver && user && profile?.role === 'learner' && <MyWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} decks={decks} tagged={tagged} open={!!practising} onOpen={() => setPractising('cards')} onMistakes={() => setPractising('review')} />;
+  const words = !classOver && user && profile?.role === 'learner' && <MyWords teachers={teachers} classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} decks={decks} tagged={tagged} open={!!practising} onOpen={() => setPractising('cards')} onMistakes={() => setPractising('review')} />;
   const talk = talks && latestThreads.length > 0 && <section className="lh-card">
               <span className="row-between">
                 <h2>Discussion</h2>
@@ -375,7 +389,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     nextUp.r.again ? learnerStatusText(nextUp.i, nextUp.r) : nextUp.status === 'in-progress' && (countOf(nextUp.i)?.of ? tasksSay(countOf(nextUp.i)!) : 'You’ve started this'),
   ].filter(Boolean).join(' · ');
   const nextCard = liveNow ? null : nextUp ? (
-            <Link className="lh-carry" to={pathOf(nextUp.i)}>
+            <Link className="lh-carry" to={carryTo(nextUp.i, nextUp.status)}>
               <span className="eyebrow">What’s next?</span>
               <span className="lh-carry-title">{nextUp.i.title}</span>
               <span className="hint">{nextWhy}</span>
@@ -412,6 +426,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 {c?.level ? ` · ${c.level}` : ''}
               </span>
               <h1 className="page-title">Hello, {firstName}</h1>
+              {teacherName && <span className="sub lh-teacher">{tr('Your teacher')}: {teacherName}</span>}
               <span className="sub">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
             </div>
             {c && <CoverArt cover={c.cover} classId={classId} className="lh-cover" />}
@@ -522,7 +537,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
 
 
           {practising && user && profile?.role === 'learner' && (
-            <PractiseWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} start={practising} tagged={tagged} onClose={() => setPractising(null)} />
+            <PractiseWords teachers={teachers} classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} start={practising} tagged={tagged} onClose={() => setPractising(null)} />
           )}
 
           {classSoon && nextCard}
@@ -594,8 +609,8 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 <ul className="lh-past">
                   {(allPast ? past : past.slice(0, 4)).map(({ i, r }) => (
                     <li key={i.id}>
-                      <Link to={`/learn/${i.id}`}>{i.title}</Link>
-                      <span className="hint">{inWords(i) || r.status === 'marked' ? learnerStatusText(i, r) : 'Done'}{r.late ? ' · late' : ''}</span>
+                      <Link to={doneAt(i)}>{i.title}</Link>
+                      <span className="hint">{inWords(i) ? learnerStatusText(i, r) : (r.status === 'marked' && gotOf(i, r)) || (r.status === 'marked' ? learnerStatusText(i, r) : 'Done')}{r.late ? ' · late' : ''}</span>
                     </li>
                   ))}
                 </ul>
@@ -653,14 +668,16 @@ function useMyDecks(classId: string, uid: string | undefined, shown: Item[]): De
   }));
 }
 
-// Words tagged “New word” on the notebook's pages, as cards beside the older notebook's.
+// The words this learner, or the teacher, tagged to practise on the notebook's pages, beside the older notebook's.
 function useTaggedWords(classId: string, uid: string): Entry[] {
   const [list, setList] = useState<Entry[]>([]);
   useEffect(() => {
     if (!classId || !uid) return setList([]);
     let on = true;
     void import('../notebook/words').then(async ({ newWords, wordKey }) => {
-      const words = await newWords(classId, uid);
+      const { docs } = await getDocs(query(collection(db, 'classes', classId, 'myNotes'), where('uid', '==', uid), where('kind', '==', 'flash')));
+      const known = new Set(docs.map((d) => String(d.data().entryId)));
+      const words = await newWords(classId, uid, (k) => known.has(`nb-${k}`));
       if (on) setList(words.map((w) => ({ id: `nb-${wordKey(w.word)}`, type: 'vocab', status: 'published', addedBy: '', addedByName: '', data: { word: w.word, def: { meaning: w.meaning } } }) as Entry));
     }).catch((e) => console.error('new words', e));
     return () => { on = false; };
@@ -668,11 +685,13 @@ function useTaggedWords(classId: string, uid: string): Entry[] {
   return list;
 }
 
-type Who = { classId: string; uid: string; name: string; learnerId: string };
+type Who = { classId: string; uid: string; name: string; learnerId: string; /** The class's teachers, now. */ teachers: string[] };
 
 // My words: the class flashcard sets and the notebook words due today.
-function MyWords({ classId, uid, name, learnerId, sets, decks, tagged, open, onOpen, onMistakes }: Who & { tagged: Entry[]; sets: Item[]; decks: Decks | null; open: boolean; onOpen: () => void; onMistakes: () => void }) {
-  const entries = useNotebook(classId, { uid, name, learnerId, teacher: false });
+/** The older notebook's words: this learner's own and a teacher's, never a classmate's. */
+const myEntries = (list: Entry[], uid: string, teachers: string[]) => list.filter((e) => e.addedBy === uid || teachers.includes(e.addedBy));
+function MyWords({ classId, uid, name, learnerId, teachers, sets, decks, tagged, open, onOpen, onMistakes }: Who & { tagged: Entry[]; sets: Item[]; decks: Decks | null; open: boolean; onOpen: () => void; onMistakes: () => void }) {
+  const entries = myEntries(useNotebook(classId, { uid, name, learnerId, teacher: false }), uid, teachers);
   const mine = useMyNotes(classId, uid);
   const { map } = useFlash(classId, uid);
   const { total, due } = dueWordCount([...entries, ...tagged], mine, map);
@@ -691,7 +710,7 @@ function MyWords({ classId, uid, name, learnerId, sets, decks, tagged, open, onO
           </button>
         </span>
       ) : (
-        <span className="hint">No new words yet. Write a word in your class notebook and press Flashcard.</span>
+        <span className="hint">No new words yet. Write a word in your class notebook and press Practise this word.</span>
       )}
       {mistakes > 0 && (
         <span className="lh-words-due">
@@ -718,8 +737,8 @@ function MyWords({ classId, uid, name, learnerId, sets, decks, tagged, open, onO
   );
 }
 
-function PractiseWords({ classId, uid, name, learnerId, start, tagged, onClose }: Who & { tagged: Entry[]; start: 'cards' | 'review'; onClose: () => void }) {
-  const entries = useNotebook(classId, { uid, name, learnerId, teacher: false });
+function PractiseWords({ classId, uid, name, learnerId, teachers, start, tagged, onClose }: Who & { tagged: Entry[]; start: 'cards' | 'review'; onClose: () => void }) {
+  const entries = myEntries(useNotebook(classId, { uid, name, learnerId, teacher: false }), uid, teachers);
   const mine = useMyNotes(classId, uid);
   // It opens at the top of the page, and the button that opened it may be far below.
   const ref = useRef<HTMLElement>(null);
