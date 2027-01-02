@@ -2670,10 +2670,12 @@ function splitKey(content, keepActivities = false, before, reworded = false) {
     }
     if (id && !a.example) {
       if (n.type === "gap") {
-        key[id] = { kind: "gap", answers: (a.answers ?? []).filter((x) => x.trim()), ...a.caseSensitive ? { cs: true } : {}, ...a.exactForms ? { exact: true } : {} };
+        const also = (a.also ?? []).filter((x) => x.trim() && a.answers?.includes(x));
+        key[id] = { kind: "gap", answers: (a.answers ?? []).filter((x) => x.trim()), ...also.length ? { also } : {}, ...a.caseSensitive ? { cs: true } : {}, ...a.exactForms ? { exact: true } : {} };
         out.attrs = { ...a, answers: [] };
         delete out.attrs.caseSensitive;
         delete out.attrs.exactForms;
+        delete out.attrs.also;
       } else if (n.type === "mcq" || n.type === "choice") {
         const optFb = (a.optFeedback ?? []).some((x) => x?.trim()) ? a.optFeedback : void 0;
         if (a.multi) {

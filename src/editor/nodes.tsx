@@ -25,6 +25,7 @@ import { addGapAfter, gapToText, looksLikeSentence, wordBoxForGaps } from './gap
 import './element-bar.css';
 import './element-tab.css';
 import '../communicative/card-editor.css';
+import { keyAnswers } from '../lib/questions';
 
 const LETTERS = 'abcdefghij';
 
@@ -245,7 +246,7 @@ function GapView(p: NodeViewProps) {
     if (typeof pos !== 'number') return;
     p.editor.commands.setTextSelection(back ? pos : pos + node.nodeSize); p.editor.view.focus(); // at once: a focus in the next frame lost the first letters typed
   };
-  const preview = node.attrs.letters && node.attrs.pattern ? <span className="lg-preview">{Array.from(String(node.attrs.pattern)).map((c, i) => (c === '_' ? <i key={i} /> : <b key={i}>{c === ' ' ? '\u00a0' : c}</b>))}</span> : answers.length ? answers.join(' / ') : node.attrs.letters ? 'word or sentence' : 'answer';
+  const preview = node.attrs.letters && node.attrs.pattern ? <span className="lg-preview">{Array.from(String(node.attrs.pattern)).map((c, i) => (c === '_' ? <i key={i} /> : <b key={i}>{c === ' ' ? '\u00a0' : c}</b>))}</span> : answers.length ? keyAnswers(node.attrs).join(' / ') : node.attrs.letters ? 'word or sentence' : 'answer';
   return (
     <NodeViewWrapper as="span" className={'gap-node' + (selected ? ' is-selected' : '') + (editing ? ' is-editing' : '') + (node.attrs.example ? ' is-example' : '')}>
       {editing ? (
@@ -326,7 +327,7 @@ const STEM_HINT = 'word to change';
 
 // A gap's Settings: the answer rules, help, and word formation under More.
 export function GapPanel({ editor, node, pos, update }: ElementProps) {
-  const first = () => ((node.attrs.answers ?? []) as string[])[0] ?? '';
+  const first = () => ((node.attrs.answers ?? []) as string[])[0] ?? '', also = ((node.attrs.also ?? []) as string[]).filter((x) => node.attrs.answers?.includes(x));
   return (
     <ElementPanel
       answer={
@@ -336,6 +337,7 @@ export function GapPanel({ editor, node, pos, update }: ElementProps) {
             : <PHint>Type the answers in the gap. Put | between other accepted answers.</PHint>}
           {!node.attrs.letters && looksLikeSentence(first()) && <div className="el-warn" role="status"><p>Learners would have to type this whole sentence. Put it in the text, then select the word to hide and press Gap.</p><button type="button" className="btn small-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => gapToText(editor, pos, node)}>Put it in the text</button></div>}
           {node.attrs.letters && <PHint>Put | between other accepted answers. The lines follow the first one.</PHint>}
+          {also.length > 0 && <PHint>{`You accepted ${also.map((x) => `“${x}”`).join(', ')} in learners’ work. ${also.length > 1 ? 'They get' : 'It gets'} the point, and the answer key doesn’t show ${also.length > 1 ? 'them' : 'it'}. To stop, take ${also.length > 1 ? 'them' : 'it'} out of the gap.`}</PHint>}
           <PCheck on={!!node.attrs.caseSensitive} set={(v) => update({ caseSensitive: v })}>Capital letters must match</PCheck>
           <PCheck on={!!node.attrs.letters} set={(v) => update({ letters: v, pattern: v ? makePattern(first(), !!node.attrs.firstLetter) : '' })}>One line for each letter</PCheck>
           {node.attrs.letters && <PCheck on={!!node.attrs.firstLetter} set={(v) => update({ firstLetter: v, pattern: makePattern(first(), v) })}>Show the first letter of each word</PCheck>}
@@ -371,6 +373,7 @@ export const Gap = Node.create({
     return {
       id: { default: null },
       answers: { default: [] },
+      also: { default: null }, // those of the answers that were accepted in learners' work: not in the answer key
       caseSensitive: { default: false },
       exactForms: { default: false }, // only the form in the answer is right, short or long (set for the whole task)
       stem: { default: '' }, // word formation: the word in capitals beside the gap; null until it is written

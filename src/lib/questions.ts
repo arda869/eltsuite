@@ -13,7 +13,7 @@ import { asksTrainee } from '../training/whoFills';
 import { keepPlaces, shownByEntry, shownContent, shownEntry, shownKey, type Kept } from './keptPlaces';
 
 export type KeyEntry = (
-  | { kind: 'gap'; answers: string[]; cs?: boolean; /** Only the form the teacher wrote is right, short or long: the teacher is testing that. */ exact?: true; /** Short and long forms count the same here: the words round the gap, worked out from the task (keyWithSame). Never saved. */ around?: Around | null }
+  | { kind: 'gap'; answers: string[]; /** Those of the answers that were accepted in learners’ work: they get the mark, and the answer key doesn’t show them. */ also?: string[]; cs?: boolean; /** Only the form the teacher wrote is right, short or long: the teacher is testing that. */ exact?: true; /** Short and long forms count the same here: the words round the gap, worked out from the task (keyWithSame). Never saved. */ around?: Around | null }
   | { kind: 'mcq'; correct: number; optFb?: string[] }
   | { kind: 'multi'; correct: number[]; optFb?: string[] }
   | { kind: 'match'; map: number[]; same?: number[] } // for each left item, the index of the matching right item (as shown); same: options in the same words (pack.ts)
@@ -27,6 +27,8 @@ export type KeyEntry = (
   | ClockKey
 ) & { feedback?: string; hint?: string; ungraded?: boolean; /** Read by the teacher, who gives feedback with no mark. */ practise?: boolean; richWords?: Record<string, JSONContent>; kept?: Kept; /** Where its answer is said in a recording of the task. */ heard?: HeardAt }; // richWords: the key's fields with their marks (src/editor/richWords.ts); kept: where its parts are saved (keptPlaces.ts)
 export type AnswerKey = Record<string, KeyEntry>;
+/** A gap's answers as the answer key says them: without the ones accepted in learners' work, which may be misspelt. */
+export const keyAnswers = (g: { answers?: string[] | null; also?: string[] | null }): string[] => { const all = g.answers ?? [], own = all.filter((x) => !g.also?.includes(x)); return own.length ? own : all; };
 export type Response = string | number | number[] | JSONContent | null | undefined;
 export type Responses = Record<string, Response>;
 
@@ -135,10 +137,12 @@ export function splitKey(content: JSONContent, keepActivities = false, before?: 
     // An example keeps its answer in the task: learners see it straight away.
     if (id && !a.example) {
       if (n.type === 'gap') {
-        key[id] = { kind: 'gap', answers: (a.answers ?? []).filter((x: string) => x.trim()), ...(a.caseSensitive ? { cs: true } : {}), ...(a.exactForms ? { exact: true } : {}) };
+        const also = (a.also ?? []).filter((x: string) => x.trim() && a.answers?.includes(x));
+        key[id] = { kind: 'gap', answers: (a.answers ?? []).filter((x: string) => x.trim()), ...(also.length ? { also } : {}), ...(a.caseSensitive ? { cs: true } : {}), ...(a.exactForms ? { exact: true } : {}) };
         out.attrs = { ...a, answers: [] };
         delete (out.attrs as Record<string, unknown>).caseSensitive;
         delete (out.attrs as Record<string, unknown>).exactForms;
+        delete (out.attrs as Record<string, unknown>).also;
       } else if (n.type === 'mcq' || n.type === 'choice') {
         const optFb = (a.optFeedback ?? []).some((x: string) => x?.trim()) ? (a.optFeedback as string[]) : undefined;
         if (a.multi) {
@@ -295,7 +299,7 @@ export function mergeKey(saved: JSONContent, savedKey: AnswerKey): JSONContent {
     if (n.type === 'mediaBrief') return k?.kind === 'brief' ? { type: n.type, attrs: { id: a.id, brief: structuredClone(k.brief) } } : out;
     if (n.type === 'picture' && k?.kind === 'brief') out.attrs = { ...a, generatedBrief: structuredClone(k.brief) };
     if (k) {
-      if (n.type === 'gap' && k.kind === 'gap') out.attrs = { ...a, answers: k.answers, caseSensitive: !!k.cs, ...(k.exact ? { exactForms: true } : {}) };
+      if (n.type === 'gap' && k.kind === 'gap') out.attrs = { ...a, answers: k.answers, ...(k.also?.length ? { also: k.also } : {}), caseSensitive: !!k.cs, ...(k.exact ? { exactForms: true } : {}) };
       if ((n.type === 'mcq' || n.type === 'choice') && (k.kind === 'mcq' || k.kind === 'multi')) out.attrs = { ...a, correct: k.correct, optFeedback: k.optFb ?? [] };
       if (n.type === 'match' && k.kind === 'match') {
         const right: string[] = a.right ?? [];
