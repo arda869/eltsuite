@@ -2,6 +2,7 @@
 // figures and the log follow. Nobody else can find it. Journeys of test/smoke.mjs, with a made-up voice and speaker
 // (test/mock/cantonese.ts). What a practice is made of is in test/cantonese/plan.test.mjs, the tones in melody.test.mjs,
 // who may read it in rules.mjs. SMOKE_SHOT=<folder/> keeps pictures.
+import { SECOND } from '../functions/cantonese/owner.js';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 
@@ -141,6 +142,9 @@ async function nobodyElse(s, BASE) {
   }
   // The owner finds it in both, so the check above looks in the right places.
   await p.goto(`${BASE}/dev.html?cantonese`); await p.waitForURL('**/cantonese'); await p.locator('.cy-list').waitFor(); assert.deepEqual(await places(), [true, true]);
+  // So does the owner's second account, which isn't a super admin by being let in here.
+  await p.evaluate((email) => { const all = JSON.parse(localStorage.mockauth), fs = JSON.parse(localStorage.mockfs); all.teacher1.email = email; fs['users/teacher1'].email = email; localStorage.mockauth = JSON.stringify(all); localStorage.mockfs = JSON.stringify(fs); }, SECOND);
+  await p.goto(`${BASE}/cantonese`); await p.locator('.cy-list').waitFor(); assert.deepEqual(await places(), [true, true]); await p.getByRole('button', { name: 'All apps' }).first().click(); await menu.waitFor(); assert.doesNotMatch(await menu.innerText(), /Super Admin/); await p.keyboard.press('Escape');
 }
 
 export const cantoneseJourneys = {

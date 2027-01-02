@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
 import { OWNER } from '../../functions/messaging/owner.js';
+import { SECOND } from '../../functions/cantonese/owner.js';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('Firestore emulator required');
 const env = await initializeTestEnvironment({ projectId: 'demo-cantonese', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
@@ -28,5 +29,11 @@ try {
   // The sounds are the server's, and so is what it counts. Nobody else's place opens for the owner either.
   await assertSucceeds(getDocs(collection(db, 'cantonese/owner/sounds'))); await assertFails(setDoc(doc(db, 'cantonese/owner/sounds/b'), { at: 1 })); await assertFails(updateDoc(doc(db, 'cantonese/owner/sounds/a'), { at: 2 })); await assertSucceeds(deleteDoc(doc(db, 'cantonese/owner/sounds/a')));
   await assertSucceeds(getDocs(collection(db, 'cantonese/owner/trials'))); await assertFails(setDoc(doc(db, 'cantonese/owner/trials/b'), { at: 1 })); await assertFails(getDoc(doc(db, 'cantoneseUse/owner'))); await assertFails(setDoc(doc(db, 'cantoneseUse/owner'), { day: 'y' })); await assertFails(getDoc(doc(db, 'cantonese/teacher'))); await assertFails(getDoc(doc(db, 'cantonese/owner/other/a')));
-  console.log('PASS the Cantonese app’s phrases, recordings and log are for the owner’s own account only.');
+  // The owner's second account has a place of its own. Neither opens the other's, and nobody stands in for it.
+  const two = as('second', { email: SECOND });
+  await assertSucceeds(setDoc(doc(two, 'cantonese/second'), { learn: true })); for (const k of kinds) await assertSucceeds(setDoc(doc(two, 'cantonese/second', k, 'b'), { at: 1 }));
+  await assertFails(getDoc(doc(two, 'cantonese/owner'))); await assertFails(getDocs(collection(two, 'cantonese/owner/phrases'))); await assertFails(getDoc(doc(db, 'cantonese/second')));
+  for (const token of [{ email: SECOND, proxyBy: 'super' }, { email: SECOND, email_verified: false }]) await assertFails(getDoc(doc(as('second', token), 'cantonese/second')));
+  await assertFails(setDoc(doc(two, 'superAdmins/new@example.com'), { at: 1 }));
+  console.log('PASS the Cantonese app’s phrases, recordings and log are for the owner’s own two accounts only.');
 } finally { await env.cleanup(); }

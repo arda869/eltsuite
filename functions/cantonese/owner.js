@@ -1,7 +1,11 @@
-// Cantonese is for the owner's own account, and nobody else: not another super admin, and not somebody signed in as the
-// owner's account by a super admin. Every function asks here first, whatever the page did.
+// Cantonese is for the owner's own two accounts, and nobody else: not another super admin, and not somebody signed in as the
+// owner by a super admin. Each account keeps its own phrases. The same two are in firestore.rules (theOwnerAlone) and in
+// src/lib/admin.ts (opensCantonese): change them together. Every function asks here first, whatever the page did.
 import { HttpsError } from 'firebase-functions/v2/https';
 import { OWNER } from '../messaging/owner.js';
+
+/** The owner's second account. It opens Cantonese only: it isn't a super admin by being here. */
+export const SECOND = 'arda@eltsuite.com';
 
 export const say = (code, message, why) => new HttpsError(code, message, why ? { why } : undefined);
 export const okId = v => typeof v === 'string' && v.length > 0 && v.length <= 200 && !v.includes('/') && !/^\.\.?$/.test(v) && !/^__.*__$/.test(v);
@@ -9,7 +13,7 @@ export const okId = v => typeof v === 'string' && v.length > 0 && v.length <= 20
 /** The owner's own id, or `permission-denied`. */
 export function ownerOf(auth) {
   const token = auth?.token ?? {}, email = String(token.email ?? '').toLowerCase();
-  if (!auth?.uid || email !== OWNER || token.email_verified !== true || token.proxyBy) throw new HttpsError('permission-denied', 'This page isn’t for this account.');
+  if (!auth?.uid || (email !== OWNER && email !== SECOND) || token.email_verified !== true || token.proxyBy) throw new HttpsError('permission-denied', 'This page isn’t for this account.');
   return auth.uid;
 }
 
