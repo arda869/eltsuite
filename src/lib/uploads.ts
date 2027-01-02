@@ -80,5 +80,4 @@ export function fileUrl(classId: string, f: SentFile) {
 
 // Browsers can show these themselves; the rest are downloaded.
 export const canPreview = (f: SentFile) => /^(image\/(jpeg|png|gif|webp|svg)|application\/pdf|audio\/|video\/|text\/plain)/.test(f.type);
-export const kindOf = (f: { name: string; type: string }): 'pdf' | 'doc' | 'slides' | 'sheet' | 'picture' | 'sound' | 'video' | 'file' =>
-  /pdf/.test(f.type) || /\.pdf$/i.test(f.name) ? 'pdf' : /\.(pptx?|ppsx?|key|odp)$/i.test(f.name) ? 'slides' : /\.(xlsx?|csv|numbers|ods)$/i.test(f.name) ? 'sheet' : /\.(docx?|pages|odt|rtf|txt|md)$/i.test(f.name) ? 'doc' : f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name) ? 'picture' : f.type.startsWith('audio/') ? 'sound' : f.type.startsWith('video/') ? 'video' : 'file';
+export { kindOf } from './handedInKind';

@@ -1,0 +1,3 @@
+// What kind of file a learner handed in, from its name and type. On its own, so that plain code can ask without the database (uploads.ts).
+export const kindOf = (f: { name: string; type: string }): 'pdf' | 'doc' | 'slides' | 'sheet' | 'picture' | 'sound' | 'video' | 'file' =>
+  /pdf/.test(f.type) || /\.pdf$/i.test(f.name) ? 'pdf' : /\.(pptx?|ppsx?|key|odp)$/i.test(f.name) ? 'slides' : /\.(xlsx?|csv|numbers|ods)$/i.test(f.name) ? 'sheet' : /\.(docx?|pages|odt|rtf|txt|md)$/i.test(f.name) ? 'doc' : f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name) ? 'picture' : f.type.startsWith('audio/') ? 'sound' : f.type.startsWith('video/') ? 'video' : 'file';
