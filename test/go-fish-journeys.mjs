@@ -235,18 +235,19 @@ async function left(s, BASE, axe) {
   return s;
 }
 /** The games with no computer players: the others carry on, her turns are missed, and she has them again when she is back. */
-const turns = (kind, size, { play, before, settings, over, name = kind } = {}) => async (s, BASE, axe) => {
+const turns = (kind, size, { play, early, before, settings, after, over, next = 'Leo', name = kind } = {}) => async (s, BASE, axe) => {
   const d = await lesson(s, 'groups', kind, settings), at = async () => (await room(s.p))?.state, wait = async (what, test) => { for (let n = 0; n < 240; n++) { const x = await at(); if (x && test(x)) return x; await s.p.waitForTimeout(250); } throw Error(`${kind}, still waiting: ${what}. ${JSON.stringify(await at())?.slice(0, 500)}`); };
   await openLesson(s, BASE, d); const mia = await learner(s, BASE, d, 'Mia', []), leo = await learner(s, BASE, d, 'Leo', [], size); tabs([s.p, mia, leo]); await s.p.bringToFront(); await teach(s.p); await wait('it has started', x => x.phase === 'running');
-  const address = mia.url(); await mia.locator('.ca').first().waitFor(); await mia.goto('about:blank'); const all = { s, BASE, d, leo, at, wait }; if (before) await before(all); await leo.bringToFront();
+  const address = mia.url(), all = { s, BASE, d, mia, leo, at, wait, size }; await mia.locator('.ca').first().waitFor(); if (early) await early(all); await mia.goto('about:blank'); if (before) await before(all); await leo.bringToFront();
   const on = leo.getByRole('button', { name: 'Carry on without Mia', exact: true }); await on.waitFor({ timeout: 60000 }); await snaps(leo, `${name}-left`); await whole(on, kind); await axe(leo, `${kind}: somebody has gone`); await on.click();
   const line = leo.getByText(kind === 'dominoes' ? 'The computer is playing for Mia.' : 'You’re playing without Mia for now.');
-  const gone = await wait('nobody waits for Mia', x => x.gone?.includes(d.uids.Mia)); if (kind !== 'dominoes') assert.equal(gone.people[gone.turn].id, d.uids.Leo); else if (!over) assert.notEqual(gone.people[gone.turn].id, d.uids.Mia);
+  const gone = await wait('nobody waits for Mia', x => x.gone?.includes(d.uids.Mia)); if (kind !== 'dominoes') { if (next) assert.equal(gone.people[gone.turn].id, d.uids[next]); } else if (!over) assert.notEqual(gone.people[gone.turn].id, d.uids.Mia);
   if (gone.phase === 'running') await line.waitFor(); else assert.ok(over && gone.correct, 'her tiles were the last ones'); await snaps(leo, `${name}-without`);
   if (play) await play(all);
   // A game that is over has nobody to be back: she sees what the others do.
   if (over) { await mia.goto(address); await mia.bringToFront(); await mia.getByText('The line is complete. Well done, everyone.').waitFor(); assert.equal(await mia.getByRole('button', { name: 'I’m back' }).count(), 0); return s; }
   await mia.goto(address); await wait('Mia is back', x => !x.gone?.length); await leo.bringToFront(); await line.waitFor({ state: 'detached' });
+  if (after) await after(all);
   return s;
 };
 /** Snap: Leo and Sara turn the cards over, one after the other, and Mia's turn never comes. */
@@ -258,6 +259,44 @@ async function snapOn({ s, BASE, d, leo, at, wait }) {
     assert.equal(await P[id].getByRole('button', { name: /^Carry on without/ }).count(), 0);
   }
   assert.deepEqual(seen, ['Leo', 'Sara', 'Leo', 'Sara']); await sara.bringToFront(); await sara.getByText('You’re playing without Mia for now.').waitFor(); await snaps(sara, 'snap-without-phone');
+}
+const PHONE = { width: 390, height: 844 }, COMPUTER = { width: 1280, height: 800 };
+/** Sara sits where Leo doesn't: on a phone beside his computer, or the other way round. */
+const saraToo = async all => { all.sara ??= await learner(all.s, all.BASE, all.d, 'Sara', [], all.size.width < 760 ? COMPUTER : PHONE); tabs([all.sara]); return { Mia: all.mia, Leo: all.leo, Sara: all.sara }; };
+const noWait = async p => assert.equal(await p.getByRole('button', { name: /^Carry on without/ }).count(), 0, 'nobody waits for Mia again');
+/** Counters: whose turn it is chooses a space and says it, and the others in `votes` accept. */
+async function moveCounter(all, name, votes) {
+  const P = await saraToo(all), x = await all.wait(`it is ${name}’s turn`, y => y.people[y.turn].id === all.d.uids[name] && !y.counterMove), had = x.scores[all.d.uids[name]] ?? 0;
+  await P[name].bringToFront(); await P[name].locator('.ct-space.target').first().click(); await all.wait('the move waits for the group', y => y.counterMove?.by === all.d.uids[name]);
+  for (const v of votes) await press(P[v], 'button', 'Accept');
+  return had;
+}
+const moved = (all, name, had) => all.wait(`${name}’s move counts`, y => !y.counterMove && y.scores[all.d.uids[name]] === had + 1);
+/** Mia's turn never comes, and nobody waits for what she thinks of a move: with two left, one answer is enough. */
+async function countersOn(all) {
+  const names = Object.entries(all.d.uids), nameAt = y => names.find(([, uid]) => uid === y.people[y.turn].id)[0], seen = [];
+  for (let n = 0; n < 4; n++) { const name = nameAt(await all.at()), other = name === 'Leo' ? 'Sara' : 'Leo'; seen.push(name); await moved(all, name, await moveCounter(all, name, [other])); for (const p of [all.leo, all.sara]) await noWait(p); }
+  assert.deepEqual([...seen].sort(), ['Leo', 'Leo', 'Sara', 'Sara']); assert.notEqual(seen[0], seen[1]); await snaps(all.sara, `counters-on-${all.size.width < 760 ? 'computer' : 'phone'}`);
+}
+/** Mia moves, then Leo does, and Sara accepts: everybody is left waiting for Mia's answer. */
+async function leosMove(all) { await moved(all, 'Mia', await moveCounter(all, 'Mia', ['Leo', 'Sara'])); all.had = await moveCounter(all, 'Leo', ['Sara']); }
+const leoMoved = all => moved(all, 'Leo', all.had).then(() => countersOn(all));
+/** Pass and write: this learner's line, as they type it. */
+const writes = async (p, text) => { await p.bringToFront(); await p.getByPlaceholder('Write your line…').fill(text); await press(p, 'button', 'Pass it on'); };
+const passes = async (all, names, round) => { const P = await saraToo(all); for (const n of names) await writes(P[n], `Line ${round + 1}, ${n}.`); };
+/** Mia writes the first line, and the others the second too: now everybody waits for hers. */
+const twoLines = async all => { await passes(all, ['Mia', 'Leo', 'Sara'], 0); await all.wait('the stories move on', x => x.round === 1); await all.mia.getByText('Pass and write · 2 of 4').waitFor(); };
+const lineTwo = async all => { await passes(all, ['Leo', 'Sara'], 1); await all.leo.bringToFront(); await all.leo.locator('.pw-passed').waitFor(); };
+/** The stories move on without her, and the story she held is written on by the next one. */
+async function storyOn(all) {
+  await all.wait('the stories move on', x => x.round === 2); for (const p of [all.leo, all.sara]) { await p.bringToFront(); await p.getByText('Pass and write · 3 of 4').waitFor(); await noWait(p); }
+  await snaps(all.sara, `story-on-${all.size.width < 760 ? 'computer' : 'phone'}`); await passes(all, ['Leo', 'Sara'], 2); await all.wait('nobody waits for her again', x => x.round === 3);
+}
+/** Back for the last line, she has a story in front of her, and the teacher shows them all. */
+async function storyEnds(all) {
+  await all.mia.bringToFront(); await all.mia.getByText('Pass and write · 4 of 4').waitFor(); await passes(all, ['Leo', 'Sara'], 3); assert.equal((await all.at()).round, 3, 'they wait for her again'); await writes(all.mia, 'Line 4, Mia.'); const x = await all.wait('the stories are finished', y => y.round === 4);
+  assert.deepEqual(x.stories.map(y => y.lines.length).sort(), [3, 3, 4]); await all.s.p.bringToFront(); await press(all.s.p, 'button', 'Show the stories');
+  for (const p of [all.mia, all.leo, all.sara]) { await p.bringToFront(); assert.equal(await p.locator('.pw-story').first().waitFor().then(() => p.locator('.pw-story li').count()), 10, 'everybody reads every line'); } await snaps(all.leo, 'story-ends');
 }
 /** Dominoes: Leo and Sara put every tile of theirs that fits in the line, until it is finished or only Mia's is left to come. */
 async function layTiles(all, enough = () => false) {
@@ -295,6 +334,10 @@ export const goFishJourneys = ({ session, BASE, axe, found }) => {
     'Snap: a player leaves, and the others turn the cards over without them until they are back': run(turns('snap', { width: 1280, height: 800 }, { play: snapOn })),
     'Dominoes in turns: a player leaves, and the computer plays their tiles, until they are back': run(turns('dominoes', { width: 390, height: 844 }, { settings: { dominoPlay: 'hands' }, play: someTiles })),
     'Dominoes as a team: when only a tile of somebody who left fits, the computer plays it, and the line is finished': run(turns('dominoes', { width: 1280, height: 800 }, { settings: { dominoPlay: 'team' }, before: layTiles, play: finishLine, over: true, name: 'dominoes-team' })),
+    'Counters: on a computer, a player leaves on their turn, and the others play and answer without them until they are back': run(turns('counters', COMPUTER, { play: countersOn })),
+    'Counters: on a phone, a player leaves before they answer, and the move counts without them': run(turns('counters', PHONE, { settings: { counterOccupied: 'share' }, early: leosMove, play: leoMoved, next: 'Sara', name: 'counters-answer' })),
+    'Pass and write: on a computer, a writer leaves, and the stories move on without them until they are back': run(turns('passWrite', COMPUTER, { settings: { passLines: 4 }, early: twoLines, before: lineTwo, play: storyOn, after: storyEnds, next: '' })),
+    'Pass and write: on a phone, a writer leaves, and the stories move on without them until they are back': run(turns('passWrite', PHONE, { settings: { passLines: 4 }, early: twoLines, before: lineTwo, play: storyOn, after: storyEnds, next: '', name: 'passWrite-phone' })),
     'Go fish: on your own against the computer, by speaking, typing or tapping': run(alone),
     'Go fish: made and changed in the right-hand pane, and printed as cards to cut out': run(editing),
   };
