@@ -135,7 +135,7 @@ async function shipsLeft(s, BASE, axe) {
   const first = (await until(s.p, 'both are ready', g => g.step === 'fire')).state.grid, goes = first.sides[first.turn].who[0] === d.uids.Mia ? 'Mia' : 'Leo', stays = goes === 'Mia' ? 'Leo' : 'Mia', p = P[stays], side = first.turn, me = side === 'a' ? 'b' : 'a';
   const address = P[goes].url(); await P[goes].goto('about:blank'); await p.bringToFront();
   const on = p.getByRole('button', { name: `Carry on without ${goes}`, exact: true }); await on.waitFor({ timeout: 60000 }); await fits(p, 'carrying on without a partner');
-  assert.ok(await on.evaluate(b => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight), 'the whole name is on the button'); await axe(p, 'Battleships: a partner has gone'); await on.click();
+  assert.ok(await on.evaluate(b => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight), 'the whole name is on the button'); await axe(p, 'Battleships: a partner has gone'); const pic = async n => { if (process.env.SET_GAME_SHOTS) await p.screenshot({ path: `${process.env.SET_GAME_SHOTS}/${n}.png` }); }; await pic('partner-left'); await on.click();
   let shots = 0, answers = 0;
   for (let n = 0; n < 24 && (shots < 2 || answers < 2); n++) {
     const { state: { grid: g }, config } = await roomOf(s.p); if (g.step === 'won') break; assert.equal(await on.count(), 0, 'nobody waits a second time');
@@ -143,7 +143,7 @@ async function shipsLeft(s, BASE, axe) {
     else if (g.step === 'answer' && g.turn === side) { const is = await p.evaluate(async ({ config, ships, me, cell }) => (await import('/src/communicative/gridgame/ships.ts')).shotAt(config, ships, me, cell).is, { config, ships: g.ships, me, cell: g.ships.pending.cell }); await press(p, 'button', is === 'miss' ? 'Miss' : is === 'sunk' ? 'You sank it' : 'Hit', p.locator('.gg-answers')); answers++; }
     await until(s.p, 'the game goes on', x => x.n > g.n);
   }
-  assert.ok(shots >= 2 && answers >= 2, `shots ${shots}, answers ${answers}`);
+  await pic('partner-left-computer-plays'); assert.ok(shots >= 2 && answers >= 2, `shots ${shots}, answers ${answers}`);
   // Back in the lesson: the same game, and it is a game for two again.
   await P[goes].goto(address); await ready(P[goes]); const again = await until(s.p, `${goes} is back`, g => !g.sides[side].computer && !g.sides[side].gone); assert.equal(again.state.grid.round, 1); await sealed(s, d);
   return s;

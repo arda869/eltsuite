@@ -118,7 +118,8 @@ export const setGameJourneys = ({ session, BASE, axe }) => {
       // A set in a task: the cards are on the page, the settings beside them.
       await p.goto(`${BASE}/class/${c}/lesson/${s.demo.itemId}`); await p.locator('.task-editor .ProseMirror').first().waitFor();
       await p.evaluate(async () => { const { takeDeck } = await import('/src/flash/deck.ts'), deck = await takeDeck('sg-set'), e = document.querySelector('.task-editor .ProseMirror').editor; e.commands.insertContentAt(e.state.doc.content.size, { type: 'flashDeck', attrs: { deck } }); });
-      await p.evaluate(() => { const e = document.querySelector('.task-editor .ProseMirror').editor; e.state.doc.descendants((n, pos) => { if (n.type.name === 'flashDeck') e.commands.setNodeSelection(pos); }); });
+      // Left and chosen again, as one that was there when the lesson opened.
+      await p.locator('input.task-title').click(); const look = p.locator('.task-editor .ar-rest').last(); await look.getByText('Airport words').first().waitFor(); await look.click({ position: { x: 20, y: 20 } });
       const pane = p.locator('.el-win'); await pane.getByText('Airport words').first().waitFor(); await p.waitForTimeout(800); await pic('flashcards-settings');
       assert.equal(await pane.locator('.fc, .deck-play, .dk').count(), 0, 'the card isn’t in its settings too'); assert.ok(await p.locator('.task-editor .ProseMirror').getByText('Airport words').count(), 'it is on the page');
       return s;
