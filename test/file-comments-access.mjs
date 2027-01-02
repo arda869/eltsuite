@@ -42,11 +42,11 @@ try {
   await assertFails(updateDoc(doc(editor, 'sharedDocs', id), { memberIds: ['editor'] }));
 
   // Comments are read by everyone who can write them, in every kind of file, and by nobody else. Somebody who can only
-  // view still reads the file and what is in it.
+  // view still reads the file, and a teacher what is in it.
   const roles = { editor: 'edit', suggester: 'suggest', reviewer: 'comment', viewer: 'view', visitor: 'view' };
   await env.withSecurityRulesDisabled(async (c) => {
     const db = c.firestore();
-    for (const uid of ['suggester', 'pupil']) await setDoc(doc(db, 'users', uid), { role: uid === 'pupil' ? 'learner' : 'teacher' });
+    for (const uid of ['suggester', 'visitor', 'pupil']) await setDoc(doc(db, 'users', uid), { role: uid === 'pupil' ? 'learner' : 'teacher' });
     for (const kind of ['pdf', 'lesson', 'flash', 'minigame', 'survey', 'map']) {
       await setDoc(doc(db, 'sharedDocs', 'a-' + kind), {
         kind, owner: 'owner', title: 'Market day', memberIds: [...Object.keys(roles), 'pupil', 'helper'],
@@ -61,7 +61,8 @@ try {
     const list = (uid) => query(collection(as(uid), 'sharedDocs', 'a-' + kind, 'comments'), orderBy('at', 'asc')), one = (uid, c = 'one') => doc(as(uid), 'sharedDocs', 'a-' + kind, 'comments', c);
     for (const uid of ['owner', 'editor', 'suggester', 'reviewer', 'helper']) { await assertSucceeds(getDocs(list(uid))); await assertSucceeds(getDoc(one(uid))); }
     for (const uid of ['viewer', 'visitor', 'pupil', 'stranger']) { await assertFails(getDocs(list(uid))); await assertFails(getDoc(one(uid))); }
-    for (const uid of ['viewer', 'visitor', 'pupil']) { await assertSucceeds(getDoc(doc(as(uid), 'sharedDocs', 'a-' + kind))); await assertSucceeds(getDocs(collection(as(uid), 'sharedDocs', 'a-' + kind, 'tasks'))); }
+    // Tasks hold their answers, so a learner opens the file and gets its tasks from our server (test/shared-lesson.mjs).
+    for (const uid of ['viewer', 'visitor', 'pupil']) { await assertSucceeds(getDoc(doc(as(uid), 'sharedDocs', 'a-' + kind))); await (uid === 'pupil' ? assertFails : assertSucceeds)(getDocs(collection(as(uid), 'sharedDocs', 'a-' + kind, 'tasks'))); }
   }
   // Given more than viewing, they read them; back to viewing, they don't.
   const give = (role) => env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'sharedDocs', 'a-lesson'), { 'members.viewer.role': role }));
