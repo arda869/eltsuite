@@ -63,7 +63,7 @@ export function validateGrid(c: ActivityConfig): ActivityIssue[] {
 export type SideId = 'a' | 'b';
 export const SIDES: readonly SideId[] = ['a', 'b'];
 export const across = (s: SideId): SideId => (s === 'a' ? 'b' : 'a');
-export type GridSide = { id: SideId; name: string; who: string[]; computer?: boolean };
+export type GridSide = { id: SideId; name: string; who: string[]; computer?: boolean; /** Gone for now: the others carried on without them. A team-mate speaks instead, and with nobody left the computer plays for this side (`computer`) until they are back. */ gone?: string[] };
 /** One thing somebody said: for the teacher's pane and the end of the game. */
 export type GridSaid = { n: number; side: SideId; who: string; cell: string; ok: boolean; first: boolean; said?: string; hit?: boolean; /** Secret picture: they listened and marked it, rather than saying it. */ heard?: boolean };
 export type GridState = {
@@ -85,7 +85,28 @@ export function gridSides(people: readonly Participant[]): Record<SideId, GridSi
 export const newGrid = (): GridState => ({ step: 'place', round: 0, n: 0, at: 0, turn: 'a', sides: both((id) => ({ id, name: '', who: [] })), spoke: both(() => 0), slip: null, tries: 0, shown: null, log: [], wins: both(() => 0), winner: null, ends: null });
 export const sideOf = (g: GridState | undefined, person: string): SideId | null => (g ? SIDES.find((id) => g.sides[id].who.includes(person)) ?? null : null);
 /** Whose turn it is to speak for a side. */
-export const speakerOf = (g: GridState, side: SideId) => { const w = g.sides[side].who; return w[g.spoke[side] % Math.max(1, w.length)]; };
+export const speakerOf = (g: GridState, side: SideId) => { const { who, gone = [] } = g.sides[side], here = who.filter((id) => !gone.includes(id)), w = here.length ? here : who; return w[g.spoke[side] % Math.max(1, w.length)]; };
+/** Whoever this person waits for now, when it is somebody who could have gone: the side it is, or null. */
+export function waitsFor(g: GridState | undefined, person: string): SideId | null {
+  const mine = sideOf(g, person); if (!g || !mine || g.step === 'won' || g.step === 'place') return null;
+  // Saying a point and marking it: a pair of speakers, one on each side, wait for each other.
+  const side = g.step === 'tell' ? (speakerOf(g, mine) === person ? across(mine) : mine) : moverOf(g)!;
+  return g.sides[side].computer || speakerOf(g, side) === person ? null : side;
+}
+/** Somebody has gone: a team-mate speaks for them, and with no team-mate the computer plays for their side. */
+export function carryOn(g: GridState, side: SideId, person: string) {
+  const s = g.sides[side], gone = [...new Set([...(s.gone ?? []), person])], computer = s.who.every((id) => gone.includes(id));
+  g.sides = { ...g.sides, [side]: { ...s, gone, ...(computer ? { computer } : {}) } };
+}
+/** They are back, and play their own part again. */
+export function comeBack(g: GridState, person: string): boolean {
+  const side = sideOf(g, person), s = side && g.sides[side]; if (!s || !s.gone?.includes(person)) return false;
+  const gone = s.gone.filter((id) => id !== person), next: GridSide = { ...s }; delete next.computer; delete next.gone;
+  g.sides = { ...g.sides, [side]: { ...next, ...(gone.length ? { gone } : {}) } };
+  // A point the computer has just said for them: they say it themselves.
+  if (g.secret?.told && g.turn === side) g.secret.told = null;
+  return true;
+}
 export const againstComputer = (g: GridState | undefined) => !!g && SIDES.some((id) => g.sides[id].computer);
 /** The side that has to do something now. Null while both place their ships, and at the end. */
 export const moverOf = (g: GridState | undefined): SideId | null => {

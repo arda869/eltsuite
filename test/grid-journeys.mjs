@@ -127,6 +127,28 @@ async function shipsAlone(s, BASE, axe) {
   return s;
 }
 
+/** A partner closes the page: one wait, then the computer plays for them at every step, and they play again when they are back. */
+async function shipsLeft(s, BASE, axe) {
+  const d = await lesson(s, 'ships', 'groups', { gridSquares: 5, gridShips: 2 }); await openLesson(s, BASE, d);
+  const P = { Mia: await learner(s, BASE, d, 'Mia', [speech('yes'), FLAT]), Leo: await learner(s, BASE, d, 'Leo', [speech('yes'), FLAT], { width: 390, height: 844 }) };
+  await s.p.bringToFront(); await teach(s.p); await until(s.p, 'the game is on', g => g.step === 'place'); await ready(P.Mia); await ready(P.Leo); for (const n of ['Mia', 'Leo']) await press(P[n], 'button', 'Start');
+  const first = (await until(s.p, 'both are ready', g => g.step === 'fire')).state.grid, goes = first.sides[first.turn].who[0] === d.uids.Mia ? 'Mia' : 'Leo', stays = goes === 'Mia' ? 'Leo' : 'Mia', p = P[stays], side = first.turn, me = side === 'a' ? 'b' : 'a';
+  const address = P[goes].url(); await P[goes].goto('about:blank'); await p.bringToFront();
+  const on = p.getByRole('button', { name: `Carry on without ${goes}`, exact: true }); await on.waitFor({ timeout: 60000 }); await fits(p, 'carrying on without a partner');
+  assert.ok(await on.evaluate(b => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight), 'the whole name is on the button'); await axe(p, 'Battleships: a partner has gone'); await on.click();
+  let shots = 0, answers = 0;
+  for (let n = 0; n < 24 && (shots < 2 || answers < 2); n++) {
+    const { state: { grid: g }, config } = await roomOf(s.p); if (g.step === 'won') break; assert.equal(await on.count(), 0, 'nobody waits a second time');
+    if (g.step === 'fire' && g.turn === me) { const cell = Array.from({ length: 25 }, (_, i) => `${Math.floor(i / 5)}:${i % 5}`).find(x => !g.ships.shots[side][x]); await square(p, cell); if (!shots) { await p.locator('.gg-say .talk-btn').waitFor(); await p.evaluate(w => { window.__say = w; }, [await words(s.p, config, cell)]); await p.locator('.gg-say .talk-btn').click(); } else { const box = p.getByLabel('Type the sentence'); if (!await box.count()) await p.getByRole('button', { name: 'Type instead' }).click(); await type(p, 'Type the sentence', await words(s.p, config, cell)); } shots++; }
+    else if (g.step === 'answer' && g.turn === side) { const is = await p.evaluate(async ({ config, ships, me, cell }) => (await import('/src/communicative/gridgame/ships.ts')).shotAt(config, ships, me, cell).is, { config, ships: g.ships, me, cell: g.ships.pending.cell }); await press(p, 'button', is === 'miss' ? 'Miss' : is === 'sunk' ? 'You sank it' : 'Hit', p.locator('.gg-answers')); answers++; }
+    await until(s.p, 'the game goes on', x => x.n > g.n);
+  }
+  assert.ok(shots >= 2 && answers >= 2, `shots ${shots}, answers ${answers}`);
+  // Back in the lesson: the same game, and it is a game for two again.
+  await P[goes].goto(address); await ready(P[goes]); const again = await until(s.p, `${goes} is back`, g => !g.sides[side].computer && !g.sides[side].gone); assert.equal(again.state.grid.round, 1); await sealed(s, d);
+  return s;
+}
+
 async function secret(s, BASE, axe) {
   const d = await lesson(s, 'secretPicture', 'groups', { gridLevel: 1 }); await openLesson(s, BASE, d);
   const P = { Mia: await learner(s, BASE, d, 'Mia', [speech('no')]), Leo: await learner(s, BASE, d, 'Leo', [speech('no'), FLAT], { width: 390, height: 844 }) };
@@ -216,6 +238,7 @@ export const gridJourneys = ({ session, BASE, axe, found }) => {
   return {
     'Battleships: two learners hide ships, say sentences to fire, and the teacher sees both seas': run(ships),
     'Battleships: on your own against the computer, with questions, on a phone turned both ways': run(shipsAlone),
+    'Battleships: a partner leaves, the other waits once, and the computer plays for them until they are back': run(shipsLeft),
     'Secret picture: two learners say, mark and guess, and neither is sent the other’s picture': run(secretWhole),
     'Secret picture: on your own against the computer, which marks what it hears': run(secretAlone),
     'Battleships: a learner who comes late has the whole phone too': run(late),

@@ -22,7 +22,7 @@ export function GridPane({ c, s, busy, send }: { c: ActivityConfig; s: ActivityS
   return <section className="lr-after gg-pane" aria-label={ships ? 'Both seas' : 'Both pictures'}><h4>{ships ? 'Both seas' : 'Both pictures'}</h4>
     <ul>{SIDES.map((id) => { const side = g.sides[id], now = doing(id), speaker = s.people.find((p) => p.id === speakerOf(g, id)), pic = g.secret?.pictures[id], total = kinds.length, down = g.ships?.sunk[id].length ?? 0;
       return <li key={id} className={now ? 'now' : undefined}>
-        <div className="gg-pane-who"><b>{side.name}</b>{side.computer && <small>Computer</small>}{now && <span>{now}</span>}</div>
+        <div className="gg-pane-who"><b>{side.name}</b>{side.computer && <small>{side.gone ? 'The computer plays for them' : 'Computer'}</small>}{now && <span>{now}</span>}</div>
         <p>{ships ? `${down} of ${total} ships sunk` : pic ? `${pic.name} · ${g.secret!.marks[id].length} of ${pic.cells.length} points` : 'No picture yet'}{side.who.length > 1 && speaker && g.step !== 'won' ? ` · ${speaker.name} speaks next` : ''}{wins[id] ? ` · ${wins[id]} won` : ''}</p>
         <svg viewBox={`-3 -3 ${W + 6} ${H + 6}`} role="img" aria-label={ships ? `The sea of ${side.name}: ${down} of ${total} ships sunk` : `The picture of ${side.name}: ${pic?.name ?? 'not ready'}`}><g className="gg-flat"><One v={view} w={id === 'a' ? 'mine' : 'theirs'} at={[{ x: 0, y: 0 }, { x: W, y: H }]} /></g></svg>
         {now && !side.computer && <button type="button" className="btn small-btn" disabled={busy} onClick={() => send({ type: 'gridHelp', n: g.n })}>{help}</button>}
