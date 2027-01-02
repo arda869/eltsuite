@@ -93,6 +93,7 @@ import { ExplainPanel, PickLayer, WordsLayer, useExplain } from './screen/Explai
 import { wordStamps } from './screen/explain';
 import { SmallerPanel } from './screen/SmallerFile';
 import { PagesPane } from './screen/PagesPane';
+import { hasQuestion } from './learnerBox';
 import { PrintPanel } from './screen/PrintPanel';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
 import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
@@ -260,8 +261,13 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
       const tool = TOOLS.find((x) => x.key && pressed(e, x.key));
       if (tool) (e.preventDefault(), pickRef.current(tool.k));
     };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    // A question that is on goes off with the first Escape, which also ends the answer being written in the box just made.
+    const off = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key === 'Escape' && pdfStore(editor).pending && !covered() && !t.closest('[role=dialog], [role=menu]') && (!t.closest('input, textarea, select') || t.closest('.pdf-doc'))) setPdfTool(editor, 'select');
+    };
+    window.addEventListener('keydown', key); window.addEventListener('keydown', off, true);
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('keydown', off, true); };
   }, [editor, canEdit]);
   const teacher = profile?.role === 'teacher';
   const cmds = useMemo(() => docCommands().filter((c) => teacher || (!c.key.startsWith('tt-') && c.key !== 'cite' && (d.owner === me.uid || c.group !== 'Questions'))), [teacher, d.owner, me.uid]);
@@ -317,11 +323,11 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
   // The Share window asks for the learners’ copy when this PDF is given to a class: it is made as in Copies for learners.
   const [giving, setGiving] = useState(false), askedFor = useRef<{ ok: (c: LearnersCopy) => void; no: (e: unknown) => void } | null>(null), sawBusy = useRef(false);
   const edges = useEdges(fileRef, pagesNow, te.edits, ocr, isFile && (hasHeader(setup.header) || open === 'header' || open === 'copies' || giving));
-  const gaps = useGaps({ file: fileRef, pages: pagesNow, cur, active: isFile && open === 'gaps', all: isFile && (open === 'copies' || open === 'ab' || open === 'savers' || open === 'larger' || open === 'arrange' || open === 'task' || open === 'words' || showing || giving), edits: te.edits, store, editor, setup });
+  const gaps = useGaps({ file: fileRef, pages: pagesNow, cur, active: isFile && open === 'gaps', all: isFile && (open === 'print' || open === 'copies' || open === 'ab' || open === 'savers' || open === 'larger' || open === 'arrange' || open === 'task' || open === 'words' || showing || giving), edits: te.edits, store, editor, setup });
   const scan = useScan(srcNow, revNow, cur, isFile && open === 'scan' && !!scanned?.includes(cur));
-  const copyOf = editor && isFile && (giving || open === 'copies' || open === 'ab' || open === 'savers' || open === 'larger' || open === 'words') ? { file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages: pagesNow, ocr: ocrLeft, header: setup.header, words: setup.words } : null;
+  const copyOf = editor && isFile && (giving || open === 'print' || open === 'copies' || open === 'ab' || open === 'savers' || open === 'larger' || open === 'words') ? { file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages: pagesNow, ocr: ocrLeft, header: setup.header, words: setup.words } : null;
   const forCopies = copyOf ? JSON.stringify([revNow, te.edits.map((e) => [e.id, e.at]), setup.words, docSig(editor!)]) : '';
-  const copies = useCopies(open === 'copies' || giving ? copyOf : null, gaps.titles, gaps.ready, forCopies, edges);
+  const copies = useCopies(open === 'copies' || open === 'print' || giving ? copyOf : null, gaps.titles, gaps.ready, forCopies, edges, open !== 'print' || giving);
   const makeCopy = useMemo(() => (canEdit && isFile && pagesNow.length && editor ? () => new Promise<LearnersCopy>((ok, no) => { askedFor.current?.no(new Error('asked again')); askedFor.current = { ok, no }; void te.close().then(() => setGiving(true)); }) : null), [canEdit, isFile, !!pagesNow.length, editor]); // eslint-disable-line react-hooks/exhaustive-deps
   useCopyMaker(d.id, makeCopy);
   useEffect(() => {
@@ -430,6 +436,8 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
     block?.forEach((c) => void (c.attrs.key && (k = true)));
     return k;
   })();
+  // What answers are on it: in boxes, which show when it is printed, and words cut out by Make gaps, which are left empty.
+  const boxed = (() => { let k = false; block?.forEach((c) => void (c.type.name === 'pdfBox' && hasQuestion(c) && (k = true))); return k; })(), cutOut = te.edits.some((e) => e.k === 'text' && !!e.gaps?.length);
   const units = ((block?.attrs.units as Unit[]) ?? []) as Unit[];
   const setUnits = (u: Unit[]) => editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, { ...block?.attrs, units: [...u].sort((a, b) => a.from - b.from) }));
   // Page tools: for a PDF file of your own pages (not a few pages shown in a lesson).
@@ -641,7 +649,7 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
   const groups: Group[] = !pages.length ? [] : ([
     ...(hand && !own ? [] : [{ k: 'prepare', label: 'Prepare', icon: 'prepare' as const, tools: wide ? the('header', ...(scanned?.length ? ['scan'] : [])) : the('edit', 'arrange', 'scan', 'header') }]),
     { k: 'teach', label: 'Teach', icon: 'show', tools: the('gaps', 'words', 'task', 'show') },
-    { k: 'share', label: hand ? 'Print' : 'Print and copies', icon: 'print', tools: wide ? the('out', 'copies', 'ab') : the('print', 'download', 'copies', 'ab', 'savers', 'larger', 'smaller') },
+    { k: 'share', label: hand ? 'Print' : 'Print and copies', icon: 'print', tools: wide ? the('out', 'copies', 'ab') : the(...(boxed || hasKey || cutOut ? ['copies'] : []), 'print', 'download', ...(boxed || hasKey || cutOut ? [] : ['copies']), 'ab', 'savers', 'larger', 'smaller') },
   ] satisfies Group[]).filter((g) => g.tools.length);
   // A phone: the pen comes first, on its own.
   if (hand && canEdit && pages.length) groups.unshift({ k: 'pen', label: 'Edit', icon: 'draw', tools: [], run: () => { void openTool(null).then(() => { given.setWho(null); setPen(true); }); } });
@@ -683,7 +691,7 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
   const panel = given.open ? <MarkingPanel g={given} m={marking} onClose={() => (side ? given.setWho(null) : setDrawer(false))} />
     : editingText ? <FormatPanel te={te} sees={sees} onClose={() => (hand ? setDrawer(false) : void te.close().then((ok) => ok && setPdfTool(editor, 'select')))} onReadText={toRead.includes(cur) ? reading.start : undefined} reading={reading.on !== null || (reading.mode !== 'off' && toRead.includes(cur))} onTextBox={() => pick('text')} onClean={() => void openTool('scan')} />
     : open === 'gaps' ? <GapsPanel gaps={gaps} cur={cur} show={showAnswers} setShow={setShowAnswers} setup={setup} put={put} onClose={endTool} copies={() => void openTool('copies')} addGap={gapBox && (() => pick('text', { question: gapBox }))} />
-    : open === 'print' ? <PrintPanel print={the('print')[0]} download={the('download')[0]} answers={teacher && hasKey ? { on: showKey, set: setShowKey } : undefined} onClose={() => void openTool(null)}
+    : open === 'print' ? <PrintPanel holds={!sees || !(boxed || hasKey || cutOut) ? 'none' : !(boxed || hasKey) || (hasKey && !showKey) ? 'without' : cutOut ? 'some' : 'with'} copies={asTeacher && (boxed || hasKey || cutOut) ? { ready: copies.can, one: copies.one, title: d.title || 'PDF', more: () => void openTool('copies') } : undefined} print={the('print')[0]} download={the('download')[0]} answers={teacher && hasKey ? { on: showKey, set: setShowKey } : undefined} onClose={() => void openTool(null)}
       more={the('savers', 'larger', 'smaller').map((t) => ({ ...t, say: { savers: 'Two or four pages on a sheet, or less ink', larger: 'For a learner who needs larger print', smaller: 'Easier to email or upload' }[t.k]! }))} />
     : open === 'scan' ? <ScanPanel scan={scan} scanned={!scanned || scanned.includes(cur)} others={scanned ?? []} busy={!!busy} clean={(l) => void cleanUp(l)} goScan={() => goPage(scanned![0])} onClose={endTool} />
     : open === 'header' ? <HeaderPanel header={setup.header} set={(header) => put({ header })} pages={pages} edges={edges} onClose={() => void openTool(null)} />

@@ -223,7 +223,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
         tr.setSelection(TextSelection.create(tr.doc, end + 2));
         editor.view.dispatch(tr);
         editor.view.focus();
-        setPdfTool(editor, 'select');
+        // The question stays on for the next one, until Select or Escape.
         q.run(editor);
         chooseIn(end);
       };
@@ -263,9 +263,9 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
       // A question: it goes straight into the new box, and takes the cursor itself.
       const q = store.pending;
       if (!q) window.setTimeout(place, 0);
-      // Text box stays on for the next one, as Highlight and Draw do. A question has settings to look at first.
+      // Text box and a question stay on for the next one, as Highlight and Draw do. A recording is chosen in a window first.
       if (!q) return;
-      setPdfTool(editor, 'select');
+      if (q.key === 'media') setPdfTool(editor, 'select');
       q.run(editor);
       chooseIn(end);
       return;
@@ -465,7 +465,7 @@ export const TOOLS: { k: PdfTool; label: string; key?: ShortcutId; tip: string; 
 ];
 export const toolHint = (e: Editor) => {
   const s = pdfStore(e);
-  if (s.pending) return tapWords(`Click the page to place the ${s.pending.label.toLowerCase()}.`);
+  if (s.pending) return tapWords(`Click the page to place the ${s.pending.label.toLowerCase()}.`) + (s.pending.key === 'media' ? '' : ' You can place more, until you choose Select.');
   return tapWords(TOOLS.find((t) => t.k === s.tool)?.hint ?? '');
 };
 export const usePdfTool = useTool;
