@@ -405,7 +405,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
           <ToolButtons editor={editor} />
         </span>
       )}
-      <PdfStack src={node.attrs.src} classId={classId} pages={pages} onDown={down} onPress={own ? press : undefined} tool={tool + (tool === 'text' && store.pending ? ' asks' : '')} first={Number(node.attrs.first) || 0} rev={Number(node.attrs.rev) || 0}>
+      <PdfStack src={node.attrs.src} classId={classId} pages={pages} onDown={down} onPress={own ? press : undefined} tool={tool + (tool === 'text' && store.pending ? ' asks' : '')} first={Number(node.attrs.first) || 0} begins={Number(node.attrs.begins) || 0} rev={Number(node.attrs.rev) || 0}>
         <NodeViewContent className="pdf-layer" />
         {line && <InkSvg pages={pages} page={line.page} pts={line.pts} color={line.color} thick={store.thick} />}
         {shapeDraft && <ShapeSvg pages={pages} a={shapeDraft} />}
@@ -640,6 +640,7 @@ export const PdfBlock = Node.create({
     from: { default: '' }, // the file it was copied from
     inLesson: { default: false },
     first: { default: 0 }, // the first page of the PDF shown here (a lesson can take a few pages)
+    begins: { default: 0 }, // how many pages of the teacher's PDF came before these: only these are in the lesson, and they keep their page numbers
     units: { default: [] }, // a coursebook's units: { name, from, to }, pages counted from 1
     rev: { default: 0 }, // goes up when the pages change (Page tools), so everyone reads the new file
   }),

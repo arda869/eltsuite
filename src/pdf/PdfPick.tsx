@@ -101,7 +101,7 @@ export function PdfPick({ classId, onPick, onClose }: { classId: string; onPick:
       const some = pages.length !== chosen.pages.length, bytes = some ? await import('./pageTools').then(m => m.onlyPages(chosen.bytes,pages.map((_,i) => first + i))) : chosen.bytes;
       const mediaId = await saveClassPdf(classId,bytes,pages,chosen.title);
       const part = some ? first === last ? ` (page ${first + 1})` : ` (pages ${first + 1}–${last + 1})` : '';
-      onPick({type:'pdfBlock',attrs:{src:'media:' + mediaId,pages,title:chosen.title + part,...(chosen.id ? {from:chosen.id} : {}),inLesson:true,first:0},content:notes});
+      onPick({type:'pdfBlock',attrs:{src:'media:' + mediaId,pages,title:chosen.title + part,...(chosen.id ? {from:chosen.id} : {}),inLesson:true,first:0,...(first ? {begins:first} : {})},content:notes});
     } catch { setError('We couldn’t add the PDF. Try again.'); } finally { setBusy(''); }
   };
   const files = (source === 'shared' ? withMe : mine)?.filter(file => file.kind === 'pdf' && file.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));

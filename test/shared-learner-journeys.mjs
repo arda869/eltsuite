@@ -114,6 +114,21 @@ export const sharedLearnerJourneys = ({ session, BASE }) => ({
     await p.bringToFront(); await p.goto(`${BASE}/doc/train-file`); await drawn(p); await shot(p, 'pdf-colleague');
     return s;
   },
+  'Shared with a learner: pages taken from the middle of a PDF keep their page numbers in the lesson': async (b) => {
+    const s = await session(b), { p } = s; await seedPeople(p, BASE); await lesson(p, await things(p));
+    await put(p, "f['sharedDocs/train-file/tasks/look'].content = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Look at the pages.' }] }] }; delete f['sharedDocs/train-file/tasks/speak'];");
+    await p.evaluate(async () => {
+      const { PDFDocument, StandardFonts } = await import('/node_modules/pdf-lib/dist/pdf-lib.esm.js'), out = await PDFDocument.create(), font = await out.embedFont(StandardFonts.Helvetica); for (let n = 1; n <= 4; n++) out.addPage([595, 842]).drawText(`This is page ${n}`, { x: 60, y: 760, size: 26, font });
+      const { newPdf } = await import('/src/pdf/pageTools.ts'); await newPdf({ uid: 'teacher1', name: 'Arda' }, 'Four pages', await out.save());
+    });
+    await p.goto(`${BASE}/doc/train-file`); await p.locator('.task-frame, .frame-inner').first().waitFor({ timeout: 30000 }); await p.getByRole('button', { name: 'Add to task' }).first().click(); await p.getByRole('dialog').waitFor(); await p.keyboard.type('pdf', { delay: 40 }); await p.waitForTimeout(400); await p.keyboard.press('Enter');
+    const w = p.getByRole('dialog', { name: 'Add a PDF' }); await w.getByRole('button', { name: /Four pages/ }).click(); await w.getByLabel('To page').fill('3'); await w.getByLabel('From page').fill('2'); await w.getByText('2 of 4 pages selected', { exact: false }).waitFor(); await w.getByRole('button', { name: /^Add/ }).last().click(); await w.waitFor({ state: 'detached', timeout: 20000 });
+    const pages = async (x, who) => { await x.locator('.pdf-stack canvas.pdf-page').nth(1).waitFor({ timeout: 30000 }); await x.locator('.pdf-stack .textLayer').getByText('This is page 2').first().waitFor({ state: 'attached', timeout: 30000 }); const got = await x.locator('.pdf-stack canvas.pdf-page').evaluateAll((l) => l.map((c) => c.getAttribute('aria-label')).join()); need(got === 'Page 2,Page 3', `${who} has ${got}`); };
+    await pages(p, 'The teacher'); await p.waitForFunction(() => /"begins":1/.test(JSON.stringify(Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => k.startsWith('sharedDocs/train-file/tasks/')))), null, { timeout: 20000 });
+    const l = await learner(s, BASE, 'Mia', false); const me = await l.evaluate(async () => (await import('/src/lib/firebase.ts')).auth.currentUser.uid); await put(p, "const d = f['sharedDocs/train-file']; d.members = { [arg]: { role: 'view', name: 'Mia' } }; d.memberIds = [arg];", me);
+    await l.bringToFront(); await l.goto(`${BASE}/doc/train-file`); await pages(l, 'The learner'); await shot(l, 'pdf-page-numbers');
+    return s;
+  },
   'Shared with a learner: in a lesson’s Share window a learner gets “Can view” only, with the reason, beside colleagues who can edit': async (b) => {
     const s = await session(b), { p } = s; await seedPeople(p, BASE); await lesson(p, await things(p)); await p.goto(`${BASE}/doc/train-file`);
     await p.getByRole('button', { name: 'Share', exact: true }).first().click(); const w = p.getByRole('dialog', { name: /Share/ }).first(), add = w.getByRole('combobox').first(); await add.waitFor();

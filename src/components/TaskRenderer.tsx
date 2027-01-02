@@ -1243,7 +1243,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         const said2 = asked.filter((q) => q.type === 'writing' && (markOf(q) || versions?.[q.attrs!.id]?.length || writingReview?.corrections?.[q.attrs!.id] || writingReview?.anns.some((x) => x.target === 'answer' && x.qid === q.attrs!.id)));
         return (
           <div key={key} className={'pdf-block' + (hasAnswers(node) ? ' answers' : '')} data-bk={key}>
-            <PhonePages lesson><PdfStack src={String(node.attrs?.src ?? '')} pics={node.attrs?.pics as string[] | undefined} classId={classId ?? ''} pages={pages} first={Number(node.attrs?.first) || 0}>
+            <PhonePages lesson><PdfStack src={String(node.attrs?.src ?? '')} pics={node.attrs?.pics as string[] | undefined} classId={classId ?? ''} pages={pages} first={Number(node.attrs?.first) || 0} begins={Number(node.attrs?.begins) || 0}>
               <div className="pdf-layer">
                 {(node.content ?? []).map((c, i) => {
                   const a = c.attrs ?? {};
