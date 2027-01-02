@@ -4593,6 +4593,7 @@ function stateForLearner(c2, s, learnerId) {
   if (c2.kind === "passWrite") passWriteForLearner(c2, s, out, learnerId);
   delete out.tileMap;
   if (c2.kind === "snap") snapForLearner(out);
+  if (c2.kind === "dominoes" && c2.settings.dominoPlay === "team" && waitsInTurn(c2)) out.waits = waitsOn(c2, s);
   if (c2.kind === "goFish") fishForLearner(s, out, learnerId);
   if (isGrid(c2.kind)) gridForLearner(s, out, learnerId);
   if (c2.kind === "bingo") {
@@ -4711,7 +4712,7 @@ function waitsOn(c2, s) {
   if (s.phase !== "running" || !waitsInTurn(c2)) return [];
   if (c2.kind === "passWrite") return passWriteFinished(c2, s) ? [] : writersLeft(s);
   if (c2.kind === "counters" && s.counterMove) return votersLeft(c2, s, s.counterMove);
-  if (c2.kind === "dominoes" && c2.settings.dominoPlay === "team") return s.people.map((p) => p.id).filter((id2) => fittingTile(c2, s, id2));
+  if (c2.kind === "dominoes" && c2.settings.dominoPlay === "team") return s.waits ?? s.people.map((p) => p.id).filter((id2) => fittingTile(c2, s, id2));
   const id = c2.kind === "board" ? nextRoller(c2, s) : currentPerson(s)?.id;
   return id ? [id] : [];
 }

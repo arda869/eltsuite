@@ -34,7 +34,7 @@ export function waitsOn(c: ActivityConfig, s: ActivityState): string[] {
   if (c.kind === 'passWrite') return passWriteFinished(c, s) ? [] : writersLeft(s);
   if (c.kind === 'counters' && s.counterMove) return votersLeft(c, s, s.counterMove);
   // As a team there are no turns: the line waits for whoever has a tile that fits.
-  if (c.kind === 'dominoes' && c.settings.dominoPlay === 'team') return s.people.map(p => p.id).filter(id => fittingTile(c, s, id));
+  if (c.kind === 'dominoes' && c.settings.dominoPlay === 'team') return s.waits ?? s.people.map(p => p.id).filter(id => fittingTile(c, s, id));
   const id = c.kind === 'board' ? nextRoller(c, s) : currentPerson(s)?.id;
   return id ? [id] : [];
 }

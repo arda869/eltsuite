@@ -23,7 +23,7 @@ export type ActivityState = {
 
   /** What a teacher who played had of their own (playPartner.ts). Never sent to a learner. */ away?: Record<string, Record<string, unknown>>;
   /** People the others carried on without, until they are back (carryOn.ts), and since when everyone has waited for the same person. */ gone?: string[]; waitFrom?: number;
-  /** Pass and write, on a learner's device: who hasn't passed their story on yet. */ waits?: string[];
+  /** On a learner's device, what it can't work out itself: who hasn't passed their story on yet (Pass and write), or who has a tile that fits (dominoes as a team). */ waits?: string[];
   seq: number; phase: 'ready' | 'running' | 'revealed' | 'ended'; people: Participant[]; turn: number;
   positions: Record<string, number>; skip: Record<string, boolean>; scores: Record<string, number>; die: number | null;
   // Board with a coin: the last flip. `die` then holds the squares it moved (1 or 2).
@@ -582,6 +582,8 @@ export function stateForLearner(c: ActivityConfig, s: ActivityState, learnerId: 
   if (c.kind === 'passWrite') passWriteForLearner(c, s, out, learnerId);
   delete out.tileMap;
   if (c.kind === 'snap') snapForLearner(out);
+  // Their tiles come in another order, so that it gives nothing away: only here is it known whose tile fits.
+  if (c.kind === 'dominoes' && c.settings.dominoPlay === 'team' && waitsInTurn(c)) out.waits = waitsOn(c, s);
   if (c.kind === 'goFish') fishForLearner(s, out, learnerId);
   if (isGrid(c.kind)) gridForLearner(s, out, learnerId);
   if (c.kind === 'bingo') {
