@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 
 const until = async (p, what, f, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(200)) if (await f().catch(() => false)) return; assert.fail(what); };
 const store = (p, path) => p.evaluate((k) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([x]) => x.startsWith(k)).map(([, v]) => v), path);
-const asLearner = async (ctx, BASE, size) => {
+export const asLearner = async (ctx, BASE, size) => {
   const p = await ctx.newPage(); if (size) await p.setViewportSize(size);
   await p.goto(`${BASE}/dev.html?as=Mia`);
   await p.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))); return p;
 };
-const practice = (p, d, id, tasks) => p.evaluate(({ d, id, tasks }) => {
+export const practice = (p, d, id, tasks) => p.evaluate(({ d, id, tasks }) => {
   const fs = JSON.parse(localStorage.mockfs), at = `classes/${d.classId}/items/${id}`;
   fs[at] = { ...fs[`classes/${d.classId}/items/${d.itemId}`], title: 'At home', type: 'practice', order: 95, hidden: false, locked: false, topicId: null, schedule: null, due: null, taskCount: tasks.length };
   tasks.forEach((t, n) => {

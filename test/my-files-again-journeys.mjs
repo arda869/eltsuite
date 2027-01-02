@@ -3,6 +3,9 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { world } from './next-lesson-journeys.mjs';
+import { asLearner, practice } from './handed-in-again.mjs';
+import { seedPeople } from './people-seed.mjs';
+import { learner } from './rooms-journeys.mjs';
 
 const DESK = { width: 1440, height: 900 };
 const pic = async (p, name) => {
@@ -151,7 +154,45 @@ async function copyTwice(s, BASE) {
   assert.equal(p.url(), at, 'the lesson behind the window opened'); assert.equal(await p.evaluate(() => window.__hits), 0, 'the second press landed behind the window');
 }
 
+/** Programs: one by its name, and one that has been given another name. Each is refused with the reason, nothing of it is kept, and an ordinary file beside it goes. */
+const MZ = Buffer.concat([Buffer.from('MZ'), Buffer.alloc(80)]), SETUP = { name: 'setup.exe', mimeType: 'application/octet-stream', buffer: MZ }, DRESSED = { name: 'worksheet.pdf', mimeType: 'application/pdf', buffer: MZ }, PLAIN = { name: 'homework.txt', mimeType: 'text/plain', buffer: Buffer.from('My homework.') };
+const DOCX = { name: 'homework.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('PK words') };
+/** What is kept, apart from who is here and when. */
+const keys = async (p, part) => Object.keys(await stored(p)).filter((k) => part.test(k)).sort().join('\n');
+const noneKept = async (p) => { const all = JSON.stringify(await stored(p)); assert.ok(!/setup\.exe|worksheet\.pdf/.test(all), 'a program was kept'); assert.ok(!all.includes(MZ.toString('base64').slice(0, 40)), 'the bytes of a program were kept'); };
+async function programsInMessages(s, BASE, axe) {
+  const { p } = s, d = await seedPeople(p, BASE), chat = async (who) => { const at = `${BASE}/${who === p ? 'people' : 'messages'}?c=${d.miaChat}`; await who.bringToFront(); await who.goto(at); await who.locator('.chat-plus').first().waitFor(); };
+  // A teacher's goes by way of My Files.
+  await chat(p); const was = await keys(p, /^(chats|sharedDocs|media)|\/msgs\//);
+  await p.locator('input[type=file][multiple]').first().setInputFiles([SETUP, DRESSED]); const w = p.getByRole('dialog', { name: 'Share a file' });
+  await w.getByText(/“setup\.exe”: it’s a program or a script/).waitFor(); await w.getByText(/“worksheet\.pdf”: it’s a program or a script/).waitFor(); await axe(p, 'A program is refused in a chat'); await pic(p, 'program-chat-teacher');
+  assert.equal(await keys(p, /^(chats|sharedDocs|media)|\/msgs\//), was); await noneKept(p); await p.keyboard.press('Escape'); await w.waitFor({ state: 'detached' });
+  await p.locator('input[type=file][multiple]').first().setInputFiles(PLAIN); await w.getByRole('button', { name: /^Share (1|a|the)?.*file|^Share$/ }).last().click(); await w.waitFor({ state: 'detached' }); await p.locator('.msg-file, .msg').filter({ hasText: 'homework' }).first().waitFor();
+  // A learner's goes straight into the chat.
+  const l = await learner(s, BASE, 'Mia', false); await chat(l); const msgs = await keys(l, /^chats\/|\/msgs\//), pick = l.locator('input[type=file][accept*=".pdf"]').first();
+  await pick.setInputFiles(SETUP); await l.getByText('You can only send documents here', { exact: false }).waitFor();
+  await pick.setInputFiles(DRESSED); await l.getByText('This file is a program. A program can harm someone’s computer, so you can’t send it.').waitFor(); await pic(l, 'program-chat-learner');
+  assert.equal(await keys(l, /^chats\/|\/msgs\//), msgs); await noneKept(l);
+  await pick.setInputFiles(DOCX); await l.locator('.chat-file').filter({ hasText: 'homework.docx' }).waitFor(); assert.equal(await l.getByText('This file is a program', { exact: false }).count(), 0, 'the old reason stays');
+}
+async function programsHandedIn(s, BASE, axe) {
+  const { p, ctx, demo: d } = s; await practice(p, d, 'home', [{ title: 'A poster', content: [{ type: 'upload', attrs: { id: 'u', kinds: ['any'], maxMB: 5, maxFiles: 2, note: '' } }] }]);
+  const l = await asLearner(ctx, BASE); await l.goto(`${BASE}/learn/home?task=home-0`); const pick = l.locator('.task-upload input[type=file]').first(); await pick.waitFor({ state: 'attached' });
+  for (const f of [SETUP, DRESSED]) { await pick.setInputFiles(f); await l.getByText(`${f.name} is a program. A program can harm someone’s computer, so you can’t send it.`, { exact: false }).waitFor(); }
+  assert.equal(await l.locator('.up-name').count(), 0); await axe(l, 'A program is refused in a hand-in'); await pic(l, 'program-hand-in'); await noneKept(l);
+  await pick.setInputFiles(PLAIN); await l.locator('.up-name').getByText('homework.txt').waitFor();
+}
+async function programsInNotebook(s, BASE, axe) {
+  const { p, demo: d } = s; await p.goto(`${BASE}/class/${d.classId}?tab=notebook`); await p.locator('.cnb-sheet').waitFor({ timeout: 60000 }); const pick = p.locator('.cnb-bar input[type=file], .cnb > input[type=file]');
+  for (const f of [SETUP, DRESSED]) { await pick.setInputFiles(f); const box = p.getByRole('alertdialog').filter({ hasText: f.name }); await box.getByText('it’s a program or a script', { exact: false }).waitFor(); if (f === SETUP) { await axe(p, 'A program is refused in a notebook'); await pic(p, 'program-notebook'); } await box.getByRole('button', { name: 'Got it' }).click(); await box.waitFor({ state: 'detached' }); }
+  assert.equal(await p.locator('.cnb-file').count(), 0); await noneKept(p);
+  await pick.setInputFiles(DOCX); await p.locator('.cnb-file', { hasText: 'homework.docx' }).waitFor();
+}
+
 export const myFilesAgainJourneys = {
+  'A program is refused in Messages, whoever sends it and whatever it is called, and says why': programsInMessages,
+  'A program is refused in a learner’s hand-in, and says why': programsHandedIn,
+  'A program is refused in a class notebook, and says why': programsInNotebook,
   'small things in My Files: long names, details, a taken name, the apps grid and programs': small,
   'a double click on Copy copies once and opens nothing': copyTwice,
   'Back after a sound is added is My Files': soundBack,
