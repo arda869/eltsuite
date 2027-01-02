@@ -111,13 +111,11 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       await s.open('two'); await p.locator('.mp-inline .mp-play').click(); await p.waitForFunction(() => navigator.mediaSession.metadata?.title === 'Recording');
       return s;
     },
-    'The player: the number of plays is kept after a reload, a slip costs nothing, and a teacher gives one more': async (b) => {
+    'The player: a play counts when it starts, is kept after a reload, and a teacher gives one more': async (b) => {
       const s = await as(b, { width: 1000, height: 800 }, { plays: 2, seconds: 12 }), { p, demo } = s; const mp = row(p, 'At the harbour'), left = (t) => mp.locator('.mp-plays', { hasText: t }).waitFor(), id = `classes/${demo.classId}/plays/one_${s.made.one}_${s.uid}`, saved = () => p.evaluate((x) => JSON.parse(localStorage.mockfs)[x]?.n ?? 0, id);
       await s.open('one'); await left('2 plays left');
-      // A slip of the finger.
-      await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); await p.waitForTimeout(1500); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour', false); await left('2 plays left'); assert.equal(await saved(), 0);
-      // Heard for five seconds: it counts, once, and pausing doesn’t use another.
-      await mp.locator('.mp-play').click(); await left('1 play left'); assert.equal(await saved(), 1); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour', false); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); assert.equal(await saved(), 1);
+      // It counts as soon as it is heard, once: loading the page again before its end gives nothing back, and pausing doesn’t use another.
+      await mp.locator('.mp-play').click(); await left('1 play left'); assert.ok((await at(mp)) < 4, 'it counted late'); assert.equal(await saved(), 1); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour', false); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); assert.equal(await saved(), 1);
       await p.reload(); await left('1 play left'); await mp.locator('.mp-play').click(); await left('Last play'); await left('No plays left'); assert.equal(await mp.locator('.mp-play').isDisabled(), true); assert.equal(await mp.evaluate((e) => e.offsetHeight), 44); assert.equal(await saved(), 2);
       await p.reload(); await left('No plays left'); assert.equal(await mp.locator('.mp-play').isDisabled(), true);
       // The teacher, at this learner’s answers.
