@@ -15,7 +15,7 @@ if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown',
 // a button of the page), so for the time of a double tap nothing there takes one. Only a tap in the same place, after one on
 // the very sheet that has gone: a tap somewhere else, a swipe or a scroll goes on as ever, and so does a sheet that is still on its way down, which can be caught as before.
 const TWICE = 600;
-const SAME = 48; // px: as far apart as two taps of one finger land
+const SAME = 24; // px: two taps of one finger land closer than this, and the button beside it starts further away
 const SHEETS = '.pho-over, .wn-back, .ctx-sheet, .ctx-scrim';
 const sheetAt = (e: Event) => (e.target as Element).closest?.(SHEETS) ?? null;
 let first: { x: number; y: number; sheet: Element } | null = null; // the last press, when it was on a sheet
