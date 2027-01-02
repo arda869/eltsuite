@@ -18,8 +18,8 @@ import { app, db, rtdb } from '../lib/firebase';
 // `shown` on a section and a page is one yes or no, kept by whoever changes it: learners can only ask for what
 // is shown, so the title of a hidden page never reaches them.
 
-export type Section = { id: string; title: string; itemId?: string | null; colour?: number | null; order: number; hidden?: boolean; shown: boolean; by: string; at: number; deletedAt?: number | null; purgeRequestedAt?: number };
-export type Page = { id: string; sid: string; title: string; order: number; level: number; hidden?: boolean; locked?: boolean; shown: boolean; by: string; byName: string; at: number; deletedAt?: number | null; deletedBy?: string; purgeRequestedAt?: number };
+export type Section = { id: string; title: string; itemId?: string | null; colour?: number | null; order: number; hidden?: boolean; shown: boolean; by: string; at: number; deletedAt?: number | null; deletedByName?: string; purgeRequestedAt?: number };
+export type Page = { id: string; sid: string; title: string; order: number; level: number; hidden?: boolean; locked?: boolean; shown: boolean; by: string; byName: string; at: number; deletedAt?: number | null; deletedBy?: string; /** Kept when a teacher deletes it. A learner deletes only their own, which has their name. */ deletedByName?: string; purgeRequestedAt?: number };
 export type Lesson = { id: string; title: string; order: number; hidden?: boolean };
 export type Me = { uid: string; name: string; teacher: boolean };
 /** A section as the list shows it: a lesson nobody has written in yet has no record. */
@@ -152,13 +152,17 @@ export async function setPage(c: string, p: Page, patch: { hidden?: boolean; loc
   await update(flag(c, `p/${p.id}`), { h: next.hidden || null, l: next.locked || null });
   await updateDoc(pageRef(c, p.id), { ...patch, shown: !next.hidden && sectionShown });
 }
-/** Deleted pages wait in the notebook's bin for 30 days. */
+/** The first page of a lesson's section: the app makes it for the class when somebody opens the notebook, so it isn't
+    that person's, and only a teacher renames or deletes it. The rules know it by its id too. */
+export const firstPage = (sid: string) => `${sid}-1`;
+export const ownPage = (p: Pick<Page, 'id' | 'by'>, me: Me) => me.teacher || (p.by === me.uid && !p.id.startsWith('l-'));
+/** Deleted pages wait in the notebook's bin for 30 days. A learner's own Undo is for a short while: `w` says it was them. */
 export async function deletePage(c: string, me: Me, p: Page) {
-  void set(flag(c, `p/${p.id}/d`), true).catch(say('page flag'));
-  await updateDoc(pageRef(c, p.id), { deletedAt: Date.now(), deletedBy: me.uid, shown: false });
+  void update(flag(c, `p/${p.id}`), { d: true, ...(me.teacher ? {} : { w: me.uid }) }).catch(say('page flag'));
+  await updateDoc(pageRef(c, p.id), { deletedAt: serverNow(), deletedBy: me.uid, shown: false, ...(me.teacher ? { deletedByName: me.name.slice(0, 100) } : {}) });
 }
 export async function restorePage(c: string, p: Page, sectionShown: boolean) {
-  void set(flag(c, `p/${p.id}/d`), null).catch(say('page flag'));
+  void update(flag(c, `p/${p.id}`), { d: null, w: null }).catch(say('page flag'));
   await updateDoc(pageRef(c, p.id), { deletedAt: null, shown: !p.hidden && sectionShown });
 }
 
@@ -208,8 +212,8 @@ export async function setSection(c: string, me: Me, tab: Tab, patch: { title?: s
 export async function deleteSection(c: string, me: Me, tab: Tab, list: Page[]) {
   await set(flag(c, `s/${tab.id}/h`), true);
   const b = writeBatch(db), at = Date.now();
-  b.update(sectionRef(c, tab.id), { deletedAt: at, shown: false });
-  for (const p of list) if (p.sid === tab.id) b.update(pageRef(c, p.id), { deletedAt: at, deletedBy: me.uid, shown: false });
+  b.update(sectionRef(c, tab.id), { deletedAt: at, deletedByName: me.name.slice(0, 100), shown: false });
+  for (const p of list) if (p.sid === tab.id) b.update(pageRef(c, p.id), { deletedAt: at, deletedBy: me.uid, deletedByName: me.name.slice(0, 100), shown: false });
   await b.commit();
 }
 /** A teacher's screen puts right what changed with the lessons: a new name, or a lesson hidden or shown since. */

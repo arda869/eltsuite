@@ -21,7 +21,7 @@ import { NextBanner } from './NextBanner';
 import { ask, askText, tell } from '../lib/ask';
 import { askDelete } from '../lib/askDelete';
 import { mayClose } from '../lib/closingExam';
-import { isLive, liveRef, taughtIn, type LiveState } from '../lib/live';
+import { isLive, liveRef, hadIn, taughtIn, type LiveState } from '../lib/live';
 import { onSnapshot } from 'firebase/firestore';
 import { copyLesson } from '../lib/copy';
 import { copying, NOT_COPIED } from '../lib/fileJobs';
@@ -412,7 +412,7 @@ function FirstSteps({ c, learners, ready, topicNow, onLearners, onAdd }: { c: Cl
 // dates, offers the next one in the list. While a lesson is being taught, the way back to that one.
 function NextLesson({ c, live, items, topics, sessions, edits }: { live: LiveState | null; c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
   const [printing, setPrinting] = useState(false), phone = usePhone();
-  const coming = sessions ? comingUp(sessions, { [c.id]: items })[0] : undefined, next = coming?.item ?? suggested(items, topics, undefined, taughtIn(live)), blank = useNotWritten(c.id, next);
+  const coming = sessions ? comingUp(sessions, { [c.id]: items }, undefined, undefined, { [c.id]: hadIn(live) })[0] : undefined, next = coming?.item ?? suggested(items, topics, undefined, taughtIn(live)), blank = useNotWritten(c.id, next);
   const now = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   if (now) return <NextBanner c={c} live when="Teaching now" title={now.title} what={<><ItemTile item={now} size="sm" /><span>{kindLabel(now)}</span></>}
     acts={<Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}${edits ? '?teach=1' : ''}`}>{edits ? 'Back to the lesson' : 'Open the lesson'}</Link>} />;

@@ -1,0 +1,4 @@
+/* A picture waiting in a message is small, so the words have the room, and it has no empty line for a description. */
+.chat-editor .pic-node > :is(.pic, span:not(.pic-caption)) .pic:not([style*='position']), .chat-editor .pic-node > .pic:not([style*='position']) { width: auto; max-width: 240px; }
+.chat-editor .pic-node .pic img { max-height: 160px; width: auto; }
+.chat-editor .pic-node .pic-caption:not(.has-text) { display: none; }

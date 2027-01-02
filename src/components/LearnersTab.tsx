@@ -17,7 +17,7 @@ import { sameNames } from '../lib/sameNames';
 import { learnerGone } from '../messages/classChat/shut';
 import { addLearners, changeProblem, giveLearnerPin, removeLearner, resetPin, type Learner, type MovedLearner } from '../lib/learners';
 import { MoveLearner, RenameLearner } from './LearnerChange';
-import { LANGUAGES, saveLearnerLangs } from '../lib/langs';
+import { Languages, LangChips } from './LangChips';
 import { isDemo, type ClassDoc } from '../lib/classes';
 import { theme } from '../lib/themes';
 import { pinCardsHtml } from '../lib/pinCards';
@@ -35,7 +35,6 @@ import { LearnerDetail } from './LearnerDetail';
 import { MoreButton } from './MoreButton';
 import { PinButton } from './PinButton';
 import { PhoneSheet, RowSwipe, SheetRow } from './phone';
-import { PickSheet } from './phone/PickSheet';
 import { usePhone } from '../lib/useMedia';
 import { byTouch } from '../lib/touch';
 import type { Inside } from './PhoneClass';
@@ -200,7 +199,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
   }
 
   async function remove(l: Learner) {
-    if (!(await ask(`Remove ${l.displayName} from ${c.name}? Their sign-in stops working, and you won’t see their work here any more. They leave the class chat and every group. You can still read your own chat with them. You can’t undo this.`, { ok: 'Remove learner' }))) return;
+    if (!(await ask(`Remove ${l.displayName} from ${c.name}? Their sign-in stops working, and you won’t see their work here any more. They leave the class chat and every group. What they wrote in Discussion, the class notebook and the chats stays, with their name. You can delete their posts and pages first. You can’t undo this.`, { ok: 'Remove learner' }))) return;
     setBusy(l.id);
     try {
       rowsWillMove('.lr-row');
@@ -369,63 +368,3 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
 
 // What to send one learner so they can get in.
 const howToJoin = (c: ClassDoc, name: string, pin: string) => `Hello ${name}. This is how you get into ${c.name}:\n1. Open ${classJoinLink(c.classCode)}\n2. Type your name: ${name}\n3. Type your PIN: ${pin}`;
-
-// On a phone they are ticked in a sheet, the class's own languages first.
-function Languages({ classId, learner, all, onClose }: { classId: string; learner: Learner; all: Learner[]; onClose: () => void }) {
-  const langs = learner.langs ?? [], used = [...new Set(all.flatMap((l) => l.langs ?? []))];
-  const save = (next: string[]) => void saveLearnerLangs(classId, learner.id, next, all).catch(() => tell('We couldn’t save the languages. Try again.'));
-  const flip = (v: string) => save(langs.includes(v) ? langs.filter((x) => x !== v) : [...langs, v]);
-  return <PickSheet title={`Languages ${learner.displayName.split(' ')[0]} speaks`} many find options={[...new Set([...used, ...LANGUAGES])].map((v) => ({ v, label: v }))} chosen={langs} onPick={flip} onClose={onClose}
-    onOther={(t) => { const v = t.replace(/^./, (x) => x.toUpperCase()); if (!langs.includes(v)) save([...langs, v]); }} foot={tr('Dictionary entries in this class can have a translation in each language. Learners see their own.')} />;
-}
-
-// The languages a learner speaks, as chips. Used for translations in dictionary entries.
-function LangChips({ classId, learner, all, edits }: { classId: string; learner: Learner; all: Learner[]; edits: boolean }) {
-  const langs = learner.langs ?? [];
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState('');
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
-  const used = [...new Set(all.flatMap((l) => l.langs ?? []))];
-  const save = (next: string[]) => void saveLearnerLangs(classId, learner.id, next, all).catch(() => tell('We couldn’t save the languages. Try again.'));
-  const add = (v: string) => {
-    const t = v.trim().replace(/^./, (c) => c.toUpperCase());
-    if (t && !langs.includes(t)) save([...langs, t]);
-    setQ('');
-  };
-  const options = [...used.filter((u) => !LANGUAGES.includes(u)), ...LANGUAGES].filter((x) => !langs.includes(x) && x.toLowerCase().startsWith(q.trim().toLowerCase()));
-  const top = [...used.filter((u) => !langs.includes(u)), ...options.filter((o) => !used.includes(o))].filter((x) => x.toLowerCase().startsWith(q.trim().toLowerCase())).slice(0, 8);
-  return (
-    <span className="lang-chips" ref={ref}>
-      {langs.map((x) => (
-        <span key={x} className="lang-chip">
-          {x}
-          {edits && <button type="button" aria-label={`Remove ${x}`} onClick={() => save(langs.filter((y) => y !== x))}>
-            <UiIcon name="close" size={12} />
-          </button>}
-        </span>
-      ))}
-      {edits && <button type="button" className={'lang-add' + (langs.length ? '' : ' none')} onClick={() => setOpen((o) => !o)} aria-label={`Add a language for ${learner.displayName}`} title="Add a language they speak">
-        {langs.length ? <UiIcon name="plus" size={14} /> : 'Add a language'}
-      </button>}
-      {open && (
-        <span className="lang-pop">
-          <input autoFocus value={q} placeholder="Language" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => (e.key === 'Enter' && (e.preventDefault(), add(top[0] ?? q)), e.key === 'Escape' && setOpen(false))} aria-label="Language" />
-          <span className="lang-opts">
-            {top.map((o) => (
-              <button key={o} type="button" className={used.includes(o) ? 'in-class' : ''} onClick={() => add(o)}>
-                {o}
-              </button>
-            ))}
-          </span>
-          <span className="hint">{tr('Dictionary entries in this class can have a translation in each language. Learners see their own.')}</span>
-        </span>
-      )}
-    </span>
-  );
-}

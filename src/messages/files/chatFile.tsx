@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { pieceIds, toBase64 } from '../../lib/archive';
-import { acceptFor, allowed } from '../../lib/uploads';
+import { acceptFor, allowed, type FileKind } from '../../lib/uploads';
 import { isProgram } from '../../lib/programFile';
 import { NotHere } from '../../lib/uploadPlan';
 import { extOf, sizeText } from '../../lib/fileStore';
@@ -13,14 +13,15 @@ import { FileIcon } from '../../components/FileIcon';
 import './chat-file.css';
 
 // A file a learner sends from their device: kept with the chat in pieces, as voice notes are, and only ever downloaded,
-// never opened inside the app. Documents only: pictures and sounds have ways of their own.
+// never opened inside the app. Documents and sound files: a picture has a way of its own, and so has speaking.
 export type ChatFile = NonNullable<Msg['att']>;
 const PIECE = 450 * 1024;
 export const MOST_BYTES = 5 * 1024 * 1024;
-export const FILE_ACCEPT = acceptFor(['documents']);
+const KINDS: FileKind[] = ['documents', 'sound'];
+export const FILE_ACCEPT = acceptFor(KINDS);
 
 /** Why this file can't be sent, or ''. */
-export const fileStop = (f: File) => !allowed(['documents'], f) ? 'You can only send documents here, such as PDF, Word or PowerPoint files.' : f.size > MOST_BYTES ? 'This file is too big. You can send files up to 5 MB.' : !f.size ? 'This file is empty. Choose another file.' : '';
+export const fileStop = (f: File) => !allowed(KINDS, f) ? 'You can only send documents and sound files here, such as PDF, Word, PowerPoint or MP3.' : f.size > MOST_BYTES ? 'This file is too big. You can send files up to 5 MB.' : !f.size ? 'This file is empty. Choose another file.' : '';
 
 export async function sendFile(c: Chat, me: Person, f: File, more: Pick<Msg, 'replyTo'> = {}) {
   if (await isProgram(f)) throw new NotHere('This file is a program. A program can harm someone’s computer, so you can’t send it.');

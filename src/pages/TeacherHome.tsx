@@ -14,7 +14,7 @@ import { db } from '../lib/firebase';
 import { allKnown, keepKnown } from '../lib/lastKnown';
 import { useAuth } from '../lib/auth';
 import { classDates, isDemo, updateClass, type ClassDoc, type Item } from '../lib/classes';
-import { isLive, liveRef, taughtInEach, type LiveState } from '../lib/live';
+import { hadInEach, isLive, liveRef, taughtInEach, type LiveState } from '../lib/live';
 import { theme } from '../lib/themes';
 import { daysLeft, DELETE_AFTER_DAYS, goesIn, purgeClass, restoreClass } from '../lib/deletion';
 import { useDemoClass } from '../lib/useDemoClass';
@@ -162,8 +162,8 @@ export function TeacherHome() {
   const { sessions, loaded } = useTeacherSessionsState(user?.uid, active.map((c) => c.id)), withCalendar = useAppOn()('timetable');
   const coming = useMemo(() => {
     if (!active.every((c) => items[c.id]) || (withCalendar && !loaded)) return null;
-    return comingUp(withCalendar ? sessions.filter((s) => s.kind === 'class') : [], Object.fromEntries(active.map((c) => [c.id, items[c.id]]))).filter((x) => active.some((c) => c.id === x.classId));
-  }, [active, items, sessions, loaded, withCalendar]);
+    return comingUp(withCalendar ? sessions.filter((s) => s.kind === 'class') : [], Object.fromEntries(active.map((c) => [c.id, items[c.id]])), undefined, undefined, hadInEach(live)).filter((x) => active.some((c) => c.id === x.classId));
+  }, [active, items, sessions, loaded, withCalendar, live]);
   const fromList = useSuggested(active.filter((c) => { const x = coming?.find((k) => k.classId === c.id); return !!x && !x.item; }).map((c) => c.id), items, taughtInEach(live));
   const teach = useNextToTeach(active, items, coming?.[0], taughtInEach(live), coming !== null);
   // The lesson to show at the top: one being taught now, or the next.

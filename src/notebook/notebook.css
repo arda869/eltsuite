@@ -32,6 +32,7 @@ html[data-theme='dark'] .cnb .cnb-tools.ne-bar { background: var(--tools-pill, v
 .cnb-tools .tool:hover:not(:disabled) { background: var(--tools-pill-hover, color-mix(in srgb, var(--ink) 9%, transparent)); }
 .cnb-tools .tool.on, .cnb-tools .tool[aria-checked='true'] { background: var(--tools-pill-on, color-mix(in srgb, var(--ink) 15%, transparent)); }
 .cnb-tools .tool-sep { flex: none; height: 20px; margin: 0 8px; background: var(--tools-pill-line, var(--hair-strong)); }
+.cnb-tools .cnb-tag.is-word:has(span) { gap: 6px; padding: 0 8px; font: 500 13.5px var(--sans); white-space: nowrap; }
 .cnb-tools .tool.cnb-wide { gap: 6px; padding: 0 10px 0 8px; font: 500 13.5px var(--sans); }
 .cnb-tools .tool.cnb-style { justify-content: space-between; min-width: 96px; padding: 0 8px; font: 500 13.5px var(--sans); }
 .cnb-tools .tool.cnb-zoom { min-width: 48px; font: 600 13px var(--sans); font-variant-numeric: tabular-nums; }

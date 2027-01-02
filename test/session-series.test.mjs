@@ -272,3 +272,17 @@ test('a learner’s next lesson is never one in a hidden topic', () => {
   // The class's time still shows, without the lesson's name.
   assert.equal(m.comingUp([ses({ itemId: 'secret' })], { c: m.shownItems([les('secret', '2027-01-04T10:00', 0, { hidden: true })], topics) }, now)[0].item, undefined);
 });
+
+test('a lesson that was taught is not next or now any more, also when it ended before its time', () => {
+  const items = { c: [les('l1', '2027-01-04T10:00'), les('l2', '2027-01-06T10:00')] }, first = (now, had) => m.comingUp([], items, at(now), undefined, { c: had })[0]?.item?.id;
+  const had = (when, itemId = 'l1') => ({ itemId, ended: at(when) });
+  assert.equal(first('2027-01-04T10:20'), 'l1');
+  assert.equal(first('2027-01-04T10:40', had('2027-01-04T10:30')), 'l2', 'it ended during its time');
+  assert.equal(first('2027-01-04T09:58', had('2027-01-04T09:55')), 'l2', 'started and ended a little early');
+  // Taught on another day, or another lesson: this time is still to come.
+  assert.equal(first('2027-01-04T09:58', had('2027-01-03T10:30')), 'l1');
+  assert.equal(first('2027-01-04T10:20', had('2027-01-04T09:55', 'l2')), 'l1');
+  // The same with a time in the calendar; its next week is still there.
+  const s = ses(), all = m.comingUp([s], { c: [les('l1', null)] }, at('2027-01-04T10:20')), less = m.comingUp([s], { c: [les('l1', null)] }, at('2027-01-04T10:20'), undefined, { c: { itemId: all[0].item?.id, ended: all[0].at + 6e5 } });
+  assert.equal(less.length, all.length - 1); assert.ok(less[0].at > all[0].at);
+});

@@ -52,7 +52,7 @@ export function PhoneNotebook({ page, editor, tool, setTool, title, small = 'Not
       {tool.k === 'laser' && <button type="button" className="btn primary cnb-stop" onClick={() => setTool({ k: 'type' })}>Stop pointing</button>}
       {may && !writing && !find && tool.k !== 'laser' && <PhoneMain label="Write" icon="edit" onClick={onWrite} />}
       {writing && !drawing && <WritingBar editor={e} undoing={{ canUndo: can.undo, canRedo: can.redo, undo: () => page?.undo.undo(), redo: () => page?.undo.redo() }} onText={() => setSheet('text')} textOpen={sheet === 'text'} onPicture={onPicture} onAdd={() => setSheet('add')}
-        end={<button type="button" className={'tool cnb-to-card' + (tag === 'word' ? ' on' : '')} aria-pressed={tag === 'word'} disabled={!e} onMouseDown={(x) => x.preventDefault()} onClick={() => e && setTag(e, 'word')}><NbIcon name="word" size={20} /><span>Flashcard</span></button>} />}
+        end={<button type="button" className={'tool cnb-to-card' + (tag === 'word' ? ' on' : '')} aria-label="Practise this word" aria-pressed={tag === 'word'} disabled={!e} onMouseDown={(x) => x.preventDefault()} onClick={() => e && setTag(e, 'word')}><NbIcon name="word" size={20} /><span>Practise</span></button>} />}
       {drawing && <div className="cnb-draw" data-own-touch=""><div className="cnb-tools ne-bar" role="toolbar" aria-label="Draw"><DrawTools tool={tool} setTool={setTool} page={page} /></div></div>}
 
       {sheet === 'sound' && <PhoneSheet title="Sound or video" back={() => setSheet('add')} onClose={close}>{SOUND.map(([from, icon, label]) => <SheetRow key={from} icon={icon} label={label} onClick={then(() => onSound?.(from))} />)}</PhoneSheet>}

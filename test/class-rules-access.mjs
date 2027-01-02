@@ -36,11 +36,11 @@ const utc = new Date(), min = utc.getUTCHours() * 60 + utc.getUTCMinutes();
 if (min > 1430) { console.log('Too close to midnight UTC: wait a few minutes.'); await new Promise((r) => setTimeout(r, 11 * 60_000)); }
 const m0 = new Date().getUTCHours() * 60 + new Date().getUTCMinutes(), OPEN = hoursIn(0, 1440, 'UTC'), SHUT = m0 > 30 ? hoursIn(0, m0 - 10, 'UTC') : hoursIn(m0 + 60, 1440, 'UTC');
 
-let messaging = {}, policy = null, live = null, tries = 0;
+let messaging = {}, policy = null, live = null, ages = {}, tries = 0;
 async function set(next) {
-  ({ messaging = {}, policy = null, live = null } = next);
+  ({ messaging = {}, policy = null, live = null, ages = {} } = next);
   await server(async (db) => {
-    await setDoc(doc(db, 'classes/c1'), { name: 'B1', teacherId: 'ana', coTeachers: { ben: { role: 'co', name: 'Ben' } }, ...(policy ? { org: 'school' } : {}), ...(Object.keys(messaging).length ? { messaging } : {}) });
+    await setDoc(doc(db, 'classes/c1'), { name: 'B1', teacherId: 'ana', ...ages, coTeachers: { ben: { role: 'co', name: 'Ben' } }, ...(policy ? { org: 'school' } : {}), ...(Object.keys(messaging).length ? { messaging } : {}) });
     await setDoc(doc(db, 'orgs/school'), { name: 'School', adminEmails: ['ana@example.com'], teachers: { ana: { role: 'admin' } }, policy: policy ?? {} });
     if (live) await setDoc(doc(db, 'classes/c1/live/state'), { teaching: true, itemId: 'i', updatedAt: Timestamp.now(), ...live }); else await deleteDoc(doc(db, 'classes/c1/live/state'));
     for (const [id, c] of Object.entries(CHATS)) await setDoc(doc(db, 'chats/' + id), c);
@@ -49,7 +49,7 @@ async function set(next) {
 /** Everywhere a learner could write and call, with these settings: the rules and the shared module agree. */
 async function agrees(what, next, kinds = false) {
   await set(next);
-  const r = messageRules({ messaging }, policy), said = live?.chat && (live.updatedAt?.toMillis() ?? Date.now()) > Date.now() - 600_000 && live.teaching !== false ? live.chat : undefined, out = {};
+  const r = messageRules({ ...ages, messaging }, policy), said = live?.chat && (live.updatedAt?.toMillis() ?? Date.now()) > Date.now() - 600_000 && live.teaching !== false ? live.chat : undefined, out = {};
   for (const [id, c] of Object.entries(CHATS)) {
     const can = !whyNot(r, c, { now: Date.now(), live: said }); out[id] = can;
     await is(can, () => send('u-mia', 'mia', id), `${what}: words in ${id}`); tries++;
@@ -80,6 +80,9 @@ try {
   // ---- what a class for under 13s starts with
   const young = startFor('under13'); await agrees('under 13', { messaging: young.messaging }, true);
   await agrees('only teachers write in the class chat', { messaging: { write: 'teachers' } });
+  for (const a of [{ ages: 'under13' }, { ages: 'teens' }, { learningProfile: { ageGroup: 'Young learners' } }]) { await agrees(`calls where nobody chose, ${JSON.stringify(a)}`, { ages: a }); await agrees('and where the teacher did', { ages: a, messaging: { calls: 'free' } }); }
+  for (const messaging of [{ chat: false, calls: 'free' }, { mode: 'teacher', calls: 'free' }, { mode: 'groups', calls: 'free' }]) await agrees(`calls to people they can write to, ${JSON.stringify(messaging)}`, { messaging });
+  await agrees('class chats off in the school', { messaging: { calls: 'free' }, policy: { messages: { chats: false } } });
   await agrees('nobody calls', { messaging: { calls: 'off' } }); await agrees('calls to teachers', { messaging: { calls: 'teachers' } });
   for (const k of ['pictures', 'gifs', 'voice', 'questions', 'files', 'links']) await agrees('without ' + k, { messaging: { no: [k], learnerElements: true } }, true);
   await agrees('everything', { messaging: { no: [], learnerElements: true } }, true);
@@ -196,6 +199,17 @@ try {
   await talk('learners only reply', { learnersStart: false }); await talk('posts wait', { approval: true }); await talk('no replies to each other', { replies: false });
   await talk('no links', { no: ['links'] }); await talk('no pictures', { no: ['pictures'] }); await talk('neither', { no: ['links', 'pictures'] });
   await talk('discussion, inside the times', { hours: OPEN }); await talk('discussion, outside the times', { hours: SHUT });
+
+  // ---- a class that has ended: the board is there to read, and nobody in it writes any more
+  await server(async (db) => { await updateDoc(doc(db, 'classes/c1'), { status: 'archived' }); });
+  await is(true, () => getDoc(doc(threads('u-mia'), 'by-ana')), 'an ended class: reading'); await is(false, () => addDoc(threads('u-mia'), topic('u-mia', 'mia')), 'an ended class: starting'); await is(false, () => addDoc(collection(threads('u-mia'), 'by-ana', 'posts'), post('u-mia', 'mia')), 'an ended class: a reply');
+  await server(async (db) => { await updateDoc(doc(db, 'classes/c1'), { status: 'active' }); });
+
+  // ---- a learner's languages: their own to change, and nothing else about them
+  await server(async (db) => { for (const k of ['mia', 'leo']) await setDoc(doc(db, 'classes/c1/learners', k), { displayName: names[k], authUid: 'u-' + k, langs: ['Turkish'] }); });
+  const langs = (u, k, v) => updateDoc(doc(as(u), 'classes/c1/learners', k), v);
+  await is(true, () => langs('u-mia', 'mia', { langs: ['Turkish', 'Cantonese'] }), 'my languages'); await is(true, () => langs('ana', 'mia', { langs: [] }), 'the teacher changing them');
+  await is(false, () => langs('u-mia', 'leo', { langs: [] }), 'a classmate’s languages'); await is(false, () => langs('u-mia', 'mia', { langs: ['Turkish'], displayName: 'Other' }), 'a name with them'); await is(false, () => langs('u-mia', 'mia', { langs: Array(13).fill('x') }), 'too many');
 
   // ---- the line learners read about the organisation: its admins write it, and nothing private is in it
   await set({ policy: {} });

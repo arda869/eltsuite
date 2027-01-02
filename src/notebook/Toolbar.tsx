@@ -105,7 +105,7 @@ function HomeTools({ e, onDefinition, onNote }: { e: Editor | null; onDefinition
     </span>
     <Sep />
     <span className="cnb-g" role="group" aria-label="Tags">
-      {TAGS.map((t) => <ToolButton key={t.k} label={t.label} tip={`Tag: ${t.label.toLowerCase()}`} className={`cnb-tag is-${t.k}`} on={tag === t.k} disabled={!e} onClick={() => e && setTag(e, t.k)}><NbIcon name={t.k} /></ToolButton>)}
+      {TAGS.map((t) => <ToolButton key={t.k} label={t.label} tip={t.k === 'word' ? 'Practise this word in My words on Home' : `Tag: ${t.label.toLowerCase()}`} className={`cnb-tag is-${t.k}`} on={tag === t.k} disabled={!e} onClick={() => e && setTag(e, t.k)}><NbIcon name={t.k} />{t.k === 'word' && <span>{t.label}</span>}</ToolButton>)}
     </span>
     <Sep />
     {e ? <span className="cnb-g">

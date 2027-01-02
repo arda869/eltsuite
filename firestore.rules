@@ -1029,14 +1029,21 @@ service cloud.firestore {
               && request.resource.data.keys().hasOnly(['sid', 'title', 'order', 'level', 'hidden', 'locked', 'shown', 'by', 'byName', 'at', 'deletedAt'])
               && request.resource.data.order is number && request.resource.data.level in [0, 1, 2]
               && request.resource.data.hidden == false && request.resource.data.locked == false && request.resource.data.shown == true && request.resource.data.deletedAt == null));
-        // A learner renames, or puts in the bin, a page they made.
+        // A learner renames, or puts in the bin, a page they made. Not a lesson's first page: the app makes that one for
+        // the class, in the name of whoever opens the notebook first (firstPage in src/notebook/data.ts).
+        function nbFirst(id) { return id.matches('l-.*'); }
         allow update: if nbOpen() && (teachesClass(classId)
-          || (memberOf(classId) && resource.data.by == request.auth.uid && resource.data.shown == true && resource.data.locked == false
+          || (memberOf(classId) && resource.data.by == request.auth.uid && !nbFirst(pid) && resource.data.shown == true && resource.data.locked == false
             && request.resource.data.title is string && request.resource.data.title.size() <= 200
             && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title'])
               || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedAt', 'deletedBy', 'shown']) && request.resource.data.shown == false
                 // now, give or take a wrong clock: an old date would skip its 30 days in the bin
-                && request.resource.data.deletedAt is number && request.resource.data.deletedAt > request.time.toMillis() - 172800000 && request.resource.data.deletedAt < request.time.toMillis() + 172800000 && request.resource.data.deletedBy == request.auth.uid))));
+                && request.resource.data.deletedAt is number && request.resource.data.deletedAt > request.time.toMillis() - 172800000 && request.resource.data.deletedAt < request.time.toMillis() + 172800000 && request.resource.data.deletedBy == request.auth.uid)))
+          // Undo, for a quarter of an hour: only what they put in the bin themselves, and only back as it was.
+          || (memberOf(classId) && resource.data.by == request.auth.uid && resource.data.get('deletedBy', '') == request.auth.uid && resource.data.get('purgeRequestedAt', null) == null
+            && resource.data.deletedAt is number && resource.data.deletedAt > request.time.toMillis() - 900000
+            && resource.data.hidden == false && nbSection(resource.data.sid).shown == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedAt', 'shown']) && request.resource.data.deletedAt == null && request.resource.data.shown == true));
         allow delete: if teachesClass(classId);
       }
       // Files on its pages, in parts, added by teachers (src/notebook/files.ts). Named by an id nobody can guess.
@@ -1236,7 +1243,7 @@ service cloud.firestore {
       // Off for the class or the whole organisation: learners neither read nor write.
       function discIsOn() { return disc().get('on', true) != false && orgPolicyOf(classData(classId)).get('discussions', {}).get('on', true) != false; }
       // (somebody with no place in the class has no learner to read, and is refused)
-      function discCanPost() { return signedIn() && myLearner() is string && discIsOn() && inHours(disc().get('hours', null)) && !(myLearner() in disc().get('muted', [])); }
+      function discCanPost() { return signedIn() && myLearner() is string && classData(classId).get('status', 'active') == 'active' && discIsOn() && inHours(disc().get('hours', null)) && !(myLearner() in disc().get('muted', [])); }
       // Links, and links to a picture, when the class has them in posts.
       function discText(text) {
         let no = disc().get('no', []);
@@ -1306,6 +1313,11 @@ service cloud.firestore {
       match /learners/{learnerId} {
         allow read: if viewsClass(classId) || runsClass(classId);
         allow write: if managesLearners(classId);
+        // The languages they see translations in are theirs to change too, and nothing else is.
+        allow update: if memberOf(classId)
+          && get(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid)).data.learnerId == learnerId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['langs'])
+          && request.resource.data.langs is list && request.resource.data.langs.size() <= 12 && request.resource.data.langs.join('').size() <= 400;
       }
       // A cover teacher has no PINs: with one, they could sign in as a learner after their days.
       match /secrets/{learnerId} {
@@ -1629,8 +1641,13 @@ service cloud.firestore {
     function learnerMayCall(c) {
       let cls = classData(myClass());
       let o = orgPolicyOf(cls).get('messages', {});
-      let calls = [talkOf(cls).get('calls', 'free'), o.get('calls', 'free')];
-      return c.createdBy != 'class' && talkIsOn(talkOf(cls), o) && !('off' in calls) && (!('teachers' in calls) || withOneTeacher(c));
+      let m = talkOf(cls);
+      let young = cls.get('ages', '') == 'under13' || (cls.get('ages', '') == '' && cls.get(['learningProfile', 'ageGroup'], '') == 'Young learners');
+      let calls = [m.get('calls', young ? 'teachers' : 'free'), o.get('calls', 'free')];
+      // Never somebody they can't write to. Without a class chat, learners call their teachers only.
+      return c.createdBy != 'class' && talkIsOn(m, o) && !('off' in calls) && (withOneTeacher(c)
+        || (!('teachers' in calls) && m.get('chat', true) != false && o.get('chats', true) != false
+          && (c.kind == 'group' ? m.get('mode', 'free') != 'teacher' && o.get('who', 'free') != 'teacher' : m.get('mode', 'free') == 'free' && o.get('who', 'free') == 'free')));
     }
     // A voice note: a small sound kept with the chat, its length and its levels. The organisation decides whether there are
     // any (policy.voiceNotes): a teacher's own, or the one a learner's class belongs to. Its words are the server's.

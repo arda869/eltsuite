@@ -16,18 +16,23 @@ const NOT_AT_FIRST = ['files'];
 const least = (order, a, b) => order[Math.min(...[a, b].map((x) => { const i = order.indexOf(x); return i < 0 ? order.length - 1 : i; }))];
 const some = (...lists) => KINDS.filter((k) => lists.some((l) => Array.isArray(l) && l.includes(k)));
 
+/** Whom learners can call at most: never somebody they can't write to, so without a class chat, or with messages to teachers
+ *  only, it is their teachers. Where nobody has chosen, a class of under 13s calls its teachers only. */
+export const mostCalls = (r) => (r.chat && r.who !== 'teacher' ? 'free' : 'teachers');
+const young = (c) => c?.ages === 'under13' || (!c?.ages && c?.learningProfile?.ageGroup === 'Young learners');
 /** The class's messages. `org` is the organisation's policy, or none. */
 export function messageRules(c, org) {
   const m = c?.messaging ?? {}, o = org?.messages ?? {}, mode = m.mode ?? 'free', on = mode !== 'off' && o.on !== false;
   const who = least(WHO, mode === 'off' ? m.was : mode, o.who);
+  const chat = on && m.chat !== false && o.chats !== false;
   return {
     on,
-    chat: on && m.chat !== false && o.chats !== false,
+    chat,
     shown: m.chat !== false && o.chats !== false, // learners see the class chat, also to read it while messages are off
     write: m.write === 'teachers' ? 'teachers' : 'all',
     lesson: ['teachers', 'off'].includes(m.lesson) ? m.lesson : 'all',
     who,
-    calls: on ? least(CALLS, m.calls, o.calls) : 'off',
+    calls: on ? least(CALLS, least(CALLS, m.calls ?? (young(c) ? 'teachers' : 'free'), o.calls), mostCalls({ chat, who })) : 'off',
     no: some(m.no ?? NOT_AT_FIRST, o.no, m.learnerElements === false ? ['questions'] : [], org?.voiceNotes === false ? ['voice'] : []),
     hours: [m.hours, o.hours].filter(isHours),
   };
@@ -150,5 +155,6 @@ export function whyNot(r, chat, { now, live } = {}) {
   } else if (chat.kind === 'group' ? r.who === 'teacher' : r.who !== 'free' && !Object.values(chat.roles ?? {}).includes('teacher')) return 'who';
   return isOpen(r.hours, now) ? '' : 'hours';
 }
+const withTeacher = (chat) => chat.kind === 'dm' && Object.values(chat.roles ?? {}).includes('teacher');
 /** Whether a learner can start a call here. */
-export const mayCall = (r, chat) => r.on && !isClassChat(chat) && (r.calls === 'free' || (r.calls === 'teachers' && chat.kind === 'dm' && Object.values(chat.roles ?? {}).includes('teacher')));
+export const mayCall = (r, chat) => r.on && !isClassChat(chat) && ((r.calls === 'free' && (chat.kind === 'group' || r.who === 'free' || withTeacher(chat))) || (r.calls === 'teachers' && withTeacher(chat)));
