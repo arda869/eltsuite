@@ -137,6 +137,8 @@ export const resultsJourneys = ({ session, BASE, axe = async () => {}, A11Y_FOUN
         [`${C}/answers/part-0_${mia.uid}`]: { ...base('part', 'part-0'), responses: { g0: 'went' }, checked: false },
         [`${C}/extraTime/i_unit_${mia.id}`]: { scope: 'i_unit', itemId: 'unit', learnerId: mia.id, percent: 50, minutes: 0 } });
       await put(p, { [`users/${mia.uid}`]: { textSize: 'XL', avatar: 'cat' } });
+      const DECK = { setId: 'deck-trip', title: 'Words for a trip', cfg: { fields: [{ id: 'word', name: 'Front', type: 'text' }, { id: 'meaning', name: 'Back', type: 'text' }], front: ['word'], back: ['meaning'], look: { style: 'classic', font: 'serif', size: 'm', pic: 'top', align: 'center' }, answers: 'whole' }, cards: [['ticket', 'what you buy before a trip'], ['platform', 'where you wait for a train']].map(([word, meaning], i) => ({ id: 'c' + i, order: i, f: { word, meaning } })), copiedAt: Date.now() };
+      await put(p, { [`${C}/items/trip`]: { type: 'flashcards', title: 'Words for a trip', order: 9, topicId: null, hidden: false, locked: false, createdAt: Date.now(), deckUse: { ways: ['flashcards'], who: 'individual', ask: 'back', done: { k: 'known' } }, deck: DECK } });
       const M = await learner(s, 'Mia', { width: 390, height: 844 }), home = async () => { await M.goto(BASE + '/'); await M.getByRole('heading', { name: /^Hello/ }).waitFor({ timeout: 60000 }); };
       // While the class goes on: a test says the learner's own time, and the largest text keeps the page as wide as the phone.
       await home(); await until(M, 'the test doesn’t say the learner’s own time', async () => { const t = await says(M); return t.includes('68 min') && !t.includes('45 min'); });
@@ -152,6 +154,8 @@ export const resultsJourneys = ({ session, BASE, axe = async () => {}, A11Y_FOUN
       await M.goto(`${BASE}/learn/part?task=part-0`); await M.getByText('This class has ended.').waitFor({ timeout: 60000 }); await M.locator('.task-frame .gap-input').first().waitFor();
       assert.ok(await M.locator('.task-frame .gap-input').first().isDisabled(), 'an answer can be written'); assert.equal(await M.getByRole('button', { name: /^(Check|Finish anyway|Hand in)/ }).count(), 0); await axe(M, 'A lesson of a class that has ended', A11Y_FOUND); await shot(M, 'lesson-class-has-ended');
       await M.goto(`${BASE}/learn/unit`); await M.getByText('You can’t start this test any more.').waitFor({ timeout: 60000 }); assert.equal(await M.getByRole('button', { name: 'Start the test' }).count(), 0);
+      // Flashcards open still, to practise.
+      await M.goto(`${BASE}/learn/trip`); await M.getByText('This class has ended. You can still practise these cards, but we don’t save your practice.').waitFor({ timeout: 60000 }); await M.getByText('ticket').or(M.getByText('platform')).first().waitFor(); await shot(M, 'cards-class-has-ended');
       return s;
     },
   };
