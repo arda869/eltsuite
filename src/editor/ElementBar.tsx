@@ -17,7 +17,7 @@ import { openTableRows } from './tableMenu';
 import { BAR_EDITORS, ELEMENT_STATE, ELEMENT_PARTS, ElementChoices, elementKind, elementName, kindFlag, OPEN_SETTINGS, placeKit, quickChoices, type BarChoice, type ElementProps } from './elementKinds';
 import { chooseElement, elementTab, frontElementTab, setElementForm, useElementTab } from './elementTabCore';
 export { openElementSettings } from './elementKinds';
-import { presetName, presetsHere, untouchedPreset } from './startAs';
+import { presetName, presetsHere, readyChoice, untouchedPreset } from './startAs';
 import './element-bar.css';
 import { pagesKey } from '../lib/shortcuts';
 import { drawOnLook } from '../typing/later';
@@ -601,6 +601,13 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
   const into = own && own !== true ? own : null;
   const extra = into && started ? presetsHere(node).filter((p) => !(p.key in into.same)) : [];
   const startIn = (c: Extract<BarChoice, { type: 'select' }>) => {
+    const ready = into && c.label === into.choice && !started ? readyChoice(node) : null;
+    // Its answer is marked, say: it is still that question, and another kind keeps what was added.
+    if (ready) {
+      const kinds = presetsHere(node).filter((p) => !(p.key in into!.same)), words = (v: string) => kinds.find((p) => p.key === v)?.make().attrs?.options as string[] | undefined;
+      return { ...c, value: ready, options: [...c.options.filter((o) => o.value !== c.value), ...kinds.map((p) => ({ value: p.key, label: presetName(p.key) }))],
+        set: (v: string) => { const options = words(v); if (options) update({ options, correct: Number(node.attrs.correct) < options.length ? node.attrs.correct : -1 }); else c.set(v); } };
+    }
     if (!into || c.label !== into.choice || !started) return c;
     const way = (v: string) => extra.find((p) => p.key === v)?.key ?? Object.keys(into.same).find((k) => into.same[k] === v && presetsHere(node).some((p) => p.key === k));
     return {

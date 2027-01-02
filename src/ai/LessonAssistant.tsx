@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { isHere } from '../lib/site';
 import { allHeard, hearKey, ListeningCheck, toHear } from './ListeningCheck';
 import { WayChoice } from '../media/WayChoice';
@@ -251,7 +252,7 @@ function LessonAssistantPanel() {
       const failure = e as { message?: string; code?: string; details?:{resumable?:boolean;review?:Review} };
       if(failure.details?.resumable)setReviewRetry({action,extra});
       if(failure.details?.review)setReviewIssues([...failure.details.review.criticalErrors,...failure.details.review.checks.filter(c=>c.score<4).map(c=>c.criterion+': '+c.evidence)].slice(0,8));
-      setError(failure.message || 'We couldn’t finish that. Your work is still here.');
+      setError(saidOr(failure, 'We couldn’t finish that. Your work is still here.'));
       // A timeout can hide a completed request: keep its ID for a safe retry.
       if (!['functions/deadline-exceeded', 'functions/internal', 'functions/unavailable'].includes(failure.code ?? '') && !failure.message?.includes('still running')) pending.current = null;
       if (failure.message?.includes('Start a new generation')) pending.current = null;

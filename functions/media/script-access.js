@@ -3,7 +3,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from '../errors/schedule.js';
 import { linesIn, partOf, partsIn, samePart } from './recording-part.js';
-import { savedMediaMode } from './media-mode.js';
+import { modeFor, savedMediaMode, testOf } from './media-mode.js';
 import { teachesNow } from '../learning/cover-rules.js';
 import { sharedLesson } from '../learning/shared-lesson.js';
 
@@ -11,18 +11,14 @@ const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const denied = () => new HttpsError('permission-denied', 'You don’t have access to this script here.');
 export { savedMediaMode };
 
-/** Has their teacher turned on “The script is always there” for this learner (classes/{c}/support)? */
-export async function alwaysHasScript(cls, { uid, learnerId, itemId, item, taskId, task }) {
-  if (!id(learnerId)) return false;
-  // Not in a test, unless its teacher allows it there (`exam.scripts`): it may be a test of what they hear. It is there
-  // again once this learner has handed it in and the results are out.
-  const whole = item?.type === 'exam', exam = whole ? item.exam ?? {} : task?.exam;
-  if (exam && exam.scripts !== true) {
-    if (!(whole ? item.examReleased : task.examReleased)) return false;
-    const run = await cls.collection('examRuns').doc(`${whole ? `i_${itemId}` : `t_${taskId}`}_${uid}`).get();
-    if (!run.get('submittedMs') || run.get('held')) return false;
-  }
-  return (await cls.collection('support').doc(learnerId).get()).get('script') === true;
+/** When this learner sees a script here (media-mode.js). Nobody signed in, or not in the class: a printed code alone. */
+async function modeOfLearner(cls, mode, { uid, learnerId, itemId, item, taskId, task }) {
+  if (!id(learnerId)) return modeFor(mode, { item, task });
+  const [run, support] = await Promise.all([
+    testOf(item, task) ? cls.collection('examRuns').doc(`${item.type === 'exam' ? `i_${itemId}` : `t_${taskId}`}_${uid}`).get() : null,
+    cls.collection('support').doc(learnerId).get(),
+  ]);
+  return modeFor(mode, { item, task, run: run?.data(), helps: support.get('script') === true });
 }
 
 /** The grant for one placement of a recording: the same one each time. Its caller checks who asks. */
@@ -88,7 +84,7 @@ export async function accessMediaScript(db, auth, input, now = Date.now()) {
   const content = task.restricted ? (await taskRef.collection('private').doc('body').get()).get('content') : task.content;
   let mode = savedMediaMode(content, mediaId);
   if (!mode) throw denied();
-  if (!teacher && memberSnap?.exists && (mode === 'none' || mode === 'after') && await alwaysHasScript(cls, { uid: auth.uid, learnerId: memberSnap.get('learnerId'), itemId, item, taskId, task })) mode = 'button';
+  if (!teacher) mode = await modeOfLearner(cls, mode, { uid: auth?.uid, learnerId: memberSnap?.exists ? memberSnap.get('learnerId') : '', itemId, item, taskId, task });
   if (!teacher && mode === 'none') return { mode, script: [] };
   return giveScript(db, auth, { root: cls, content, mode, teacher, input, now });
 }

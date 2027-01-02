@@ -94,4 +94,30 @@ export const practiseJourneys = ({ session, axe, BASE, out }) => ({
     if (s.errors.length) throw Error(s.errors.join('; '));
     return s;
   },
+  'What to practise again: after a test it is a new lesson, and a test somebody has started changes only after a question': async (b) => {
+    const s = await session(b), p = s.p, { classId, itemId } = s.demo, root = `classes/${classId}`, want = (ok, say) => { if (!ok) throw Error(say); };
+    await seedPractise(p, s.demo);
+    await p.evaluate(({ root, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), at = Date.now() - 3600_000; Object.assign(fs[`${root}/items/${itemId}`], { type: 'exam', exam: { minutes: null, test: true }, examReleased: true, title: 'Unit 4 test' });
+      for (const [k, a] of Object.entries(fs)) if (k.startsWith(`${root}/answers/trip_`)) {
+        fs[`${root}/examRuns/i_${itemId}_${a.learnerUid}`] = { scope: 'i_' + itemId, uid: a.learnerUid, learnerId: a.learnerId, name: 'x', startMs: at - 60000, submittedMs: a.checked ? at : null };
+        if (a.checked) fs[`${root}/answers/__exam_${itemId}_${a.learnerUid}`] = { learnerUid: a.learnerUid, learnerId: a.learnerId, itemId, taskId: '__exam__', responses: {}, checked: false, examSubmittedMs: at };
+      }
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { root, itemId });
+    const tasks = (item) => p.evaluate((at) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith(at) && !k.slice(at.length).includes('/')).length, `${root}/items/${item}/tasks/`), shot = (n) => process.env.PICTURES && p.screenshot({ path: `${process.env.PICTURES}${n}.png` });
+    await openResults(p, BASE, classId, 'Unit 4 test');
+    const make = p.getByRole('region', { name: 'What to practise again' }).getByRole('button', { name: /^Make a practice task/ }), win = p.getByRole('dialog', { name: 'Make a practice task with AI' });
+    await make.click(); await win.getByText('A weekend away').waitFor(); await win.getByText('The test stays as it is. A new lesson is hidden until you show it.').waitFor();
+    want(!(await win.getByRole('button', { name: 'Add to this lesson' }).count()) && !(await win.getByLabel('Where to put the new task').count()), 'The practice is offered a place in the test'); await axe(p, 'Practice after a test', out); await shot('practice-after-a-test');
+    await win.getByRole('button', { name: 'Make a new lesson with it' }).click(); await win.waitFor({ state: 'detached' });
+    await p.getByText('“A weekend away” is a new lesson now. Learners can’t see it until you show it.').waitFor(); want((await tasks(itemId)) === 1, 'The test has changed');
+    await p.getByRole('button', { name: 'Open the lesson' }).click(); await p.waitForURL(/\/lesson\/tool_/); await p.getByText('A weekend away').first().waitFor();
+    // In the test itself, a new task is a question first.
+    await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`); const add = async () => { await p.locator('.task-insert--labelled summary').click(); await p.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: /^New task/ }).click(); }, ask = p.locator('.ask');
+    await add(); await ask.getByText('Learners have started “Unit 4 test”.').waitFor(); await ask.getByText('If you add a task, it isn’t the same test for everyone: learners who have handed it in don’t get the new task. Add it anyway?').waitFor(); await shot('add-to-a-started-test');
+    await ask.getByRole('button', { name: 'Cancel' }).click(); await p.waitForTimeout(1500); want((await tasks(itemId)) === 1, 'A task was added without a yes');
+    await add(); await ask.getByRole('button', { name: 'Add it to the test' }).click(); for (let i = 0; i < 40 && (await tasks(itemId)) !== 2; i++) await p.waitForTimeout(250); want((await tasks(itemId)) === 2, 'The task was not added after a yes');
+    if (s.errors.length) throw Error(s.errors.join('; ')); return s;
+  },
 });

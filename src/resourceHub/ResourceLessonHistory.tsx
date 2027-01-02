@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import type { JSONContent } from '@tiptap/react';
@@ -40,7 +41,7 @@ export function ResourceLessonHistory() {
   const [taskId, setTaskId] = useState<string>('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { void lessonLiveApi<{ runs: LessonLiveRun[] }>('history', fileId ? { fileId } : { resourceId }).then(result => setRuns(result.runs), cause => setError((cause as Error).message)); }, [resourceId, fileId]);
+  useEffect(() => { void lessonLiveApi<{ runs: LessonLiveRun[] }>('history', fileId ? { fileId } : { resourceId }).then(result => setRuns(result.runs), cause => setError(saidOr(cause))); }, [resourceId, fileId]);
   // Lessons taught in the class screens have the class reports; lessons from before keep their own results.
   const [taught, setTaught] = useState<PastLesson[] | null>(null);
   const [open, setOpen] = useState<PastLesson | null>(null);
@@ -49,14 +50,14 @@ export function ResourceLessonHistory() {
     void lessonSessionApi<{ sessions: PastLesson[] }>('history', { fileId }).then(result => {
       setTaught(result.sessions);
       setOpen(result.sessions.find(one => one.classId === params.get('lesson')) ?? null);
-    }, cause => { setTaught([]); setError((cause as Error).message); });
+    }, cause => { setTaught([]); setError(saidOr(cause)); });
   }, [fileId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const requested = params.get('run'); if (requested && runs.some(run => run.runId === requested) && selected?.run.runId !== requested) void show(requested); }, [runs, params]); // eslint-disable-line react-hooks/exhaustive-deps
   const show = async (runId: string, nextTaskId = '') => {
     setOpen(null);
     setBusy(true); setError('');
     try { setSelected(await lessonLiveApi<LessonResult>('result', { runId, ...(nextTaskId ? { taskId: nextTaskId } : {}) })); setTaskId(nextTaskId); }
-    catch (cause) { setError((cause as Error).message); }
+    catch (cause) { setError(saidOr(cause)); }
     finally { setBusy(false); }
   };
   const place = hubOrLessons(!!fileId);

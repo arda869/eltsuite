@@ -90,7 +90,7 @@ export function MicMeter({ check, word = true }: { check: MicCheck; word?: boole
   return (
     <span className="sx-level">
       <span className="daw-meter" role="meter" aria-label="Microphone level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={now.word || 'Listening'}><span style={{ width: pct + '%' }} className={now.level > 0.97 ? 'hot' : ''} /></span>
-      {word && <b className={now.word === 'Good level' ? 'good' : ''}>{now.word || 'Say something'}</b>}
+      {word && <b className={now.word === 'Good level' ? 'good' : now.word === 'Too loud' ? 'loud' : ''}>{now.word || 'Say something'}</b>}
     </span>
   );
 }

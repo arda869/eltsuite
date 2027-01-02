@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { LessonEditor } from '../lib/pages';
 import { ClassPic, ClassRows } from '../components/ClassPick';
 import { Chevron } from '../components/Chevron';
@@ -173,7 +174,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onItems, phon
       const to = await startLessonSession(d.id);
       if (to) navigate(to);
     }
-    catch (cause) { setLiveError((cause as Error).message); }
+    catch (cause) { setLiveError(saidOr(cause)); }
     finally { setLiveBusy(false); }
   };
   // Teach live from the Resource Hub opens your copy here with ?teach=1: it goes live straight away.

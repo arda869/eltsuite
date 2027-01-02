@@ -176,6 +176,7 @@ import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import { PdfPreview } from '../components/PdfPreview';
 import { pageOf, pdfJob, savePdf } from '../lib/pdfJob';
 import { splitKey, type Responses } from '../lib/questions';
+import { saidOr } from '../lib/saidOr';
 const InsertGallery = later(() => import('../editor/InsertGallery').then((m) => m.InsertGallery));
 const OwnAiWindow = later(() => import('../editor/OwnAiWindow').then((m) => m.OwnAiWindow));
 
@@ -490,7 +491,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             const how = { space, shared: true, step: () => undoOf(ed)?.stopCapturing() };
             if (isOldScript(plain)) {
               e.preventDefault();
-              void pasteAnswer(ed, plain, { ...how, types: SUITE_TYPES }).catch((error) => void tell(`We couldn’t paste that here. ${error instanceof Error ? error.message : ''}`));
+              void pasteAnswer(ed, plain, { ...how, types: SUITE_TYPES }).catch((error) => void tell(`We couldn’t paste that here. ${saidOr(error, 'Try again.')}`));
               return true;
             }
             // Text with elements in curly brackets, from an AI chat or from “Copy as text”.

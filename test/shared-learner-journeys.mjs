@@ -87,6 +87,33 @@ export const sharedLearnerJourneys = ({ session, BASE }) => ({
     need(copy.all['users/teacher1/media/' + pic]?.data, 'The copy’s picture isn’t in the teacher’s own files'); need(copy.all['users/teacher1/media/' + sound]?.script?.length, 'The copy’s sound isn’t in the teacher’s own files, or has lost its script');
     return s;
   },
+  'Shared with a learner: a PDF from My Files in a lesson opens for the learner and for a colleague, with only the pages chosen': async (b) => {
+    const s = await session(b), { p } = s; await seedPeople(p, BASE); await lesson(p, await things(p));
+    await put(p, "f['sharedDocs/train-file/tasks/look'].content = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Look at the worksheet.' }] }] }; f['sharedDocs/train-file/tasks/look'].instructions = 'Complete the worksheet.'; delete f['sharedDocs/train-file/tasks/speak'];");
+    // Two pages: the worksheet, with a link to the page after it, and the answers.
+    await p.evaluate(async () => {
+      const { PDFDocument, StandardFonts, PDFName, rgb } = await import('/node_modules/pdf-lib/dist/pdf-lib.esm.js'), out = await PDFDocument.create(), font = await out.embedFont(StandardFonts.Helvetica), one = out.addPage([595, 842]), two = out.addPage([595, 842]);
+      one.drawText('At the station', { x: 60, y: 760, size: 26, font }); ['1  The train is on platform ____.', '2  It leaves at ____.', '3  A return ticket is ____ pounds.'].forEach((t, i) => one.drawText(t, { x: 60, y: 700 - i * 44, size: 15, font })); two.drawRectangle({ x: 0, y: 0, width: 595, height: 842, color: rgb(0.8, 0.1, 0.1) }); two.drawText('SECRET ANSWERS', { x: 60, y: 760, size: 26, font });
+      const link = out.context.register(out.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [60, 540, 200, 560], Dest: [two.ref, 'Fit'] })); one.node.set(PDFName.of('Annots'), out.context.obj([link]));
+      const { newPdf } = await import('/src/pdf/pageTools.ts'); await newPdf({ uid: 'teacher1', name: 'Arda' }, 'Station worksheet', await out.save());
+    });
+    await p.goto(`${BASE}/doc/train-file`); await p.locator('.task-frame, .frame-inner').first().waitFor({ timeout: 30000 }); await p.getByRole('button', { name: 'Add to task' }).first().click(); await p.getByRole('dialog').waitFor(); await p.keyboard.type('pdf', { delay: 40 }); await p.waitForTimeout(400); await p.keyboard.press('Enter');
+    const w = p.getByRole('dialog', { name: 'Add a PDF' }); await w.getByRole('button', { name: /Station worksheet/ }).click(); await w.getByLabel('To page').fill('1'); await w.getByText('1 of 2 pages selected', { exact: false }).waitFor(); await w.getByRole('button', { name: /^Add/ }).last().click(); await w.waitFor({ state: 'detached', timeout: 20000 });
+    const drawn = (x, where = '') => x.waitForFunction((at) => [...document.querySelectorAll(at + ' .pdf-stack canvas')].some((c) => { if (c.width < 100) return false; const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0; for (let i = 0; i < px.length; i += 4) if (px[i] < 120 && px[i + 3] > 200) ink++; return ink > 200; }), where, { timeout: 30000 });
+    await drawn(p); await shot(p, 'pdf-teacher'); await p.waitForFunction(() => /pdfBlock/.test(JSON.stringify(Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => k.startsWith('sharedDocs/train-file/tasks/')))), null, { timeout: 20000 });
+    const l = await learner(s, BASE, 'Mia', false); const me = await l.evaluate(async () => (await import('/src/lib/firebase.ts')).auth.currentUser.uid); await put(p, "const d = f['sharedDocs/train-file']; d.members = { [arg]: { role: 'view', name: 'Mia' } }; d.memberIds = [arg];", me);
+    await closed(l, ['users/teacher1/', 'sharedDocs/train-file/tasks', 'sharedDocs/train-file/taskNotes', 'sharedDocs/train-file/mediaScripts']); await l.bringToFront(); await l.goto(`${BASE}/doc/train-file`); await drawn(l); await shot(l, 'pdf-learner');
+    // What the learner could save: one page, and nothing of the other one anywhere in the file.
+    const has = await l.evaluate(async () => {
+      const f = JSON.parse(localStorage.mockfs), [at, m] = Object.entries(f).find(([k, v]) => /^sharedDocs\/train-file\/media\/[^/]+$/.test(k) && v.kind === 'pdf'), { fromBase64 } = await import('/src/pdf/pdfData.ts'), { PDFDocument, PDFDict, PDFName } = await import('/node_modules/pdf-lib/dist/pdf-lib.esm.js');
+      const bytes = new Uint8Array(Array.from({ length: m.parts }, (_, k) => [...fromBase64(f[at + '_p' + k].data)]).flat()), pdf = await PDFDocument.load(bytes); return { pages: pdf.getPageCount(), any: pdf.context.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFDict && o.get(PDFName.of('Type')) === PDFName.of('Page')).length };
+    });
+    need(has.pages === 1 && has.any === 1, 'The learner’s file has more than the page chosen: ' + JSON.stringify(has));
+    // A colleague it is shared with has it too: the teacher’s own files are somebody else’s now.
+    await put(p, "const d = f['sharedDocs/train-file']; for (const k of Object.keys(f)) if (k.startsWith('users/teacher1/media/')) { f['users/t-lena/media/' + k.split('/').pop()] = f[k]; delete f[k]; } d.owner = 't-lena'; d.ownerName = 'Lena'; d.members = { teacher1: { role: 'view', name: 'Arda' } }; d.memberIds = ['teacher1'];");
+    await p.bringToFront(); await p.goto(`${BASE}/doc/train-file`); await drawn(p); await shot(p, 'pdf-colleague');
+    return s;
+  },
   'Shared with a learner: in a lesson’s Share window a learner gets “Can view” only, with the reason, beside colleagues who can edit': async (b) => {
     const s = await session(b), { p } = s; await seedPeople(p, BASE); await lesson(p, await things(p)); await p.goto(`${BASE}/doc/train-file`);
     await p.getByRole('button', { name: 'Share', exact: true }).first().click(); const w = p.getByRole('dialog', { name: /Share/ }).first(), add = w.getByRole('combobox').first(); await add.waitFor();

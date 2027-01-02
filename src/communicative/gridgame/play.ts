@@ -1,7 +1,7 @@
 // One step of a game on a grid, for Battleships and Secret picture alike. Pure: the server runs it.
 import type { ActivityConfig, Participant } from '../model';
 import type { ActivityState } from '../state';
-import { across, both, follow, GRID_WAIT, gridSides, longEnough, moverOf, newGrid, note, sameWords, SIDES, sideOf, speakerOf, win, isGrid, type GridState, type SideId } from './game';
+import { across, both, carryOn, comeBack, follow, GRID_WAIT, gridSides, longEnough, moverOf, newGrid, note, sameWords, SIDES, sideOf, speakerOf, waitsFor, win, isGrid, type GridState, type SideId } from './game';
 import { hearSquare, judge } from './hear';
 import { sentenceAt, shortAnswer, cellAt } from './sentences';
 import { badFleet, computerShot, endShips, fireAt, landed, nextTurn, placeFleet, randomFleet, shipsForLearner, shotAt, startShips, type Ship, type ShotIs } from './ships';
@@ -10,13 +10,15 @@ import { badDrawing, computerGuess, endSecret, guess, markAt, nextPoint, picture
 export type GridAction =
   | { type: 'gridPlace'; ships: Ship[] } | { type: 'gridDraw'; name: string; cells: string[] }
   | { type: 'gridSay'; cell?: string; said: string[] } | { type: 'gridAnswer'; is: ShotIs } | { type: 'gridMark'; cell: string } | { type: 'gridGuess'; said: string[] }
-  | { type: 'gridComputer'; n: number } | { type: 'gridHelp'; n: number } | { type: 'gridTime' } | { type: 'gridNext' };
+  | { type: 'gridComputer'; n: number } | { type: 'gridHelp'; n: number } | { type: 'gridBack' } | { type: 'gridTime' } | { type: 'gridNext' };
 
 /** A new round: the sides take turns to begin. */
 export function startGrid(c: ActivityConfig, s: ActivityState, now: number, random: () => number = Math.random) {
   if (!isGrid(c.kind)) return;
   const was = s.grid ??= newGrid(), g: GridState = { ...newGrid(), round: was.round, n: was.n + 1, wins: was.wins, log: was.log, sides: gridSides(s.people), at: now, ...(was.secret ? { secret: was.secret } : {}) };
   s.grid = g;
+  // Somebody who has gone is still gone in the next game.
+  for (const id of SIDES) for (const x of was.sides[id].gone ?? []) { const side = sideOf(g, x); if (side) carryOn(g, side, x); }
   if (c.kind === 'ships') {
     startShips(g);
     for (const id of SIDES) if (g.sides[id].computer) { const ships = randomFleet(c, random); if (!ships) throw new Error('The ships don’t fit on this sea. Choose fewer ships or a larger sea.'); placeFleet(c, g, id, ships, now); }
@@ -26,6 +28,9 @@ export function startGrid(c: ActivityConfig, s: ActivityState, now: number, rand
 /** Somebody joins while it is running: a person takes the computer's place; otherwise they join the smaller side. */
 export function joinGrid(c: ActivityConfig, s: ActivityState, person: Participant, now: number, random: () => number = Math.random) {
   const g = s.grid; if (!isGrid(c.kind) || !g || s.phase !== 'running' || sideOf(g, person.id)) return;
+  // The computer was playing for somebody who has gone: the new one plays that side from here, and nothing starts again.
+  const empty = SIDES.find((id) => g.sides[id].computer && g.sides[id].gone);
+  if (empty) { const { computer: _, ...side } = g.sides[empty]; g.sides = { ...g.sides, [empty]: { ...side, who: [...side.who, person.id] } }; if (g.secret && g.turn === empty) g.secret.told = null; g.n++; g.at = now; follow(s); return; }
   if (SIDES.some((id) => g.sides[id].computer || !g.sides[id].who.length)) { s.grid = { ...g, log: [], wins: both(() => 0) }; startGrid(c, s, now, random); return; }
   const id: SideId = g.sides.a.who.length <= g.sides.b.who.length ? 'a' : 'b', side = g.sides[id];
   g.sides = { ...g.sides, [id]: { ...side, who: [...side.who, person.id], name: side.who.length === 1 ? `Team ${id === 'a' ? 1 : 2}` : side.name } };
@@ -41,7 +46,7 @@ function tellPoint(c: ActivityConfig, g: GridState, cell: string) {
 function computerMove(c: ActivityConfig, g: GridState, random: () => number) {
   const me = moverOf(g)!;
   if (g.step === 'answer') return landed(c, g);
-  if (g.step === 'fire') { const cell = computerShot(c, g, random); g.shown = null; note(g, { side: me, who: speakerOf(g, me), cell, ok: true, first: true }); return fireAt(g, cell); }
+  if (g.step === 'fire') { const cell = computerShot(c, g, random); g.shown = null; if (!g.sides[me].gone) note(g, { side: me, who: speakerOf(g, me), cell, ok: true, first: true }); return fireAt(g, cell); }
   // Secret picture: it guesses when it thinks it knows, and otherwise says its next point.
   const s = g.secret!, idea = c.settings.gridWhole ? null : computerGuess(c, g, me, random);
   if (idea) { guess(c, g, me, [idea]); if (g.winner) return; }
@@ -54,6 +59,8 @@ export function gridTransition(c: ActivityConfig, s: ActivityState, a: { type: s
   if (s.phase !== 'running') throw new Error('Wait for your teacher to start.');
   const act = a as GridAction, g = s.grid, w = sameWords(c), mover = moverOf(g), mine = sideOf(g, actor.id), secret = c.kind === 'secretPicture';
   if (g.ends && now >= g.ends && g.step !== 'won') { if (secret) endSecret(g); else endShips(g); g.n++; g.at = now; follow(s); return true; }
+  // Whoever does something is here again, whatever the others thought.
+  if (act.type === 'gridBack' || (mine && !['gridComputer', 'gridTime'].includes(act.type))) { const back = comeBack(g, actor.id); if (act.type === 'gridBack') { if (back) { g.n++; g.at = now; follow(s); } return true; } }
   // Only the person whose turn it is speaks for a team. The teacher can do anything for anyone.
   const turn = (side: SideId) => { if (g.sides[side].computer) throw new Error(`Wait for ${g.sides[side].name}.`); if (!actor.teacher && actor.id !== speakerOf(g, side)) throw new Error(mine === side ? 'It’s somebody else’s turn in your team.' : 'Wait for your turn.'); };
   const at = (...steps: GridState['step'][]) => { if (!steps.includes(g.step)) throw new Error('Wait for the next step.'); };
@@ -124,8 +131,11 @@ export function gridTransition(c: ActivityConfig, s: ActivityState, a: { type: s
       // Nobody waits for somebody who has gone: after a while anyone can move the game on, and the teacher at once.
       if (g.step === 'won' || act.n !== g.n || (mover && g.sides[mover].computer)) throw new Error('The game has moved on.');
       if (!actor.teacher && !longEnough(g, now)) throw new Error('Give them a little longer.');
+      // A learner who has waited goes on for good: from now on nobody waits for them, until they are back. The teacher moves the game on by one step.
+      if (!actor.teacher && g.step !== 'place') { const side = waitsFor(g, actor.id); if (!side) throw new Error('It’s your turn.'); carryOn(g, side, speakerOf(g, side)); g.slip = null; g.tries = 0; break; }
       if (g.step === 'place') {
-        for (const id of SIDES) if (secret ? !g.secret!.pictures[id] : !g.ships!.ready[id]) {
+        for (const id of SIDES) if (!actor.teacher && id === mine) continue; else if (secret ? !g.secret!.pictures[id] : !g.ships!.ready[id]) {
+          if (!actor.teacher) for (const x of g.sides[id].who) carryOn(g, id, x);
           if (!secret) placeFleet(c, g, id, randomFleet(c, random)!, now);
           else { const all = picturesFor(c).filter((p) => p.name !== g.secret!.pictures[across(id)]?.name), p = all[Math.floor(random() * all.length)]; if (!p) throw new Error('No picture fits this grid.'); setPicture(c, g, id, { name: p.name, names: p.names, cells: p.cells, more: p.more }, now); }
         }

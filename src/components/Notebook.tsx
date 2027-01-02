@@ -46,6 +46,7 @@ import { EditorClassContext } from '../editor/context';
 import { TaskEditor } from '../editor/TaskEditor';
 import { keyWithSame } from '../lib/keptPlaces';
 import { mergeKey, questionIds, scoreTask, splitKey, type AnswerKey, type Responses } from '../lib/questions';
+import { saidOr } from '../lib/saidOr';
 
 export type Me = { uid: string; name: string; learnerId?: string; teacher: boolean };
 export type Prefill = { type: 'vocab' | 'note'; word?: string; example?: string; text?: string; itemId?: string | null; taskId?: string | null; mine?: boolean };
@@ -745,7 +746,7 @@ export function Notebook({
                         setPicking(null);
                         window.setTimeout(() => setQuizBusy(''), 3000);
                       } catch (e) {
-                        setQuizBusy(String((e as Error).message));
+                        setQuizBusy(saidOr(e, 'We couldn’t make the practice. Check your connection and try again.'));
                       }
                     }}
                   >

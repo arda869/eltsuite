@@ -5,7 +5,7 @@ import { useAppOn } from '../lib/admin';
 import { useAuth } from '../lib/auth';
 import { leftKey } from '../lib/keys';
 import { oldKey, toldOnce } from '../lib/oldKeys';
-import { COMMANDS, choicesNow, comboOf, covered, isWorkPage, keysForLearner, label, loadKeys, newHere, placeNow, pressed, withLetters, type Cmd, type NewHere } from '../lib/shortcuts';
+import { COMMANDS, choicesNow, comboOf, covered, isWorkPage, keysForLearner, label, loadKeys, midWord, newHere, placeNow, pressed, withLetters, type Cmd, type NewHere } from '../lib/shortcuts';
 import { SHORTCUTS } from '../lib/shortcutTable';
 import { newSharedDoc } from '../lib/sharedDocs';
 import { AppLogo } from './AppGrid';
@@ -74,6 +74,7 @@ export function ShortcutRunner() {
       if (e.repeat) return;
       if (teacher) {
         const here = newHere();
+        if (midWord()) return say(e);
         if (pressed(e, 'go') && !inFile) { e.preventDefault(); return list('Go to'); }
         if (pressed(e, 'make') && (!inFile || here?.when?.(e))) { e.preventDefault(); return list('New', here?.items(), inFile); }
         const combo = comboOf(e), mine = choicesNow().combo, own = combo ? COMMANDS.find((c) => c.id !== 'search' && mine[c.id] === combo) : undefined;

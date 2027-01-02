@@ -14,7 +14,7 @@ import { MiniPlayer } from './MiniPlayer';
 import { MiniSoundFields } from './MiniSoundFields';
 import type { Into } from '../tools/model';
 import { namedBySamples, samplesLeft, sureOfSamples, theirs } from './samples';
-import { lookOf, MINI_SETTINGS, miniTab, newMini, playable, type MiniGame } from './model';
+import { lookOf, madeOf, MINI_SETTINGS, miniTab, newMini, playable, type MiniGame } from './model';
 import { pictureOf } from './worlds';
 import { MAKING_GAME, OfflineGame, useOfflineGame } from '../offline/OfflineGame';
 import { PhoneFoot, usePhone } from '../components/phone';
@@ -72,7 +72,7 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
   const [shown, setShown] = useState(now);
   useEffect(() => { const t = window.setTimeout(() => setShown(now), 700); return () => window.clearTimeout(t); }, [now]);
   const play = { title, ...(JSON.parse(shown) as Omit<MiniGame, 'title'>) };
-  const needs = miniNeeds(play);
+  const needs = miniNeeds(play), what = madeOf(game.game);
   const space = 'doc:' + d.id;
   const toWords = (tries = 20) => {
     setTab('words');
@@ -117,9 +117,9 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
         {needs ? (
           <div className="mini-still"><img src={pictureOf(play.game, lookOf(play))} alt="" />
             <div className="mini-needs">
-              <strong>{canEdit ? 'Add your words to play' : 'This game has no words yet'}</strong>
-              <span>{canEdit ? needs : 'You can play when the owner adds some words.'}</span>
-              {canEdit && <button type="button" className="btn primary" onClick={() => toWords()}>Add words</button>}
+              <strong>{canEdit ? `Add your ${what} to play` : `This game has no ${what} yet`}</strong>
+              <span>{canEdit ? needs : `You can play when the owner adds some ${what}.`}</span>
+              {canEdit && <button type="button" className="btn primary" onClick={() => toWords()}>Add {what}</button>}
             </div>
           </div>
         ) : <MiniPlayer key={shown} game={play} fill space={space} />}

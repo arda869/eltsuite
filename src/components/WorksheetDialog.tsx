@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { lessonSpace } from '../lib/media';
 import { lessonPrinted } from '../schwa/hooks';
 import { notice } from '../schwa/store';
@@ -210,7 +211,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
       setBusy('');
     } catch (e) {
       console.error(e);
-      setExportError('We couldn’t make the PDF. ' + (e as Error).message);
+      setExportError('We couldn’t make the PDF. ' + saidOr(e, 'Check your connection and try again.'));
       setBusy('');
     }
   };
@@ -226,7 +227,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
       }
       setBusy('');
     } catch (e) {
-      setExportError('We couldn’t make the Word file. ' + (e as Error).message);
+      setExportError('We couldn’t make the Word file. ' + saidOr(e, 'Check your connection and try again.'));
       setBusy('');
     }
   };

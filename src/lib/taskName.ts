@@ -18,6 +18,10 @@ export function activityNameIn(node: JSONContent | null | undefined): string {
 }
 
 /** The title for a task whose content has just changed: the activity's name when one has come into a task still
- * without a name of its own. Undefined leaves the title as it is, always when the teacher has typed one. */
-export const titleFromActivity = (title: string | undefined | null, before: JSONContent | null | undefined, after: JSONContent | null | undefined): string | undefined =>
-  untouchedTitle(title) && !activityNameIn(before) ? activityNameIn(after) || undefined : undefined;
+ * without a name of its own, and the new one's name when another takes its place. Taken out, the task has no name of its own
+ * again. Undefined leaves the title as it is, always when the teacher has typed one. */
+export const titleFromActivity = (title: string | undefined | null, before: JSONContent | null | undefined, after: JSONContent | null | undefined): string | undefined => {
+  const was = activityNameIn(before), now = activityNameIn(after);
+  if (was) return now !== was && (title ?? '').trim() === was ? now || 'New task' : undefined;
+  return untouchedTitle(title) ? now || undefined : undefined;
+};

@@ -56,6 +56,7 @@ import { copyFile } from '../lib/copyFile';
 import { nameFailed } from '../lib/fileNames';
 import { useFileRows } from './fileRows';
 import { useAppOn } from '../lib/admin';
+import { saidOr } from '../lib/saidOr';
 const PdfFile = lazy(() => import('../pdf/PdfFile').then((m) => ({ default: m.PdfFile })));
 const AddDoc = lazy(() => import('../beside/Adds').then((m) => ({ default: m.AddDoc })));
 const FlashSet = lazy(() => import('../flash/FlashSet').then((m) => ({ default: m.FlashSet })));
@@ -115,7 +116,7 @@ export function DocPage() {
     void openDocumentLink(id, shareToken).then(() => {
       if (current) { setLinkRetry((v) => v + 1); setLinkState('ready'); }
     }).catch((e) => {
-      if (current) { setLinkError(String(e?.message || 'We couldn’t open this link.')); setLinkState('error'); }
+      if (current) { setLinkError(saidOr(e, 'We couldn’t open this link. Check your connection and try again.')); setLinkState('error'); }
     });
     return () => { current = false; };
   }, [id, shareToken, uid]);
@@ -389,7 +390,7 @@ function DocumentLinkAccess({ d, org }: { d: SharedDoc; org: ReturnType<typeof u
     if (busy || (mode === current && (mode === 'off' || role === currentRole))) return;
     setBusy(true); setMessage('');
     try { await setDocumentLink(d.id, mode, role); setMessage(mode === 'off' ? 'Only people with access can open it now.' : 'Link access changed. Copy the link to share it.'); }
-    catch (e) { setMessage(String((e as Error)?.message || 'We couldn’t change link access. Try again.')); }
+    catch (e) { setMessage(saidOr(e, 'We couldn’t change link access. Try again.')); }
     finally { setBusy(false); }
   };
   return <GeneralAccess open={current !== 'off'} about={current === 'off' ? 'Only people with access can open it with the link' : current === 'org' ? `Teachers in ${org?.name || 'this organisation'} with the link can open it` : 'Anyone signed in to ELT Suite with the link can open it'}>

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { tell } from '../lib/ask';
+import { saidOr } from '../lib/saidOr';
 
 // A draft in Publishing that keeps itself: a second after the last change, and when the page is left, one save at a
 // time. Publish is the only button that changes what teachers see. Used by a lesson's details and a collection's look.
 
 // Our own reasons are in plain words already; one from the database or the network is not.
-export const friendlyError = (error: unknown) => error instanceof Error && !('code' in error) ? error.message : 'Check your connection and try again.';
+export const friendlyError = (error: unknown) => error instanceof Error && !('code' in error) ? saidOr(error, 'Check your connection and try again.') : 'Check your connection and try again.';
 
 // What was typed since a copy of a draft was read, to keep on top of a newer copy. Saving and publishing look after the rest.
 const NOT_TYPED = new Set(['id', 'sections', 'sourceHash', 'state', 'revision', 'publishedRevision', 'publishedAt', 'updatedAt', 'authorUid']);

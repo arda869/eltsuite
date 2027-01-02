@@ -8,6 +8,7 @@ import { LEARN, MAIN } from '../lib/site';
 import type { Place, Put, Lesson } from '../lessons/plainTasks';
 import { cantGo, keyOf, takes, type Has, type Spot } from './places';
 import { follow, linkAt, putElements } from './insert';
+import { gameTaking } from './gamePaste';
 import { takeWith } from './listen';
 import { inSentence, isWhole, oneOf, readThing, thingInLink, type Thing } from './thing';
 
@@ -137,6 +138,9 @@ export function pasteThing(at: Element | null, html: string, text: string, plain
     void import('./bring').then(({ findThing }) => findThing(from, l.uid)).then((f) => (f === 'closed' ? refuse('You don’t have access to this link, so nothing was pasted.') : f ? intoLesson(f.thing, l) : undefined), () => {});
     return true;
   }
+  // A game's words: a flashcard set becomes its lines.
+  const game = field && gameTaking(field);
+  if (game) { game(copied); return true; }
   const kind = copied.kind, inLesson = !field ? !covered(at) : taker?.host === 'lesson' || !!field.closest('.instr-editor');
   if (lesson && inLesson && (isWhole(kind) || !field)) {
     if (lesson.can()) void intoLesson(copied, lesson); else refuse('This lesson can’t be changed here, so nothing was pasted.');

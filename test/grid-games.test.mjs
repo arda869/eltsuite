@@ -96,7 +96,39 @@ test('turn and time limits end the game for whoever has hit more; nobody waits f
   const c = game('ships', 'present', { gridTurns: 5 }); let s = place(c, start(c, 2)); for (let i = 0; i < 10; i++) { const at2 = m.across(s.grid.turn), w = m.gridWords(c); s = shoot(c, s, w.side.flatMap((_, r) => w.top.map((_, k) => m.cellId(r, k))).find((x) => !s.grid.ships.shots[at2][x])); }
   assert.equal(s.grid.step, 'won');
   const t = game('ships', 'present', { gridMinutes: 5 }); s = place(t, start(t, 2)); assert.equal(s.grid.ends, 2000 + 300_000); s = act(t, s, { type: 'gridTime' }, as('p1'), s.grid.ends + 1); assert.equal(s.grid.step, 'won');
-  let w = place(c, start(c, 2)); const turn = w.grid.turn; assert.throws(() => act(c, w, { type: 'gridHelp', n: w.grid.n }, as('p1'), 3000), /little longer/); w = act(c, w, { type: 'gridHelp', n: w.grid.n }, as('p1'), 2000 + m.GRID_WAIT); assert.equal(w.grid.turn, m.across(turn));
+  let w = place(c, start(c, 2)); const turn = w.grid.turn; w = act(c, w, { type: 'gridHelp', n: w.grid.n }, { id: 't', teacher: true }, 3000); assert.equal(w.grid.turn, m.across(turn), 'the teacher moves it on by one step, at once'); assert.ok(!m.SIDES.some((x) => w.grid.sides[x].computer));
+});
+
+test('a partner has gone: one wait, and then the computer plays for them until they are back', () => {
+  const c = game('ships', 'present'); let s = place(c, start(c, 2)), now = 2000;
+  const gone = s.grid.sides[s.grid.turn].who[0], stays = s.grid.sides[m.across(s.grid.turn)].who[0], side = m.sideOf(s.grid, gone), other = m.across(side), do_ = (a, who) => { s = act(c, s, a, as(who), now); };
+  assert.throws(() => act(c, s, { type: 'gridHelp', n: s.grid.n }, as(stays), now + 1000), /little longer/); assert.throws(() => act(c, s, { type: 'gridHelp', n: s.grid.n }, as(gone), now + m.GRID_WAIT), /your turn/);
+  now += m.GRID_WAIT; do_({ type: 'gridHelp', n: s.grid.n }, stays);
+  assert.deepEqual([s.grid.turn, s.grid.sides[side].computer, s.grid.sides[side].gone, s.grid.sides[side].who], [side, true, [gone], [gone]]);
+  // Five rounds with no more waiting: every step is the computer's, or the one who stayed.
+  for (let i = 0; i < 20 && s.grid.step !== 'won'; i++) {
+    const g = s.grid, mover = m.moverOf(g); if (mover === side) { do_({ type: 'gridComputer', n: g.n }, stays); continue; }
+    if (g.step === 'answer') { do_({ type: 'gridAnswer', is: m.shotAt(c, g.ships, other, g.ships.pending.cell).is }, stays); continue; }
+    const w = m.gridWords(c), cell = w.side.flatMap((_, r) => w.top.map((_, k) => m.cellId(r, k))).find((x) => !g.ships.shots[side][x]); do_({ type: 'gridSay', cell, said: [text(c, cell)] }, stays);
+  }
+  assert.ok(Object.keys(s.grid.ships.shots.a).length >= 4 && Object.keys(s.grid.ships.shots.b).length >= 4); assert.equal(m.saidBy(s.grid, gone).said, 0, 'what the computer says is never put down as hers');
+  // Back: the ships and the shots are as they were, and it is a game for two again. Saying it twice changes nothing.
+  const was = structuredClone(s.grid.ships); do_({ type: 'gridBack' }, gone); assert.ok(!s.grid.sides[side].computer && !s.grid.sides[side].gone); assert.deepEqual(s.grid.ships, was); const { n } = s.grid; do_({ type: 'gridBack' }, gone); assert.equal(s.grid.n, n);
+});
+
+test('gone while the ships are put out, still gone in the next game, and a newcomer takes the place without starting again', () => {
+  const c = game('ships', 'present'), now = 2000 + m.GRID_WAIT; let s = act(c, start(c, 2), { type: 'gridPlace', ships: m.randomFleet(c, rng(1)) }, as('p1'), 2000); s = act(c, s, { type: 'gridHelp', n: s.grid.n }, as('p1'), now);
+  assert.equal(s.grid.step, 'fire'); assert.ok(s.grid.sides.b.computer && !s.grid.sides.a.gone);
+  s.grid.step = 'won'; s = act(c, s, { type: 'gridNext' }, as('p1'), now); assert.ok(s.grid.sides.b.computer && s.grid.ships.ready.b && !s.grid.ships.ready.a);
+  s = act(c, s, { type: 'gridPlace', ships: m.randomFleet(c, rng(2)) }, as('p1'), now); s.grid.ships.shots.b['0:0'] = 'miss';
+  m.joinGrid(c, s, { id: 'p3', name: 'P3' }, now); assert.deepEqual(s.grid.sides.b.who, ['p2', 'p3']); assert.ok(!s.grid.sides.b.computer); assert.equal(m.speakerOf(s.grid, 'b'), 'p3'); assert.equal(s.grid.ships.shots.b['0:0'], 'miss');
+});
+
+test('in a team a team-mate speaks for the one who has gone; in Secret picture whoever listens can carry on too', () => {
+  const c = game('ships', 'present'), now = 2000 + m.GRID_WAIT; let s = place(c, start(c, 4)); const side = s.grid.turn, who = m.speakerOf(s.grid, side), mate = s.grid.sides[side].who.find((x) => x !== who);
+  s = act(c, s, { type: 'gridHelp', n: s.grid.n }, as(mate), now); assert.equal(s.grid.turn, side); assert.equal(m.speakerOf(s.grid, side), mate); assert.ok(!s.grid.sides[side].computer);
+  const p = game('secretPicture', 'present'); let t = start(p, 2); assert.equal(t.grid.step, 'tell'); const talks = m.speakerOf(t.grid, t.grid.turn), hears = m.speakerOf(t.grid, m.across(t.grid.turn));
+  t = act(p, t, { type: 'gridHelp', n: t.grid.n }, as(hears), now); assert.ok(t.grid.sides[m.sideOf(t.grid, talks)].computer); t = act(p, t, { type: 'gridComputer', n: t.grid.n }, as(hears), now); assert.ok(t.grid.secret.told); t = act(p, t, { type: 'gridMark', cell: t.grid.secret.told.cell }, as(hears), now); assert.equal(t.grid.secret.marks[m.sideOf(t.grid, talks)].length, 1);
 });
 
 test('teams take turns to speak, and only the person whose turn it is speaks', () => {

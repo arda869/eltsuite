@@ -8,3 +8,15 @@ test('a learner’s answer, document or note is never changed; a teacher trying 
  for(const near of [['.task-body'],['.gap-input'],['.rich-answer-doc'],[]])assert.equal(fixPlace(box(near),false),'off',near.join());
  assert.equal(fixPlace(box(['.task-body']),true),'off');
 });
+
+test('a name is one word in every alphabet, so a word we leave alone is left alone', async () => {
+  const { words } = await import('../src/spelling/model.ts'), { isKept, keepWord, clearWords } = await import('../src/spelling/keptWords.ts');
+  const all = (t) => words(t).map((w) => w.word);
+  assert.deepEqual(all('From Kadıköy to Łódź, by Çalıkuşu.'), ['From', 'Kadıköy', 'to', 'Łódź', 'by', 'Çalıkuşu']);
+  assert.deepEqual(all('We don’t, she’s'), ['We', 'don’t', 'she’s']);
+  const decomposed = 'Łódź'.normalize('NFD'), [w] = words(`In ${decomposed} now`).slice(1); assert.equal(w.word, decomposed); assert.deepEqual([w.start, w.end], [3, 3 + decomposed.length]);
+  // Another alphabet, and a transcription, are never English spelling.
+  assert.deepEqual(all('In Ελλάδα and Москва, say /ˈwɔːtə/ now'), ['In', 'and', 'say', 'now']);
+  for (const k of ['Kadıköy', 'Çalıkuşu', 'Łódź', 'Ελλάδα', 'İzmir']) { assert.equal(isKept(k), false); keepWord(k); assert.equal(isKept(k), true); assert.equal(isKept(k.normalize('NFD')), true, k); }
+  assert.equal(isKept('KADIKÖY'), true); clearWords(); assert.equal(isKept('Kadıköy'), false);
+});

@@ -1,3 +1,4 @@
+import { copyName } from '../lib/copyName';
 import { classLine, type PickClass } from './ClassPick';
 import { DestinationPicker } from './WorkWindows';
 import { Window } from './Window';
@@ -53,12 +54,12 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, tasks = 0, 
   // is there only when all of it is (lib/copy.ts).
   function go() {
     const how = hasDocs ? collab : 'same', same = toClass === fromClass, place = classes.find((c) => c.id === toClass)?.name ?? 'the class', lesson = lessons.find((l) => l.id === toItem)?.name ?? 'the lesson';
-    if (kind === 'lesson') void copying(title, (at) => copyLesson(fromClass, itemId, toClass, { title: same ? `${title} (copy)` : title, collab: how, at }), (id, job) => {
+    if (kind === 'lesson') void copying(title, (at) => copyLesson(fromClass, itemId, toClass, { title: same ? copyName(title) : title, collab: how, at }), (id, job) => {
       notice(['lesson-copied']);
       setJob(job, { says: `In ${place}, hidden from learners until you show it`, open: () => navigate(`/class/${toClass}/lesson/${id}`) });
       onDone?.(`Copied to ${place}. The copy is hidden until you show it.`);
     }, NOT_COPIED);
-    else if (taskId && toItem) void copying(title, (at) => copyTask(fromClass, itemId, taskId, toClass, toItem, same && toItem === itemId ? ' (copy)' : '', how, at), (id, job) => {
+    else if (taskId && toItem) void copying(title, (at) => copyTask(fromClass, itemId, taskId, toClass, toItem, same && toItem === itemId, how, at), (id, job) => {
       if (!same) notice(['task-copied', { from: itemId, to: toClass, tasks }]);
       setJob(job, { says: `In “${lesson}”`, open: () => navigate(`/class/${toClass}/lesson/${toItem}?task=${id}`) });
       onDone?.(`Copied to “${lesson}”.`);

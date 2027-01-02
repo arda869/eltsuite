@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { ClassDoc, Item } from '../lib/classes';
-import { isOnline, type Presence } from '../lib/presence';
+import { hereOnce, isOnline, type Presence } from '../lib/presence';
 import { isMarking, itemAverage, itemResult, useItemAnswers } from '../lib/reports';
 import { theme } from '../lib/themes';
 import { ago, useRecentWork } from '../lib/activity';
@@ -38,8 +38,7 @@ export function LearnerActivity({ classes, items }: { classes: ClassDoc[]; items
   const presence = usePresenceAll(ids);
   const recent = useRecentWork(ids, items);
   const cls = (id?: string) => classes.find((c) => c.id === id);
-  const online = Object.entries(presence)
-    .flatMap(([c, list]) => list.filter((p) => isOnline(p) && p.learnerId).map((p) => ({ ...p, classId: c })))
+  const online = hereOnce(Object.entries(presence).flatMap(([c, list]) => list.filter((p) => isOnline(p) && p.learnerId).map((p) => ({ ...p, classId: c }))))
     .sort((a, b) => a.name.localeCompare(b.name));
   const day = recent.filter((a) => Date.now() - a.at < 7 * 86400000);
   // One line for each lesson: who worked on it and how it went, not a line for every answer.

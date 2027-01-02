@@ -45,6 +45,7 @@ import { notePages } from './PdfList';
 import { getPdf, setPdfSpread, toStack } from './PdfStack';
 import { ocrWordsOf, readPage, saveOcrPage, scannedPages, useOcr, type OcrPage } from './ocr';
 import { useScanReading, type ScanReading } from './useScanReading';
+import { keepPdfWords } from './pdfWords';
 import { scanEdits, wordsLeft } from './edit/scan';
 import { findHits, forgetTexts, markHits, pageTexts, type Hit } from './pdfSearch';
 import { ProtectedPdf, stillPictures } from './protected';
@@ -389,6 +390,14 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
     }).catch(() => {});
     return () => { live = false; };
   }, [srcNow, pageCount, revNow]);
+  // Its words, for Search everything, once it has been open a moment and nothing is being changed.
+  const editsNow = useMemo(() => JSON.stringify(te.edits), [te.edits]);
+  useEffect(() => {
+    if (!canEdit || !isFile || !pageCount || editingText || pageBusy || undoing) return;
+    let live = true;
+    const t = window.setTimeout(() => void getPdf(srcNow, '', revNow).then((pdf) => keepPdfWords(d.id, pdf, `${revNow}~${editsNow}`, () => live)).catch(() => {}), 3000);
+    return () => { live = false; window.clearTimeout(t); };
+  }, [canEdit, isFile, srcNow, pageCount, revNow, editsNow, editingText, !!pageBusy, undoing, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const firstNow = Number(editor?.state.doc.firstChild?.attrs.first) || 0;
   const ocrCount = Object.keys(ocr).length;
   // The list of PDFs says how many pages this one has.

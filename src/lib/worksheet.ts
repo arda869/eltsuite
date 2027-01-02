@@ -43,7 +43,7 @@ import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, Width
 import type { ExportTask } from './textformat';
 import { youngIcons, type YoungAction } from '../lessons/young';
 import { highlightText, packAnswerText, packWordRange, scorePack, splitPack, type PackKind } from './pack';
-import { isQuestion, matchOptions, mixed, questionIds, splitWords } from './questions';
+import { isQuestion, keyAnswers, matchOptions, mixed, questionIds, splitWords } from './questions';
 import { keyPack } from './keyedBlocks';
 import type { DefData } from '../editor/Definition';
 import { highlightBg } from '../editor/Highlight';
@@ -332,7 +332,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           {
           numbered(a);
           marks++;
-          answer(a, (a.answers ?? []).join(' / '));
+          answer(a, keyAnswers(a).join(' / '));
           const said = own(a.id)?.text;
           if (said) out.push(...numOf(a), { t: said, italic: true, u: true, ex: true });
           else if (a.letters && a.pattern) out.push(...numOf(a), { letters: String(a.pattern), ...keyed(a, { ans: String((a.answers ?? [])[0] ?? '') }) });

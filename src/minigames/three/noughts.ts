@@ -64,7 +64,7 @@ function played(stage: Stage, t: Table): World {
     api.hits(!can ? [] : t.squares.flatMap((x, q) => {
       if (s.board[q] !== null) return [];
       const p = (a: number, b: number) => stage.place(new T.Vector3(x.g.position.x + a * t.w * 0.48, x.g.position.y + b * t.w * 0.48, t.lies * 0.5).applyMatrix4(t.board.matrixWorld)), c = [p(-1, -1), p(1, -1), p(-1, 1), p(1, 1)], xs = c.map((v) => v.x), ys = c.map((v) => v.y);
-      return [{ id: 'q' + q, label: `Square ${q + 1}: ${all[promptAt(all.length, seedOf(s.c.play), n, s.game, q)].w}`, x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), body: x.g, ...(q < 9 ? { key: String(q + 1) } : {}) }];
+      return [{ id: 'q' + q, label: `Square ${q + 1}: ${all[promptAt(all.length, seedOf(s.c.play), n, s.game, q)].w}`, x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), body: x.g, ...(q < 9 ? { key: String(q + 1), ...(short ? {} : { told: true as const }) } : {}) }];
     }));
   };
   let first = true;

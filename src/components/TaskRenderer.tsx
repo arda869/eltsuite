@@ -122,7 +122,7 @@ import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
 import { picOnly } from '../lib/picOnly';
 import { heldAt, shownAnswers, shownContent, shownKeyOf, turner } from '../lib/keptPlaces';
 import { useSteadyKeys, useKeepWriting } from './steady';
-import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
+import { drawnCards, isAnswered, keyAnswers, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { rightSay } from '../lib/rightSay';
 import { gapWords } from '../lib/gapWords';
@@ -501,7 +501,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     const options: string[] = node.attrs?.options ?? [];
     switch (e.kind) {
       case 'gap':
-        return e.answers.join(' / ');
+        return keyAnswers(e).join(' / ');
       case 'mcq':
         return options[e.correct] ?? null;
       case 'multi':

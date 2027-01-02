@@ -174,7 +174,7 @@ function AskBox({ r, done }: { r: Req; done: (v: unknown) => void }) {
         muteHeldEnter();
         yes();
       }} />}
-      {wrong && <p className="error" id="ask-wrong" role="alert">{wrong}</p>}
+      {r.kind === 'text' && r.check && <div className="ask-room">{wrong && <p className="error" id="ask-wrong" role="alert">{wrong}</p>}</div>}
     </Window>
   );
 }

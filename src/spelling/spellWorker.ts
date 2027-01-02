@@ -28,7 +28,7 @@ self.onmessage = async (e: MessageEvent<Ask>) => {
     if (!words) { reply({ id, ok: true, wrong: [] }); return; }
     const wrong: { word: string; suggestions: string[] }[] = [];
     for (const word of words) {
-      if (check.correct(word.replace(/’/g, "'"))) continue;
+      if (check.correct(word.normalize('NFC').replace(/’/g, "'"))) continue;
       wrong.push({ word, suggestions: check.suggest(word).slice(0, 5) });
       if (wrong.length >= limit) break;
     }

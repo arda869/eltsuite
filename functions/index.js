@@ -1,4 +1,5 @@
 export { deleteAccount, finishAccountDeletion, retryAccountDeletions } from './accounts/index.js';
+export { teacherNameChanged } from './accounts/name-follows.js';
 export { sendUnreadMessageSummaries } from './notifications/digest.js';
 export { sendPendingInvitations } from './notifications/invitations.js';
 export { emailMaterial } from './notifications/material-email.js';

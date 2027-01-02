@@ -19,11 +19,11 @@ export async function openPages(bytes: Uint8Array, why = PROTECTED_PAGES): Promi
 }
 
 const SHARP = 216 / 72;
-/** A new PDF with each page as a picture, the way up and the size it shows. */
-export async function asPictures(bytes: Uint8Array): Promise<PDFDocument> {
+/** A new PDF with each page as a picture, the way up and the size it shows; only some of them with `pick` (from 0). */
+export async function asPictures(bytes: Uint8Array, pick?: number[]): Promise<PDFDocument> {
   const out = await (await lib()).PDFDocument.create(), pdf = await openPdf(bytes);
   try {
-    for (let n = 1; n <= pdf.numPages; n++) {
+    for (const n of pick?.map((k) => k + 1) ?? Array.from({ length: pdf.numPages }, (_, k) => k + 1)) {
       const pg = await pdf.getPage(n), size = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(SHARP, 5000 / Math.max(size.width, size.height)) }), c = document.createElement('canvas');
       c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       const g = c.getContext('2d')!;

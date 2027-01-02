@@ -117,6 +117,10 @@ function HomeTools({ e, onDefinition, onNote }: { e: Editor | null; onDefinition
   </>;
 }
 
+// Outside the row, so a redraw while one is being pressed keeps it.
+function Big({ icon, label, run, disabled, tip, page }: { icon: ReactNode; label: string; run: () => void; disabled?: boolean; tip?: string; page: PageDoc | null }) {
+  return <button type="button" className="tool cnb-wide" data-tip={tip} disabled={disabled || !page} onMouseDown={(x) => x.preventDefault()} onClick={run}>{icon} {label}</button>;
+}
 function InsertTools({ e, page, onNote, onPicture, onSound, onFile, onLink }: { onSound?: (from: MediaTab) => void; onFile?: () => void; e: Editor | null; page: PageDoc | null; onNote: () => void; onPicture: () => void; onLink: () => void }) {
   // In the note being written in, or in a note of its own.
   const table = () => {
@@ -124,17 +128,16 @@ function InsertTools({ e, page, onNote, onPicture, onSound, onFile, onLink }: { 
     onNote();
     window.setTimeout(() => (document.activeElement as unknown as { editor?: Editor } | null)?.editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 80);
   };
-  const Big = ({ icon, label, run, disabled, tip }: { icon: ReactNode; label: string; run: () => void; disabled?: boolean; tip?: string }) => <button type="button" className="tool cnb-wide" data-tip={tip} disabled={disabled || !page} onMouseDown={(x) => x.preventDefault()} onClick={run}>{icon} {label}</button>;
   return <>
     <Sep />
-    <Big icon={<NbIcon name="note" />} label="Note" tip="Or click anywhere on the page" run={onNote} />
-    <Big icon={<Glyph icon="picture" />} label="Picture" run={onPicture} />
-    <Big icon={<Glyph icon="table" />} label="Table" run={table} />
+    <Big page={page} icon={<NbIcon name="note" />} label="Note" tip="Or click anywhere on the page" run={onNote} />
+    <Big page={page} icon={<Glyph icon="picture" />} label="Picture" run={onPicture} />
+    <Big page={page} icon={<Glyph icon="table" />} label="Table" run={table} />
     {onSound && <button type="button" className="tool cnb-wide" aria-haspopup="menu" disabled={!page} onClick={(ev) => openMenuAt(ev.currentTarget, SOUND.map(([from, icon, label]): MenuItem => ({ label, icon, onClick: () => onSound(from) })))}><UiIcon name="mic" size={18} /><span>Sound or video</span> <Chevron size={10} /></button>}
-    {onFile && <Big icon={<UiIcon name="page" size={18} />} label="File" tip="For the class to download, up to 10 MB" run={onFile} />}
+    {onFile && <Big page={page} icon={<UiIcon name="page" size={18} />} label="File" tip="For the class to download, up to 10 MB" run={onFile} />}
     <Sep />
-    <Big icon={<Glyph icon="link" />} label="Link" tip="Select some words in a note first" disabled={!e || (e.state.selection.empty && !e.isActive('link'))} run={onLink} />
-    <Big icon={<Glyph icon="date" />} label="Date" disabled={!e} run={() => e?.chain().focus().insertContent(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })).run()} />
+    <Big page={page} icon={<Glyph icon="link" />} label="Link" tip="Select some words in a note first" disabled={!e || (e.state.selection.empty && !e.isActive('link'))} run={onLink} />
+    <Big page={page} icon={<Glyph icon="date" />} label="Date" disabled={!e} run={() => e?.chain().focus().insertContent(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })).run()} />
   </>;
 }
 

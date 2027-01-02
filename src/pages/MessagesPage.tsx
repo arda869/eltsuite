@@ -25,6 +25,7 @@ import { forwardVoice, keepVoice, useMaySpeak, useOldWords, writeAgain } from '.
 import '../messages/classChat/lesson-chat.css';
 import { useTalk } from '../messages/classChat/useTalk';
 import { ChatFileCard, FILE_ACCEPT, fileStop, sendFile } from '../messages/files/chatFile';
+import { NotHere } from '../lib/uploadPlan';
 import { isClassChat, kindsIn, teacherAndLearner, type Kind } from '../lib/classRules';
 import { useVoiceList } from '../messages/voice/player';
 import { CallButtons } from '../components/Rooms';
@@ -69,6 +70,7 @@ import { keyWithSame } from '../lib/keptPlaces';
 import { mergeKey, questionIds, scoreTask, splitKey, withoutSealedBoxes, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
 import { addTask, tasksCol } from '../lib/tasks';
+import { mayAddTask } from '../lib/testChoice';
 import { ownClassIds } from '../lib/clip';
 import { ownDocuments } from '../lib/ownDocuments';
 import { carryMedia, remap } from '../lib/fullcopy';
@@ -540,7 +542,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     if (stop) return setErr(stop);
     setErr('');
     setBusy(true);
-    try { nearBottom.current = true; await sendFile(c, me, f, { replyTo: quote() }); setReplyTo(null); } catch (e) { console.error(e); setErr('We couldn’t send the file. Check your connection and try again.'); } finally { setBusy(false); }
+    try { nearBottom.current = true; await sendFile(c, me, f, { replyTo: quote() }); setReplyTo(null); } catch (e) { if (e instanceof NotHere) return setErr(e.message); console.error(e); setErr('We couldn’t send the file. Check your connection and try again.'); } finally { setBusy(false); }
   };
   const startEdit = (m: Msg) => {
     if (!editing) before.current = content;
@@ -1134,7 +1136,7 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
     });
   }, [toClass]);
   const go = async () => {
-    if (!m.content || !toClass || !toItem) return;
+    if (!m.content || !toClass || !toItem || !(await mayAddTask(toClass, toItem))) return;
     setBusy(true);setError('');
     try {
       const [full] = await ownDocuments([mergeKey(m.content, m.key ?? {})]);

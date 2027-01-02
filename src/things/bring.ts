@@ -131,7 +131,7 @@ export async function tasksInto(f: Found, uid: string, l: Lesson, place: Place):
   }
   if (f.tasks) {
     const at = f.thing.from as Extract<ThingAt, { at: 'task' }>, same = at.classId === l.classId && at.itemId === l.itemId;
-    return { ...(await intoPlace(l, place, `“${f.thing.name}”`, () => copyTasks(at.classId, at.itemId, f.tasks!, l.classId, l.itemId, same ? ' (copy)' : '', 'copy'))), notes: [], said };
+    return { ...(await intoPlace(l, place, `“${f.thing.name}”`, () => copyTasks(at.classId, at.itemId, f.tasks!, l.classId, l.itemId, same, 'copy'))), notes: [], said };
   }
   const made = await elementsOf(f, uid, l.space), notes = f.share?.task.notes?.doc?.content as JSONContent[] | undefined;
   const put = await addTasks(l, { tasks: [{ title: made.title || f.thing.name, instructions: f.share?.task.data.instrDoc?.content ?? (made.instructions ? [{ type: 'paragraph', content: [{ type: 'text', text: made.instructions }] }] : []), content: made.content, notes: notes ?? [] }], notes: [] }, place);

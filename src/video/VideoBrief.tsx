@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { NSelect } from '../components/Select';
 
 import { AiLive } from '../ai/live/AiLive';
@@ -46,7 +47,7 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
       if(r.plan){commit({plan:r.plan,job:'',assembled:false});setEditingBrief(false);}
       else if(r.status==='failed'){commit({job:''});throw Error(r.message||'We couldn’t draft the script. Your current script is still here.');}
       else onError('Your script isn’t ready yet. Choose Recover script to check again.');
-    }catch(e){live.settle();setFailure((e as Error).message);onError((e as Error).message);}finally{running.current=false;if(alive.current)setBusy('');}
+    }catch(e){live.settle();setFailure(saidOr(e));onError(saidOr(e));}finally{running.current=false;if(alive.current)setBusy('');}
   };
   const wait = async (id:string) => {
     while(!stop.current){const r=await videoCall<{status:string;assetId?:string;message?:string}>({action:'poll',jobId:id});if(r.assetId)return r.assetId;if(['failed','cancelled'].includes(r.status))throw Error(r.message||'We couldn’t finish one of the scenes. The ones that are ready are saved.');await new Promise(r=>setTimeout(r,5000));}
@@ -98,7 +99,7 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
         const ready=await Promise.all(result.scenes.map(async s=>({video:await asset(s.video!),image:await asset(s.image!),audio:s.audio?await asset(s.audio):undefined,question:s.question})));
         onAssemble(ready,result.title);commit({assembled:true});
       }
-    } catch(e){setFailure((e as Error).message);onError((e as Error).message);}finally{live.settle();running.current=false;if(alive.current)setBusy('');}
+    } catch(e){setFailure(saidOr(e));onError(saidOr(e));}finally{live.settle();running.current=false;if(alive.current)setBusy('');}
   };
   const update=(p:Partial<Draft>)=>commit(p);
   const total=draft.plan?.scenes.reduce((n,s)=>n+s.duration,0)||0;

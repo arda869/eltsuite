@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 // Ideas from the Resource Hub, inside a communicative task (tracker 4.03, board 21 C): a drawer that lists
 // the Hub's activities of the same kind, at the class's level first. Use this fills the activity; Adapt for my
 // class asks for a version that suits the class (one AI credit, shown before it runs), and the teacher keeps
@@ -140,7 +141,7 @@ function AdaptIdea({ idea, cls, lessonId, busy, setBusy, onBack, onUse }: { idea
     } catch (cause) {
       if (wasStopped(cause)) { setRequestId(''); return; }
       const failure = cause as { message?: string; code?: string };
-      setError(failure.message || 'We couldn’t adapt the activity. Your activity is still as it was.');
+      setError(saidOr(failure, 'We couldn’t adapt the activity. Your activity is still as it was.'));
       const recoverable = ['functions/unavailable', 'functions/deadline-exceeded', 'functions/internal'].includes(failure.code ?? '') || failure.message?.includes('still being prepared');
       if (!recoverable) setRequestId('');
     } finally { setBusy(false); }

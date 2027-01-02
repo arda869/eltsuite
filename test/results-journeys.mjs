@@ -68,6 +68,22 @@ export const resultsJourneys = ({ session, BASE, axe = async () => {}, A11Y_FOUN
       await p.reload(); await p.getByRole('tab', { name: /^To mark/ }).waitFor({ timeout: 60000 }); await until(p, 'the row has the old total', async () => /100%/.test(await says(p, '.rp-results')) && !/50%/.test(await says(p, '.rp-results')));
       return s;
     },
+    'Tests: a test set for one learner is on that learner’s Home and on nobody else’s': async (b) => {
+      const s = await session(b), { p, demo: d } = s, due = Date.now() + 30 * 3600e3, [mia, ken] = await clear(p, d, [{ id: 'unit', title: 'Unit 4 test', tasks: [GAPS, LETTER], due, ...asTest() }, { id: 'all', title: 'For everyone', tasks: [GAPS] }]), I = `classes/${d.classId}/items/unit`;
+      const set = (to) => p.evaluate(({ I, to }) => { const fs = JSON.parse(localStorage.mockfs); for (const n of [0, 1]) { const k = `${I}/tasks/unit-${n}`, body = fs[k].content ?? fs[`${k}/private/body`].content; if (to) { fs[`${k}/private/body`] = { content: body }; fs[k] = { ...fs[k], content: null, restricted: true, allowed: to }; } else fs[k] = { ...fs[k], content: body, restricted: false, allowed: null }; } localStorage.mockfs = JSON.stringify(fs); }, { I, to });
+      await set([ken.id]); await p.goto(`${BASE}/class/${d.classId}/lesson/unit`); await until(p, 'the lesson doesn’t say who it is for', async () => JSON.stringify((await store(p, I)).work?.only) === JSON.stringify([ken.id]));
+      // The teacher: nobody waits for the others.
+      await reports(p, d); await until(p, 'no results page', async () => /For everyone|No results yet|Nobody/.test(await says(p))); await p.goto(`${BASE}/class/${d.classId}`); await until(p, 'it counts the whole class', async () => /Unit 4 test.{0,80}0 of 1 done/.test(await says(p)));
+      const home = async (name, yes) => {
+        const M = await learner(s, name); await M.goto(`${BASE}/`); await M.getByText('For everyone').first().waitFor({ timeout: 60000 }).catch(() => {}); await M.getByRole('tab', { name: 'Self-practice' }).or(M.getByRole('button', { name: 'Self-practice', exact: true })).first().click().catch(() => {}); await M.waitForTimeout(800);
+        const t = await says(M); assert.ok(t.includes('For everyone'), `${name} has no self-practice at all`); assert.equal(t.includes('Unit 4 test'), yes, `${name}: ${t.slice(0, 600)}`); await shot(M, `test-for-one-${yes ? 'theirs' : 'others'}`); return M;
+      };
+      await (await home(ken.first, true)).close(); const M = await home('Mia', false);
+      // Opened by its address, it says so.
+      await M.goto(`${BASE}/learn/unit`); await M.getByText('There is nothing for you to do here.').waitFor({ timeout: 60000 }); assert.equal(await M.getByText('hasn’t added tasks').count(), 0); await M.close();
+      // Set for everyone again: it is there.
+      await set(null); await p.goto(`${BASE}/class/${d.classId}/lesson/unit`); await until(p, 'it still says it is for one', async () => !(await store(p, I)).work?.only); await (await home('Mia', true)).close(); return s;
+    },
     'Writing a task: the arrow keys go out of a gap and on into the sentence': async (b) => {
       const s = await session(b), { p, demo: d } = s; await clear(p, d, [{ id: 'typed', title: 'Typed', tasks: [{ title: 'A gap', content: [para(text('Have you '))] }] }]);
       await p.goto(`${BASE}/class/${d.classId}/lesson/typed`); const body = p.locator('.frame-body .task-editor .ProseMirror').first(); await body.waitFor({ timeout: 60000 }); await body.click(); await p.keyboard.press('End');
@@ -79,6 +95,44 @@ export const resultsJourneys = ({ session, BASE, axe = async () => {}, A11Y_FOUN
       await p.locator('.gap-node .gap-chip').click(); await p.locator('.gap-node input.gap-in').waitFor(); await p.waitForTimeout(200); await p.keyboard.press('Home'); await p.keyboard.press('ArrowLeft'); await p.keyboard.type('ever ');
       await until(p, 'the left arrow doesn’t go out before the gap', async () => /^Have you +ever +\[gap\] +Rome\?$/.test(await line()) && (await key())?.join() === 'visited');
       return s;
+    },
+    'Writing a task: words typed under the last question have a line of their own, wherever the click under it was': async (b) => {
+      const s = await session(b), { p, demo: d } = s, long = para(text('Rosa decided to live without plastic for a year. '.repeat(9))), at = `classes/${d.classId}/items/typed/tasks/typed-0`;
+      await p.setViewportSize({ width: 1366, height: 768 }); await clear(p, d, [{ id: 'typed', title: 'Typed', tasks: [{ title: 'True or false', content: [long, para(text('Her husband liked the plan.'))] }] }]);
+      await p.goto(`${BASE}/class/${d.classId}/lesson/typed`); const body = p.locator('.frame-body .task-editor .ProseMirror').first(), ask = p.locator('.frame-body .task-editor .ask-here').last(); await body.waitFor({ timeout: 60000 }); await body.locator('p').last().click(); await p.locator('.frame-body .task-editor .ProseMirror-focused').waitFor();
+      const question = async () => { await p.keyboard.type('/not given', { delay: 30 }); await p.locator('.slash-float').first().waitFor(); await p.waitForTimeout(600); await p.keyboard.press('Enter'); await ask.waitFor(); await p.waitForTimeout(800); };
+      const lines = async () => (await store(p, at)).content.content.map((x) => (x.content ?? []).map((n) => n.text ?? `[${n.type}]`).join('')).slice(1);
+      // In the space under the options, which is still the question's own.
+      await question(); let box = await ask.boundingBox(); await p.mouse.click(box.x + 300, box.y + box.height - 4); await p.keyboard.type('She told her friends.');
+      await until(p, 'the words join the question’s line, or are lost', async () => (await lines()).slice(0, 3).join('|') === 'Her husband liked the plan.|[choice]|She told her friends.');
+      // In the card's empty space, under its last line.
+      await p.keyboard.press('Enter'); await question(); await shot(p, 'under-the-last-question'); const card = await p.locator('.frame-body').first().boundingBox(); await p.mouse.click(card.x + 300, card.y + card.height - 3); await p.keyboard.type('They laughed.');
+      await until(p, 'the words in the empty space are lost: ' + JSON.stringify(await lines()), async () => (await lines()).slice(-3).join('|') === '[choice]|They laughed.|');
+      if (s.errors.length) throw Error(s.errors.join('; ')); return s;
+    },
+    'Writing a task: a true, false or not given question stays one when its answer is marked': async (b) => {
+      const s = await session(b), { p, demo: d } = s; await p.setViewportSize({ width: 1366, height: 900 }); await clear(p, d, [{ id: 'typed', title: 'Typed', tasks: [{ title: 'True or false', content: [para(text('Her husband liked the plan.'))] }] }]);
+      await p.goto(`${BASE}/class/${d.classId}/lesson/typed`); const body = p.locator('.frame-body .task-editor .ProseMirror').first(); await body.waitFor({ timeout: 60000 }); await body.locator('p').last().click(); await p.locator('.frame-body .task-editor .ProseMirror-focused').waitFor(); await p.keyboard.press('End');
+      await p.keyboard.type('/not given', { delay: 30 }); await p.locator('.slash-float').first().waitFor(); await p.waitForTimeout(600); await p.keyboard.press('Enter'); const pane = p.locator('.task-side, .sh-right').first(), as = pane.getByLabel('Show as', { exact: true }), says = async (t) => until(p, `Show as isn’t ${t}`, async () => new RegExp(`^${t}$`, 'i').test(quietly(await as.evaluate((e) => e.value !== undefined && e.options ? e.options[e.selectedIndex].text : e.innerText))));
+      await says('True, false or not given'); await pane.getByLabel('Mark the answer', { exact: true }).click(); await p.getByRole('option', { name: 'False', exact: true }).click(); await p.waitForTimeout(500); await says('True, false or not given'); await shot(p, 'not-given-marked');
+      // Another kind keeps the answer.
+      await as.click(); await p.getByRole('option', { name: 'True or false', exact: true }).click(); await says('True or false');
+      const at = `classes/${d.classId}/items/typed/tasks/typed-0`; await until(p, 'the answer is lost', async () => /\["True","False"(,"")?\]/.test(JSON.stringify((await store(p, at)).content)) && Object.values(await store(p, at + '/private/key')).some((k) => k.correct === 1));
+      return s;
+    },
+    'Writing a task: Undo is one list for the whole task, with what was typed in an option': async (b) => {
+      const s = await session(b), { p, demo: d } = s; await p.setViewportSize({ width: 1366, height: 900 }); await clear(p, d, [{ id: 'typed', title: 'Typed', tasks: [{ title: 'Soup', content: [para(text('What did they have?'), { type: 'choice', attrs: { id: 'c1', display: 'radio', options: ['tea', 'coffee'], correct: 0 } })] }] }]);
+      await p.goto(`${BASE}/class/${d.classId}/lesson/typed`); const body = p.locator('.frame-body .task-editor .ProseMirror').first(); await body.waitFor({ timeout: 60000 });
+      const now = () => body.evaluate((e) => { let o = ''; e.editor.state.doc.descendants((n) => { if (n.type.name === 'choice') o = n.attrs.options.join(','); }); return e.editor.state.doc.textContent.trim() + ' ' + o; }), is = (t, why) => until(p, `${why}, not ${t}`, async () => (await now()) === t), undo = p.getByRole('button', { name: 'Undo', exact: true });
+      await body.locator('p').first().click({ position: { x: 20, y: 8 } }); await p.locator('.frame-body .task-editor .ProseMirror-focused').waitFor(); await p.keyboard.press('Home'); await p.keyboard.type('So: '); await is('So: What did they have? tea,coffee', 'typing in the sentence'); await p.waitForTimeout(700);
+      await body.locator('.choice-node').getByText('tea', { exact: true }).click(); const field = body.locator('.choice-node [contenteditable="true"]').first(); await field.waitFor(); await p.waitForTimeout(400); await p.keyboard.press('End'); await p.keyboard.type(' and cake'); await is('So: What did they have? tea and cake,coffee', 'typing in the option'); await p.waitForTimeout(700);
+      // From inside the option: its words first, then the sentence. Then all of it again.
+      await p.keyboard.press('Control+z'); await is('So: What did they have? tea,coffee', 'Undo in the option'); await undo.waitFor(); assert.equal(await undo.isDisabled(), false, 'Undo is off with more to take back');
+      await p.keyboard.press('Control+z'); await is('What did they have? tea,coffee', 'Undo goes on past the option');
+      await p.keyboard.press('Control+y'); await p.keyboard.press('Control+y'); await is('So: What did they have? tea and cake,coffee', 'Redo');
+      // The button, and a click outside before the keys: the same list.
+      await undo.click(); await is('So: What did they have? tea,coffee', 'the Undo button'); await body.locator('p').first().click({ position: { x: 20, y: 8 } }); await p.keyboard.press('Control+z'); await is('What did they have? tea,coffee', 'Undo after a click outside');
+      if (s.errors.length) throw Error(s.errors.join('; ')); return s;
     },
     'Marking: short and long forms are both right in a gap, what was marked before stays, and a teacher can turn it off': async (b) => {
       const s = await session(b), { p, demo: d } = s, C = `classes/${d.classId}`, FORMS = { title: 'At home', content: [para(gap('g0'), text(' been to Rome.')), para(text('I '), gap('g1'), text(' like it.'))], key: { g0: { kind: 'gap', answers: ['She has'] }, g1: { kind: 'gap', answers: ['don’t'] } } };
@@ -116,7 +170,7 @@ export const resultsJourneys = ({ session, BASE, axe = async () => {}, A11Y_FOUN
       const accept = p.getByRole('button', { name: /^Accept “watched” as a right answer$/i }); await accept.waitFor({ timeout: 30000 }); await same(counted(...old), 'before'); await axe(p, 'Accept this answer', A11Y_FOUND); await shot(p, 'accept-this-answer'); await accept.click();
       const toast = p.locator('.undo-toast', { hasText: 'is a right answer now. The 2 learners who wrote it get the point.' }); await toast.waitFor(); await toast.hover();
       await working('after Accept'); await shot(p, 'accept-marking-again'); await last('Marking again…'); await foot(/Both right|2 of 2/i);
-      await until(p, 'not marked again', async () => (await answer(mia)).score === 2 && (await answer(ana)).score === 2 && (!third || (await answer(third)).score === 1)); await same(counted(...better), 'after Accept'); await accept.waitFor({ state: 'detached' }); await toast.hover(); await shot(p, 'accept-with-undo'); await last('Last: 100%');
+      await until(p, 'not marked again', async () => (await answer(mia)).score === 2 && (await answer(ana)).score === 2 && (!third || (await answer(third)).score === 1)); await same(counted(...better), 'after Accept'); await accept.waitFor({ state: 'detached' }); { const g = (await store(p, `${C}/items/trip/tasks/trip-0/private/key`)).g1; assert.deepEqual([g.answers, g.also], [['saw', 'watched'], ['watched']], 'it isn’t kept apart from the answers as written'); } await toast.hover(); await shot(p, 'accept-with-undo'); await last('Last: 100%');
       await p.locator('.undo-toast').getByRole('button', { name: 'Undo' }).click(); await working('after Undo'); await until(p, 'Undo doesn’t take it back', async () => (await answer(mia)).score === 1 && (await store(p, `${C}/items/trip/tasks/trip-0/private/key`)).g1.answers.join() === 'saw'); await same(counted(...old), 'after Undo'); await last('Last: 50%'); await foot(/1 of 2|One right/i);
       // Undone before the server has begun: the last change is the one that counts.
       await accept.click(); await toast.waitFor(); await working('the second time'); await p.locator('.undo-toast').getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(9000); await same(counted(...old), 'undone at once'); assert.deepEqual((await store(p, `${C}/items/trip`)).remarking ?? {}, {}); await p.evaluate(() => { localStorage.removeItem('mock.remarkMs'); });

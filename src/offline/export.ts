@@ -204,13 +204,13 @@ export async function makeOfflineFile(source: OfflineSource): Promise<OfflineFil
 const short = (s: string) => (s.length > 60 ? s.slice(0, 58).trimEnd() + '…' : s);
 
 // What only the lesson on screen uses of a task, which the exports to paper leave out.
-type OnScreen = Pick<OfflineTask, 'identity' | 'anchor' | 'colScroll'>;
+type OnScreen = Pick<OfflineTask, 'identity' | 'anchor' | 'colScroll'> & { /** In a test: no scripts in the file. */ test?: boolean };
 type Lesson = { title: string; tasks: (ExportTask & OnScreen)[]; space: string; className: string; level: string; themeColor?: string; cover?: string | null; training: boolean; terms?: Terms; look: { lessonStyle?: unknown; density?: unknown } };
 async function read(source: { doc?: SharedDoc; lesson?: ClassLesson }): Promise<Lesson> {
   if (source.lesson) {
     const { classId, itemId } = source.lesson, [{ title, tasks: gathered }, rows, cls, item] = await Promise.all([gatherLesson(classId, itemId), getDocs(tasksCol(classId, itemId)), getDoc(doc(db, 'classes', classId)), getDoc(doc(db, 'classes', classId, 'items', itemId))]);
     const c = cls.data(), look = new Map(rows.docs.map((d) => [d.id, d.data()]));
-    const tasks = gathered.map((t) => { const { identity, anchor, colScroll } = look.get(String(t.id)) ?? {}; return { ...t, identity, anchor, colScroll }; });
+    const tasks = gathered.map((t) => { const { identity, anchor, colScroll, exam } = look.get(String(t.id)) ?? {}; return { ...t, identity, anchor, colScroll, ...(exam || item.get('type') === 'exam' ? { test: true } : {}) }; });
     return { title, tasks, space: classId, className: String(c?.name ?? ''), level: String(c?.level ?? ''), themeColor: c?.themeColor, cover: c?.cover, training: c?.kind === 'training', terms: termsOf(c), look: { lessonStyle: c?.lessonStyle, density: item.data()?.density } };
   }
   if (source.doc?.kind !== 'lesson') throw new CantDownload('Choose one lesson.');

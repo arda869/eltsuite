@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 // A game's big screen: the lobby with the join code, then each question with a countdown, a
 // timer and answers coming in, the reveal, the leaderboard and, at the end, the podium. The host runs
 // it with one button (or the space bar); everything else happens on its own.
@@ -51,7 +52,7 @@ function Host({ runId, live }: { runId: string; live: LiveState }) {
         await quizApi(action, { runId, ...extra });
         return true;
       } catch (e) {
-        setError((e as Error).message);
+        setError(saidOr(e));
         return false;
       } finally {
         setBusy(false);

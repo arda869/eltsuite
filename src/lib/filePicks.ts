@@ -32,7 +32,9 @@ export function carry(e: DragEvent, words: string) {
 /** list: what is on the page, in the order it is read. opens: a click opens; `from` is the one that is open, where
  *  Shift starts. */
 export function usePicks(list: string[] | (() => string[]), open: (key: string, e?: Click) => void, on = true, { opens = false, from: openNow = '' } = {}) {
-  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [chosen, setSel] = useState<Set<string>>(new Set());
+  // One that has gone from the list (moved out, deleted) isn't chosen any more, so nothing says “1 selected” with nothing marked.
+  const sel = Array.isArray(list) && [...chosen].some((k) => !list.includes(k)) ? new Set([...chosen].filter((k) => list.includes(k))) : chosen;
   const anchor = useRef<string | null>(null);
   const cursor = useRef<string | null>(null);
   const finger = useRef(false);

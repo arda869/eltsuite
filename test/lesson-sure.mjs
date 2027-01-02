@@ -49,7 +49,8 @@ export async function lessonSure(s, base) {
   }
   // An added task that couldn't be kept comes back with its words. It is refused once they are written.
   await writes({ code: 'unavailable', delay: 1500 });
-  await newTask(); await p.keyboard.type('Kept name'); await said(/We couldn’t add the task/); await list(now); await shows('Activity 1 (copy)'); await faults([]);
+  // N, T and a name in one go are a word, not a choice (ContextMenu.tsx): the name is typed once its box is there.
+  await newTask(); await shows('New task'); await p.waitForFunction(() => document.activeElement?.matches('input.task-title')); await p.keyboard.type('Kept name'); await said(/We couldn’t add the task/); await list(now); await shows('Activity 1 (copy)'); await faults([]);
   await p.getByRole('button', { name: 'Try again' }).click(); await shows('Kept name'); await p.waitForFunction((root) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith(root) && v.title === 'Kept name'), root, { timeout: 15000 });
   // Deleting the open task goes to the one that takes its place, not to the start; Undo brings it back.
   const at = (await names()).indexOf('Kept name'), after = (await names())[at + 1];

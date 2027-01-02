@@ -37,6 +37,28 @@ if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => {
 }, true);
 /** The letters just pressed were a word, not a choice in the list of G or N: the rest of it is no shortcut either. */
 export const wasWord = (e: KeyboardEvent) => { typed = { timeStamp: e.timeStamp, defaultPrevented: false }; };
+// G and N make things and leave the page, so they ask for more: not in the middle of a word, and not just after a click
+// beside the box somebody was writing in, until they pause. “Hold the sound” with the cursor nowhere makes no document.
+const PAUSE = 800, AFTER_BOX = 5000;
+let lastLetter: { timeStamp: number; defaultPrevented: boolean } | null = null, left = -Infinity, inRun = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Shift') return;
+    const letter = (e.key.length === 1 || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.altKey;
+    inRun = letter && (e.timeStamp - left < AFTER_BOX || (!!lastLetter && !lastLetter.defaultPrevented && e.timeStamp - lastLetter.timeStamp < PAUSE));
+    // Each letter of it keeps the next one waiting. Another key, or a new page, ends it.
+    if (letter && e.timeStamp - left < AFTER_BOX) left = e.timeStamp - AFTER_BOX + PAUSE; else if (!letter) left = -Infinity;
+    lastLetter = letter ? e : null;
+  }, true);
+  window.addEventListener('pointerdown', (e) => {
+    const at = document.activeElement, on = e.target as Element | null;
+    left = at && typingIn(at) && !at.contains(on) && !on?.closest?.('a, button, [role="button"]') ? e.timeStamp : -Infinity;
+    lastLetter = null;
+  }, true);
+  window.addEventListener('popstate', () => { left = -Infinity; });
+}
+/** A letter that belongs to a word somebody is writing with the cursor nowhere. */
+export const midWord = () => inRun;
 /** Something is open to write in (data-writing) and the cursor isn't in another place: a letter is a word that missed it. */
 const writingOpen = () => { const at = document.activeElement; return at && at !== document.body ? !!at.closest('[data-writing]') : !!document.querySelector('[data-writing]'); };
 /** Letters, numbers and signs pressed alone: only where nobody writes, chooses in a list or has a window open, and not when switched off. */
@@ -104,7 +126,7 @@ export function withLetters(items: NewHere[], only = false): NewHere[] {
 // Pages where something is written, marked, taught or played: a lesson, a document or file, a recording, a game. A letter
 // pressed there with the cursor nowhere is nearly always writing, so G and N don't open their lists. A part of another
 // page says the same with data-own-keys.
-const WORK = [/^\/class\/[^/]+\/lesson\/./, /^\/(doc|s|g|play|call|game|quiz|game-host|quiz-host)\/./, /^\/studio\/task\/./, /^\/media\/(recording|video|together)\/(?!new\/?$)./, /^\/resource-hub\/admin\/./, /^\/(writing-feedback\/read|pronunciation\/check|ai-conversation\/check)\/./];
+const WORK = [/^\/class\/[^/]+\/lesson\/./, /^\/(doc|s|g|play|call|game|quiz|game-host|quiz-host)\/./, /^\/studio\/task\/./, /^\/media\/(recording|video|together)\/(?!new\/?$)./, /^\/resource-hub\/admin\/./, /^\/(writing-feedback\/read|pronunciation\/check|ai-conversation\/check)\/./, /^\/language-feedback\/(recordings|texts|conversations)\/./];
 export const isWorkPage = (path: string) => WORK.some((r) => r.test(path));
 
 // ------------------------------------------------------------ a teacher's own keys

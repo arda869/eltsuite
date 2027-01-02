@@ -947,10 +947,12 @@ function splitKey(content, keepActivities = false, before, reworded = false) {
     }
     if (id && !a.example) {
       if (n.type === "gap") {
-        key[id] = { kind: "gap", answers: (a.answers ?? []).filter((x) => x.trim()), ...a.caseSensitive ? { cs: true } : {}, ...a.exactForms ? { exact: true } : {} };
+        const also = (a.also ?? []).filter((x) => x.trim() && a.answers?.includes(x));
+        key[id] = { kind: "gap", answers: (a.answers ?? []).filter((x) => x.trim()), ...also.length ? { also } : {}, ...a.caseSensitive ? { cs: true } : {}, ...a.exactForms ? { exact: true } : {} };
         out.attrs = { ...a, answers: [] };
         delete out.attrs.caseSensitive;
         delete out.attrs.exactForms;
+        delete out.attrs.also;
       } else if (n.type === "mcq" || n.type === "choice") {
         const optFb = (a.optFeedback ?? []).some((x) => x?.trim()) ? a.optFeedback : void 0;
         if (a.multi) {
@@ -1088,7 +1090,7 @@ function mergeKey(saved, savedKey) {
     if (n.type === "mediaBrief") return k?.kind === "brief" ? { type: n.type, attrs: { id: a.id, brief: structuredClone(k.brief) } } : out;
     if (n.type === "picture" && k?.kind === "brief") out.attrs = { ...a, generatedBrief: structuredClone(k.brief) };
     if (k) {
-      if (n.type === "gap" && k.kind === "gap") out.attrs = { ...a, answers: k.answers, caseSensitive: !!k.cs, ...k.exact ? { exactForms: true } : {} };
+      if (n.type === "gap" && k.kind === "gap") out.attrs = { ...a, answers: k.answers, ...k.also?.length ? { also: k.also } : {}, caseSensitive: !!k.cs, ...k.exact ? { exactForms: true } : {} };
       if ((n.type === "mcq" || n.type === "choice") && (k.kind === "mcq" || k.kind === "multi")) out.attrs = { ...a, correct: k.correct, optFeedback: k.optFb ?? [] };
       if (n.type === "match" && k.kind === "match") {
         const right = a.right ?? [];

@@ -9,7 +9,7 @@ import type { Entry } from './notebook';
 import type { SurveyResponse } from './survey';
 import { isSelfPractice } from './itemKind';
 import { questionIds } from './questions';
-import { lessonWork, stillDone, unitDone } from './lessonWork';
+import { forOthers, lessonWork, stillDone, unitDone } from './lessonWork';
 import { minutesOf, type Attendance } from './reports';
 
 // After class, one recap per learner: tasks covered with scores, new vocabulary from the class
@@ -114,7 +114,7 @@ export function buildRecaps(inp: Inputs, existing: Record<string, Recap>): Recap
       teacherName: inp.teacherName,
       tasks,
       vocab,
-      homework,
+      homework: homework.filter((h) => !forOthers(inp.items.find((i) => i.id === h.id)!, l.id)),
       minutes: att ? minutesOf(att) : null,
       comment: prev?.comment ?? '',
       status: prev?.status ?? 'draft',

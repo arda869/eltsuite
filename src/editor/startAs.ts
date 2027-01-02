@@ -96,6 +96,14 @@ function shapeOf(schema: Schema, p: StartPreset): string {
 /** The ways that can start this element here (each one valid in this editor). */
 export const presetsHere = (node: PMNode) => startPresets(node.type.name).filter((p) => shapeOf(node.type.schema, p) !== '');
 
+/** The ready-made question a list of options still is (“True, false or not given”), whatever else was added to it since: its
+ *  answer, a hint, a number. */
+export function readyChoice(node: PMNode): string | null {
+  const { options, display, multi } = node.attrs;
+  if (node.type.name !== 'choice' || display !== 'radio' || multi) return null;
+  return PRESETS.choice.find((p) => { const o = (p.make().attrs?.options ?? []) as string[]; return o.some(Boolean) && JSON.stringify(o) === JSON.stringify(options); })?.key ?? null;
+}
+
 /** The way this element was started, while it is still just as it was made; null once it has changed. */
 export function untouchedPreset(node: PMNode): string | null {
   const list = presetsHere(node);

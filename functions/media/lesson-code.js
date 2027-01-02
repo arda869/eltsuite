@@ -13,6 +13,7 @@ import { teachesIn } from './places.js';
 import { gameLinkNow, makeGameLink } from '../minigames/link.js';
 import { gameIn } from '../minigames/play.js';
 import { issueMediaQrGrantForTeacher, qrGrant, savedMediaMode } from './script-access.js';
+import { testOf } from './media-mode.js';
 import { partOf, partsIn, samePart } from './recording-part.js';
 
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
@@ -105,9 +106,11 @@ export async function openLessonCode(db, input) {
   // The lesson's other tasks, read once, only if a recording is no longer where it was printed.
   let others;
   const elsewhere = async mediaId => {
-    others ??= itemRef.collection('tasks').get().then(s => Promise.all(s.docs.filter(d => d.get('kind') !== 'section').map(async d => ({ id: d.id, locked: !!d.get('locked'), content: await contentOf(d.ref, d.data()) }))));
+    others ??= itemRef.collection('tasks').get().then(s => Promise.all(s.docs.filter(d => d.get('kind') !== 'section').map(async d => ({ id: d.id, locked: !!d.get('locked'), exam: d.get('exam'), content: await contentOf(d.ref, d.data()) }))));
     return (await others).find(t => savedMediaMode(t.content, mediaId));
   };
+  // In a test the page opens no script: the sound only.
+  const shown = (mode, task) => (testOf(itemSnap.data(), task) ? 'none' : mode);
   const items = await Promise.all(entries.map(async e => {
     const said = { label: e.label, video: e.video, ...(e.gameId ? { game: true } : {}) };
     if (e.gameId) {
@@ -124,14 +127,14 @@ export async function openLessonCode(db, input) {
     if (itemSnap.get('locked') || taskSnap.get('locked')) return { ...said, state: 'locked' };
     const task = taskSnap.data();
     const content = task && task.kind !== 'section' ? await contentOf(taskRef, task) : null, mode = content ? savedMediaMode(content, e.mediaId) : null;
-    if (mode) return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: e.taskId, mode, ...partNow(content, e), ...(e.grant ? { grant: e.grant } : {}) };
+    if (mode) return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: e.taskId, mode: shown(mode, task), ...partNow(content, e), ...(e.grant ? { grant: e.grant } : {}) };
     // The teacher took it out of its task: it plays only if it is in another task of the lesson.
     const now = await elsewhere(e.mediaId);
     if (!now) return { ...said, state: 'gone' };
     if (now.locked) return { ...said, state: 'locked' };
     const moved = savedMediaMode(now.content, e.mediaId);
     const grant = e.grant && moved !== 'none' ? await qrGrant(db, { classId, itemId, taskId: now.id, mediaId: e.mediaId }) : '';
-    return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: now.id, mode: moved, ...partNow(now.content, e), ...(grant ? { grant } : {}) };
+    return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: now.id, mode: shown(moved, now), ...partNow(now.content, e), ...(grant ? { grant } : {}) };
   }));
   return { title, accent, classId, itemId, items, credit: await creditOf(db, author) };
 }

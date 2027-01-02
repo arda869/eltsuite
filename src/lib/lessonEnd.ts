@@ -3,6 +3,7 @@ import { isAnswered, isDone, isGame, isHandedIn, isMarkedByHand, questionIds } f
 import type { AnswerDoc, Task } from './tasks';
 import type { JSONContent } from '@tiptap/react';
 import { isMarked } from './needs';
+import { kindOf } from './uploads';
 import { sheetToHandIn } from '../pdf/answerBox';
 
 // The end of a lesson: which tasks are done, from the answers that are saved.
@@ -31,6 +32,17 @@ export function taskEnd(task: Pick<Task, 'content' | 'afterCheck' | 'exam'> & { 
   if (answered < qs.length) return end('part');
   if (!savesItself(task, qs)) return end('check');
   return end(qs.every((q) => isDone(now[q.id])) ? 'done' : 'part');
+}
+
+/** What their teacher has from them, in a word: “Your teacher has your recording”. Two kinds are their work. */
+export function workWord(qs: { id: string; type: string }[], responses: AnswerDoc['responses']): string {
+  const words = new Set(qs.map((q) => {
+    if (q.type === 'pronunciation') return 'recording';
+    if (q.type !== 'upload') return 'writing';
+    const files = (responses[q.id] as { files?: { name: string; type: string }[] } | undefined)?.files ?? [];
+    return files.length && files.every((f) => kindOf(f) === 'sound') ? (files.length > 1 ? 'recordings' : 'recording') : files.length > 1 ? 'files' : 'file';
+  }));
+  return words.size === 1 ? [...words][0] : 'work';
 }
 
 export const endLabel = (e: TaskEnd) =>
