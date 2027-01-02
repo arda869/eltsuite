@@ -4,7 +4,8 @@ import { archiveAdd, saveSound } from './archive';
 import { encodeSound, keepAsIs, type SoundQuality } from './audioEncode';
 import { MAX_FILE, saveAnyFile, type InLine } from './fileStore';
 import { decodeSound } from './sound';
-import { CantAdd, type UploadKind } from './uploadPlan';
+import { isProgram, PROGRAM_WHY } from './programFile';
+import { CantAdd, NotHere, type UploadKind } from './uploadPlan';
 
 // One file, kept in My Files as what it is: a picture, a PDF to write on, a sound or video to play, or the
 // file itself. What can't be taken says why (CantAdd). The PDF tools load only when there is a PDF.
@@ -16,6 +17,7 @@ const big = (n: number) => new CantAdd(`it’s larger than ${n} MB, which is the
 export async function saveUpload(f: File, kind: UploadKind, o: SaveOptions): Promise<string | void> {
   const space = 'user:' + o.me.uid;
   try {
+    if (await isProgram(f)) throw new NotHere(PROGRAM_WHY);
     if (kind === 'picture') {
       (await openPicture(f)).close();
       await uploadPicture(space, f, o.picture, undefined, o.folder, true, '', o.turn);

@@ -25,6 +25,7 @@ import { forwardVoice, keepVoice, useMaySpeak, useOldWords, writeAgain } from '.
 import '../messages/classChat/lesson-chat.css';
 import { useTalk } from '../messages/classChat/useTalk';
 import { ChatFileCard, FILE_ACCEPT, fileStop, sendFile } from '../messages/files/chatFile';
+import { NotHere } from '../lib/uploadPlan';
 import { isClassChat, kindsIn, teacherAndLearner, type Kind } from '../lib/classRules';
 import { useVoiceList } from '../messages/voice/player';
 import { CallButtons } from '../components/Rooms';
@@ -540,7 +541,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     if (stop) return setErr(stop);
     setErr('');
     setBusy(true);
-    try { nearBottom.current = true; await sendFile(c, me, f, { replyTo: quote() }); setReplyTo(null); } catch (e) { console.error(e); setErr('We couldn’t send the file. Check your connection and try again.'); } finally { setBusy(false); }
+    try { nearBottom.current = true; await sendFile(c, me, f, { replyTo: quote() }); setReplyTo(null); } catch (e) { if (e instanceof NotHere) return setErr(e.message); console.error(e); setErr('We couldn’t send the file. Check your connection and try again.'); } finally { setBusy(false); }
   };
   const startEdit = (m: Msg) => {
     if (!editing) before.current = content;
