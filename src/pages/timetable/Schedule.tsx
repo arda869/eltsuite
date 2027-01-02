@@ -92,7 +92,7 @@ const PART = 28, YEAR = 13; // days added at a time; and how many such parts are
     while nothing moves, so what is being read stays where it is. */
 export function EndlessSchedule({ empty, from, evsIn, picked, onPick, onDay, passes }: { /** What is there when nothing is on at all. */ empty?: ReactNode; from: number; evsIn: (from: number, to: number) => GridEv[]; picked: string | null; onPick: (ev: GridEv, at: Anchor) => void; onDay: (d: number) => void; /** This day is at the top. */ passes: (day: number) => void }) {
   const [parts, setParts] = useState({ a: -1, b: 1 }); // from `from`, in parts
-  const box = useRef<HTMLDivElement>(null), later = useRef<HTMLDivElement>(null), tall = useRef<{ a: number; height: number } | null>(null), stands = useRef(0);
+  const box = useRef<HTMLDivElement>(null), later = useRef<HTMLDivElement>(null), tall = useRef<{ a: number; above: number } | null>(null), stands = useRef(0);
   const at = (n: number) => addDays(from, n * PART), part = (n: number) => evsIn(at(n), at(n + 1)).filter((e) => e.o.start >= at(n) && e.o.start < at(n + 1));
   const byDay = new Map<number, GridEv[]>();
   for (let n = parts.a; n < parts.b; n++) for (const e of part(n)) { const d = startOfDay(e.o.start), l = byDay.get(d); if (l) l.push(e); else byDay.set(d, [e]); }
@@ -109,7 +109,7 @@ export function EndlessSchedule({ empty, from, evsIn, picked, onPick, onDay, pas
   const pick = useRef((ev: GridEv, a: Anchor) => now.current.onPick(ev, a)).current, open = useRef((d: number) => now.current.onDay(d)).current;
 
   useLayoutEffect(() => {
-    const el = box.current!, was = tall.current;
+    const el = box.current!, was = tall.current, above = () => later.current!.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop; // exact: whole pixels would move what is read
     later.current!.style.minHeight = none ? '' : `${el.clientHeight}px`; // the day it opens at can be at the top, however little comes after it
     // Until somebody has moved it, it stays where it opens, whatever comes in meanwhile.
     if (!was || Math.abs(el.scrollTop - stands.current) < 2) {
@@ -120,8 +120,8 @@ export function EndlessSchedule({ empty, from, evsIn, picked, onPick, onDay, pas
       if (over?.classList.contains('ttb-srow')) el.scrollTop += over.getBoundingClientRect().top - el.getBoundingClientRect().top - 16;
       stands.current = el.scrollTop;
     }
-    else if (was.a !== parts.a) el.scrollTop += el.scrollHeight - was.height;
-    tall.current = { a: parts.a, height: el.scrollHeight };
+    else if (was.a !== parts.a) el.scrollTop += above() - was.above;
+    tall.current = { a: parts.a, above: above() };
   });
   useEffect(() => {
     const el = box.current!;
