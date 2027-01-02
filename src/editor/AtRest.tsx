@@ -157,8 +157,9 @@ function writeHere(text: string, tries = 12) {
 /** Whether the element's own view was asked to open in the page (withRest's `inPlaceAct`). */
 export const InPlace = createContext(false);
 
-export function withRest(View: ComponentType<NodeViewProps>, label: string, { holdsContent = false, ownPanel = false, inPlaceAct = '', empty }: { holdsContent?: boolean; ownPanel?: boolean; inPlaceAct?: string; /** What a new one with nothing in it says, where learners will see it. */ empty?: (node: NodeViewProps['node']) => string } = {}) {
+export function withRest(View: ComponentType<NodeViewProps>, label: string, { holdsContent = false, ownPanel: owns = false, inPlaceAct = '', empty }: { holdsContent?: boolean; ownPanel?: boolean | ((n: NodeViewProps['node']) => boolean); inPlaceAct?: string; /** What a new one with nothing in it says, where learners will see it. */ empty?: (node: NodeViewProps['node']) => string } = {}) {
   return function Resting(p: NodeViewProps) {
+    const ownPanel = typeof owns === 'function' ? owns(p.node) : owns;
     // `inPlaceAct`: a choice of the element (elementAct) that opens its own view in the page (Random pick's cards),
     // until the element is left.
     const [inPlace, setInPlace] = useState(false);

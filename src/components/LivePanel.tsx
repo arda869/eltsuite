@@ -23,7 +23,7 @@ import { UiIcon } from './UiIcon';
 import { TaskRenderer } from './TaskRenderer';
 import { SayReview } from '../pronunciation/SayReview';
 import { UploadBox, type UploadAnswer, type UploadAttrs } from '../editor/UploadNode';
-import { isMarkedByHand } from '../lib/questions';
+import { isDone, isMarkedByHand } from '../lib/questions';
 import { isMarked } from '../lib/needs';
 import { trainerForms } from '../training/whoFills';
 import { useTrainingClass } from '../training/Training';
@@ -286,7 +286,9 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
   const everyone = allRoster.map((l) => l.displayName);
   const nameOf = (uid: string) => shortName(allRoster.find((l) => l.authUid === uid)?.displayName ?? '', everyone);
   // Who has handed in, who is still working, who hasn't started: easy to scan, and a filter.
-  const statusOf = (learnerId: string): Exclude<Status, 'all'> => { const a = byLearner[learnerId]; return a?.checked || exam?.handedIn.includes(learnerId) ? 'answered' : a && Object.values(a.responses ?? {}).some(isAnswered) ? 'working' : 'waiting'; };
+  // A game is finished when it has been played to the end: there is nothing to hand in.
+  const onlyGames = !exam && qs.length > 0 && qs.every((q) => nodes[q.id]?.type === 'miniGame');
+  const statusOf = (learnerId: string): Exclude<Status, 'all'> => { const a = byLearner[learnerId]; return a?.checked || exam?.handedIn.includes(learnerId) || (onlyGames && a && qs.every((q) => isDone(a.responses?.[q.id]))) ? 'answered' : a && Object.values(a.responses ?? {}).some(isAnswered) ? 'working' : 'waiting'; };
   // Someone who isn't in the lesson hasn't “not started”: only those here are counted, and listed under it.
   const isHere = (id: string) => { const g = groupOf(id); return g ? g.people.some((p) => onlineIds.has(p.id)) : onlineIds.has(id); };
   const countsAs = (id: string, as: Status) => as === 'all' || (statusOf(id) === as && (as !== 'waiting' || isHere(id)));
@@ -363,7 +365,7 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
       {/* A task with nothing to answer (a timer, a text) has no one to count. */}
       {qs.length > 0 && way !== 'class' && <>
       <div className="lp-status" role="group" aria-label={way === 'groups' ? 'Show groups' : 'Show learners'}>
-        {([['answered', 'Handed in'], ['working', 'Working'], ['waiting', 'Not started']] as const).map(([k, l]) => (
+        {([['answered', onlyGames ? 'Finished' : 'Handed in'], ['working', onlyGames ? 'Playing' : 'Working'], ['waiting', 'Not started']] as const).map(([k, l]) => (
           <button key={k} type="button" className={'lp-stat s-' + k + (place.status === k ? ' on' : '')} aria-pressed={place.status === k} onClick={() => setPlace({ status: place.status === k ? 'all' : k })}>
             <b>{counts[k]}</b><span><i aria-hidden="true" />{l}</span>
           </button>
@@ -450,7 +452,7 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
         </div>
       )}
 
-      {qs.length > 0 && way !== 'class' && shown.length === 0 && <p className="hint lp-none">No learners here yet. {place.status === 'answered' ? 'Answers appear when learners hand in.' : place.status === 'working' ? 'Learners appear when they start.' : 'Everyone has started.'}</p>}
+      {qs.length > 0 && way !== 'class' && shown.length === 0 && <p className="hint lp-none">No learners here yet. {place.status === 'answered' ? onlyGames ? 'Learners appear when they finish the game.' : 'Answers appear when learners hand in.' : place.status === 'working' ? 'Learners appear when they start.' : 'Everyone has started.'}</p>}
       {way !== 'class' && open && openLearner && (
         <section className="lp-response" aria-label={`${openLearner.displayName}, ${names[open.qid].long.toLowerCase()}`}>
           <header>

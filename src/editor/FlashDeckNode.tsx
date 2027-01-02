@@ -43,7 +43,7 @@ export const FlashDeckNode = Node.create({
   addAttributes: () => ({ id: { default: null }, deck: { default: null }, use: { default: null } }),
   parseHTML: () => [{ tag: 'div[data-flash-deck]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-flash-deck': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(FlashDeckView, 'Flashcards')),
+  addNodeView: () => ReactNodeViewRenderer(withRest(FlashDeckView, 'Flashcards', { /* With a set, the pane has its settings only: the cards are on the page already. */ ownPanel: (n) => !!n.attrs.deck })),
 });
 
 // A new element: the plain one (every way the teacher picks), or one of the kinds in the Flashcards
