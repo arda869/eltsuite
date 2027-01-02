@@ -20,6 +20,7 @@ import { chipName } from './chipName';
 import { own, saidBy, STATE } from './ownCalls';
 import { Filters, Num, type Choices } from './Filters';
 import '../pages/admin.css';
+import '../pages/control.css';
 import '../pages/admin-plain.css';
 import './own-email.css';
 
@@ -124,11 +125,15 @@ function Page({ id, saved }: { id: string; saved: OwnEmail }) {
         <p className="oe-hint oe-foot">{`These emails go only to teachers who have “ELT Suite news and tips” on${choices ? `: ${choices.news} of ${choices.teachers} now` : ''}. A teacher gets one of them a day at most, and up to ${MOST_A_DAY} go out in a day. Learners never get them.`}</p>
       </main>
       {phone && <PhoneFoot label="Email">{stopButton}{main}</PhoneFoot>}
-      {starting && count && <Sheet title={event ? 'Start this email?' : `Send to ${plural(count.get, 'teacher')}?`} onClose={() => setStarting(false)}>
+      {starting && count && !event && plan.when.k === 'now' && !count.get && <Sheet title="Nobody can get this email yet" onClose={() => setStarting(false)}>
+        <Matches c={count} who={plan.who} />
+        <div className="oe-end"><button type="button" className="btn primary" onClick={() => setStarting(false)}>Close</button></div>
+      </Sheet>}
+      {starting && count && (event || plan.when.k === 'at' || count.get > 0) && <Sheet title={event ? 'Start this email?' : `Send to ${plural(count.get, 'teacher')}?`} onClose={() => setStarting(false)}>
         <p>{event ? `Nobody gets it now. From now on, it starts ${lines[0][0].toLowerCase() + lines[0].slice(1)}.` : `${plural(count.get, 'teacher gets', 'teachers get')} ${plan.steps.length > 1 ? 'the first email of this series' : `“${titles[plan.steps[0].id]}”`} ${plan.when.k === 'at' ? `on ${new Date(plan.when.at!).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : plan.steps[0].n ? 'after the wait' : `within ${ROUND_MINUTES} minutes`}.${count.get > MOST_A_DAY ? ` ${MOST_A_DAY} go out in a day, so it takes ${Math.ceil(count.get / MOST_A_DAY)} days.` : ''}`}</p>
         {!event && <Matches c={count} who={plan.who} />}
         <p>{event ? 'Emails that have gone can’t be taken back. You can pause or stop it at any time.' : 'You can’t undo this: an email that has gone can’t be taken back. You can stop the ones that haven’t gone yet.'}</p>
-        <div className="oe-end"><button type="button" className="btn" onClick={() => setStarting(false)}>Cancel</button><button type="button" className="btn primary" disabled={!!busy || (plan.when.k === 'now' && !count.get)} onClick={() => void start()}>{event ? 'Start' : plan.when.k === 'at' ? `Send to ${plural(count.get, 'teacher')} then` : `Send to ${plural(count.get, 'teacher')}`}</button></div>
+        <div className="oe-end"><button type="button" className="btn" onClick={() => setStarting(false)}>Cancel</button><button type="button" className="btn primary" disabled={!!busy} onClick={() => void start()}>{event ? 'Start' : plan.when.k === 'at' ? `Send to ${plural(count.get, 'teacher')} then` : `Send to ${plural(count.get, 'teacher')}`}</button></div>
       </Sheet>}
       {toast}
     </div>
@@ -149,8 +154,8 @@ function Matches({ c, who }: { c: Count; who: Group }) {
   const left = LEFT.filter(([k]) => c.why[k]);
   return (
     <div className="oe-match" role="status">
-      <p><b>{plural(c.match, 'teacher matches', 'teachers match')} now. {c.get === c.match && c.match ? (c.get === 1 ? 'They can get the email.' : 'All of them can get the email.') : `${c.get} of them can get the email.`}</b></p>
-      {left.length > 0 && <p>{`The others: ${left.map(([k, w]) => `${c.why[k]} ${c.why[k] === 1 ? w.replace(/^have/, 'has').replace(/^haven’t/, 'hasn’t') : w}`).join(', ')}.`}</p>}
+      <p><b>{c.match ? plural(c.match, 'teacher matches', 'teachers match') : 'No teacher matches'} now.{' '}{!c.match ? '' : !c.get ? (c.match === 1 ? 'They can’t get the email.' : 'None of them can get the email.') : c.get === c.match ? (c.get === 1 ? 'They can get the email.' : 'All of them can get the email.') : `${c.get} of them can get the email.`}</b></p>
+      {left.length > 0 && <p>{`${c.get ? 'The others' : 'Why'}: ${left.map(([k, w]) => `${c.why[k]} ${c.why[k] === 1 ? w.replace(/^have/, 'has').replace(/^haven’t/, 'hasn’t') : w}`).join(', ')}.`}</p>}
       {c.some.length > 0 && <ul>{c.some.map((t) => <li key={t.uid}><b>{t.name}</b><span>{because(who, t.facts)}</span></li>)}</ul>}
       {c.get > c.some.length && c.some.length > 0 && <p>{`And ${c.get - c.some.length} more.`}</p>}
     </div>

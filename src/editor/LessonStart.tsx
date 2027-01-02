@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import type { Editor, JSONContent } from '@tiptap/react';
 import { auth, db } from '../lib/firebase';
+import { Link } from 'react-router-dom';
+import { useSuper } from '../lib/admin';
 import { AiMark } from '../components/AiMark';
 import { everyday, realKinds } from './addCatalogue';
 import { UiIcon } from '../components/UiIcon';
@@ -75,7 +77,7 @@ const markDone = (lesson: string) => { try { localStorage.setItem(doneKey(lesson
 const PILLS: { key: string; label: string }[] = everyday('lesson').map((c) => ({ key: realKinds(c)[0]?.key ?? '', label: c.name })).filter((p) => p.key);
 
 /** Why a lesson's first empty task offers no AI, and who can turn it on. */
-export const AiOffLine = () => <p className="lesson-start__ai"><AiMark size={16} /><span>AI isn’t on for your account yet, so you can’t make or import a task with AI here. The ELT Suite team can turn AI on for you. <EmailLink href={mail('Please turn on AI for my account')} title="Ask us to turn on AI" hint="Write from the email address you sign in with.">Ask the ELT Suite team</EmailLink></span></p>;
+export const AiOffLine = () => <p className="lesson-start__ai"><AiMark size={16} /><span>AI isn’t on for your account yet, so you can’t make or import a task with AI here. {useSuper() ? <><Link to={`/admin?tab=teachers&t=${auth.currentUser?.uid ?? ''}`}>Turn it on in Super Admin</Link>.</> : <>The ELT Suite team can turn AI on for you. <EmailLink href={mail('Please turn on AI for my account')} title="Ask us to turn on AI" hint="Write from the email address you sign in with.">Ask the ELT Suite team</EmailLink></>}</span></p>;
 
 type Card = { key: string; title: string; detail: string; icon: ReactNode; run?: () => void };
 

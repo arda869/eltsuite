@@ -117,6 +117,15 @@ try {
   await yes('code: a teacher whose account has a plan joins', () => batch(as('gus'), useCode('gus', 'GOOD-AAAA'), entry('gus', { code: 'GOOD-AAAA' }), ['update', 'accounts/gus', { org: 'school', code: 'GOOD-AAAA' }]));
   await no('code: used up now', () => batch(as('hal'), useCode('hal', 'GOOD-AAAA'), entry('hal', { code: 'GOOD-AAAA' }), account('hal', { code: 'GOOD-AAAA' })));
 
+  // ---- A new admin takes a teacher's place: with none left the invitation can be made, and joining waits for the limit.
+  const school1 = (teachers) => ({ name: 'One', adminEmails: [], teachers: { ann: { name: 'Ann', email: mail('ann') } }, limits: { teachers } });
+  await seed({ ...teacher('kit'), 'orgs/one': school1(1), 'superAdmins/boss2@example.com': { name: 'Boss' }, ...teacher('boss2') });
+  await yes('admin: a super admin invites one past the limit', () => setDoc(doc(as('boss2'), 'orgInvites/i-kit'), { org: 'one', orgName: 'One', email: mail('kit'), name: 'Kit', admin: true, status: 'pending', by: 'boss2', byName: 'Boss', at: 1 }));
+  const kitJoins = () => batch(as('kit'), ['update', 'orgs/one', { 'teachers.kit': { name: 'Kit', email: mail('kit'), invite: 'i-kit' }, adminEmails: arrayUnion(mail('kit')) }], ['set', 'accounts/kit', { org: 'one', invite: 'i-kit' }], ['update', 'orgInvites/i-kit', { status: 'accepted', uid: 'kit', answeredAt: 1 }]);
+  await no('admin: joining past the limit', kitJoins);
+  await seed({ 'orgs/one': school1(2) });
+  await yes('admin: joining once the limit is raised', kitJoins);
+
   // ---- Out of an organisation: only the server takes a teacher out, with their classes (test/org-leaver.mjs).
   const invite = (uid, more = {}) => ({ org: 'college', orgName: 'College', email: mail(uid), name: uid, status: 'pending', by: 'ivy', ...more });
   await seed({ 'orgInvites/i-fay': invite('fay'), ...teacher('jo'), 'orgInvites/i-jo': invite('jo'), 'accounts/fay': { org: 'school' } });

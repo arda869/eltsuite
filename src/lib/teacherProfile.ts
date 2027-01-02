@@ -12,7 +12,7 @@ export type Reading = { font?: 'default' | 'clear'; focus?: boolean; letter?: 0 
 export type Profile = (
   | { role: 'teacher'; displayName?: string }
   | { role: 'learner'; classId: string; learnerId: string; displayName: string }
-) & { onboarding?: 'new' | 'done'; teacherGoal?: string; textSize?: TextSize; avatar?: string; reading?: Reading; showRecent?: boolean; clipUses?: number };
+) & { /** The organisation's invitation their account was made on. */ invite?: string; onboarding?: 'new' | 'done'; teacherGoal?: string; textSize?: TextSize; avatar?: string; reading?: Reading; showRecent?: boolean; clipUses?: number };
 // say: the message is for the teacher, on the sign-in page.
 export class NotInvited extends Error {
   say: boolean;
@@ -52,7 +52,7 @@ async function provision(user: User): Promise<Profile | null> {
         tx.set(ref, { ...p, code: c.code });
         spendCode(tx, c, { uid: user.uid, name: displayName, email: user.email || '' });
       } else tx.set(ref, p);
-      return { role: 'teacher' as const, displayName, onboarding: 'new' as const };
+      return { role: 'teacher' as const, displayName, onboarding: 'new' as const, ...inviteFields() };
     });
     forgetCode();
     forgetNews();

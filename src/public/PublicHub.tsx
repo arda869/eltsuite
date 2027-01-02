@@ -10,7 +10,7 @@ import { AFTER_SIGN_IN } from '../lib/afterSignIn';
 import { LearnerTaskCards } from '../resourceHub/ResourceLivePreview';
 import type { HubEditorSection } from '../resourceHub/hubEditorData';
 import { getPublicCard, subscribePublicShelf, type PublicHubCard } from '../resourceHub/hubPublicShelf';
-import { HUB_LEVELS, levelsIn, matchesHub, type HubFilterValues } from '../resourceHub/hubSearch';
+import { LOOK_LEVELS, levelsIn, levelsWith, matchesHub, type HubFilterValues } from '../resourceHub/hubSearch';
 import { MainButton, PublicLayout } from './PublicSite';
 import { UiIcon } from '../components/UiIcon';
 import { PhoneHead, PhoneSheet, usePhone } from '../components/phone';
@@ -49,7 +49,7 @@ function useShelf() {
 type Key = keyof HubFilterValues;
 const ANY: HubFilterValues = { level: '', aim: '', time: '', online: false, interaction: '', prep: '', kind: '' };
 const CHOICES: Record<Exclude<Key, 'online'>, { label: string; any: string; options: string[] }> = {
-  level: { label: 'Level', any: 'All levels', options: HUB_LEVELS },
+  level: { label: 'Level', any: 'All levels', options: LOOK_LEVELS },
   aim: { label: 'Language focus or skill', any: 'Any focus or skill', options: ['Speaking', 'Grammar', 'Vocabulary', 'Listening', 'Reading', 'Writing', 'Pronunciation'] },
   time: { label: 'Time', any: 'Any length', options: ['10 minutes or less', '20 minutes or less', '30 minutes or less', '45 minutes or less', '60 minutes or less'] },
   interaction: { label: 'Interaction', any: 'Any interaction', options: ['Pairs', 'Small groups', 'Whole class', 'Teams'] },
@@ -58,9 +58,10 @@ const CHOICES: Record<Exclude<Key, 'online'>, { label: string; any: string; opti
 };
 const chipText = (k: Key, v: string | boolean) => k === 'online' ? 'Works online' : k === 'kind' ? String(v) : `${CHOICES[k].label}: ${v}`;
 
-function FilterSelect({ k, value, set }: { k: Exclude<Key, 'online'>; value: string; set: (k: Key, v: string) => void }) {
-  const c = CHOICES[k];
-  return <div className="rh-filter"><Select value={value || '*'} options={[{ v: '*', label: c.any }, ...c.options.map((o) => ({ v: o, label: o }))]} onChange={(v) => set(k, v === '*' ? '' : v)} label={c.label} className={value ? 'rh-select-filter active' : 'rh-select-filter'} search={false} /></div>;
+/** `cards`: what there is, so the levels are those that find something. */
+function FilterSelect({ k, value, set, cards }: { k: Exclude<Key, 'online'>; value: string; set: (k: Key, v: string) => void; cards: PublicHubCard[] }) {
+  const c = CHOICES[k], options = k === 'level' ? levelsWith(cards, value) : c.options;
+  return <div className="rh-filter"><Select value={value || '*'} options={[{ v: '*', label: c.any }, ...options.map((o) => ({ v: o, label: o }))]} onChange={(v) => set(k, v === '*' ? '' : v)} label={c.label} className={value ? 'rh-select-filter active' : 'rh-select-filter'} search={false} /></div>;
 }
 
 function ResultCard({ card, placeholder }: { card: PublicHubCard; placeholder: boolean }) {
@@ -81,12 +82,12 @@ function ResultCard({ card, placeholder }: { card: PublicHubCard; placeholder: b
 }
 
 /** The filters on a phone: one button, and a sheet with every filter and how many activities are left. */
-function PhoneFilters({ f, set, applied, found }: { f: HubFilterValues; set: (k: Key, v: string | boolean) => void; applied: Key[]; found: string }) {
+function PhoneFilters({ f, set, applied, found, cards }: { cards: PublicHubCard[]; f: HubFilterValues; set: (k: Key, v: string | boolean) => void; applied: Key[]; found: string }) {
   const [open, setOpen] = useState(false);
   return <>
     <button type="button" className="rh-quick-chip" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><UiIcon name="filter" size={18} />Filters{applied.length > 0 && <b>{applied.length}</b>}</button>
     {open && <PhoneSheet title="Filters" sub={found} className="pubhub-sheet" onClose={() => setOpen(false)}>
-      {(Object.keys(CHOICES) as (keyof typeof CHOICES)[]).map((k) => <div className="pubhub-choice" key={k}><span>{CHOICES[k].label}</span><FilterSelect k={k} value={f[k]} set={set} /></div>)}
+      {(Object.keys(CHOICES) as (keyof typeof CHOICES)[]).map((k) => <div className="pubhub-choice" key={k}><span>{CHOICES[k].label}</span><FilterSelect k={k} value={f[k]} set={set} cards={cards} /></div>)}
       <button type="button" className="pho-row" role="switch" aria-checked={f.online} onClick={() => set('online', !f.online)}><span>Works online</span><i className="pho-switch" aria-hidden="true" /></button>
       <button type="button" className="pub-button" onClick={() => setOpen(false)}>Show {found}</button>
     </PhoneSheet>}
@@ -120,17 +121,17 @@ export function PublicResourcesPage() {
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M21 21l-4.3-4.3m1.8-5.7a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z" /></svg>
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={phone ? 'Find an activity' : 'Find an activity, for example “present perfect for experience”'} enterKeyHint="search" aria-label="Search activities" />
           </div>
-          {phone ? <PhoneFilters f={f} set={set} applied={applied} found={found} /> : <div className="rh-filter-row">
-            <FilterSelect k="level" value={f.level} set={set} />
-            <FilterSelect k="aim" value={f.aim} set={set} />
-            <FilterSelect k="time" value={f.time} set={set} />
+          {phone ? <PhoneFilters cards={cards ?? []} f={f} set={set} applied={applied} found={found} /> : <div className="rh-filter-row">
+            <FilterSelect k="level" value={f.level} set={set} cards={cards ?? []} />
+            <FilterSelect k="aim" value={f.aim} set={set} cards={cards ?? []} />
+            <FilterSelect k="time" value={f.time} set={set} cards={cards ?? []} />
             <button type="button" className={f.online ? 'rh-quick-chip on' : 'rh-quick-chip'} aria-pressed={f.online} onClick={() => set('online', !f.online)}>Works online</button>
             <button type="button" className="rh-quick-chip pubhub-more" aria-expanded={more} aria-controls="pubhub-more" onClick={() => setMore(!more)}>
               More filters
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="ws-chev"><path d="m6 9 6 6 6-6" /></svg>
             </button>
           </div>}
-          {more && !phone && <div className="rh-filter-row" id="pubhub-more"><FilterSelect k="interaction" value={f.interaction} set={set} /><FilterSelect k="prep" value={f.prep} set={set} /><FilterSelect k="kind" value={f.kind} set={set} /></div>}
+          {more && !phone && <div className="rh-filter-row" id="pubhub-more"><FilterSelect k="interaction" value={f.interaction} set={set} cards={cards ?? []} /><FilterSelect k="prep" value={f.prep} set={set} cards={cards ?? []} /><FilterSelect k="kind" value={f.kind} set={set} cards={cards ?? []} /></div>}
           <div className="pubhub-status">
             <span role="status">{cards === null ? 'One moment…' : found}{typedLevels.length > 0 && cards !== null ? ` at ${typedLevels.join(' or ')}` : ''}</span>
             {applied.length > 0 && <ul className="pubhub-chips" aria-label="Filters">

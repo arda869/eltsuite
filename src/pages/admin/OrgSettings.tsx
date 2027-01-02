@@ -433,7 +433,7 @@ export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
   const allowed = APP_LIST.filter((a) => (EARLY_APPS.has(a.k) ? org.allow?.apps?.[a.k] === true : org.allow?.apps?.[a.k] !== false));
   return (
     <div className="hq-page">
-      <PageHead title="Plan and limits" lede={`Your plan, how much space ${org.name} uses and how it’s shared out.`} />
+      <PageHead title="Plan and limits" lede={owner ? 'Its plan, how much space it uses and how it’s shared out.' : `Your plan, how much space ${org.name} uses and how it’s shared out.`} />
       <OrgLimitsPanel org={org} classes={d.classes} owner={owner} note={d.note} />
       <Panel title="Space">
         <p className="hq-spaceline">
@@ -538,7 +538,7 @@ function OwnerSettings({ d }: { d: OrgData }) {
           <b>Delete the organisation</b>
           <span>Its {plural(Object.keys(org.teachers).length, 'teacher')} keep their accounts and files, on the free plan.</span>
         </span>
-        <button type="button" className="btn small-btn danger" onClick={() => void ask(`Delete ${org.name}? Its teachers keep their accounts and files, on the free plan. Its invitations and codes stop working. You can’t undo this.`, { ok: 'Delete organisation' }).then((ok) => ok && void removeOrg(org))}>
+        <button type="button" className="btn small-btn danger" onClick={() => void ask(`Delete ${org.name}? It has ${plural(Object.keys(org.teachers).length, 'teacher')}, ${plural(d.classes.length, 'class', 'classes')} and ${plural(d.classes.reduce((n, c) => n + (c.learnerCount ?? 0), 0), 'learner')}. Its teachers keep their accounts, classes and files, on the free plan. Its invitations and codes stop working. You can’t undo this.`, { ok: 'Delete organisation' }).then((ok) => ok && void removeOrg(org))}>
           Delete
         </button>
       </div>

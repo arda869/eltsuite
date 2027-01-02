@@ -115,5 +115,11 @@ export const firstLessonJourneys = {
     await say.getByRole('link').click(); const w = p.getByRole('dialog', { name: 'Ask us to turn on AI' }); await w.waitFor(); await w.getByRole('button', { name: 'Close' }).first().click();
     await p.setViewportSize({ width: 1300, height: 900 }); await edit(p, "fs['aiPilot/teacher1'] = { enabled: true };"); await p.goto(`${BASE}/class/new/lesson/one`);
     await p.locator('.lesson-start__card.is-ai').waitFor({ timeout: 30000 }); assert.equal(await say.count(), 0);
+    // A plan with AI turns it on by itself, and the plan taken back turns it off.
+    await edit(p, "delete fs['aiPilot/teacher1']; fs['accounts/teacher1'] = { ...fs['accounts/teacher1'], plan: 'ai' };"); await p.goto(`${BASE}/class/new/lesson/one`);
+    await p.locator('.lesson-start__card.is-ai').waitFor({ timeout: 30000 }); assert.equal(await say.count(), 0); await pic(p, 'ai-plan');
+    await edit(p, "fs['accounts/teacher1'].plan = 'free';"); await p.goto(`${BASE}/class/new/lesson/one`); await say.waitFor({ timeout: 30000 }); assert.equal(await p.locator('.lesson-start__card.is-ai').count(), 0);
+    // A super admin is led to where they turn it on, not to us.
+    await edit(p, "fs['superAdmins/teacher@example.com'] = { name: 'Arda', by: 'x', byName: 'The owner', at: 1 };"); await p.goto(`${BASE}/class/new/lesson/one`); await say.getByRole('link', { name: 'Turn it on in Super Admin' }).click(); await p.waitForURL(/tab=teachers&t=teacher1/); await p.locator('.hq-drawer').waitFor();
   },
 };

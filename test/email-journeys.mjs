@@ -13,11 +13,11 @@ async function writing({ p }, BASE) {
   // Not a super admin: nothing of it.
   await p.goto(`${BASE}/admin/email/unread`); await p.getByText('Super Admin is only for the super admins of ELT Suite').waitFor({ timeout: 60000 });
   await asSuper(p); await p.goto(`${BASE}/admin?tab=emails`); const row = p.getByRole('link', { name: /Unread messages/ }); await row.waitFor({ timeout: 60000 });
-  assert.equal(await p.locator('.em-list .hq-panel:not(.em-own) li').count(), 18, 'every email is there'); await row.click();
+  assert.equal(await p.locator('.em-mails .hq-panel:not(.em-own) li').count(), 18, 'every email is there'); await row.click();
   // A chip with @, and its words for when it is empty.
   const text = p.getByRole('textbox', { name: 'Text', exact: true }), pane = p.getByRole('complementary', { name: 'Email settings' }); await text.click({ timeout: 60000 }); await p.keyboard.press('End'); await p.keyboard.type(' Hello @fir');
   await p.getByRole('option', { name: 'First name' }).waitFor(); await p.keyboard.press('Enter'); await p.keyboard.type('.');
-  await text.locator('.em-chip').click(); await pane.getByLabel('Words when this chip is empty').fill('there');
+  await text.locator('.em-chip').click(); await pane.getByLabel('Words when this is empty').fill('there');
   await until(p, async () => (await kept(p))?.draft?.blocks[1].runs.some((r) => r.c === 'firstName' && r.e === 'there'), 'the draft is kept by itself'); assert.equal((await kept(p)).published, null);
   // Shown only if…
   await pane.getByRole('button', { name: 'Show this only if…' }).click(); await p.getByRole('button', { name: 'Only if it goes to a learner' }).waitFor(); await pic(p, 'j-condition');
@@ -111,4 +111,24 @@ async function newsLooks({ p }, BASE) {
     assert.ok(await fits(p), `${width} ${name}`); const r = await p.locator('.news-ask').boundingBox(); assert.ok(r.height >= 44 && r.x >= 0 && r.x + r.width <= width, `${width} ${name}: the row to press`); await box(p).scrollIntoViewIfNeeded(); await pic(p, `news-box-${name}-${width}${theme === 'dark' ? '-dark' : ''}`);
   }
 }
-export const emailJourneys = { 'a new teacher ticks news and tips, and the switch is on': newsYes, 'a new teacher leaves news and tips, and the switch is off': newsLeft, 'the box for news and tips fits every size, light and dark': newsLooks, 'a super admin changes an email': writing, 'a super admin changes an email on a phone': onAPhone, 'a super admin makes an email of their own': own, 'a super admin sees an email series on a phone': ownOnAPhone, 'a teacher chooses news and tips, and stops them': newsChoice };
+async function wholeList({ p }, BASE) {
+  const shot = async (n) => { if (process.env.SMOKE_SHOTS) { await p.waitForTimeout(500); await p.screenshot({ path: `${process.env.SMOKE_SHOTS}/${n}.png` }); } };
+  await p.setViewportSize({ width: 1366, height: 768 }); await asSuper(p); await p.goto(`${BASE}/admin?tab=errors`); await p.getByRole('heading', { name: 'Errors', level: 1 }).waitFor({ timeout: 60000 });
+  // The emoji picker of a chat has been open here before: its look stays on the page (that was what cut the list off).
+  await p.evaluate(() => import('/src/emoji/EmojiPicker.tsx'));
+  const list = p.locator('.hq-page').filter({ has: p.getByRole('heading', { name: 'Emails', level: 1 }) }), side = p.locator('.hq-side').first(), look = () => side.evaluate((x) => { const c = getComputedStyle(x), i = x.querySelector('button svg, a svg'), t = getComputedStyle(i.parentElement); return [c.backgroundColor, c.borderRadius, c.boxShadow, c.width, t.backgroundColor, t.width].join(' '); });
+  const menu = () => p.getByRole('navigation').getByRole('button', { name: 'Emails', exact: true }).or(p.getByRole('navigation').getByRole('link', { name: 'Emails', exact: true })).first();
+  const whole = async (when) => { await list.getByRole('link', { name: /Unread messages/ }).waitFor({ timeout: 60000 }); const cut = await list.evaluate((x) => { const end = [...x.querySelectorAll('li')].at(-1).getBoundingClientRect().bottom; return [x.scrollHeight - x.clientHeight, end - x.getBoundingClientRect().bottom]; }); assert.ok(cut[0] <= 1 && cut[1] <= 1, `${when}: the list is cut off (${cut})`); };
+  await menu().click(); await shot('emails-list'); await whole('From the menu'); const first = await look();
+  // An email opened and left again: the same list, and the same menu at the side.
+  await list.getByRole('link', { name: /Your first class/ }).click(); await p.getByRole('heading', { name: 'Who gets it' }).or(p.getByText('Who gets it')).first().waitFor({ timeout: 60000 }); await p.goBack(); await whole('Back from an email'); await shot('emails-list-again'); assert.equal(await look(), first, 'the side menu looks different after an email');
+  // And when the page of an email was the first to open.
+  await list.getByRole('link', { name: /Your first class/ }).click(); await p.waitForURL(/own-email/); await p.reload(); await p.getByText('Who gets it').first().waitFor({ timeout: 60000 }); await p.getByRole('link', { name: 'Emails', exact: true }).first().click(); await whole('From an email opened by itself'); assert.equal(await look(), first, 'the side menu looks different when an email was opened first');
+  // An email needs a name: the window stays and says so.
+  await p.getByRole('button', { name: 'Make an email' }).click(); const ask = p.getByRole('dialog'); await ask.getByRole('button', { name: 'Make the email' }).click(); await ask.getByText('Give the email a name.').waitFor(); await shot('emails-no-name'); await ask.getByRole('textbox').fill('A note'); await p.keyboard.press('Enter');
+  await p.waitForURL(/own-email/); await p.getByRole('link', { name: 'Write the words' }).click();
+  // A block added with nothing chosen goes above the small print at the end.
+  await p.locator('.em-k-footer').waitFor({ timeout: 60000 }); await p.getByRole('textbox', { name: /^Subject/ }).first().click(); await p.getByRole('button', { name: 'Add a block' }).click(); await p.getByRole('menuitem', { name: 'Button' }).click(); await p.locator('.em-k-button').waitFor(); await shot('emails-new-block');
+  const at = await p.evaluate(() => ['.em-k-button', '.em-k-footer'].map((s) => [...document.querySelectorAll(s)].at(-1).getBoundingClientRect().top)); assert.ok(at[0] < at[1], 'the new button is under the footer');
+}
+export const emailJourneys = { 'the list of emails is whole from the menu and after an email, which needs a name': wholeList, 'a new teacher ticks news and tips, and the switch is on': newsYes, 'a new teacher leaves news and tips, and the switch is off': newsLeft, 'the box for news and tips fits every size, light and dark': newsLooks, 'a super admin changes an email': writing, 'a super admin changes an email on a phone': onAPhone, 'a super admin makes an email of their own': own, 'a super admin sees an email series on a phone': ownOnAPhone, 'a teacher chooses news and tips, and stops them': newsChoice };
