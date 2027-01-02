@@ -1,3 +1,4 @@
+import { markingAgain } from './markingAgain';
 import { said } from './said';
 import { stillLate } from '../../functions/learning/late.js';
 import { dayDiff, daysAgo } from './days';
@@ -46,7 +47,7 @@ export async function fromAnswer(a: AnswerDoc, classId: string, items: Item[]): 
   const item = items.find((i) => i.id === a.itemId);
   const task = await taskTitle(classId, a.itemId, a.taskId);
   // An exam with writing still to mark has no result yet.
-  const pct = a.checked && a.total && !(item?.type === 'exam' && answerNeeds(a, item).mark) ? Math.round(((a.score ?? 0) / a.total) * 100) : null;
+  const pct = a.checked && !markingAgain(item) && a.total && !(item?.type === 'exam' && answerNeeds(a, item).mark) ? Math.round(((a.score ?? 0) / a.total) * 100) : null;
   const where = item ? `${item.title} · ${task}` : task;
   const base = { where, itemId: a.itemId, taskId: a.taskId, classId, learnerId: a.learnerId, late: item ? stillLate(a, item.due) : !!a.late };
   if (a.takenIn && !a.checked) return { ...base, at: a.takenIn, kind: 'submit', title: 'Answered in the lesson', pct: null };

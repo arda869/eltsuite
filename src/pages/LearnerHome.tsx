@@ -1,3 +1,4 @@
+import { MARKING_AGAIN } from '../lib/markingAgain';
 import { keepKnown, lastKnown } from '../lib/lastKnown';
 import { said } from '../lib/said';
 import { onDevice } from '../devices/base/where';
@@ -318,7 +319,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                             {isAlone(i) ? kindLine(i) : ''}
                             {i.type === 'lesson' && i.schedule?.at ? said(i.schedule.at, { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : '') : onPaper(i) ? 'On paper in class' : ''}
                             {isAlone(i) && ((i.type === 'practice' && r.pct !== null) || (inWords(i) && r.status !== 'not-started')) ? ' · ' : ''}
-                            {i.type === 'practice' && r.pct !== null ? `Last: ${nowPct(r)}%` : inWords(i) && r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
+                            {i.type === 'practice' && r.marking ? MARKING_AGAIN : i.type === 'practice' && r.pct !== null ? `Last: ${nowPct(r)}%` : inWords(i) && r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
                           </span>
                           {/* When it has to be in, in place of “New”, until it is done. */}
                           {!!i.due && !classOver && !onPaper(i) && !finished(i, i.type === 'flashcards' && decks?.[i.id] ? { ...r, status: decks[i.id].status } : r) && <span className="lh-due">{dueText(i.due, serverNow())}</span>}
@@ -532,7 +533,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 {fromTeacher.map(({ i, r, done }) => (
                   <li key={i.id}><Link to={`/learn/${i.id}`}>
                     <PdfTile />
-                    <span><b>{i.title}</b><small className={!done && isLate(serverNow(), i.due) ? 'late' : ''}>{done ? `Handed in${r.total && !r.toMark ? ` · ${r.score} of ${r.total} right` : ''}` : i.due ? (isLate(serverNow(), i.due) ? dueText(i.due, serverNow()) : `Hand in by ${shortDay(i.due)}`) : r.status === 'not-started' ? 'Not started' : 'Not handed in yet'}</small></span>
+                    <span><b>{i.title}</b><small className={!done && isLate(serverNow(), i.due) ? 'late' : ''}>{done ? `Handed in${r.marking ? ` · ${MARKING_AGAIN}` : r.total && !r.toMark ? ` · ${r.score} of ${r.total} right` : ''}` : i.due ? (isLate(serverNow(), i.due) ? dueText(i.due, serverNow()) : `Hand in by ${shortDay(i.due)}`) : r.status === 'not-started' ? 'Not started' : 'Not handed in yet'}</small></span>
                   </Link></li>
                 ))}
               </ul>

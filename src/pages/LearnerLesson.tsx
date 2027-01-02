@@ -79,7 +79,7 @@ import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestor
 import { WorksheetDialog, type LearnerCopy } from '../components/WorksheetDialog';
 import { trainerForms } from '../training/whoFills';
 import { learnerPaper, learnerPrinting, paperAnswers } from '../lib/learnerPrint';
-import { keyWithSame, shownAnswers, shownContent, standing } from '../lib/keptPlaces';
+import { keyForWork, keyWithSame, shownAnswers, shownContent, standing } from '../lib/keptPlaces';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { useMyAnswersState } from '../lib/reports';
@@ -484,6 +484,7 @@ export function LearnerLesson() {
   const stillOn = (taskId: string) => openNow.current === `${classId}:${itemId}:${taskId}`;
   const sayFor = (taskId: string, title: string, message: string) => setCheckError(stillOn(taskId) ? message : `“${title}”: ${message}`);
 
+  const [work, setWork] = useState<AnswerDoc | null>(null);
   // Load this learner's saved answers for the current task.
   useEffect(() => {
     if (!classId || !current || !user) return;
@@ -549,7 +550,8 @@ export function LearnerLesson() {
   const together = useMemo<MiniTogetherNow | null>(() => (liveHere && user ? { me: user.uid, people: JSON.parse(playing), shared: copies.shared, boards: JSON.parse(boards) ?? undefined } : null), [liveHere, user, playing, copies.shared, boards]);
   const finalsNow = JSON.stringify(liveHere ? copies.finals ?? null : null), finals = useMemo<MiniFinalsNow | null>(() => { const of = JSON.parse(finalsNow); return of && { of }; }, [finalsNow]);
   const checked = copies.shared ? copies.done : ownChecked;
-  const key = copies.shared ? copies.key : ownKey;
+  // Marked as its saved score was, so this page and the results say the same.
+  const keyRead = copies.shared ? copies.key : ownKey, key = useMemo(() => keyRead && keyForWork(keyWithSame(task?.content, keyRead), copies.shared || !ownChecked ? null : work), [keyRead, task?.content, copies.shared, ownChecked, work]);
   useKeepShared({ classId, itemId, uid: user?.uid ?? '', learnerId, tasks, on: !liveHere && !!item && !selfPaced && item.type !== 'exam', saves, kept: (id, answers) => { if (id === current) setResponses(answers); } });
   // A message about one copy says nothing about the next.
   useEffect(() => setCheckError(''), [copies.shared, copies.group]);
@@ -630,7 +632,6 @@ export function LearnerLesson() {
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const [corrections, setCorrections] = useState<Record<string, Correction>>({}), [sending, setSending] = useState(false);
   const [toMark, setToMark] = useState<string[]>([]);
-  const [work, setWork] = useState<AnswerDoc | null>(null);
   const anns = useAnnotations(classId, current, { teacher: false, uid: user?.uid });
   // What was handed in before, with its own mark and notes. What is left are the notes on the answer there now.
   const versions = useMemo(() => (Object.fromEntries([...new Set([...Object.keys(work?.earlier ?? {}), ...(work?.checked ? [] : Object.keys(work?.handedIn?.responses ?? {}))])].map((q) => [q, versionsOf(work, q, anns.filter((n) => n.target === 'answer' && n.qid === q))]))), [work, anns]);
@@ -864,7 +865,7 @@ export function LearnerLesson() {
     if (task?.content) walk(task.content);
     return ids;
   }, [task?.content]);
-  const scored = key ? scoreTask(qs, keyWithSame(task?.content, key), responses) : { score: 0, total: 0, hasWriting: false };
+  const scored = key ? scoreTask(qs, key, responses) : { score: 0, total: 0, hasWriting: false };
   // The foot says the teacher has a learner's work only when there is some.
   const theyHave = qs.filter((q) => (isMarkedByHand(q) || q.type === 'reflect') && isAnswered(responses[q.id])), result = { ...scored, hasWriting: theyHave.length > 0 };
   // “Your teacher has your writing”, until they have looked at all of it.
@@ -883,7 +884,7 @@ export function LearnerLesson() {
   const scope = examScope(item, task);
   const [, rightBig = '', rightRest] = /^([\d.]+)?(.*)$/.exec(rightSay(score, result.total))!;
   // Which to look at again, while nothing else follows on the line. An exam says how many only.
-  const looks = checked && key && !scope && item?.type !== 'exam' && !result.hasWriting && !unmarked && score < result.total ? lookAt(task?.content, keyWithSame(task?.content, key), responses, withShared) : [];
+  const looks = checked && key && !scope && item?.type !== 'exam' && !result.hasWriting && !unmarked && score < result.total ? lookAt(task?.content, key, responses, withShared) : [];
   inExam.current = !!scope;
   const [run, lookAtRun, extraMine] = useMyRun(classId, scope?.id, user?.uid, learnerId);
   // The time is the server's, or a device whose clock is ahead would have less of it.

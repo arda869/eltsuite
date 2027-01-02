@@ -1,3 +1,4 @@
+import { MARKING_AGAIN } from '../lib/markingAgain';
 import { useSaidWork } from '../lib/useSaidWork';
 import { said } from '../lib/said';
 import { nearDay } from '../lib/days';
@@ -62,7 +63,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
   const sortedItems = useMemo(() => [...said].sort((a, b) => a.order - b.order), [said]);
   // A lesson with printouts has nothing to report, unless it was taught on screen before.
   const results = sortedItems.filter(isWork).map((i) => ({ i, r: itemResult(i, answers.filter((a) => a.itemId === i.id), learner.id) })).filter(({ i, r }) => hasReports(modeOfItem(i)) || r.tasksDone > 0);
-  const { pct: avg, n: scored } = averageOf(results.map((x) => x.r));
+  const { pct: avg, n: scored, marking } = averageOf(results.map((x) => x.r));
   const redone = results.some((x) => x.r.first);
   const handedIn = results.filter((x) => x.r.status === 'submitted' || x.r.status === 'marked').length;
   const practice = results.filter((x) => x.i.type !== 'lesson'), assigned = practice.length, practised = practice.filter((x) => isIn(x.r.status)).length;
@@ -116,11 +117,11 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
     return <>
       <PhoneLearner classId={c.id} note={redone ? FIRST_COUNTS : ''} activity={timeline} lost={lost} empty={`${first} hasn’t done anything here yet.`}
         filters={FILTERS} kindOf={(a) => KIND[a.kind].label} now={movedTo !== undefined ? `Moved to ${movedTo}. This is their work in ${c.name}.` : online ? <><span className="online-dot" aria-hidden="true" /> Online now{nowItem ? ` · in ${nowItem.title}` : ''}</> : lastAt ? `Last active ${ago(lastAt)}` : 'Hasn’t signed in yet'}
-        stats={[[avg === null ? '–' : `${avg}%`, avg === null ? 'average' : `average ${fromPieces(scored)}`], [assigned ? `${practised} of ${assigned}` : '–', 'self-practice done'], [String(mistakes.length), mistakes.length === 1 ? 'mistake to practise' : 'mistakes to practise'], [String(attendance.length), attendance.length === 1 ? 'lesson attended' : 'lessons attended'], [String(minutes), 'minutes in lessons'], [!timeline ? '…' : missing.includes('discussion posts') ? '–' : String(posts), posts === 1 ? 'discussion post' : 'discussion posts']]}
-        work={results.map(({ i, r }) => ({ id: i.id, title: i.title, type: GROUP_ONE[groupOf(i)], pct: r.pct, toMark: r.toMark, started: r.status !== 'not-started', status: statusText(r, i), to: `/class/${c.id}/lesson/${i.id}`, onOpen: work?.(i),
-          tasks: (r.status === 'not-started' ? 'Not started' : `${r.tasksDone} of ${r.tasksTotal} ${r.tasksTotal === 1 ? 'task' : 'tasks'}`) + (r.first ? ` · ${triesSay(r)}` : '') + (r.again ? ' · opened again' : '') + (r.late ? ' · late' : '') }))} />
+        stats={[[marking ? '…' : avg === null ? '–' : `${avg}%`, marking ? 'average, marking again' : avg === null ? 'average' : `average ${fromPieces(scored)}`], [assigned ? `${practised} of ${assigned}` : '–', 'self-practice done'], [String(mistakes.length), mistakes.length === 1 ? 'mistake to practise' : 'mistakes to practise'], [String(attendance.length), attendance.length === 1 ? 'lesson attended' : 'lessons attended'], [String(minutes), 'minutes in lessons'], [!timeline ? '…' : missing.includes('discussion posts') ? '–' : String(posts), posts === 1 ? 'discussion post' : 'discussion posts']]}
+        work={results.map(({ i, r }) => ({ id: i.id, title: i.title, type: GROUP_ONE[groupOf(i)], marking: r.marking, pct: r.pct, toMark: r.toMark, started: r.status !== 'not-started', status: statusText(r, i), to: `/class/${c.id}/lesson/${i.id}`, onOpen: work?.(i),
+          tasks: (r.status === 'not-started' ? 'Not started' : `${r.tasksDone} of ${r.tasksTotal} ${r.tasksTotal === 1 ? 'task' : 'tasks'}`) + (r.first && !r.marking ? ` · ${triesSay(r)}` : '') + (r.again ? ' · opened again' : '') + (r.late ? ' · late' : '') }))} />
       {sheet === 'more' && <PhoneSheet title={learner.displayName} onClose={close}>
-        <SheetRow icon="download" label="Download the report" hint="A page to share or print" disabled={!timeline} onClick={() => setSheet('report')} />
+        <SheetRow icon="download" label="Download the report" hint="A page to share or print" disabled={!timeline || marking} onClick={() => setSheet('report')} />
         {mayAct && keepsClass(c, user?.uid) && <SheetRow icon="eye" label="As a learner" hint={pin ? `See the class as ${first} does` : `Only ${first} knows the PIN`} disabled={!pin} onClick={() => { close(); asThem(); }} />}
         {mayAct && canEdit(c, user?.uid) && <SheetRow icon="settings" label="Support" hint={`What helps ${first} read, listen and play`} onClick={() => setSheet('support')} />}
         <SheetRow icon="folder" label="Portfolio" hint={`The work ${first} has kept`} onClick={() => { close(); onPortfolio?.(true); }} />
@@ -160,7 +161,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
         </span>
         <span className="ld-acts">
           {onMessage && <button type="button" className="btn small-btn" onClick={onMessage}><UiIcon name="message" size={16} /> Message</button>}
-          <ReportDownload make={report} disabled={!timeline} label="Report" small />
+          <ReportDownload make={report} marking={marking} disabled={!timeline} label="Report" small />
           {movedTo === undefined && canEdit(c, user?.uid) && <button type="button" className="btn small-btn" title={`What helps ${first} read, listen and play`} onClick={() => setSheet('support')}>Support</button>}
           {movedTo === undefined && keepsClass(c, user?.uid) && <button type="button" className="btn small-btn" disabled={!pin} onClick={asThem}>
             As {first}
@@ -178,8 +179,8 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
       {portfolio ? <LearnerPortfolioPage c={c} learner={learner} items={items} /> : <>
       <div className="ld-stats">
         <span>
-          <b>{avg === null ? '–' : `${avg}%`}</b>
-          <span>average score{avg !== null && ` ${fromPieces(scored)}`}</span>
+          <b>{marking ? '…' : avg === null ? '–' : `${avg}%`}</b>
+          <span>average score{marking ? ', marking again' : avg !== null && ` ${fromPieces(scored)}`}</span>
         </span>
         <span>
           <b>
@@ -211,13 +212,13 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
               <span className="ld-item-top">
                 <span className="rp-type">{GROUP_ONE[groupOf(i)]}</span>
                 <span className="ld-item-t">{i.title}</span>
-                <span className="ld-item-pct">{r.pct === null ? statusText(r, i) : `${r.pct}%`}</span>
+                <span className="ld-item-pct">{r.pct === null ? statusText(r, i) : r.marking ? MARKING_AGAIN : `${r.pct}%`}</span>
               </span>
               <span className="ld-bar" aria-hidden="true">
                 <i style={{ width: `${r.tasksTotal ? Math.round((r.tasksDone / r.tasksTotal) * 100) : 0}%` }} />
               </span>
               <span className="hint">
-                {r.tasksDone} of {r.tasksTotal} {(i.taskCount ?? 0) > r.tasksTotal ? 'tasks with answers' : 'tasks'}{r.first && ` · ${triesSay(r)}`}{r.late ? ' · late' : ''}
+                {r.tasksDone} of {r.tasksTotal} {(i.taskCount ?? 0) > r.tasksTotal ? 'tasks with answers' : 'tasks'}{r.first && !r.marking && ` · ${triesSay(r)}`}{r.late ? ' · late' : ''}
               </span>
             </Link>
           ))}

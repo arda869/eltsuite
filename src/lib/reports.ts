@@ -1,4 +1,5 @@
 import { keepKnown, lastKnown } from './lastKnown';
+import { markingAgain } from './markingAgain';
 import { inWords } from '../../functions/emoji/teaching.js';
 import { stillLate } from '../../functions/learning/late.js';
 import { localDay } from './days';
@@ -125,7 +126,7 @@ export function pointsOf(checked: AnswerDoc[]) {
 // One learner's result on one item.
 export const isIn = (s: Status) => s === 'submitted' || s === 'marked';
 /** `toMark`: in a handed-in exam, how many pieces of writing or files wait for the teacher. Until none do, there is no total. */
-export type ItemResult = { /** A teacher opened the exam again. */ again: boolean; /** Handed in again since the results, which aren't released for this learner. */ held: boolean; toMark: number; status: Status; score: number; total: number; /** What counts in averages: the first try where it is known, else the only score there is. */ pct: number | null; /** The first try, when the latest one is different. */ first?: { score: number; total: number }; late: boolean; tasksDone: number; tasksTotal: number; submittedAt?: number };
+export type ItemResult = { /** The score is an old one: the work is being marked again. */ marking?: boolean; /** A teacher opened the exam again. */ again: boolean; /** Handed in again since the results, which aren't released for this learner. */ held: boolean; toMark: number; status: Status; score: number; total: number; /** What counts in averages: the first try where it is known, else the only score there is. */ pct: number | null; /** The first try, when the latest one is different. */ first?: { score: number; total: number }; late: boolean; tasksDone: number; tasksTotal: number; submittedAt?: number };
 export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string): ItemResult {
   const mine = answers.filter((a) => a.itemId === item.id);
   // What this learner has to do, when the lesson says: a text to read or a classmate's task is never waited for.
@@ -149,7 +150,7 @@ export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string)
   const known = item.type !== 'exam' && pct !== null && checked.some((a) => a.first) && checked.every((a) => a.first || !((a.attempts ?? 1) > 1));
   const was = known ? pointsOf(checked.map((a) => (a.first ? { ...a, score: a.first.score, total: a.first.total } : a))) : null, wasOf = was ? was.total + was.blank : 0;
   const first = was && wasOf > 0 && (was.score !== score || wasOf !== outOf) ? { score: was.score, total: wasOf } : undefined;
-  return { again, held: !!handIn?.examHeld, toMark, status, score, total: outOf, pct: first ? percent(first) : pct, ...(first ? { first } : {}), late: mine.some((a) => stillLate(a, item.due)), tasksDone: work?.of ? work.done : ended, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...[...checked, ...sent].map((a) => a.submittedAt ?? 0)) || undefined };
+  return { ...(pct !== null && markingAgain(item) ? { marking: true } : {}), again, held: !!handIn?.examHeld, toMark, status, score, total: outOf, pct: first ? percent(first) : pct, ...(first ? { first } : {}), late: mine.some((a) => stillLate(a, item.due)), tasksDone: work?.of ? work.done : ended, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...[...checked, ...sent].map((a) => a.submittedAt ?? 0)) || undefined };
 }
 
 const percent = (r: { score: number; total: number }) => Math.round((r.score / r.total) * 100);
@@ -168,9 +169,12 @@ export function itemAverage(results: Pick<ItemResult, 'pct'>[]): number | null {
   return given.length ? Math.round(given.reduce((s, v) => s + v, 0) / given.length) : null;
 }
 
+/** Whether an average of these has an old score in it. */
+export const isMarking = (results: Pick<ItemResult, 'marking'>[]) => results.some((r) => r.marking);
+
 /** A learner's average: the mean of their results, and how many pieces of work it is from. */
-export function averageOf(results: Pick<ItemResult, 'pct'>[]): { pct: number | null; n: number } {
-  return { pct: itemAverage(results), n: results.filter((r) => r.pct !== null).length };
+export function averageOf(results: Pick<ItemResult, 'pct' | 'marking'>[]): { pct: number | null; n: number; marking: boolean } {
+  return { pct: itemAverage(results), n: results.filter((r) => r.pct !== null).length, marking: isMarking(results) };
 }
 export const fromPieces = (n: number) => `from ${n} ${n === 1 ? 'piece' : 'pieces'} of work`;
 /** Fewer results than this say too little about a learner to call for help. */
