@@ -150,6 +150,12 @@ test('shapes, pictures and codes on a PDF page print with it, and the answer key
   assert.doesNotMatch(JSON.stringify(flat), /the answers|KEY/);
 });
 
+test('pages taken from a PDF keep their numbers on paper, whether the lesson has only those pages or the whole PDF', () => {
+  const pics = (attrs) => M.flattenTask(task({ type: 'pdfBlock', attrs: { src: 'media:one', pages: [{ w: 595, h: 842 }, { w: 595, h: 842 }], title: 'Map', ...attrs }, content: [] })).blocks.flatMap((b) => b.runs ?? []).flatMap((r) => (r.pic ? [[r.pic.src, r.pic.alt]] : []));
+  assert.deepEqual(pics({ first: 0, begins: 4 }), [['pdf-page:1:media:one', 'Page 5'], ['pdf-page:2:media:one', 'Page 6']]);
+  assert.deepEqual(pics({ first: 4 }), [['pdf-page:5:media:one', 'Page 5'], ['pdf-page:6:media:one', 'Page 6']]);
+});
+
 test('the key leaves out questions without an answer: a task with none says so once, or nothing when no task has any', () => {
   const open = (id) => ({ type: 'gap', attrs: { id, answers: [] } }), row = (n, ...c) => ({ type: 'tableRow', content: [String(n), ...c].map((x) => ({ type: 'tableCell', content: [P(x)] })) });
   const own = { ...task({ type: 'table', attrs: {}, content: [row(1, open('a'), open('b')), row(2, open('c'), open('d'))] }), id: 'own' }, right = { ...task(P('She ', G('e', 'has'), ' gone and ', open('f'), '.')), id: 'right' };

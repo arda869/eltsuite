@@ -33,7 +33,7 @@ import '../screen/screen.css';
 
 // A PDF their teacher gave the class, as a learner has it: their own copy to write on, highlight and draw on, and Hand in.
 // The answers are never here. After handing in, the server says which of theirs are right (functions/learning/assessment.js),
-// and the teacher's pen shows when the teacher has given the copy back.
+// unless the teacher chose No checking, and the teacher's pen shows when the teacher has given the copy back.
 
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 type Right = Record<string, boolean | boolean[]>;
@@ -85,11 +85,11 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
       setResponses(saves.hasUnsaved(taskId) ? shown : d?.responses ?? {});
     }, () => setError('We couldn’t load your saved answers. Open this page again.'));
   }, [classId, taskId, uid, saves, base]);
-  const loaded = !!task && work !== undefined, done = !!work?.checked;
+  const loaded = !!task && work !== undefined, done = !!work?.checked, quiet = !!item.givenPdf!.quiet;
   // Opened, and nothing written yet: the teacher sees that too.
   const said = useRef(false), phone = usePhone(), [open, setOpen] = useState(false);
   useEffect(() => { if (loaded && work === null && !said.current && !isProxyTab() && !item.locked && c && !classIsOver(c)) { said.current = true; void saveChanged(classId, base, {}, { edits: {}, held: false }).catch(() => {}); } }, [loaded, work, classId, base, item.locked, c]);
-  useEffect(() => { if (done && !isProxyTab()) void assessTask(classId, item.id, taskId).then((r) => setRight(r.right ?? {})).catch(() => setRight(null)); }, [done, work?.score, classId, item.id, taskId]);
+  useEffect(() => { if (done && !isProxyTab()) void assessTask(classId, item.id, taskId).then((r) => setRight(r.right ?? null)).catch(() => setRight(null)); }, [done, work?.score, quiet, classId, item.id, taskId]);
   const given = usePenMarks('penGiven', done ? classId : '', taskId, uid);
   useCloseGuard(saves.hasUnsaved(taskId));
 
@@ -106,7 +106,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
     setBusy(true); setError(''); setHand((h) => ({ ...h, tool: null }));
     try {
       if (!(await saves.flush(taskId))) return setError('Your answers are still on this device. Check your connection, then choose Hand in again.');
-      setRight((await assessTask(classId, item.id, taskId)).right ?? {});
+      setRight((await assessTask(classId, item.id, taskId)).right ?? null);
       buzz('done');
     } catch (e) {
       console.error(e);
@@ -130,7 +130,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
           {hand.tool === 'pen' && <Seg label="Thickness" value={String(hand.thick)} set={(v) => setHand((h) => ({ ...h, thick: Number(v) }))} options={[{ k: '0.6', label: 'Thin' }, { k: '1', label: 'Medium' }, { k: '2', label: 'Thick' }]} />}
           <span className="hint">{phone ? 'To move the page, use two fingers.' : 'To move the page, choose Write.'}</span>
         </div>;
-  const count = done ? <strong className="gv-score" role="status">{work?.total ? `Handed in · ${work.score ?? 0} of ${work.total} right` : 'Handed in'}</strong>
+  const count = done ? <strong className="gv-score" role="status">{work?.total && !quiet ? `Handed in · ${work.score ?? 0} of ${work.total} right` : 'Handed in'}</strong>
     : loaded && !closed && of > 0 && <span className="gv-count" role="status">{answered} of {of} answered</span>;
   const send = !done && loaded && !closed && (of > 0 || mine.length > 0) && <button type="button" className="btn primary gv-in" disabled={busy || isProxyTab()} onClick={() => void handIn()}>{busy ? 'One moment…' : 'Hand in'}</button>;
   // Page Down, Space and End move the page at once, without a click on it first.
@@ -157,7 +157,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
           : task === null ? <div className="ma-empty"><strong>We couldn’t open this PDF</strong><span className="hint">Go back to Home and open the PDF again.</span></div>
           : !loaded ? <Loader label="Opening your PDF" />
           : <PhonePages drawing={!!hand.tool && !done} name={`${learnerId}:${item.id}`}><OnPdf.Provider value={over}>
-            <TaskRenderer content={task!.content} responses={responses} onChange={change} results={done && right ? asKey(right, responses, task!.content) : null} hideAnswers disabled={done || busy || classOver || isProxyTab()} classId={classId} itemId={item.id} taskId={taskId} selfId={learnerId} />
+            <TaskRenderer content={task!.content} responses={responses} onChange={change} results={done && right && !quiet ? asKey(right, responses, task!.content) : null} hideAnswers disabled={done || busy || classOver || isProxyTab()} classId={classId} itemId={item.id} taskId={taskId} selfId={learnerId} />
           </OnPdf.Provider></PhonePages>}
         {phone && !done && !closed && loaded && <div className="gv-dock">{more}<div className="gv-dock-row">{tools}{send}</div></div>}
       </main>

@@ -223,7 +223,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
         tr.setSelection(TextSelection.create(tr.doc, end + 2));
         editor.view.dispatch(tr);
         editor.view.focus();
-        setPdfTool(editor, 'select');
+        // The question stays on for the next one, until Select or Escape.
         q.run(editor);
         chooseIn(end);
       };
@@ -263,9 +263,9 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
       // A question: it goes straight into the new box, and takes the cursor itself.
       const q = store.pending;
       if (!q) window.setTimeout(place, 0);
-      // Text box stays on for the next one, as Highlight and Draw do. A question has settings to look at first.
+      // Text box and a question stay on for the next one, as Highlight and Draw do. A recording is chosen in a window first.
       if (!q) return;
-      setPdfTool(editor, 'select');
+      if (q.key === 'media') setPdfTool(editor, 'select');
       q.run(editor);
       chooseIn(end);
       return;
@@ -405,7 +405,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
           <ToolButtons editor={editor} />
         </span>
       )}
-      <PdfStack src={node.attrs.src} classId={classId} pages={pages} onDown={down} onPress={own ? press : undefined} tool={tool + (tool === 'text' && store.pending ? ' asks' : '')} first={Number(node.attrs.first) || 0} rev={Number(node.attrs.rev) || 0}>
+      <PdfStack src={node.attrs.src} classId={classId} pages={pages} onDown={down} onPress={own ? press : undefined} tool={tool + (tool === 'text' && store.pending ? ' asks' : '')} first={Number(node.attrs.first) || 0} begins={Number(node.attrs.begins) || 0} rev={Number(node.attrs.rev) || 0}>
         <NodeViewContent className="pdf-layer" />
         {line && <InkSvg pages={pages} page={line.page} pts={line.pts} color={line.color} thick={store.thick} />}
         {shapeDraft && <ShapeSvg pages={pages} a={shapeDraft} />}
@@ -465,7 +465,7 @@ export const TOOLS: { k: PdfTool; label: string; key?: ShortcutId; tip: string; 
 ];
 export const toolHint = (e: Editor) => {
   const s = pdfStore(e);
-  if (s.pending) return tapWords(`Click the page to place the ${s.pending.label.toLowerCase()}.`);
+  if (s.pending) return tapWords(`Click the page to place the ${s.pending.label.toLowerCase()}.`) + (s.pending.key === 'media' ? '' : ' You can place more, until you choose Select.');
   return tapWords(TOOLS.find((t) => t.k === s.tool)?.hint ?? '');
 };
 export const usePdfTool = useTool;
@@ -640,6 +640,7 @@ export const PdfBlock = Node.create({
     from: { default: '' }, // the file it was copied from
     inLesson: { default: false },
     first: { default: 0 }, // the first page of the PDF shown here (a lesson can take a few pages)
+    begins: { default: 0 }, // how many pages of the teacher's PDF came before these: only these are in the lesson, and they keep their page numbers
     units: { default: [] }, // a coursebook's units: { name, from, to }, pages counted from 1
     rev: { default: 0 }, // goes up when the pages change (Page tools), so everyone reads the new file
   }),

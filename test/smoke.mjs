@@ -2252,8 +2252,21 @@ const J = {
   'PDF answers: a click on a printed gap makes a box that fits it, and a drag makes one to write in': async b => { const s = await session(b); return boxesOnGaps(s, BASE); },
   'PDF answers: two learners answer their own copies, hand in, and the teacher sees who wrote what': async b => { const s = await session(b); return learnersOnPdf(s, BASE); },
   'PDF: tools and settings at the right, pages at the left, and a signature with the date': async b => { const s = await session(b); return layoutAndSignature(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'Earlier versions of a task: the newest is called Now while the task is still that, and has nothing to restore': async b => {
+    const s = await session(b), { p, demo } = s;
+    // The app keeps one itself when the task is changed; an older one is put there first.
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`); await p.locator('.task-list .task-pick').first().click(); const title = p.locator('.frame-head .task-title').first(); await title.waitFor();
+    const kept = () => p.evaluate(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => k.includes('/versions/')));
+    await title.click(); await p.keyboard.press('End'); await p.keyboard.type(' today'); for (let n = 0; !(await kept()).length; n++) { if (n > 60) throw Error('No version was kept'); await p.waitForTimeout(250); }
+    await p.evaluate(async () => { const { doc, setDoc, Timestamp } = await import('/test/mock/firestore.ts'), f = JSON.parse(localStorage.mockfs), at = Object.keys(f).find((k) => k.includes('/versions/')), { at: _, ...v } = f[at]; await setDoc(doc({}, at.replace(/[^/]+$/, 'old')), { ...v, title: 'How it began', at: Timestamp.fromMillis(Date.now() - 3600e3) }); });
+    await menuPick(p, 'File', /^Earlier versions of this task/); const w = p.getByRole('dialog', { name: /^Earlier versions/ }), rows = w.locator('.versions-list button'), back = w.getByRole('button', { name: 'Restore this version' });
+    await rows.nth(1).waitFor(); if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/versions-now.png` });
+    if (!/^Now/.test(await rows.first().innerText())) throw Error('The newest version is not called Now: ' + await rows.first().innerText()); if (/^Now/.test(await rows.nth(1).innerText())) throw Error('An older version is called Now');
+    if (!await back.isDisabled()) throw Error('Now can be restored'); await rows.nth(1).click(); if (await back.isDisabled()) throw Error('An older version can’t be restored'); if (A11Y) await axe(p, 'Earlier versions of a task', A11Y_FOUND);
+    return s;
+  },
   'PDF: an Undo undoes what it says, a turned page is whole on the board, and long answers, highlights and new questions keep their places': async b => { const s = await session(b); return teachersPages(s, BASE, A11Y && axe, A11Y_FOUND); },
-  'PDF: with Follow me a learner goes to the teacher’s page, and stays while they write': async b => { const s = await session(b); return followInPdf(s, BASE); },
+  'PDF: with Follow me a learner goes to the teacher’s page, and stays while they write': async b => { const s = await session(b); return followInPdf(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: given to a class, each learner answers a copy, and the red pen is given back': async b => { const s = await session(b); return givenToClass(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF answers: gaps made in a PDF are boxes to write in once it is in a lesson': async b => { const s = await session(b); return gapsToLesson(s, BASE); },
   'PDF: no key or paste takes the pages out, and a file that lost them finds them again': async b => { const s = await session(b); return keysKeepPages(s, BASE); },

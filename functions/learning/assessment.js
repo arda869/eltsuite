@@ -229,8 +229,9 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       tx.update(answerRef, scope ? sharedFields(answer.data(), kept, result, run, i.due) : handInFields(answer.data(), result, now, i.due, questions, responses, i.type === 'practice', forms));
       kept?.clear();
     }
-    // A PDF given to a class: the answers never leave the server. The learner is told which of theirs are right.
-    if (t.givenPdf) return { key: null, checked: true, right: rightOnes(questions, key, scored) };
+    // A PDF given to a class: the answers never leave the server. The learner is told which of theirs are right,
+    // unless the teacher chose No checking.
+    if (t.givenPdf) return { key: null, checked: true, ...(i.givenPdf?.quiet ? {} : { right: rightOnes(questions, key, scored) }) };
     return { key, checked: true };
   });
 }

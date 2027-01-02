@@ -41,13 +41,24 @@ export async function teachersPages(s, base, axe, found) {
   const b = await p.locator('.pdf-box').first().boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height + 4);
   await until(async () => (await items(p, 'pdfBox')).length === 2, 'a second box'); await p.keyboard.type('her brother'); assert.deepEqual((await items(p, 'pdfBox'))[0], first, 'the first box is where it was');
   await until(async () => p.evaluate(() => JSON.stringify(document.querySelector('.pdf-doc').editor.getJSON()).includes('her brother')), 'what was typed is in the new box'); await p.keyboard.press('Enter');
+  // The question stays on: the next click makes another, with no menu. Escape ends it, also from the answer being written, and then a click on the page makes nothing.
+  await until(async () => !(await p.locator('.pdf-box input:focus').count()), 'the answer is in'); const pg1 = await p.locator('.pdf-pagewrap').first().boundingBox(), more = [pg1.x + pg1.width * .75, pg1.y + pg1.height * .42];
+  await p.mouse.click(...more); await until(async () => (await items(p, 'pdfBox')).length === 3, 'the next click makes a third box'); await p.keyboard.type('my sister'); await until(async () => p.evaluate(() => JSON.stringify(document.querySelector('.pdf-doc').editor.getJSON()).includes('my sister')), 'its answer goes in it'); await shot(p, 'question-stays-on');
+  await p.keyboard.press('Escape'); await until(() => p.evaluate(() => !document.querySelector('.pdf-doc').editor.storage.pdfBlock.pending), 'Escape ends it'); await p.mouse.click(more[0], pg1.y + pg1.height * .48); await p.waitForTimeout(600); assert.equal((await items(p, 'pdfBox')).length, 3, 'no box after Escape');
+  await until(async () => { if ((await items(p, 'pdfBox')).length === 2) return true; await p.locator('.pds-quick').getByRole('button', { name: /^Undo/ }).click(); return false; }, 'Undo takes the last box away'); await p.locator('.pdf-box .gap-chip').last().click();
   const names = p.locator('.el-tabs [role=tab]'); assert.ok(await names.count() > 1); assert.deepEqual(await names.evaluateAll((l) => l.filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent)), [], 'no tab is cut'); await shot(p, 'tabs');
   if (axe) await axe(p, 'PDF: a question beside another', found);
+  // Print or download: the copies come first, and the words say whether the answers are in the whole PDF.
+  const words = () => p.locator('.pds-panel .pds-lead').innerText(), key = (on) => p.evaluate((on) => { const ed = document.querySelector('.pdf-doc').editor; if (on) ed.commands.insertContentAt(ed.state.doc.firstChild.nodeSize - 1, { type: 'pdfBox', attrs: { page: 0, x: .1, y: .8, w: .3, key: true }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Key: at seven' }] }] }); }, on);
+  await p.evaluate(() => { const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { window.__name = this.download; click.call(this); }; });
+  await tool(p, 'Print or download').click(); assert.match(await words(), /everything you’ve added and the answers\.$/); assert.deepEqual((await p.locator('.pds-panel .btn:not(.link)').evaluateAll((l) => l.slice(0, 5).map((x) => x.getAttribute('aria-label') ?? x.textContent.trim()))), ['Print the learner’s copy', 'Download the learner’s copy', 'Print the teacher’s copy', 'Download the teacher’s copy', 'Print'], 'the copies are first');
+  for (const who of ['learner', 'teacher']) { const b = p.getByRole('button', { name: `Download the ${who}’s copy` }); await until(() => b.isEnabled(), 'the copy can be made'); await Promise.all([p.waitForEvent('download', { timeout: 60000 }), b.click()]); assert.equal(await p.evaluate(() => window.__name), `Three sheets (${who}’s copy).pdf`); }
+  await key(true); const sw = p.getByRole('checkbox', { name: /With the answer key/ }); await sw.waitFor(); await shot(p, 'print-copies-first'); if (axe) await axe(p, 'PDF: Print or download with the copies first', found); await sw.click(); await until(async () => /except the answers\.$/.test(await words()), 'the words follow the switch'); await sw.click(); await until(async () => /and the answers\.$/.test(await words()), 'and back'); await p.evaluate(() => document.querySelector('.pdf-doc').editor.commands.undo()); await sw.waitFor({ state: 'detached' });
+  await p.getByRole('button', { name: 'See both copies and choose their pages' }).click(); await p.locator('.cps-teacher canvas[data-drawn]').first().waitFor({ timeout: 90000 }); await p.keyboard.press('Escape');
   // Both copies have their own names, and the teacher's has the answers in red.
   await tool(p, 'Copies for learners').click(); await p.locator('.cps-teacher canvas[data-drawn]').first().waitFor({ timeout: 90000 }); await shot(p, 'copies-long-answer');
   assert.ok(await p.locator('.cps-teacher canvas').first().evaluate((c) => { const g = c.getContext('2d').getImageData(c.width * .3, c.height * .27, c.width * .68, c.height * .12).data; let red = 0; for (let i = 0; i < g.length; i += 4) if (g[i] - g[i + 1] > 40 && g[i] - g[i + 2] > 40) red++; return red > 20; }), 'the answers are red');
   // (A test browser without a UTF-8 locale calls any file with a curly quote “download”, so the name asked for is what is read.)
-  await p.evaluate(() => { const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { window.__name = this.download; click.call(this); }; });
   for (const who of ['learner', 'teacher']) { await p.locator('.pds-two').getByRole('button', { name: 'Download' }).click(); await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByRole('menuitem', { name: `Download the ${who}’s copy` }).click()]); assert.equal(await p.evaluate(() => window.__name), `Three sheets (${who}’s copy).pdf`); }
   await p.keyboard.press('Escape');
   // “Page 3 deleted.” has Undo for that, and goes once something else was done.
@@ -62,7 +73,7 @@ export async function teachersPages(s, base, axe, found) {
 }
 
 /** Follow me: a learner's PDF goes to the teacher's page; they can look about in between, and aren't moved while they write. */
-export async function followInPdf(s, base) {
+export async function followInPdf(s, base, axe, found) {
   const { p, ctx, demo } = s, C = `classes/${demo.classId}`, bytes = Buffer.from(await pagesPdf(3)).toString('base64');
   await p.evaluate(async ({ b64, C, demo }) => {
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), { openPdf, pageSizes, saveClassPdf } = await import('/src/pdf/pdfData.ts'), pages = await pageSizes(await openPdf(bytes.slice())), media = await saveClassPdf(demo.classId, bytes, pages, 'Three sheets');
@@ -78,7 +89,7 @@ export async function followInPdf(s, base) {
   const mid = (q) => q.evaluate(() => { const s = document.querySelector('.frame-body .pdf-stack'); let e = s.parentElement; while (e && !(e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement; const r = (e ?? document.documentElement).getBoundingClientRect(), y = (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2; return [...s.querySelectorAll('.pdf-pagewrap')].findIndex((x) => x.getBoundingClientRect().bottom >= y) + 1; });
   const wheel = async (q, by) => { const b = await q.locator('.frame-body').first().boundingBox(); await q.mouse.move(b.x + b.width / 2, b.y + 200); await q.mouse.wheel(0, by); };
   const lead = async (n) => { await p.bringToFront(); for (let i = 0; i < 40 && await mid(p) !== n; i++) { await wheel(p, await mid(p) < n ? 220 : -220); await p.waitForTimeout(120); } assert.equal(await mid(p), n); };
-  assert.equal(await mid(m), 1); await lead(2); await until(async () => await mid(m) === 2, 'Mia goes to page 2'); await shot(p, 'follow-teacher'); await m.bringToFront(); await shot(m, 'follow-learner');
+  assert.equal(await mid(m), 1); await lead(2); await until(async () => await mid(m) === 2, 'Mia goes to page 2'); await shot(p, 'follow-teacher'); await m.bringToFront(); await shot(m, 'follow-learner'); if (axe) { await axe(m, 'Follow me: the learner at a PDF', found); await p.bringToFront(); await axe(p, 'Follow me: the teacher at a PDF', found); await m.bringToFront(); }
   await wheel(m, -2500); await m.waitForTimeout(900); assert.equal(await mid(m), 1, 'she can look at page 1 by herself'); await lead(3); await until(async () => await mid(m) === 3, 'and goes to page 3 with the teacher');
   await lead(2); await until(async () => await mid(m) === 2, 'and back to page 2'); await m.bringToFront(); await m.locator('.pdf-ans-in').first().click(); await m.keyboard.type('yes'); await lead(1); await m.waitForTimeout(1500); assert.equal(await mid(m), 2, 'she is writing, so her page stays');
   return known(s);
