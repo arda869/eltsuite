@@ -22,6 +22,7 @@ import { reserveBudget,settleBudget,checkModel } from './budget.js';
 import { dailyGlobalUsage } from './allowance.js';
 import { encodeGenerationResult,readGenerationResult } from './storage.js';
 import { mergeKey } from './import-question-core.js';
+import { hasAi } from './access.js';
 import { MOST_IMPORTED,regroup } from './task-scope.js';
 const valid=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(v);
 const bad=m=>{const message=String(m).replace(/output\.tasks\[(\d+)\]/g,(_,i)=>'Task '+(Number(i)+1)).replace(/\.inlineElements\[(\d+)\]/g,(_,i)=>' · Question '+(Number(i)+1)).replace(/\.subTasks\[(\d+)\]/g,(_,i)=>' · Part '+(Number(i)+1)).replace(/\.data\./g,' · ').replace(/\[(\d+)\]/g,(_,i)=>' '+(Number(i)+1));throw new HttpsError('invalid-argument',message);};
@@ -83,7 +84,7 @@ export async function rebuildMaterials(req,{db,uid,place,apiKey,model}) {
       const pictureDocs=await Promise.all(pictureIds.map(id=>tx.get(job.collection('pictures').doc(id))));
       const pictureData=Object.fromEntries(pictureDocs.map(pic=>{if(!pic.exists||pic.get('status')!=='ready'||typeof pic.get('jpeg')!=='string')bad('Recreate the source illustration before adding this import.');return [pic.id,pic.data()];}));
       const mediaByAsset=Object.fromEntries(pictureIds.map(id=>[id,'media:import_'+createHash('sha256').update(uid+':'+d.requestId+':'+id).digest('hex').slice(0,32)]));
-      if(!await place.open(tx,uid,p.data(),a.data())||g.get('enabled')!==true)throw new HttpsError('permission-denied','Your teaching access changed.');
+      if(!await place.open(tx,uid,p.data(),a.data())||!hasAi(g.data(),a.data()))throw new HttpsError('permission-denied','Your teaching access changed.');
       if(j.get('status')!=='completed'||!place.holds(j)||j.get('action')!=='rebuild'||j.get('scope')!==d.scope)bad('Rebuild the materials before adding them.');
       if(j.get('createdItemId')){if(j.get('createdItemId')!==targetId)bad('This import was already added elsewhere.');return;}
       if(!matches(readGenerationResult(j.data())))throw new HttpsError('failed-precondition','We need to check the source again after these changes. Open the saved import and try again.');

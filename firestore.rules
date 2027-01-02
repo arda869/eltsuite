@@ -2528,7 +2528,8 @@ service cloud.firestore {
         && codeData(newTeacherCode(uid)).get('aiAccess', false) == true
         && request.resource.data.updatedBy == codeData(newTeacherCode(uid)).by;
       allow create, update: if aiAdmin()
-        && request.resource.data.keys().hasOnly(['enabled', 'updatedBy', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['enabled', 'from', 'updatedBy', 'updatedAt'])
+        && request.resource.data.get('from', 'hand') in ['plan', 'hand'] // the plan's, or chosen by hand (functions/ai/access.js)
         && request.resource.data.enabled is bool
         && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.updatedAt == request.time

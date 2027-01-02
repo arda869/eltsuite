@@ -22,8 +22,11 @@ export const orgGbOf = (org: Org, uid: string) => org.teachers[uid]?.gb ?? org.p
 export const givenGb = (org: Org) => Object.keys(org.teachers).reduce((n, uid) => n + orgGbOf(org, uid), 0) + Object.values(org.drives ?? {}).reduce((n, d) => n + (d.quotaGb ?? 0), 0);
 export const classEnded = (c: OrgClass) => c.status === 'active' && !!c.dates?.end && c.dates.end < localDay();
 
-export function orgAttention(org: Org, classes: OrgClass[], accounts: Record<string, Account>, invites: OrgInvite[]): Attention[] {
-  const out: Attention[] = [];
+/** A report that nobody has answered comes first: somebody may need help. */
+const reportsWait = (n: number): Attention[] => (n ? [{ k: 'reports', n, title: n === 1 ? 'report to answer' : 'reports to answer', text: 'Somebody reported a message, a person or a post.', go: { tab: 'reports' }, act: 'See reports' }] : []);
+
+export function orgAttention(org: Org, classes: OrgClass[], accounts: Record<string, Account>, invites: OrgInvite[], reports = 0): Attention[] {
+  const out: Attention[] = reportsWait(reports);
   const active = classes.filter((c) => c.status === 'active');
   const nameOf = (uid: string) => org.teachers[uid]?.name || org.teachers[uid]?.email || 'A teacher';
   const waiting = classes.filter(noTeacher);
@@ -62,8 +65,10 @@ export function limitsNear(org: Org, invited = 0): Attention[] {
 
 // Setting up a new organisation, step by step. Gone when every step is done.
 export function orgSetup(org: Org, folders: number, invites: OrgInvite[]) {
+  // The invitations that brought its first admins don't count: nobody else has been invited yet.
+  const more = invites.some((i) => !org.adminEmails.includes(i.email.toLowerCase()) && !(i.admin && i.status === 'pending'));
   return [
-    { k: 'teachers', done: Object.keys(org.teachers).length > 1 || invites.length > 0, label: 'Invite your teachers', tab: 'invites' },
+    { k: 'teachers', done: Object.keys(org.teachers).length > 1 || more, label: 'Invite your teachers', tab: 'invites' },
     { k: 'brand', done: !!(org.brand?.logo || org.brand?.wide), label: 'Add your logo', tab: 'brand' },
     { k: 'rules', done: !!org.policy && Object.keys(org.policy).length > 0, label: 'Choose the rules for classes and learners', tab: 'rules' },
     { k: 'library', done: folders > 0, label: 'Make a folder in the organisation’s files', tab: 'library' },
@@ -80,8 +85,8 @@ export const beingDeleted = (a: Account | undefined) => !!a?.deletionRequested |
 export const isPaused = (a: Account | undefined) => !!a?.suspended && !beingDeleted(a);
 export const usedOf = (a: Account | undefined, t?: Teacher) => a?.usedBytes ?? t?.usedBytes ?? 0;
 
-export function superAttention(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[], asking: { name: string; email: string }[] = [], aiMonth: AiMonth | null = null, aiPricesUntil: number | null = null, aiClosing: ModelClosing[] = [], errors = 0, problems = 0): Attention[] {
-  const out: Attention[] = [];
+export function superAttention(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[], asking: { name: string; email: string }[] = [], aiMonth: AiMonth | null = null, aiPricesUntil: number | null = null, aiClosing: ModelClosing[] = [], errors = 0, problems = 0, reports = 0): Attention[] {
+  const out: Attention[] = reportsWait(reports);
   // Our server stops most AI when nobody has checked what the AI companies charge by a set day. Told three weeks before.
   const days = aiPricesUntil === null ? Infinity : Math.ceil((aiPricesUntil - Date.now()) / 864e5);
   const stops = new Date(aiPricesUntil ?? 0).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });

@@ -61,7 +61,7 @@ steps:
   - name: Payments, with Paddle played by a test file
     run: |
       node --test test/payments.test.mjs
-      npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-payments "node test/payments-access.mjs"
+      npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-payments "node test/payments-access.mjs && node test/ai/firestore-access.mjs"
   - name: Only a teacher can say that they play with a learner
     run: npx --yes firebase-tools@14 emulators:exec --only database --project demo-play-with "node test/play-with-access.mjs"
   - name: A teacher plays an activity with one learner, on the server

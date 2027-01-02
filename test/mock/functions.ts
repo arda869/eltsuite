@@ -473,7 +473,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     await addDoc(collection(db, 'invitationRequests'), { ...d, at: Date.now() });
     return { data: { requested: true } };
   }
-  if (name === 'requestAccountEmail') return { data: { accepted: true } };
+  if (name === 'requestAccountEmail') { localStorage.setItem('mockAccountEmails', JSON.stringify([...JSON.parse(localStorage.getItem('mockAccountEmails') ?? '[]'), d])); return { data: { accepted: true } }; }
   if (name === 'reportError' || name === 'answerError') {
     // The real check and the real record (functions/errors), on this database.
     const { faultOf, keyOf, nextRecord } = await import('../../functions/errors/clean.js');
@@ -990,8 +990,8 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       if(d.limits.song===999)throw Error('Test save unavailable. Your changes have not been saved.');
       await setDoc(ref,{limits:d.limits,testingAccess:d.testingAccess??[],version:(old.version??0)+1,weeklyMicroUsd:d.weeklyMicroUsd??null});
     }
-    const current=(await getDoc(ref)).data()??{};
-    return {data:{features:AI_FEATURES,limits:current.limits??{},testingAccess:current.testingAccess??[],version:current.version??0,counts:{song:2,lyrics:4},day:new Date().toISOString().slice(0,10),isAdmin:d.uid==='teacher1',week:{worth,on:week.on,plan:'teacher',planMicroUsd:week.plans.teacher,ownMicroUsd:current.weeklyMicroUsd??null,amountMicroUsd:current.weeklyMicroUsd??week.plans.teacher,usedMicroUsd:week.on?460000:0,heldMicroUsd:0,kinds:week.on?[{kind:'Lesson plans',microUsd:300000},{kind:'Pictures',microUsd:160000}]:[],startsAgainAt:Date.now()+3*864e5}}};
+    const current=(await getDoc(ref)).data()??{},has=(await getDoc(doc(db,'accounts',d.uid))).data() as {plan?:string;org?:string}|undefined,plan=has?.org?'school':has?.plan??'free';
+    return {data:{features:AI_FEATURES,limits:current.limits??{},testingAccess:current.testingAccess??[],version:current.version??0,counts:{song:2,lyrics:4},day:new Date().toISOString().slice(0,10),isAdmin:d.uid==='teacher1',week:{worth,on:week.on,plan,planMicroUsd:week.plans[plan],ownMicroUsd:current.weeklyMicroUsd??null,amountMicroUsd:current.weeklyMicroUsd??week.plans[plan],usedMicroUsd:week.on?460000:0,heldMicroUsd:0,kinds:week.on?[{kind:'Lesson plans',microUsd:300000},{kind:'Pictures',microUsd:160000}]:[],startsAgainAt:Date.now()+3*864e5}}};
   }
   // The owner's Cantonese app: a made-up voice and a small list of phrases (mock/cantonese.ts).
   if (name.startsWith('cantonese')) return { data: await (await import('./cantonese')).answer(name, d) };

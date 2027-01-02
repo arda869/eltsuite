@@ -95,7 +95,7 @@ export async function payForPlan(s, BASE, axe, found) {
   const sub = Object.keys(await p.evaluate(() => JSON.parse(localStorage.mockfs))).find((k) => k.startsWith('paymentSubscriptions/')).split('/')[1];
   await p.evaluate((sub) => window.__paddle('renew', sub, false), sub); await row.getByText(/Your last payment didn’t go through/).waitFor(); await look(p, 'plan-and-usage-late', part); need(!await row.getByRole('button', { name: 'Change plan' }).count(), 'A plan can be changed while a payment is late.');
   const txn = await p.evaluate((sub) => window.__paddle('renew', sub), sub); await row.getByText(/Your last payment didn’t go through/).waitFor({ state: 'detached' });
-  await p.evaluate((txn) => window.__paddle('refund', txn), txn); await row.getByText(/Your last payment was given back/).waitFor(); await until(p, 'accounts/teacher1', (a) => a.plan === 'free' && a.limitGb === 10, 'A refund took space away');
+  await p.evaluate((txn) => window.__paddle('refund', txn), txn); await row.getByText(/Your last payment was given back/).waitFor(); await until(p, 'accounts/teacher1', (a) => a.plan === 'free' && !('limitGb' in a), 'A refund didn’t give back the Free plan’s space');
   await p.evaluate((sub) => window.__paddle('end', sub), sub); await row.getByRole('button', { name: 'Choose a plan' }).waitFor(); await row.getByRole('button', { name: 'Payments and invoices' }).waitFor();
   // The sandbox is for super admins only.
   await put(p, { 'admin/payments': { ...LIVE, mode: 'sandbox' }, 'payments/teacher1': null }); await open(); await p.waitForTimeout(600); need(!await row.count(), 'A teacher sees the sandbox.');

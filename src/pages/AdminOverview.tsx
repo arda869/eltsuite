@@ -1,4 +1,4 @@
-import { useOpenErrors, useOpenProblems } from './admin/openReports';
+import { useOpenErrors, useOpenProblems, useOpenReports } from './admin/openReports';
 import { useMemo, useState } from 'react';
 import { usePhone } from '../lib/useMedia';
 import { UiIcon } from '../components/UiIcon';
@@ -112,9 +112,9 @@ function Figures({ items }: { items: { n: string | number; label: string; sub?: 
 
 // ------------------------------------------------------------------ an organisation
 export function OrgOverview({ d, go }: { d: OrgData; go: Go }) {
-  const { org, classes, accounts, invites } = d;
+  const { org, classes, accounts, invites } = d, reports = useOpenReports(org.id);
   const active = classes.filter((c) => c.status === 'active');
-  const items = d.loading ? [] : orgAttention(org, classes, accounts, invites);
+  const items = d.loading ? [] : orgAttention(org, classes, accounts, invites, reports);
   const setup = orgSetup(org, d.folders.length, invites);
   const learners = active.reduce((n, c) => n + (c.learnerCount ?? 0), 0);
   const teachers = Object.keys(org.teachers);
@@ -200,14 +200,14 @@ export function OrgOverview({ d, go }: { d: OrgData; go: Go }) {
 
 // ------------------------------------------------------------------ the whole of ELT Suite
 export function SuperOverview({ d, go }: { d: SuperData; go: Go }) {
-  const [findTeacher,setFindTeacher]=useState(''), ai = useAiNotices(), errors = useOpenErrors(), problems = useOpenProblems();
+  const [findTeacher,setFindTeacher]=useState(''), ai = useAiNotices(), errors = useOpenErrors(), problems = useOpenProblems(), reports = useOpenReports();
   const { teachers, accounts, orgs, classes, invites } = d;
   const active = classes.filter((c) => c.status === 'active');
   const learners = active.reduce((n, c) => n + (c.learnerCount ?? 0), 0);
   const used = teachers.reduce((n, t) => n + usedOf(accounts[t.uid], t), 0);
   const fresh = teachers.filter((t) => daysSince(t.createdAt) < 7 && t.createdAt).length;
   const paused = teachers.filter((t) => isPaused(accounts[t.uid])).length;
-  const items = d.loading ? [] : superAttention(teachers, accounts, orgs, classes, invites, d.asking, ai.month, ai.pricesUntil, ai.closing, errors, problems);
+  const items = d.loading ? [] : superAttention(teachers, accounts, orgs, classes, invites, d.asking, ai.month, ai.pricesUntil, ai.closing, errors, problems, reports);
   // Sign-ups, a bar a week, for the last eight weeks.
   const weeks = useMemo(() => {
     const out: Bar[] = [];

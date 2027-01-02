@@ -269,14 +269,14 @@ function SuperArea({ orgs, start, tab, params, go, mainRef }: { orgs: Org[] | nu
           {orgs !== null && <>
           {known === 'teachers' && <SuperTeachers d={d} go={go} params={params} />}
           {known === 'codes' && <InviteCodes orgs={orgs} />}
-          {known === 'reports' && <Reports wordsToo={(count) => <WordList count={count} />} />}
+          {known === 'reports' && <Reports orgs={d.orgs} wordsToo={(count) => <WordList count={count} />} />}
           {known === 'orgs' && <SuperOrgs d={d} go={go} params={params} />}
           {known === 'ai-costs' && <AiCosts />}
           {known === 'video-use' && <VideoUse teachers={teachers ?? []} />}
           {(known === 'ai-routing' || known === 'ai-keys') && <AiRoutingLab atKeys={known === 'ai-keys'} />}
           {known === 'keys' && <StockKeys open={tab === 'stock'} onOpen={(v) => go({ tab: v ? 'stock' : 'keys', replace: true })} />}
           {known === 'payments' && <Payments teachers={teachers ?? []} go={go} />}
-          {known === 'ai' && <SuperAi key={params.get('t') ?? ''} who={params.get('t') ?? ''} teachers={teachers ?? []} loading={teachers === null} />}
+          {known === 'ai' && <SuperAi key={params.get('t') ?? ''} who={params.get('t') ?? ''} teachers={teachers ?? []} accounts={accounts} loading={teachers === null} />}
           {known === 'apps' && <SuperApps d={d} />}
           {known === 'errors' && <Errors go={go} open={params.get('e') ?? ''} />}
           {known === 'problems' && <Problems go={go} open={params.get('p') ?? ''} />}
@@ -284,7 +284,7 @@ function SuperArea({ orgs, start, tab, params, go, mainRef }: { orgs: Org[] | nu
           {known === 'schwa' && <SchwaQuestions />}
           {known === 'defaults' && <SuperDefaults />}
           {known === 'activity' && <SuperUsage teachers={teachers ?? []} />}
-          {known === 'supers' && <SuperAdmins />}
+          {known === 'supers' && <SuperAdmins d={d} />}
           {known === 'brand' && <BrandKit />}
           </>}
           </Suspense>

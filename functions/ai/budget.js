@@ -113,4 +113,3 @@ export function checkRequestSize(body) {
   if (Buffer.byteLength(JSON.stringify(body), 'utf8') > MAX_REQUEST_BYTES) throw Error('The lesson is too long for this pilot request.');
 }
 // Missing records, owner status and email addresses never grant access.
-export function isPilotTeacher(pilotEnabled) { return pilotEnabled === true; }

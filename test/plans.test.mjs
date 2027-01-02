@@ -6,6 +6,8 @@ import { AI_WEEK, AI_WORDS, ORG_PLANS, PLANS, TEACHER_PLANS, VIDEO_WEEK, VIDEO_W
 import { VIDEO_WEEK as COUNTED } from '../functions/calls/use-core.js';
 import { estimateMicroUsd } from '../functions/ai/weekly-estimates.js';
 import { START_WEEKLY_MICRO_USD, WEEKLY_PLANS } from '../functions/ai/weekly.js';
+import { AI_PLANS, aiByHand, aiGrant, aiWithPlan, hasAi, planGivesAi } from '../functions/ai/access.js';
+import { spaceAfter as paidSpaceAfter } from '../functions/payments/plans.js';
 import { hoursLeft, percent, weekLine } from '../src/lib/weekLine.ts';
 
 test('the space job gives each plan the same space as the app', () => {
@@ -16,12 +18,28 @@ test('older records still read', () => {
   assert.equal(planOf(undefined).k, 'free'); assert.equal(planOf('teacher').label, 'Teacher'); assert.equal(spaceOf({ plan: 'school' }), 50); assert.equal(spaceOf({ plan: 'school', limitGb: 50 }), 50); assert.equal(spaceOf(null), 1);
   assert.deepEqual(ORG_PLANS.map((p) => p.k), ['free', 'teacher', 'school']); assert.ok(!TEACHER_PLANS.some((p) => p.k === 'school'));
 });
-test('no plan takes space away, and a plan that gives more gives it', () => {
-  for (const from of PLANS) for (const to of TEACHER_PLANS) for (const limitGb of [undefined, from.gb, 25, 200]) {
-    const a = { plan: from.k, limitGb }, after = { plan: to.k, limitGb: spaceAfter(a, to.k) };
-    assert.ok(spaceOf(after) >= Math.min(spaceOf(a), Math.max(spaceOf(a), to.gb)), `${from.k} ${limitGb} to ${to.k}`);
+test('a plan gives its own space, up and down, and an amount set by hand stays', () => {
+  for (const from of TEACHER_PLANS) for (const to of TEACHER_PLANS) {
+    assert.equal(spaceOf({ plan: to.k, limitGb: spaceAfter({ plan: from.k }, to.k) }), to.gb, `${from.k} to ${to.k}`);
+    assert.equal(spaceOf({ plan: from.k, limitGb: spaceAfter({ plan: to.k, limitGb: spaceAfter({ plan: from.k }, to.k) }, from.k) }), from.gb, `${from.k} to ${to.k} and back`);
+    for (const limitGb of [0.5, 25, 200]) assert.equal(spaceAfter({ plan: from.k, limitGb }, to.k), limitGb, `${limitGb} GB by hand, ${from.k} to ${to.k}`);
   }
-  assert.equal(spaceAfter({ plan: 'free' }, 'teacher'), undefined); assert.equal(spaceAfter({ plan: 'free', limitGb: 1 }, 'video'), undefined); assert.equal(spaceAfter({ plan: 'school', limitGb: 50 }, 'teacher'), 50); assert.equal(spaceAfter({ plan: 'teacher' }, 'free'), 10);
+  // The older School plan can't be chosen again, so its 50 GB stay.
+  assert.equal(spaceAfter({ plan: 'school' }, 'teacher'), 50); assert.equal(spaceAfter({ plan: 'school', limitGb: 50 }, 'teacher'), 50);
+  // The server does the same when a payment starts or ends.
+  for (const from of PLANS) for (const to of TEACHER_PLANS) for (const limitGb of [undefined, 0.5, 25]) assert.equal(paidSpaceAfter({ plan: from.k, limitGb }, to.k), spaceAfter({ plan: from.k, limitGb }, to.k));
+});
+test('a plan with AI turns AI on and takes it back, and a choice made by hand stays', () => {
+  assert.deepEqual(TEACHER_PLANS.filter((p) => planGivesAi({ plan: p.k })).map((p) => p.k), ['ai', 'video']);
+  for (const grant of [undefined, {}, { enabled: false }, { enabled: false, from: 'plan' }, { enabled: true, from: 'plan' }]) for (const p of TEACHER_PLANS) assert.equal(hasAi(grant, { plan: p.k }), AI_PLANS.includes(p.k), `${JSON.stringify(grant)} ${p.k}`);
+  // Older records: on was always chosen by hand.
+  for (const p of PLANS) { assert.equal(hasAi({ enabled: true }, { plan: p.k }), true); assert.equal(hasAi({ enabled: true, from: 'hand' }, { plan: p.k }), true); assert.equal(hasAi({ enabled: false, from: 'hand' }, { plan: p.k }), false); }
+  // An organisation's teacher has no plan of their own.
+  assert.equal(hasAi(undefined, { plan: 'ai', org: 'hill' }), false); assert.equal(hasAi({ enabled: true }, { org: 'hill' }), true); assert.equal(hasAi(undefined, undefined), false);
+  // The switch: the same as the plan is the plan's again.
+  assert.deepEqual(aiGrant(true, { plan: 'ai' }), { enabled: true, from: 'plan' }); assert.deepEqual(aiGrant(false, { plan: 'ai' }), { enabled: false, from: 'hand' }); assert.deepEqual(aiGrant(true, { plan: 'free' }), { enabled: true, from: 'hand' }); assert.equal(aiByHand(aiGrant(false, { plan: 'free' })), null);
+  // Given a plan with AI by a super admin, a teacher whose AI was off has it.
+  assert.deepEqual(aiWithPlan({ enabled: false, from: 'hand' }, 'video'), { enabled: true, from: 'plan' }); assert.equal(aiWithPlan({ enabled: false, from: 'hand' }, 'teacher'), null); assert.equal(aiWithPlan({ enabled: true }, 'ai'), null);
 });
 test('the week of video is the one the server counts, and one-to-one is unlimited in both', () => {
   assert.equal(VIDEO_WEEK, COUNTED.hours); assert.equal(COUNTED.oneToOne, false); assert.match(VIDEO_WORDS.one, /unlimited/); assert.match(planOf('video').about, /One-to-one lessons are unlimited\. Group lessons: 5 hours every week/);

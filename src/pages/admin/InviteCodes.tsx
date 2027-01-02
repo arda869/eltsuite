@@ -1,3 +1,4 @@
+import { AI_PLANS } from '../../../functions/ai/access.js';
 import { copyText } from '../../lib/copyText';
 import { useState, type ReactNode } from 'react';
 import { Window } from '../../components/Window';
@@ -9,7 +10,7 @@ import { useAuth } from '../../lib/auth';
 import { ask } from '../../lib/ask';
 import { Chevron } from '../../components/Chevron';
 import { Select } from '../../components/Select';
-import { limitMessage, orgHasRoom, planOf, TEACHER_PLANS, type Org } from '../../lib/admin';
+import { limitMessage, orgHasRoom, orgLimit, orgUsed, planOf, TEACHER_PLANS, type Org } from '../../lib/admin';
 import { codeLink, codeState, deleteCode, makeCode, resendCode, setCodeOff, updateCodeAccess, useCodes, useCodeUses, type InviteAccess, type InviteCode } from '../../lib/codes';
 import { Empty, PageHead, Panel, Setting, Switch, ago, dateStr, plural, useNote } from './ui';
 import { setSignUpOpen, useSignUp } from '../../lib/signup';
@@ -33,6 +34,7 @@ function InvitePermissions({ access, orgName, onChange }: {
   orgName?: string;
   onChange: (access: InviteAccess) => void;
 }) {
+  const inPlan = !orgName && AI_PLANS.includes(access.plan ?? '');
   return (
     <fieldset className="ic-access">
       <legend>Plan and access</legend>
@@ -40,11 +42,11 @@ function InvitePermissions({ access, orgName, onChange }: {
         <Select
           value={access.plan ?? 'free'}
           options={TEACHER_PLANS.map(p => ({ v: p.k as InviteAccess['plan'] & string, label: p.label, hint: p.about }))}
-          onChange={plan => onChange({ ...access, plan })}
+          onChange={plan => onChange({ ...access, plan, ...(AI_PLANS.includes(plan ?? '') ? { aiAccess: false } : {}) })}
           label="Invitation plan"
         />
       )}
-      <label><input type="checkbox" checked={!!access.aiAccess} onChange={e => onChange({ ...access, aiAccess: e.target.checked })} /> AI features</label>
+      <label><input type="checkbox" checked={inPlan || !!access.aiAccess} disabled={inPlan} onChange={e => onChange({ ...access, aiAccess: e.target.checked })} /> AI features{inPlan ? ', in their plan' : ''}</label>
       {!orgName && <label><input type="checkbox" checked={!!access.teacherTrainer} onChange={e => onChange({ ...access, teacherTrainer: e.target.checked })} /> Can make teacher training classes</label>}
     </fieldset>
   );
@@ -92,6 +94,7 @@ export function InviteCodes({ org, orgs, way, making: makingNow = false, onMakin
   const n = Math.round(Number(uses));
   const usesOk = Number.isFinite(n) && n >= 1 && n <= 500;
   const full = !!target && !orgHasRoom(target, 'teachers');
+  const most = orgLimit(target, 'teachers'), room = target && most !== null ? most - orgUsed(target, 'teachers') : Infinity;
   const make = async () => {
     if (!emailOk || !usesOk || busy || (full && !superView)) return;
     setBusy(true);
@@ -227,10 +230,10 @@ export function InviteCodes({ org, orgs, way, making: makingNow = false, onMakin
                 <label className="ic-f"><span>For how many teachers</span><input className="hq-in" type="number" min={1} max={500} value={clean ? '1' : uses} disabled={!!clean} onChange={(e) => setUses(e.target.value)} /></label>
                 <label className="ic-f"><span>Lasts</span><Select value={days} options={LASTS} onChange={setDays} label="How long the code lasts" /></label>
               </div>
+              {!usesOk ? <span className="hint" role="status">Choose from 1 to 500 teachers.</span> : room > 0 && n > room && <span className="hint" role="status">{target!.name} has room for {plural(room, 'more teacher')}. The others can’t join until {superView ? 'you raise the limit in its Plan and limits' : 'ELT Suite raises the limit'}.</span>}
               {superView && <label className="ic-f"><span>Email it to (optional)</span><input className="hq-in" type="email" autoComplete="off" placeholder="name@school.example" value={email} onChange={(e) => setEmail(e.target.value)} /></label>}
+              {!emailOk && <span className="hint" role="status">Check the email.</span>}
               {superView && <InvitePermissions access={access} orgName={target?.name} onChange={setAccess} />}
-              {!emailOk && <span className="hint">Check the email.</span>}
-              {!usesOk && <span className="hint">Choose from 1 to 500 teachers.</span>}
               {full && <span className="hint ic-full">{superView ? `${target!.name} has reached its limit of teachers. Nobody can join with a code until you raise the limit in its Plan and limits.` : limitMessage(target!, 'teachers', 'admin')}</span>}
             </div>
           )}

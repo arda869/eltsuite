@@ -1,6 +1,7 @@
 // A teacher's plan and use: the super admin's panel for one teacher, and the teacher's own Plan and usage. Run through smoke.mjs.
 import { videoUseSeed } from './video-use-seed.mjs';
 import { learner, lesson, teach } from './rooms-journeys.mjs';
+const snap = async (p, n, more = {}) => { if (process.env.SMOKE_SHOTS) { await p.waitForTimeout(500); await p.screenshot({ path: `${process.env.SMOKE_SHOTS}/${n}.png`, ...more }); } };
 const need = (ok, words) => { if (!ok) throw Error(words); };
 const GB = 1024 ** 3, BOSS = { 'superAdmins/teacher@example.com': { name: 'Arda', by: 'x', byName: 'The owner', at: 1 } };
 const put = (p, more) => p.evaluate((more) => localStorage.setItem('mockfs', JSON.stringify({ ...JSON.parse(localStorage.getItem('mockfs')), ...more })), more);
@@ -23,9 +24,18 @@ export async function teacherPanel(s, BASE, axe, found) {
   await choose(/^Teacher with video/);
   await until(p, 'accounts/video-t0', (a) => a.plan === 'video', 'The plan wasn’t saved');
   await panel.getByText(/of 5 hours/).waitFor();
+  // A plan with AI turns AI on for them, and with the plan taken back AI and space go back.
+  const assistant = panel.getByRole('switch', { name: 'AI access for maya@example.com' }); await panel.getByText('On with their plan. They agree to AI themselves the first time.').waitFor(); need(await assistant.getAttribute('aria-checked') === 'true', 'A plan with AI left AI off.');
+  need(!/Not from the plan/.test(await panel.innerText()), 'The plan’s own amounts are called set by hand.');
+  await snap(p, 'plan-video');
+  await choose(/^Free/); const over = p.getByRole('alertdialog').or(p.getByRole('dialog')).filter({ hasText: 'Put Maya Lindqvist on the Free plan?' }).last(); await over.getByText(/It gives 1 GB of space and they use 3.*Their files all stay, but they can’t save anything new/).waitFor(); await snap(p, 'plan-free-asks'); await over.getByRole('button', { name: 'Change the plan' }).click(); await until(p, 'accounts/video-t0', (a) => a.plan === 'free' && a.limitGb == null, 'The Free plan kept another plan’s space');
+  await panel.getByText('Their plan doesn’t have it.').waitFor(); need(await assistant.getAttribute('aria-checked') === 'false', 'AI stayed on without the plan.');
+  await choose(/^Teacher with video/); await until(p, 'accounts/video-t0', (a) => a.plan === 'video', 'The plan wasn’t given again');
+  // AI turned off by hand stays off, and the page says so; the plan's own setting comes back with one press.
+  await assistant.click(); await panel.getByText(/Not from the plan: AI off\. This stays when the plan changes\./).waitFor(); await panel.getByRole('button', { name: 'Use the plan’s setting' }).click(); await panel.getByText('On with their plan. They agree to AI themselves the first time.').waitFor();
   // More space than the plan, and back.
   const gb = panel.getByLabel('Space for Maya Lindqvist in GB'); await gb.fill('25'); await gb.press('Enter'); await gb.blur();
-  await until(p, 'accounts/video-t0', (a) => a.limitGb === 25, 'The space wasn’t saved');
+  await until(p, 'accounts/video-t0', (a) => a.limitGb === 25, 'The space wasn’t saved'); await panel.getByText(/Not from the plan: 25 GB of space\./).waitFor(); await choose(/^Teacher with AI/); await until(p, 'accounts/video-t0', (a) => a.plan === 'ai' && a.limitGb === 25, 'An amount set by hand went with the plan'); await snap(p, 'plan-by-hand'); await choose(/^Teacher with video/); await until(p, 'accounts/video-t0', (a) => a.plan === 'video', 'The plan wasn’t saved again');
   await panel.getByRole('button', { name: 'Use the plan’s amount' }).click();
   await until(p, 'accounts/video-t0', (a) => a.limitGb == null || a.limitGb === 10, 'The plan’s amount didn’t come back');
   // Their week of AI in dollars, and an amount of their own.
@@ -47,12 +57,12 @@ export async function teacherPanel(s, BASE, axe, found) {
   // Pausing, and deleting asks first.
   await panel.getByRole('button', { name: 'Pause the account' }).click(); await p.getByRole('button', { name: 'Pause', exact: true }).click();
   await until(p, 'accounts/video-t0', (a) => a.suspended === true, 'The account wasn’t paused');
-  await panel.getByRole('button', { name: 'Turn the account back on' }).click(); await p.getByRole('button', { name: 'Turn back on', exact: true }).last().click();
+  await panel.getByRole('button', { name: 'Turn the account back on' }).click();
   await until(p, 'accounts/video-t0', (a) => !a.suspended, 'The account wasn’t turned back on');
   await panel.getByRole('button', { name: 'Sign in as Maya' }).waitFor();
   await panel.getByRole('button', { name: 'More for Maya Lindqvist' }).click(); await p.getByRole('menuitem', { name: 'Delete the account…' }).click();
   await p.getByRole('dialog').filter({ hasText: 'maya@example.com' }).last().waitFor();
-  // An older School plan is kept, and moving to a smaller plan takes no space away.
+  // An older School plan is kept, and its 50 GB stay with a teacher who leaves it.
   await open('video-t1', 'Oliver Brandt');
   await panel.getByText('School, from before').first().waitFor();
   await choose(/^Teacher(?! with)/);

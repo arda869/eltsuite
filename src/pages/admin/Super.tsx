@@ -1,10 +1,11 @@
 import { surveyPolicy } from '../../../functions/surveys/model.js';
-import { WinActions } from '../../components/Window';
+import { showToast, WinActions } from '../../components/Window';
 import { usePhone } from '../../lib/useMedia';
 import { DeleteAccountDialog } from '../../components/DeleteAccountDialog';
 import { Link } from 'react-router-dom';
 import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { app, db } from '../../lib/firebase';
 import { askReady } from '../../pronunciation/checks';
 import { saveRecordingSwitches, watchRecordingSwitches, type RecordingSwitches } from '../../lib/recordings';
 import { DEFAULT_STUDIO_MINUTES, setStudioLimit, watchStudioLimit } from '../../lib/studio';
@@ -31,10 +32,13 @@ import { WAIT_DAYS, beingDeleted, givenGb, isPaused, limitGbOf, teachesIn, usedO
 import { askAppOff } from './askAppOff';
 import { LeaveWindow, type Leaver } from './LeaveWindow';
 import { saveSuperWorkbook } from './sheets';
+import { askMakeSuper } from './superAsk';
 import type { Go, SuperData } from './types';
 import { TeacherUse } from './TeacherUse';
 import { TeacherAiAmount } from './TeacherAiAmount';
-import { AiAccess } from './SuperAi';
+import { AiAccess, aiByHandWords } from './SuperAi';
+import { aiByHand, planGivesAi, type AiGrant } from '../../../functions/ai/access.js';
+import { spaceAfter, spaceOf } from '../../lib/plans';
 import { EMAIL_CHOICES, NAME_CHOICES, emailChoicesOf, nameChoicesOf, type Org } from '../../lib/admin';
 
 // ------------------------------------------------------------------ every teacher
@@ -89,7 +93,8 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
   const pause = async (on: boolean, which = chosen) => {
     const list = which.filter((t) => !beingDeleted(accounts[t.uid]) && isPaused(accounts[t.uid]) !== on);
     if (!list.length) return say(on ? 'They’re already paused.' : 'None of them is paused.');
-    if (!(await ask(on ? `Pause ${plural(list.length, 'account')}? They can’t open ELT Suite until you turn their accounts back on. Nothing is deleted.` : `Let ${plural(list.length, 'teacher')} use ELT Suite again?`, { ok: on ? 'Pause' : 'Turn back on' }))) return;
+    // One account turned back on needs no question: it takes nothing away.
+    if ((on || list.length > 1) && !(await ask(on ? `Pause ${plural(list.length, 'account')}? They can’t open ELT Suite until you turn their accounts back on. Nothing is deleted.` : `Let ${plural(list.length, 'teacher')} use ELT Suite again?`, { ok: on ? 'Pause' : 'Turn back on' }))) return;
     await Promise.all(list.map((t) => saveAccount(t, { suspended: on })));
     say(on ? `${plural(list.length, 'account')} paused.` : `${plural(list.length, 'account')} on again.`);
   };
@@ -241,17 +246,19 @@ const signInAs = (t: { uid: string; name?: string; email: string }): Exclude<Men
 
 function BulkPlan({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[]; onClose: () => void; onDone: (m: string) => void }) {
   const [plan, setPlan] = useState<Plan>('teacher');
-  const alone = list.filter((t) => !d.accounts[t.uid]?.org);
+  const alone = list.filter((t) => !d.accounts[t.uid]?.org), { user } = useAuth();
+  const tooFull = alone.filter((t) => { const a = d.accounts[t.uid]; return usedOf(a, t) > spaceOf({ plan, limitGb: spaceAfter(a, plan) }) * GB; }).length;
   return (
     <Sheet title={alone.length < list.length ? `Plan for ${alone.length} of the ${list.length} teachers` : `Plan for ${plural(alone.length, 'teacher')}`} onClose={onClose}>
       {alone.length < list.length && <p className="hint">{list.length - alone.length === 1 ? '1 teacher is in an organisation and uses its plan.' : `${list.length - alone.length} teachers are in an organisation and use its plan.`}</p>}
       <Select value={plan} options={TEACHER_PLANS.map((p) => ({ v: p.k, label: p.label, hint: p.about }))} onChange={setPlan} label="Plan" />
-      <p className="hint">Nobody loses space. A teacher who has more than the plan gives keeps it.</p>
+      <p className="hint">Space and AI become what the plan gives, except where you set them by hand.</p>
+      {tooFull > 0 && <p className="hint" role="status">{tooFull === 1 ? '1 of them uses' : `${tooFull} of them use`} more space than that. Their files all stay, but they can’t save anything new until they delete some.</p>}
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="btn primary" disabled={!alone.length} onClick={() => void Promise.all(alone.map((t) => savePlan(t, d.accounts[t.uid], plan))).then(() => onDone(`${plural(alone.length, 'teacher')} on the ${planOf(plan).label} plan.`))}>
+        <button type="button" className="btn primary" disabled={!alone.length || !user} onClick={() => void Promise.all(alone.map((t) => savePlan(t, d.accounts[t.uid], plan, user!.uid))).then(() => onDone(`${plural(alone.length, 'teacher')} on the ${planOf(plan).label} plan.`))}>
           Save
         </button>
       </WinActions>
@@ -292,7 +299,7 @@ function BulkOrg({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[]; 
 }
 
 // Making a teacher a super admin, or no longer one, from their side panel (the same list as Super admins).
-function SuperSwitch({ t }: { t: Teacher }) {
+function SuperSwitch({ t, school }: { t: Teacher; school?: string }) {
   const { user, profile } = useAuth();
   const list = useSuperAdmins(true);
   const email = (t.email ?? '').trim().toLowerCase();
@@ -307,7 +314,7 @@ function SuperSwitch({ t }: { t: Teacher }) {
       if (!(await ask(self ? 'Stop being a super admin yourself? You’ll lose Super Admin straight away.' : `Stop ${name} being a super admin?`, { ok: 'Remove', danger: true }))) return;
       await removeSuperAdmin(email);
     } else {
-      if (!(await ask(`Make ${name} a super admin? They’ll see and change everything in ELT Suite: every teacher, organisation and switch, and they can make other super admins. They need a verified email (Google, or a confirmed one).`, { ok: 'Make them a super admin' }))) return;
+      if (!(await askMakeSuper({ name: t.name, email }, school))) return;
       await addSuperAdmin(email, t.name ?? '', me);
     }
   };
@@ -362,16 +369,25 @@ function Fold({ title, line, children }: { title: string; line: string; children
 }
 
 // The lesson assistant for one teacher, with the same switch as AI usage and access.
-function TeacherAi({ t, go }: { t: Teacher; go: Go }) {
-  const [on, setOn] = useState<boolean | null>(null), [said, setSaid] = useState<{ m: string; bad?: boolean }>({ m: '' });
-  useEffect(() => onSnapshot(doc(db, 'aiPilot', t.uid), (s) => setOn(s.data()?.enabled === true), () => setSaid({ m: 'We couldn’t load the access settings. Refresh the page to try again.', bad: true })), [t.uid]);
+function useGrant(uid: string) {
+  const [got, setGot] = useState<{ uid: string; grant?: AiGrant; failed?: boolean }>({ uid: '' });
+  useEffect(() => onSnapshot(doc(db, 'aiPilot', uid), (s) => setGot({ uid, grant: (s.data() as AiGrant | undefined) ?? {} }), () => setGot({ uid, failed: true })), [uid]);
+  return got.uid === uid ? got : { grant: undefined, failed: false };
+}
+function TeacherAi({ t, a, grant, failed, go }: { t: Teacher; a: import('../../lib/admin').Account; grant?: AiGrant; failed?: boolean; go: Go }) {
+  const [said, setSaid] = useState<{ m: string; bad?: boolean }>({ m: '' }), { user } = useAuth(), hand = aiByHandWords(grant, a);
+  // What they make counts from the plan they have now, so the amounts are asked for again when it changes.
+  const plan = a.org ? 'org' : planOf(a.plan).k;
+  const usePlans = () => user && void setDoc(doc(db, 'aiPilot', t.uid), { enabled: planGivesAi(a), from: 'plan', updatedBy: user.uid, updatedAt: serverTimestamp() }).then(() => setSaid({ m: '' }), () => setSaid({ m: 'We couldn’t change this setting. Check your connection and try again.', bad: true }));
   return (
     <DrawerPart title="AI">
-      <Setting title="Lesson assistant" about="Makes lesson plans and tasks with AI.">
-        {on !== null && <AiAccess t={t} on={on} onSaid={(m, bad) => setSaid({ m, bad })} />}
+      <Setting title="Lesson assistant" about={!grant || a.org ? 'Makes lesson plans and tasks with AI.' : `Makes lesson plans and tasks with AI. ${hand || (planGivesAi(a) ? 'On with their plan. They agree to AI themselves the first time.' : 'Their plan doesn’t have it.')}`}>
+        {grant && !a.org && hand && <button type="button" className="btn link small" onClick={usePlans}>Use the plan’s setting</button>}
+        {grant && <AiAccess t={t} a={a} grant={grant} onSaid={(m, bad) => setSaid({ m, bad })} />}
       </Setting>
       {said.m && <p className="hint" role={said.bad ? 'alert' : 'status'}>{said.m}</p>}
-      <TeacherAiAmount uid={t.uid} />
+      {failed && <p className="hint" role="alert">We couldn’t load the access settings. Refresh the page to try again.</p>}
+      <TeacherAiAmount key={plan} uid={t.uid} />
       <Setting title="Allowances and testing access">
         <button type="button" className="btn small-btn" onClick={() => go({ tab: 'ai', t: t.uid })}>Open AI usage</button>
       </Setting>
@@ -424,14 +440,28 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
   const mine = d.classes.filter((c) => teachesIn(c, t.uid));
   const used = a.usedBytes === undefined && t.usedBytes === undefined ? undefined : usedOf(a, t);
   const of = limitGbOf(a, d.orgs, t.uid);
+  const gives = planOf(a.plan).gb, ownSpace = !org && a.limitGb != null;
   const planSpace = async () => {
-    const gb = planOf(a.plan).gb;
-    if ((used ?? 0) > gb * GB && !(await ask(`Give ${name} ${fmtGb(gb)} of space? They use ${fmtBytes(used ?? 0)}, so they can’t save anything new until they delete some files. Nothing is deleted.`, { ok: `Give ${fmtGb(gb)}` }))) return;
+    if ((used ?? 0) > gives * GB && !(await ask(`Give ${name} ${fmtGb(gives)} of space? They use ${fmtBytes(used ?? 0)}, so they can’t save anything new until they delete some files. Nothing is deleted.`, { ok: `Give ${fmtGb(gives)}` }))) return;
     await saveSpace(t, null);
   };
+  const { user, profile } = useAuth(), { grant, failed: noGrant } = useGrant(t.uid);
+  const setPlan = async (plan: Plan) => {
+    if (!user) return;
+    const gb = spaceOf({ plan, limitGb: spaceAfter(a, plan) });
+    if (gb < of && (used ?? 0) > gb * GB && !(await ask(`Put ${name} on the ${planOf(plan).label} plan? It gives ${fmtGb(gb)} of space and they use ${fmtBytes(used ?? 0)}. Their files all stay, but they can’t save anything new until they delete some.`, { ok: 'Change the plan' }))) return;
+    await savePlan(t, a, plan, user.uid).catch(() => tell('We couldn’t change the plan. Check your connection and try again.'));
+  };
+  // What a change of plan leaves as it is.
+  const byHand = org ? [] : [ownSpace ? `${fmtGb(of)} of space` : '', aiByHand(grant) === true ? 'AI on' : aiByHand(grant) === false ? 'AI off' : ''].filter(Boolean);
   const name = t.name || t.email, phone = usePhone();
-  const pauseThis = () => void ask(a.suspended ? `Let ${name} use ELT Suite again?` : `Pause ${name}’s account? They can’t open ELT Suite until you turn it back on. Nothing is deleted.`, { ok: a.suspended ? 'Turn back on' : 'Pause' }).then((ok) => ok && void saveAccount(t, { suspended: !a.suspended }));
-  const { profile } = useAuth();
+  // Turning an account back on loses nothing, so it isn't asked about.
+  const pauseThis = () => a.suspended ? void saveAccount(t, { suspended: false }).catch(() => tell('We couldn’t turn the account back on. Check your connection and try again.')) : void ask(`Pause ${name}’s account? They can’t open ELT Suite until you turn it back on. Nothing is deleted.`, { ok: 'Pause' }).then((ok) => ok && void saveAccount(t, { suspended: true }));
+  // The email anyone gets who asks for one on the sign-in page: our server sends it to the account's own address, and nobody here sees the link.
+  const newPassword = async () => {
+    if (!(await ask(`Send ${name} an email to choose a new password? It goes to ${t.email}, with a link only they can use. Their password stays the same until they choose a new one.`, { ok: 'Send the email' }))) return;
+    try { await httpsCallable(getFunctions(app, 'us-central1'), 'requestAccountEmail')({ email: t.email, purpose: 'reset' }); showToast(`We’re sending the email to ${t.email}.`); } catch { void tell('We couldn’t send the email. Check your connection and try again.'); }
+  };
   const [moving, setMoving] = useState<{ from: Org; to: Org | null } | null>(null);
   const moveTo = async (id: string) => {
     const next = d.orgs.find((o) => o.id === id) ?? null, from = orgWith(t.uid, a.org, d.orgs);
@@ -455,7 +485,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
           {(!phone || a.suspended) && <button type="button" className={'btn' + (a.suspended ? ' primary' : '')} onClick={pauseThis}>
             {a.suspended ? 'Turn the account back on' : 'Pause the account'}
           </button>}
-          <span className="hq-foot-more"><MoreButton label={`More for ${name}`} items={() => [...(!phone ? [] : a.suspended ? [signInAs(t)] : [{ label: 'Pause the account', onClick: pauseThis }]), { label: 'Copy their email', onClick: () => void navigator.clipboard?.writeText(t.email) }, 'sep', { label: 'Delete the account…', danger: true, onClick: () => setDeleting(true) }]} /></span>
+          <span className="hq-foot-more"><MoreButton label={`More for ${name}`} items={() => [...(!phone ? [] : a.suspended ? [signInAs(t)] : [{ label: 'Pause the account', onClick: pauseThis }]), { label: 'Send a new password email…', onClick: () => void newPassword() }, { label: 'Copy their email', onClick: () => void navigator.clipboard?.writeText(t.email) }, 'sep', { label: 'Delete the account…', danger: true, onClick: () => setDeleting(true) }]} /></span>
         </>
       )}
     >
@@ -492,9 +522,10 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
           <>
             <div className="field">
               <span>Plan</span>
-              <Select value={planOf(a.plan).k} options={[...TEACHER_PLANS, ...(a.plan === 'school' ? [planOf('school')] : [])].map((p) => ({ v: p.k, label: p.k === 'school' ? 'School, from before' : p.label, hint: p.k === 'school' ? 'An older plan with 50 GB of space' : p.about }))} onChange={(v) => void savePlan(t, a, v)} label="Plan" />
+              <Select value={planOf(a.plan).k} options={[...TEACHER_PLANS, ...(a.plan === 'school' ? [planOf('school')] : [])].map((p) => ({ v: p.k, label: p.k === 'school' ? 'School, from before' : p.label, hint: p.k === 'school' ? 'An older plan with 50 GB of space' : p.about }))} onChange={(v) => void setPlan(v)} label="Plan" />
             </div>
-            <p className="hint">{a.plan === 'school' ? 'An older plan with 50 GB of space. A teacher who changes plan keeps the space they have.' : `${planOf(a.plan).about}.`}</p>
+            <p className="hint">{a.plan === 'school' ? 'An older plan with 50 GB of space. If you change it, the 50 GB stay.' : `${planOf(a.plan).about}.`}</p>
+            {byHand.length > 0 && <p className="hint">Not from the plan: {new Intl.ListFormat('en-GB').format(byHand)}. {byHand.length > 1 ? 'These stay' : 'This stays'} when the plan changes.</p>}
             <PaidLine uid={t.uid} />
           </>
         )}
@@ -510,9 +541,9 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
                 </span>
               ) : (
                 <span className="pu-give">
-                  <span>{of === planOf(a.plan).gb ? 'The plan’s amount' : `The plan gives ${fmtGb(planOf(a.plan).gb)}.`}</span>
-                  {of !== planOf(a.plan).gb && <button type="button" className="btn link small" onClick={() => void planSpace()}>Use the plan’s amount</button>}
-                  <GbInput value={of} onSave={(v) => void saveSpace(t, v === planOf(a.plan).gb ? null : v)} label={`Space for ${name} in GB`} />
+                  <span>{!ownSpace ? 'The plan’s amount' : `${of > gives && PLANS.some((p) => p.gb === of) ? 'Set by hand, or kept from an earlier plan' : 'Set by hand'}. The plan gives ${fmtGb(gives)}.`}</span>
+                  {ownSpace && <button type="button" className="btn link small" onClick={() => void planSpace()}>Use the plan’s amount</button>}
+                  <GbInput value={of} onSave={(v) => void saveSpace(t, v === gives ? null : v)} label={`Space for ${name} in GB`} />
                 </span>
               )
             } />
@@ -520,10 +551,10 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
           </>
         )}
       </Fold>
-      <TeacherAi key={'ai' + t.uid} t={t} go={go} />
+      <TeacherAi key={'ai' + t.uid} t={t} a={a} grant={grant} failed={noGrant} go={go} />
       <DrawerPart title="What they can do">
         <TrainerAccess key={t.uid} t={t} account={a} org={org} go={go} />
-        <SuperSwitch t={t} />
+        <SuperSwitch t={t} school={org?.name} />
         {!org && <MayRecord go={go} />}
       </DrawerPart>
       {org && <Fold title={`Decided by ${org.name}`} line="Rules for its teachers">{() => <OrgDecides org={org} go={go} />}</Fold>}
@@ -674,27 +705,30 @@ export function SuperOrgs({ d, go, params }: { d: SuperData; go: Go; params: URL
           </table>
         </div>
       )}
-      {making && <NewOrg onClose={() => setMaking(false)} onMade={(id) => (setMaking(false), go({ org: id, tab: 'admins' }))} />}
+      {making && <NewOrg orgs={orgs} onClose={() => setMaking(false)} onMade={(id) => (setMaking(false), go({ org: id, tab: 'admins' }))} />}
     </div>
   );
 }
 
-function NewOrg({ onClose, onMade }: { onClose: () => void; onMade: (id: string) => void }) {
+function NewOrg({ orgs, onClose, onMade }: { orgs: Org[]; onClose: () => void; onMade: (id: string) => void }) {
   const [name, setName] = useState('');
+  // Two schools can have one name: it is said, and doesn't stop anybody.
+  const plain = (s: string) => s.trim().replace(/\s+/g, ' ').toLocaleLowerCase(), same = name.trim() ? orgs.find((o) => plain(o.name) === plain(name)) : undefined;
   const make = () => name.trim() && void newOrg(name).then((r) => onMade(r.id));
   return (
     <Sheet title="New organisation" onClose={onClose}>
       <label className="field">
         <span>Name</span>
-        <input className="hq-in" autoFocus autoCapitalize="words" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && make()} placeholder="For example: Sunrise Language School" maxLength={80} />
+        <input className="hq-in" autoFocus autoCapitalize="words" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !same && make()} placeholder="For example: Sunrise Language School" maxLength={80} />
       </label>
+      {same && <p className="hint" role="status">There is already a {same.name}, with {plural(Object.keys(same.teachers).length, 'teacher')}. If you make another, give it a name that tells them apart.</p>}
       <p className="hint">The organisation starts on the School plan with 50 GB. Next, add an admin to run it.</p>
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
         <button type="button" className="btn primary" disabled={!name.trim()} onClick={make}>
-          Make the organisation
+          {same ? 'Make another' : 'Make the organisation'}
         </button>
       </WinActions>
     </Sheet>
