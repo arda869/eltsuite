@@ -30,6 +30,18 @@ test('another go sends only what was refused', async () => {
 test('when the log names none, the same is sent again', async () => {
   assert.deepEqual((await send(['Error: no connection', 'Deploy complete!'])).sent, ['functions', 'functions']);
 });
+test('when the log stops before it names any, only what was never confirmed is sent again', async () => {
+  const ok = (n) => `\x1b[32m✔ \x1b[39m functions[${n}(us-central1)] Successful update operation.\n`;
+  const sent = [], logs = [ok('startChat') + ok('visitorDoor'), 'Deploy complete!'];
+  assert.equal(await sendAll('functions:startChat,functions:convertVideo,functions:visitorDoor', { run: async (t) => { sent.push(t); return logs.shift(); }, wait: async () => {}, warn: () => {} }), true);
+  assert.deepEqual(sent, ['functions:startChat,functions:convertVideo,functions:visitorDoor', 'functions:convertVideo']);
+});
+test('a long list goes a group at a time, and a group that went is not sent again', async () => {
+  const sent = [], logs = ['Deploy complete!', 'Error: no connection', 'Deploy complete!', 'Deploy complete!'];
+  const names = ['a', 'b', 'c', 'd', 'e'].map((n) => `functions:${n}`);
+  assert.equal(await sendAll(names.join(','), { size: 2, run: async (t) => { sent.push(t); return logs.shift(); }, wait: async () => {}, warn: () => {} }), true);
+  assert.deepEqual(sent, ['functions:a,functions:b', 'functions:c,functions:d', 'functions:e', 'functions:c,functions:d']);
+});
 test('it fails when Firebase never confirms', async () => {
   const { ok, sent, warned } = await send([REFUSED, REFUSED], 2);
   assert.equal(ok, false); assert.equal(sent.length, 2); assert.equal(warned.length, 2);

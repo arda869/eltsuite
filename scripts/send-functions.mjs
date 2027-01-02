@@ -6,6 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const GOES = 5;
+const GROUP = 40; // at once: about a hundred and forty together went past Google's limit
 
 /** The functions a log says were not updated, or whose access or schedule was not set. */
 export function refused(log) {
@@ -16,15 +17,38 @@ export function refused(log) {
   return [...names].sort();
 }
 
-/** Sends until Firebase confirms it all. `run(targets)` gives back the log of one go. */
-export async function sendAll(targets, { run, wait, warn, goes = GOES }) {
-  let next = targets;
+/** The functions a log says were updated or made. */
+export function confirmed(log) {
+  const plain = log.replace(/\x1b\[[0-9;]*m/g, '');
+  return new Set([...plain.matchAll(/functions\[(\w+)\([a-z]+-[a-z]+\d\)\] Successful (?:update|create) operation/g)].map((m) => m[1]));
+}
+
+/** What one go still leaves to send, or nothing when the log doesn't say. */
+function left(group, log) {
+  const names = new Set(refused(log));
+  // Firebase can stop before it lists what went wrong. What it never confirmed goes again.
+  if (group.length > 1 || group[0] !== 'functions') {
+    const done = confirmed(log);
+    for (const one of group) if (!done.has(one.replace('functions:', ''))) names.add(one.replace('functions:', ''));
+  }
+  return [...names].sort().map((n) => `functions:${n}`);
+}
+
+/** Sends until Firebase confirms it all, a group at a time. `run(targets)` gives back the log of one go. */
+export async function sendAll(targets, { run, wait, warn, goes = GOES, size = GROUP }) {
+  let next = targets.split(',');
   for (let go = 1; go <= goes; go++) {
-    const log = await run(next);
-    if (log.includes('Deploy complete!')) return true;
-    const names = refused(log);
-    warn(`Go ${go} of ${goes}: not updated: ${names.join(', ') || 'Firebase did not say which'}.`);
-    if (names.length) next = names.map((n) => `functions:${n}`).join(',');
+    const again = new Set();
+    for (let at = 0; at < next.length; at += size) {
+      const group = next.slice(at, at + size);
+      const log = await run(group.join(','));
+      if (log.includes('Deploy complete!')) continue;
+      const names = left(group, log);
+      warn(`Go ${go} of ${goes}: not updated: ${names.map((n) => n.replace('functions:', '')).join(', ') || 'Firebase did not say which'}.`);
+      for (const one of names.length ? names : group) again.add(one);
+    }
+    if (!again.size) return true;
+    next = [...again];
     if (go < goes) await wait();
   }
   return false;
