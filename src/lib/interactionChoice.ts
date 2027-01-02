@@ -3,7 +3,7 @@
 // and works as it always did. Everything here is plain code; the AI part is only asked when this has no answer.
 import type { JSONContent } from '@tiptap/core';
 import type { Interaction } from '../communicative/interactionRules';
-import { activitiesIn, interactionRule, ownVersionsLine } from './interaction';
+import { activitiesIn, communicativeIn, interactionRule, ownVersionsLine } from './interaction';
 import { picksIn, spacesIn } from './followWay';
 import { forPartners, isPairs, offersInteraction } from './taskPane';
 import type { Dist, GroupSet } from './groups';
@@ -61,6 +61,11 @@ export const saidWhy = (s: Said) => `The instruction asks learners to work ${s.w
 export type Choice = { way: Interaction; why: string; pairs?: boolean };
 /** What can be chosen at once, with no AI: an activity with one way, or an instruction that says it. */
 export const PARTNERS_WHY = 'Partners have different versions, so they need each other.';
+/** A game of cards or squares (Go fish, Battleships): people play it against each other, or one learner plays the computer. Its
+ *  own rule says what is best, so nobody is asked, and a teacher who chose another way is told nothing. */
+const GAMES = ['goFish', 'ships', 'secretPicture'];
+export const isGame = (content: JSONContent | null | undefined) => communicativeIn(content).some((a) => GAMES.includes(a.kind));
+const GAME_WHY = 'It’s a game, and learners play it against each other.';
 type Versions = { dist?: Dist | null; variants?: string[] | null; variant?: string | null };
 export function chooseByWords(content: JSONContent | null | undefined, instruction: string | null | undefined, main?: Versions | null): Choice | null {
   const rule = interactionRule(content);
@@ -68,6 +73,7 @@ export function chooseByWords(content: JSONContent | null | undefined, instructi
   if (rule.allowed.length === 1) return { way: rule.allowed[0], why: rule.fixed ?? 'This task always works this way.' };
   const said = saidIn(instruction);
   if (said && rule.allowed.includes(said.way)) return { way: said.way, why: saidWhy(said), ...(said.pairs ? { pairs: true } : {}) };
+  if (isGame(content) && rule.allowed.includes('groups')) return { way: 'groups', why: GAME_WHY };
   // An activity that gives each partner a different part.
   const own = ownVersionsLine(content);
   return own && rule.allowed.includes('groups') ? { way: 'groups', why: own } : null;
@@ -118,6 +124,6 @@ export function suggestionFor(t: Chosen & Versions & { title?: string; instructi
   if (forPartners(t)) return now !== 'groups' && rule.allowed.includes('groups') ? { way: 'groups', why: PARTNERS_WHY } : null;
   const said = saidIn(t.instructions);
   if (said) return said.way !== now && rule.allowed.includes(said.way) ? { way: said.way, why: saidWhy(said), ...(said.pairs ? { pairs: true } : {}) } : null;
-  if (t.interactionBy === 'teacher' && note?.to && note.to !== now && rule.allowed.includes(note.to) && muchTheSame(note.of, sketch)) return { way: note.to, why: note.toWhy ?? '' };
+  if (t.interactionBy === 'teacher' && !isGame(t.content) && note?.to && note.to !== now && rule.allowed.includes(note.to) && muchTheSame(note.of, sketch)) return { way: note.to, why: note.toWhy ?? '' };
   return null;
 }

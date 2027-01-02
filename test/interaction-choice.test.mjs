@@ -97,3 +97,11 @@ test('nobody’s part is missing from a group with enough people here', () => {
   assert.deepEqual(I.shortOf(g('a', 'c'), ['a', 'c'], { mode: 'room' }), []);
   assert.deepEqual(I.givenBy({ ...d, sheets: { a: 1 } }, 'new'), { mode: 'role', roleMap: ['A', 'B'], groupSetId: 'new' });
 });
+
+test('a game is for pairs or groups, and no other way is ever suggested for it', () => {
+  for (const kind of ['goFish', 'ships', 'secretPicture']) {
+    const t = { title: 'Food families', instructions: 'Play with your class.', content: game(kind), interaction: 'groups', interactionBy: 'teacher' }, note = { of: I.sketchOf(t), to: 'own', toWhy: 'Each learner writes their own answers.' };
+    assert.equal(I.chooseByWords(t.content, t.instructions)?.way, 'groups', kind); assert.equal(I.suggestionFor({ ...t, interactionNote: note }, 'groups'), null, kind);
+    assert.equal(I.suggestionFor({ ...t, interaction: 'own', interactionNote: { ...note, to: 'class' } }, 'own'), null); assert.equal(I.suggestionFor({ ...t, instructions: 'Play in pairs.', interaction: 'own' }, 'own')?.way, 'groups', 'the instruction still counts');
+  }
+});

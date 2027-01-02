@@ -9,7 +9,7 @@ import type { JSONContent } from '@tiptap/core';
 import { app } from './firebase';
 import { familyOf, isVariant, type GroupSet } from './groups';
 import { activitiesIn, communicativeIn, interactionOf, interactionRule, type Interaction } from './interaction';
-import { chooseByWords, enoughToChoose, isOpen, muchTheSame, saidIn, sketchOf, wordsIn, type InteractionNote } from './interactionChoice';
+import { chooseByWords, enoughToChoose, isGame, isOpen, muchTheSame, saidIn, sketchOf, wordsIn, type InteractionNote } from './interactionChoice';
 import { forPartners } from './taskPane';
 import { setTaskFlags, type Task } from './tasks';
 import { setTaskWay } from './teachCopies';
@@ -73,7 +73,7 @@ export function useChooseInteraction(input: Input) {
       return void save(then, answer.way, { why: answer.reason ?? '', of }, false);
     }
     // The teacher's own choice is never changed. It is checked once for these words; what the words say is read by the pane itself.
-    if (main.interactionBy !== 'teacher' || !main.interaction || rule.allowed.length < 2 || forPartners(main) || saidIn(w.instructions) || muchTheSame(note.of, of) || muchTheSame(note.kept, of)) return;
+    if (main.interactionBy !== 'teacher' || !main.interaction || rule.allowed.length < 2 || isGame(w.content) || forPartners(main) || saidIn(w.instructions) || muchTheSame(note.of, of) || muchTheSame(note.kept, of)) return;
     const chose = main.interaction, answer = await ask(w, last.current.names), then = still(id);
     if (!answer.way || then?.interactionBy !== 'teacher' || then.interaction !== chose) return;
     const better = answer.sure === true && answer.way !== chose && !answer.alsoFine?.includes(chose) && rule.allowed.includes(answer.way);
