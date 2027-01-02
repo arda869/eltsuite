@@ -11,7 +11,7 @@ const code = out.outputFiles[0].text, need = (await import('node:module')).creat
 /** A device: a phone unless it says otherwise. `t` is its clock. */
 function device({ coarse = true, vibrates = true, active = true, app = null } = {}) {
   const d = { t: 1000, felt: [], kept: {}, due: [] };
-  const window = { matchMedia: (q) => ({ matches: q === '(pointer: coarse)' && coarse }), setTimeout: (f, ms) => d.due.push({ f, at: d.t + ms }), clearTimeout: (id) => { if (d.due[id - 1]) d.due[id - 1].f = null; } };
+  const window = { addEventListener() {}, matchMedia: (q) => ({ matches: q === '(pointer: coarse)' && coarse }), setTimeout: (f, ms) => d.due.push({ f, at: d.t + ms }), clearTimeout: (id) => { if (d.due[id - 1]) d.due[id - 1].f = null; } };
   const navigator = { userActivation: { hasBeenActive: active }, ...(vibrates ? { vibrate: (p) => (d.felt.push(p), true) } : {}) };
   const store = { getItem: (k) => d.kept[k] ?? null, setItem: (k, v) => { d.kept[k] = v; }, removeItem: (k) => { delete d.kept[k]; } };
   const mod = { exports: {} };
