@@ -9,6 +9,7 @@ import { FROM_EDITS, bindEdits, blockCover, blockLetters, editsMap, savePicture,
 import { EditError, listBlocks, makeEdit, makeFit, makeScan, type PdfRef } from './client';
 import { hiddenWords, type OcrPage, type OcrWord } from '../ocr';
 import { lineBlock, scanBlocks, scanClash, scanEdits, wasOf, type Size } from './scan';
+import { marksAfter, putMarks } from './keepMarks';
 import { dress, textOf, within } from './runs';
 import type { Align } from './blocks';
 import type { Block, Change, EditRun, Made, PageBlocks, PagePicture, PdfEdit, PictureEdit, ScanEdit, TextEdit } from './types';
@@ -136,10 +137,14 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
       clashes.current = r.clash;
       if (r.noLetters?.length) return false;
       if (!keep || !dirty.current) return true;
+      // The highlights on these words go with them, in the same step.
+      const rows = r.scan ? [] : await marksAfter(editor, file, c.page, c.id, others4(c.page), r.edit).catch((x) => { console.error('highlights', x); return []; });
+      if (mine !== turn.current) return true;
       dirty.current = false;
       step(true);
       const e: TextEdit | ScanEdit | null = r.scan ?? r.edit;
       if (e) store.save(e); else store.remove(c.id);
+      if (editor && !editor.isDestroyed) putMarks(editor, rows);
       saved.current = r.edit ? [d.moveX, d.moveY] : [0, 0];
       return true;
     } catch (e) {

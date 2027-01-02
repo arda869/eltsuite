@@ -18,7 +18,7 @@ import { itemAt, partsOfMark } from './pageItems';
 import { Swatches } from './Swatches';
 import type { PageSize } from './pdfData';
 import { newMedia } from '../editor/MediaNode';
-import { answerIn, gapAt, placeAt, placeDrawn, type BoxPlace } from './answerBox';
+import { answerIn, clearOf, gapAt, placeAt, placeDrawn, type BoxPlace } from './answerBox';
 
 // A PDF with notes on it: text boxes that hold anything a task can (text, IPA, gaps, choices)
 // and highlights. The same nodes work in a lesson and in a PDF in Files.
@@ -176,7 +176,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
     if (!editable || tool === 'select' || tool === 'edit' || e.button !== 0) return;
     if (e.pointerType === 'touch' && (tool === 'draw' || tool === 'erase' || tool === 'mark') && (penUsed || !e.isPrimary)) return moveByFinger(e);
     if (e.pointerType === 'touch' && !e.isPrimary) return;
-    if ((e.target as HTMLElement).closest('.pdf-box, .pdf-mark, .pdf-tools')) return;
+    if ((e.target as HTMLElement).closest(tool === 'text' && pdfStore(editor).pending ? '.pdf-box, .pdf-tools' : '.pdf-box, .pdf-mark, .pdf-tools')) return;
     // A second finger: what the first one began is let go of, not kept (screen/PhonePdf.tsx).
     let two = false;
     const second = () => { two = true; };
@@ -218,7 +218,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
         window.removeEventListener('pointerup', up);
         window.removeEventListener('pointercancel', up);
         setDraft(null);
-        const place: BoxPlace = to ? drawn() : placeAt(asks, at, size, fs, gapOn(wrapOf(at.page), at, fs / size.w));
+        const place: BoxPlace = to ? drawn() : clearOf(placeAt(asks, at, size, fs, gapOn(wrapOf(at.page), at, fs / size.w)), at.y, editor.state.doc.nodeAt(getPos() ?? 0)?.content.content.filter((n) => n.type.name === 'pdfBox').map((n) => n.attrs as BoxPlace) ?? []);
         const { schema } = editor.state, tr = editor.state.tr.insert(end, schema.nodes.pdfBox.create({ ...place, tone: 'paper', fs }, schema.nodes.paragraph.create()));
         tr.setSelection(TextSelection.create(tr.doc, end + 2));
         editor.view.dispatch(tr);
@@ -405,7 +405,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
           <ToolButtons editor={editor} />
         </span>
       )}
-      <PdfStack src={node.attrs.src} classId={classId} pages={pages} onDown={down} onPress={own ? press : undefined} tool={tool} first={Number(node.attrs.first) || 0} rev={Number(node.attrs.rev) || 0}>
+      <PdfStack src={node.attrs.src} classId={classId} pages={pages} onDown={down} onPress={own ? press : undefined} tool={tool + (tool === 'text' && store.pending ? ' asks' : '')} first={Number(node.attrs.first) || 0} rev={Number(node.attrs.rev) || 0}>
         <NodeViewContent className="pdf-layer" />
         {line && <InkSvg pages={pages} page={line.page} pts={line.pts} color={line.color} thick={store.thick} />}
         {shapeDraft && <ShapeSvg pages={pages} a={shapeDraft} />}
