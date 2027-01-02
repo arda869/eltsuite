@@ -165,7 +165,10 @@ async function flashcards(s, BASE, axe) {
 async function places(s, BASE, axe) {
   const x = await learner(s, BASE, { seed: () => { document.documentElement.dataset.theme = 'light'; } }), { f } = x, bar = f.locator('.pho-bar'), on = () => bar.locator('[aria-current]').innerText();
   const go = async (name, title) => { await bar.getByRole('link', { name: new RegExp('^' + name) }).tap(); await until(f, `${name} is open`, async () => (await on()).trim() === name || on()); if (title) assert.equal(await f.locator('.suite-title').innerText(), title); };
-  await f.goto(BASE); await bar.waitFor(); await f.waitForTimeout(1200); for (const b of await f.getByRole('button', { name: /^(Later|Not now)$/ }).all()) await b.tap(); assert.deepEqual((await bar.locator('a').allInnerTexts()).map((t) => t.replace(/\d+/, '').trim()), ['Home', 'Lessons', 'Notebook', 'Messages']);
+  await f.goto(BASE); await bar.waitFor(); await f.waitForTimeout(1200);
+  // “Later” lies over the places. It is tapped at its far end: a tap on Lessons right after one on the very same spot is a double tap, which the app leaves out on purpose (lib/leaving.ts).
+  for (const b of await f.getByRole('button', { name: /^(Later|Not now)$/ }).all()) await b.tap({ position: { x: (await b.boundingBox()).width - 20, y: 22 } });
+  assert.deepEqual((await bar.locator('a').allInnerTexts()).map((t) => t.replace(/\d+/, '').trim()), ['Home', 'Lessons', 'Notebook', 'Messages']);
   for (const [name, title] of [['Lessons', 'Lessons'], ['Messages', 'Messages'], ['Home']]) { await go(name, title); await f.waitForTimeout(500); await pic(f, `places-${name.toLowerCase()}`); await axe(f, `${name} on a learner’s phone`); }
   for (const [width, height] of [[360, 640], [430, 932], [844, 390]]) {
     await f.setViewportSize({ width, height }); await f.waitForTimeout(250); const b = await box(bar); assert.ok(Math.abs(b.bottom - height) < 1 && b.width === width, 'the bar is at the bottom');
