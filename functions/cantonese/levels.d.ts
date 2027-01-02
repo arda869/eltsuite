@@ -10,6 +10,6 @@ export function replyCard(phrase: string, reply: string): string;
 export function sayingFrom(old: Kept | undefined, sayings: Saying[], day?: (at: number) => string): Kept | undefined;
 export function sayingsIn(events: { at: number; did: string; result: string }[]): Saying[];
 export function sayingsOf(phrase: { tries?: { at: number; clear: boolean }[] } | undefined): Saying[];
-export type Did = 'opened' | 'met' | 'listened' | 'said' | 'flashcard-say' | 'flashcard-understand' | 'flashcard-read' | 'choice' | 'match' | 'listened-slowly' | 'listened-back' | 'reply-heard' | 'said-back' | 'number' | 'visit' | 'session';
+export type Did = 'opened' | 'met' | 'listened' | 'said' | 'said-part' | 'flashcard-say' | 'flashcard-understand' | 'flashcard-read' | 'choice' | 'match' | 'listened-slowly' | 'listened-back' | 'reply-heard' | 'said-back' | 'number' | 'visit' | 'session';
 export const DID: Record<Did, string>;
 export function didWords(event: { did: string }): string;

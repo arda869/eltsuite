@@ -5,7 +5,7 @@ import type { HeardSyllable } from '../../functions/cantonese/heard.js';
 import { settle, type Part as SoundPart } from '../../functions/cantonese/sounds.js';
 import { POOR, useRecorder } from '../pronunciation/record';
 import { quietSounds } from '../lib/oneSound';
-import { hear, sorry, type Hard, type Phrase, type Settings, type TakeDoc, type Words } from './data';
+import { hear, sorry, type Hard, type Settings, type TakeDoc, type Words } from './data';
 import { likenessOf } from './likeness';
 import { melodyOf, type Melody, type Sign } from './melody';
 import { pieceIn, type Part } from './piece';
@@ -15,7 +15,7 @@ import { pack, soundFrom, unpack, type Sound, type Turn } from './sound';
 // Saying a phrase: the recording, its melody beside the voice's, and what speech to text made of it.
 
 /** What is known about one recording. heard: null when nobody could listen to it. */
-export type Said = { at: number; sound: Sound; melody: Melody; heard: HeardSyllable[] | null; text: string; checking: boolean; problem: string };
+export type Said = { at: number; sound: Sound; melody: Melody; heard: HeardSyllable[] | null; text: string; checking: boolean; problem: string; /** Only these syllables were said. */ part?: Part };
 /** While recording: what the microphone hears now. t is from the first sound, loud in decibels. */
 export type Live = { points: { t: number; hz: number; loud: number }[]; began: number | null };
 
@@ -51,8 +51,8 @@ export function partTurns(voice: Sound | null, said: Said | null, a: number, b =
 /** Whether we know where these syllables are in the recording. */
 export const foundIn = (said: Said, [a, b]: Part) => said.melody.found.slice(a, b + 1).every(Boolean) && !(said.heard ?? []).slice(a, b + 1).some((h) => h?.state === 'missing');
 
-const compare = (voice: Sound, mine: Float32Array, syllables: string[], heard: HeardSyllable[] | null, own?: Settings['range']) =>
-  melodyOf({ voice: voice.heard, mine, rate: RATE, syllables, voiceSpans: voice.spans, own, mineSpans: heard?.map((h) => (h.start !== undefined && h.end !== undefined ? { start: h.start, end: h.end } : null)) });
+const compare = (voice: Sound, mine: Float32Array, syllables: string[], heard: HeardSyllable[] | null, own?: Settings['range'], partOf?: Settings['range']) =>
+  melodyOf({ partOf, voice: voice.heard, mine, rate: RATE, syllables, voiceSpans: voice.spans, own, mineSpans: heard?.map((h) => (h.start !== undefined && h.end !== undefined ? { start: h.start, end: h.end } : null)) });
 
 /** What the two recordings show beside what was heard: it can bear out a doubt, or take the certainty from a match. */
 function settled(heard: HeardSyllable[], voice: Sound, mine: Float32Array, syllables: string[], melody: Melody): HeardSyllable[] {
@@ -61,10 +61,10 @@ function settled(heard: HeardSyllable[], voice: Sound, mine: Float32Array, sylla
 }
 
 /** A kept recording, measured again beside the voice. */
-export function saidFrom(take: TakeDoc, p: Phrase, voice: Sound, own?: Settings['range']): Said | null {
+export function saidFrom(take: TakeDoc, p: Words, voice: Sound, own?: Settings['range']): Said | null {
   const syllables = syllablesOf(p.jyutping);
   if (!syllables.length || voice.spans.length !== syllables.length) return null;
-  const got = unpack(take.audio), heard = take.jyutping === p.jyutping ? take.heard : null, melody = compare(voice, got.heard, syllables, heard, own);
+  const got = unpack(take.audio), heard = take.jyutping === p.jyutping ? take.heard : null, melody = compare(voice, got.heard, syllables, heard, own, voice.partOf);
   return { at: take.at, sound: soundFrom(got, melody.mine), melody, heard, text: take.text, checking: false, problem: '' };
 }
 
@@ -78,11 +78,11 @@ export function useSaying(p: Words, voice: Sound | null, own: Settings['range'],
   const took = useCallback((samples: Float32Array) => {
     const { p, voice, own, onSaid } = given.current, mine = ++run.current, x = samples.slice(0, MOST * RATE), want = syllablesOf(p.jyutping), poor = quality(x, RATE, 0).problem;
     ears.current = null;
-    if (poor && poor !== 'long' && poor !== 'cut' && !(poor === 'short' && want.length < 3)) { setProblem(POOR[poor].replace('sentence', 'phrase')); return; }
+    if (poor && poor !== 'long' && poor !== 'cut' && !(poor === 'short' && (want.length < 3 || voice?.partOf))) { setProblem(POOR[poor].replace('sentence', 'phrase')); return; }
     if (!voice) return;
     const got = { samples: x, rate: RATE, heard: x }, at = Date.now();
-    const first = compare(voice, x, want, null, own), audio = pack(x);
-    const made = (heard: HeardSyllable[] | null, text: string, checking: boolean, problem = ''): Said => { const melody = heard ? compare(voice, x, want, heard, own) : first; heard = heard && settled(heard, voice, x, want, melody); return { at, sound: soundFrom(got, melody.mine), melody, heard, text, checking, problem }; };
+    const first = compare(voice, x, want, null, own, voice.partOf), audio = pack(x);
+    const made = (heard: HeardSyllable[] | null, text: string, checking: boolean, problem = ''): Said => { const melody = heard ? compare(voice, x, want, heard, own, voice.partOf) : first; heard = heard && settled(heard, voice, x, want, melody); return { at, sound: soundFrom(got, melody.mine), melody, heard, text, checking, problem }; };
     setSaid(made(null, '', true));
     void hear({ phrase: p.id, audio, ...(p.other ? { other: { text: p.text, jyutping: p.jyutping } } : {}) }).then(({ data }) => made(data.heard, data.text, false), (e) => made(null, '', false, sorry(e, 'We couldn’t check the words just now. The melody is still here.'))).then((s) => {
       if (run.current === mine) setSaid(s);

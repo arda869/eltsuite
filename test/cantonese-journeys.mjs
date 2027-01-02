@@ -98,7 +98,7 @@ async function practice(s, BASE, axe, phone) {
   // An old record held saying and hearing together. Hearing goes on from it, and saying is never higher.
   const study = Object.fromEntries((await kept(p, 'study')).map((x) => [x.id, x])), ids = Object.keys(study.speak.cards); assert.ok(study.say.from && ids.length > 5); for (const id of ids) { assert.equal(study.hear.cards[id].box, study.speak.cards[id].box); assert.ok((study.say.cards[id]?.box ?? 0) <= study.speak.cards[id].box, id); }
   const count = async () => Number((await p.locator('.cy-count').innerText()).match(/^(\d+) of (\d+)/)[1]), total = Number((await p.locator('.cy-count').innerText()).match(/of (\d+)/)[1]); let again = false;
-  const seen = new Set();
+  const seen = new Set(), meant = new Map();
   for (let i = 0; i < 70 && !(await p.locator('.cy-over').count()); i++) {
     if (await p.locator('.cy-match').count()) {
       const [l, r] = [p.locator('.cy-tiles > div').first().getByRole('button'), p.locator('.cy-tiles > div').last().getByRole('button')], n = await l.count(); let wrong = 0; seen.add('match'); await fits(p, 'Matching', phone);
@@ -108,7 +108,11 @@ async function practice(s, BASE, axe, phone) {
       assert.ok(wrong > 0, 'none stood side by side at the start'); await p.getByText(/^[0-4] of 5 at the first try\.$/).waitFor(); await pic(p, `cantonese-match-${at}`);
       await press(p, 'Next');
     } else if (await p.locator('.cy-talk').count()) {
-      seen.add('reply'); await p.locator('.cy-bar').getByRole('button', { name: 'Listen', exact: true }).click(); await p.locator('.cy-options button').first().waitFor({ timeout: 15000 }); await p.locator('.cy-options button:enabled').first().click(); await press(p, 'Next');
+      seen.add('reply'); await p.locator('.cy-bar').getByRole('button', { name: 'Listen', exact: true }).click(); await p.locator('.cy-options button').first().waitFor({ timeout: 15000 }); {
+        // One that was missed comes back. By then its answer was seen, so it is known.
+        const asked = (await p.locator('.cy-talk').innerText()).split('\n').find((x) => /[a-z]+[1-6] /.test(x)), all = await p.locator('.cy-options button').allInnerTexts(), right = meant.get(asked), pick = Math.max(0, all.indexOf(right)); await p.locator('.cy-options button:enabled').nth(pick).click();
+        const them = p.locator('.cy-talk .is-them'); await them.getByText(/^(That’s what you chose|You chose “)/).waitFor(); const said = await them.innerText(); meant.set(asked, /You chose “/.test(said) ? all.find((x) => !said.includes(`“${x}”`) && said.includes(x)) : all[pick]);
+      } await press(p, 'Next');
     } else if (await p.locator('.cy-options').count()) {
       // Only the sound until it is answered, and all four answers on the screen.
       assert.equal(await p.locator('.cy-pic, .cy-time, .cy-tone').count(), 0, 'no picture gives it away');
@@ -120,7 +124,7 @@ async function practice(s, BASE, axe, phone) {
   }
   await p.getByRole('heading', { name: /^(All done|Done) for now$/ }).waitFor(); assert.ok(seen.size >= 4, [...seen].join()); await p.getByText(`All ${total} done in`, { exact: false }).waitFor(); await pic(p, `cantonese-done-${at}`);
   await press(p, 'Back to your phrases'); await p.locator('.cy-list').waitFor();
-  await until(p, 'nothing is waiting twice', async () => !/to practise again/.test(await p.locator('.cy-practise').innerText()) || p.locator('.cy-practise').innerText());
+  await until(p, 'nothing is waiting twice', async () => !/to practise again/.test(await p.locator('.cy-practise').innerText()) || (await p.locator('.cy-practise').innerText()) + JSON.stringify((await kept(p, 'study')).filter((x) => x.id !== 'speak').map((x) => [x.id, Object.entries(x.cards ?? {}).filter(([, c]) => !(c.due > Date.now()))])));
   await until(p, 'each card is a line, and so is the practice', async () => { const all = await kept(p, 'events'); return (all.length > before + total / 2 && all.some((e) => e.did === 'session' && !e.session.startsWith('demo'))) || [before, all.length]; });
   await press(p, 'Progress'); await p.getByRole('heading', { name: 'How well you know them' }).waitFor(); await p.getByText('Following them by ear').waitFor(); assert.equal(await p.locator('.cy-daylist li').count(), 0, 'the log is folded'); await press(p, 'Show the log'); await p.locator('.cy-daylist li').first().waitFor(); await pic(p, `cantonese-progress-${at}`); await fits(p, 'Progress', phone); await axe(p, `cantonese progress, ${at}`);
   // The made-up sheet is linked, read and unlinked.
@@ -175,7 +179,7 @@ async function parts(s, BASE, axe, phone) {
   // A voice that doesn't say where its syllables are is listened to once. If that finds nothing, no wrong piece is played.
   for (const times of ['later', 'lost']) {
     await p.evaluate((t) => { sessionStorage.setItem('mockTimes', t); const fs = JSON.parse(localStorage.mockfs); for (const k of Object.keys(fs)) if (k.includes('/sounds/')) delete fs[k]; localStorage.mockfs = JSON.stringify(fs); }, times); await p.goto(`${BASE}/cantonese?p=p1`); await cell(2).waitFor(); await bar('Listen').and(p.locator(':enabled')).waitFor();
-    await cell(2).click(); if (times === 'later') await is('known now', 'jiu3'); else { await page.getByText('We don’t know where each syllable is in this voice, so only the whole phrase can play.').waitFor(); await is('nothing'); const note = await page.locator('.cy-part').boundingBox(), edge = (await page.locator('.cy-bar').or(p.locator('.cy-bar')).first().boundingBox()).y; assert.ok(note.y + note.height <= edge + 1, 'it is seen'); await fits(p, 'A voice we can’t divide', phone); await pic(p, `part-unknown-${at}`); }
+    await cell(2).click(); if (times === 'later') await is('known now', 'jiu3'); else { await page.getByText('We don’t know where each syllable is in this voice, so you can only hear and say the whole phrase.').waitFor(); await is('nothing'); const note = await page.locator('.cy-part').boundingBox(), edge = (await page.locator('.cy-bar').or(p.locator('.cy-bar')).first().boundingBox()).y; assert.ok(note.y + note.height <= edge + 1, 'it is seen'); await fits(p, 'A voice we can’t divide', phone); await pic(p, `part-unknown-${at}`); }
     assert.equal(await p.evaluate(() => window.__cantonese.filter((x) => x.timing).length), 1, 'asked once');
   }
   await p.evaluate(() => sessionStorage.removeItem('mockTimes'));
@@ -224,6 +228,35 @@ async function replies(s, BASE, axe, phone) {
   // The last answer can be undone until the practice is left.
   await p.getByRole('link', { name: /^Back to/ }).or(p.getByRole('button', { name: /^Back to/ })).first().click(); await p.locator('.cy-line').first().waitFor();
   await until(p, 'the lines', async () => { const all = (await kept(p, 'events')).filter((e) => ['reply-heard', 'said-back', 'said'].includes(e.did)).map((e) => [e.did, e.side, e.result, !!e.reply].join()).sort(); return all.join(' | ') === 'reply-heard,hear,right,true | reply-heard,hear,wrong,true | said,say,clear,false | said-back,say,clear,false' || all; });
+}
+
+/** Saying only a part: two syllables at least, only they are listened for, and nothing else of the phrase changes. */
+async function saidPart(s, BASE, axe, phone) {
+  const p = await open(s, BASE, phone, true), at = phone ? 'phone' : 'computer', page = p.locator('.cy-page'), cell = (n) => page.locator('.cy-cell').nth(n), bar = (name) => page.getByRole('button', { name, exact: true }), signs = (n) => cell(n).locator('.cy-signs').innerText(), marks = (n) => cell(n).locator('.cy-signs svg, .cy-signs i').count();
+  const study = async () => JSON.stringify((await kept(p, 'study')).filter((x) => x.id !== 'speak')), take = async (k) => (await kept(p, 'takes')).find((x) => x.id === `p1~${k}`), asked = () => p.evaluate(() => window.__cantonese.filter((x) => x.name === 'cantoneseHear').map((x) => x.other?.jyutping ?? 'all'));
+  const speak = async (jyutping, text, name, more = {}) => { const secs = await p.evaluate((x) => window.__cantoneseSays(x), { jyutping, text, ...more }); await bar(name).click(); await bar('Stop').waitFor(); await p.waitForTimeout(secs * 1000 + 900); await bar('Stop').click(); };
+  const heard = () => page.locator('.cy-sum').getByText('Listening to what you said…').waitFor({ state: 'detached' }).then(() => p.waitForTimeout(300)), wave = async () => { await p.waitForTimeout(250); return p.evaluate(() => window.__played.splice(0)); };
+  await p.evaluate(() => { const make = URL.createObjectURL.bind(URL); window.__played = []; URL.createObjectURL = (b) => { if (b.type === 'audio/wav') void b.arrayBuffer().then((x) => window.__played.push((x.byteLength - 44) / 2 / new DataView(x).getUint32(24, true))); return make(b); }; });
+  await p.locator('.cy-line', { hasText: 'iced lemon tea' }).locator('.cy-item').click(); await bar('Listen').and(p.locator(':enabled')).waitFor(); await p.waitForTimeout(400);
+  // The whole phrase first. One syllable chosen: still the whole phrase, and it says why.
+  const all = ['ngo5 soeng2 jiu3 bui1 dung3 ning2 caa4', '我想要杯凍檸茶'];
+  await cell(3).click(); const secs = await p.evaluate(([jyutping, text]) => window.__cantoneseSays({ jyutping, text }), all); await bar('Say it').click(); await page.getByText('Say the whole phrase. To say only a part, choose at least two syllables.').waitFor(); await p.waitForTimeout(secs * 1000 + 900); await bar('Stop').click(); await heard();
+  await until(p, 'the whole phrase is kept', async () => !!(await take('last')) || 'no'); const before = await study(), last = JSON.stringify(await take('last')), phrase = JSON.stringify((await kept(p, 'phrases')).find((x) => x.id === 'p1').tries);
+  // Three of seven. dung3 is said as another word.
+  await cell(3).click(); await cell(5).click(); await p.waitForTimeout(200); const only = 'Say it again, only bui1 dung3 ning2'; await bar(only).waitFor();
+  await p.evaluate(() => window.__cantoneseSays({ jyutping: 'bui1 dung3 ning2', text: '杯凍檸' })); await bar(only).click(); await page.getByText('Say only bui1 dung3 ning2. Press Stop when you finish.').waitFor(); await p.waitForTimeout(700); await pic(p, `said-part-now-${at}`); await p.waitForTimeout(1100); await bar('Stop').click(); await heard();
+  await until(p, 'the part is kept', async () => { const t = await take('part'); return (t?.jyutping === 'bui1 dung3 ning2' && t.part.join() === '3,5' && t.heard.length === 3) || t; }); assert.deepEqual(await asked(), ['all', 'bui1 dung3 ning2'], 'only that part was listened for');
+  for (const n of [0, 1, 2, 6]) { assert.equal((await signs(n)).trim(), '', 'nothing is said of the rest'); assert.equal(await marks(n), 0); assert.ok(!/Sound|Not heard/.test(await cell(n).getAttribute('aria-label'))); } for (const n of [3, 4, 5]) assert.ok((await marks(n)) + (await signs(n)).trim().length > 0, 'the part is told of');
+  await fits(p, 'A part was said', phone); await axe(p, `cantonese said part, ${at}`); await p.mouse.move(4, 300); await pic(p, `said-part-${at}`); await p.emulateMedia({ colorScheme: 'dark' }); await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await axe(p, `cantonese said part, ${at}, dark`); await pic(p, `said-part-${at}-dark`); await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  // You and Both play the part's recording.
+  await wave(); await bar('Listen to you, only bui1 dung3 ning2').click(); let x = await wave(); assert.ok(x.length === 1 && x[0] > 3 * 0.29 - 0.08 && x[0] < 3 * 0.29 + 0.16 + 0.08, `you: ${x}`); await until(p, 'it stops', async () => (await page.getByRole('button', { name: /^Stop/ }).count()) === 0 || 'playing'); await p.keyboard.press('Escape'); await bar('Listen to the voice, then to you').click(); await until(p, 'both', async () => (await p.evaluate(() => window.__played.length)) === 2 || 'one'); x = await wave(); assert.ok(Math.abs(x[0] - 0.75) < 0.15 && x[1] < 2.2, `both: ${x}`); await until(p, 'it stops', async () => (await page.getByRole('button', { name: /^Stop/ }).count()) === 0 || 'playing');
+  // Nothing about the phrase has changed, and either try can be seen again.
+  assert.equal(await study(), before, 'no level and no date'); assert.equal(JSON.stringify(await take('last')), last); assert.equal(JSON.stringify((await kept(p, 'phrases')).find((x) => x.id === 'p1').tries), phrase);
+  const which = page.getByRole('group', { name: 'Which try is shown' }).or(page.getByRole('radiogroup', { name: 'Which try is shown' })); await which.getByText('Whole phrase').click(); await until(p, 'all seven are told of', async () => { for (let n = 0; n < 7; n++) if (!((await marks(n)) + (await signs(n)).trim().length)) return n; return true; });
+  await p.reload(); await cell(0).waitFor(); await which.waitFor(); await pic(p, `said-part-both-${at}`); await which.getByText('bui1 dung3 ning2').click(); await until(p, 'the part again', async () => ((await marks(0)) === 0 && (await marks(3)) + (await signs(3)).trim().length > 0) || 'not');
+  const line = (await kept(p, 'events')).filter((e) => e.did === 'said-part'); assert.equal(line.length, 1); assert.deepEqual([line[0].text, line[0].jyutping, line[0].level, line[0].phrase], ['杯凍檸', 'bui1 dung3 ning2', undefined, 'p1']); assert.ok(['clear', 'some parts unclear'].includes(line[0].result), line[0].result);
+  // Where the voice's times aren't known, a part isn't offered.
+  await p.evaluate(() => { sessionStorage.setItem('mockTimes', 'lost'); const fs = JSON.parse(localStorage.mockfs); for (const k of Object.keys(fs)) if (k.includes('/sounds/')) delete fs[k]; localStorage.mockfs = JSON.stringify(fs); }); await p.goto(`${BASE}/cantonese?p=p1`); await bar('Listen').and(p.locator(':enabled')).waitFor(); await cell(3).click(); await page.getByText('so you can only hear and say the whole phrase.', { exact: false }).waitFor(); assert.equal(await page.getByRole('button', { name: /only/ }).count(), 0); await p.evaluate(() => sessionStorage.removeItem('mockTimes'));
 }
 
 /** Numbers by ear: typed and chosen, right and wrong, in two voices, each sound made once; and what comes of it in Progress. */
@@ -297,5 +330,7 @@ export const cantoneseJourneys = {
   'Cantonese, on a phone: numbers and prices are followed by ear': (s, BASE, axe) => numbers(s, BASE, axe, true),
   'Cantonese, on a computer: a phrase was used with someone': (s, BASE, axe) => used(s, BASE, axe, false),
   'Cantonese, on a phone: a phrase was used with someone': (s, BASE, axe) => used(s, BASE, axe, true),
+  'Cantonese, on a computer: only a part of a phrase is said': (s, BASE, axe) => saidPart(s, BASE, axe, false),
+  'Cantonese, on a phone: only a part of a phrase is said': (s, BASE, axe) => saidPart(s, BASE, axe, true),
   'Cantonese: nobody but the owner can find it': (s, BASE) => nobodyElse(s, BASE),
 };

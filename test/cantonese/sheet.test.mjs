@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { daySerial, findColumns, linkParts, logRow, momentIn, partnerLines, progressOf, sumUp, tagsIn, troubleWith } from '../../functions/cantonese/sheet-core.js';
+import { sayingsIn } from '../../functions/cantonese/levels.js';
 import { sheetWork } from '../../functions/cantonese/sheet.js';
 import { fakeSheets, ID, LINK } from './fake-sheets.mjs';
 import { memoryDb } from './memory-db.mjs';
@@ -194,4 +195,8 @@ test('replies, what was used with someone and numbers by ear are in the sheet, i
   const text = partnerLines({ phrases: [p], study, events: [e], zone: ZONE, now: T + 60e3, log: 'Practice log' }).join('\n');
   for (const s of ['What I have said to somebody\n', '唔該 (m4 goi1): 2 times, last on 5 January 2027: In a café', 'What people say back to me\n', '唔該 (m4 goi1): 唔使 (m4 sai2), That’s all right', 'What I can follow now: prices up to $99.', 'Hard for me: 半 for a half.', 'Missed lately: $1.50 (go3 bun3), which I took for $15.', 'in 1 session on 1 day.\nWhat I did: Numbers by ear, once.']) assert.ok(text.includes(s), s + '\n' + text);
   assert.ok(!/undefined|NaN|null|!/.test(text));
+});
+test('a try at a part is in the practice log as what it was, and changes no level', () => {
+  const e = { at: T, zone: ZONE, session: 's', phrase: 'a', text: '杯凍檸', jyutping: 'bui1 dung3 ning2', english: 'Part of “I’d like an iced lemon tea”', did: 'said-part', result: 'some parts unclear', hard: [{ i: 1, syllable: 'dung3', what: 'tone', tone: 3, sign: 'low' }], seconds: 6, side: 'say' }, cells = logRow(e, 'x').values.map(c => c.userEnteredValue?.stringValue ?? c.userEnteredValue?.numberValue ?? '');
+  assert.deepEqual(cells.slice(3, 7), ['杯凍檸', 'bui1 dung3 ning2', 'Part of “I’d like an iced lemon tea”', 'Said a part of it']); assert.ok(/dung3/.test(cells[8]), cells[8]); assert.equal(cells[10], ''); assert.deepEqual(sayingsIn([e]), []); assert.deepEqual(sumUp([e], 0).better, []);
 });

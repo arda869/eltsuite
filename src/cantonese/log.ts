@@ -107,7 +107,7 @@ export class Log {
       let was: Kept;
       try { was = JSON.parse(localStorage.getItem(k) ?? ''); } catch { localStorage.removeItem(k); continue; }
       if (Date.now() - was.beat < LEFT) continue; // another window is still using it
-      const all = [...was.queue, ...was.open.filter((e) => e.did !== 'opened' || e.seconds >= 2).map((e) => ({ ...e, result: e.did === 'said' && !e.result ? 'recorded' : e.result, logged: '' }))];
+      const all = [...was.queue, ...was.open.filter((e) => e.did !== 'opened' || e.seconds >= 2).map((e) => ({ ...e, result: (e.did === 'said' || e.did === 'said-part') && !e.result ? 'recorded' : e.result, logged: '' }))];
       void Promise.all(all.map(({ id, ...e }) => { const ref = doc(db, 'cantonese', this.uid, 'events', id); return runTransaction(db, async (t) => { if (!(await t.get(ref)).exists()) t.set(ref, e); }); })).then(() => localStorage.removeItem(k), (e) => console.error(e));
     }
   }

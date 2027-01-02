@@ -4,12 +4,12 @@ import { claimSound, releaseSound } from '../lib/oneSound';
 import { stretch } from '../lib/stretch';
 import { cutOut, ends } from './piece';
 import { HOP } from './pitch';
-import { drawVoice, splitUp, type Drawn, type Span } from './melody';
+import { drawVoice, splitUp, type Drawn, type Range, type Span } from './melody';
 
 // A phrase as sound: what is needed to play it and to draw it, and one player for the voice and the owner's own recording.
 
 /** samples: as it is played. heard: the same at the rate everything is measured at. loud: 0 to 1, every HOP seconds. */
-export type Sound = Drawn & { samples: Float32Array; rate: number; heard: Float32Array; secs: number; loud: Float32Array; /** For a voice: whether it is known where its syllables are, and which of them begin where nobody can tell. Without it the spans are only good enough to draw. */ known?: boolean; joined?: number[] };
+export type Sound = Drawn & { samples: Float32Array; rate: number; heard: Float32Array; secs: number; loud: Float32Array; /** For a voice: whether it is known where its syllables are, and which of them begin where nobody can tell. Without it the spans are only good enough to draw. */ known?: boolean; joined?: number[]; /** A part cut out of a phrase: the voice's range in the whole of it. */ partOf?: Range };
 
 const bytesOf = (url: string) => { const b = atob(url.slice(url.indexOf(',') + 1)), out = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i); return out; };
 export const unpack = (url: string) => { const { samples, rate } = readWav(bytesOf(url)); return { samples, rate, heard: rate === RATE ? samples : toRate(samples, rate, RATE) }; };

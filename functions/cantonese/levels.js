@@ -30,7 +30,7 @@ export const sayingsOf = phrase => (phrase?.tries ?? []).map(t => ({ at: t.at, g
 
 /** What can be done with a phrase, in the words of the practice log, in the app and in the sheet. */
 export const DID = {
-  opened: 'Opened the phrase', met: 'Met it: heard it and said it', listened: 'Listened', said: 'Said it', 'flashcard-say': 'Flashcard: say it', 'flashcard-understand': 'Flashcard: understand it',
+  opened: 'Opened the phrase', met: 'Met it: heard it and said it', listened: 'Listened', said: 'Said it', 'said-part': 'Said a part of it', 'flashcard-say': 'Flashcard: say it', 'flashcard-understand': 'Flashcard: understand it',
   'flashcard-read': 'Flashcard: read the characters', choice: 'Listened and chose the meaning', 'reply-heard': 'Followed a reply by ear', 'said-back': 'Said something back', match: 'Matching', number: 'Numbers by ear',
   'listened-slowly': 'Listened slowly', 'listened-back': 'Listened to my recording',
   // These two are about a visit, not about one phrase.

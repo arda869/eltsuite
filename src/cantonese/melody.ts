@@ -144,6 +144,12 @@ export function drawVoice(x: Float32Array, rate: number, syllables: string[], gi
   return { spans, curve: drawn(t, rangeOf(spans.map((s) => saidIn(t, s)), syllables.map((s) => partsOf(s)?.tone ?? 0))) };
 }
 
+/** Where the middle of a voice is in a whole phrase, and how far it goes: what a part of that phrase is measured against. */
+export function rangeIn(x: Float32Array, rate: number, syllables: string[], spans: Span[]): Range | undefined {
+  const t = pitchOf(x, rate), r = rangeOf(spans.map((s, i) => saidIn(t, s, cut(syllables[i]))), syllables.map((s) => partsOf(s)?.tone ?? 0));
+  return r.mid === null ? undefined : { mid: r.mid, wide: r.wide };
+}
+
 /** What was different: first whether it goes the right way, then how high it is. */
 function signOf(line: Line, tone: number): Sign {
   const a = heardIn(line.slice(0, 3)), b = heardIn(line.slice(-3)), slope = a.length && b.length ? median(b) - median(a) : 0, up = shapeAt(tone, 1) - shapeAt(tone, 0), off = (meanOf(line) ?? 0) - middleOf(tone);
@@ -160,12 +166,12 @@ function beginOf(line: Line, tone: number): { begin?: 'high' | 'low' } {
 
 /** voiceSpans: when each syllable is said in the voice's sound, if the service gave it. mineSpans: the same for the recording,
  *  from speech to text (null where it heard nothing). own: this speaker's middle and width from earlier recordings. */
-type Given = { voice: Float32Array; mine: Float32Array; rate: number; syllables: string[]; voiceSpans?: Span[]; mineSpans?: (Span | null)[]; own?: Range };
+type Given = { voice: Float32Array; mine: Float32Array; rate: number; syllables: string[]; voiceSpans?: Span[]; mineSpans?: (Span | null)[]; own?: Range; /** Only a part of a phrase: where the voice's middle is in the whole of it. With so little to measure by, less is claimed. */ partOf?: Range };
 
 /** How near to the voice's line, in semitones, counts as lying on it. */
 const ON_LINE = 1.25;
 /** Two recordings of one phrase, side by side. */
-export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, own }: Given): Melody {
+export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, own, partOf }: Given): Melody {
   const n = syllables.length, tones = syllables.map((s) => partsOf(s)?.tone ?? 0), known = voiceSpans?.length === n, spans = known ? voiceSpans! : splitUp(voice, rate, n);
   const tv = pitchOf(voice, rate), tm = pitchOf(mine, rate), [va, vb] = speaking(tv), [ma, mb] = speaking(tm);
   // Lined up by what is said, then checked against the times speech to text gave.
@@ -177,7 +183,7 @@ export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, 
     const heard = mineSpans?.[i];
     return !!heard && Math.min(s.end, heard.end) - Math.max(s.start, heard.start) < 0.25 * Math.min(s.end - s.start, heard.end - heard.start);
   });
-  const sv = spans.map((s, i) => saidIn(tv, s, cut(syllables[i]))), sm = found.map((s, i) => saidIn(tm, s, cut(syllables[i]))), rv = rangeOf(sv, tones);
+  const sv = spans.map((s, i) => saidIn(tv, s, cut(syllables[i]))), sm = found.map((s, i) => saidIn(tm, s, cut(syllables[i]))), rv = partOf ? { ...partOf, from: n } : rangeOf(sv, tones);
   const set = (s: Said, r: { mid: number | null; wide: number }): Line => s.line.map((v) => (v === null || r.mid === null ? null : (v - r.mid) / r.wide));
   const lv = sv.map((s) => set(s, rv)), wants = lv.map(meanOf), rm = rangeOf(sm, tones, -1, own, wants);
 
@@ -203,7 +209,7 @@ export function melodyOf({ voice, mine, rate, syllables, voiceSpans, mineSpans, 
     // Below the bottom of the voice is still the lowest tone: nobody hears it as anything else.
     if (tone === 4 && meanOf(line)! < -4 && (line.at(-1) ?? 0) <= (line[0] ?? 0) + 0.5) return { ...base, verdict: 'clear' };
     // Less is claimed when the syllables' places were only guessed, and with little else in the phrase to measure against.
-    const careful = (known ? 0 : 0.35) + (r.from < 4 ? 0.4 : 0);
+    const careful = (known ? 0 : 0.35) + (r.from < 4 ? 0.4 : 0) + (partOf ? 0.3 : 0);
     if (expected <= 2.1 && expected <= other.d + 0.45) return { ...base, verdict: 'clear' };
     if (other.d + 1.15 + careful < expected && other.d < 2.4) return { ...base, verdict: 'like', ...(others[1].d - other.d > 0.4 ? { as: other.k } : {}), sign: signOf(line, tone), by: expected, ...beginOf(line, tone) };
     return expected < 1.5 ? { ...base, verdict: 'clear' } : unsure;

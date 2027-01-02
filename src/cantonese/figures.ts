@@ -32,7 +32,8 @@ export function troubleOf(events: LogEvent[], most = 5) {
   const by = new Map<string, { id: string; bad: number; of: number; since: number; hard: Hard[]; off: boolean }>();
   for (const e of [...events].sort((a, b) => a.at - b.at)) {
     // A reply that wasn't followed is no trouble with the phrase itself.
-    if (!e.phrase || e.reply || (!BAD.includes(e.result) && !GOOD.includes(e.result))) continue;
+    // Nor does a try at a part say how the phrase goes.
+    if (!e.phrase || e.reply || e.did === 'said-part' || (!BAD.includes(e.result) && !GOOD.includes(e.result))) continue;
     const p = by.get(e.phrase) ?? { id: e.phrase, bad: 0, of: 0, since: 0, hard: [], off: false };
     p.of++; if (BAD.includes(e.result)) { p.bad++; p.since = 0; } else p.since++;
     if (SPOKEN.includes(e.did)) { p.off = (e.hard ?? []).some((h) => h.what !== 'stop'); p.hard = e.hard ?? []; }

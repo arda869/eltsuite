@@ -32,7 +32,7 @@ export type Phrase = {
 export type SheetLink = { id: string; tab: number; title: string; tabTitle: string; columns: Record<string, number>; editor: boolean; progress: boolean; readAt?: number; wroteAt?: number; problem?: string };
 export type Settings = { voice?: string; /** The voice that answers. */ voice2?: string; learn?: boolean; range?: Range; sheet?: SheetLink | null };
 export type SoundDoc = { phrase: string; voice: string; text: string; jyutping: string; audio: string; seconds: number; /** When each syllable is said, from the service or from listening to it. */ spans: Span[] | null; /** Syllables that begin inside a word that was heard as one: where isn't known. */ joined?: number[]; /** It was listened to for its syllables, so it isn't asked again. */ timed?: number; made: number };
-export type TakeDoc = { phrase: string; at: number; audio: string; seconds: number; jyutping: string; heard: HeardSyllable[] | null; text: string };
+export type TakeDoc = { phrase: string; at: number; audio: string; seconds: number; jyutping: string; heard: HeardSyllable[] | null; text: string; /** Only these syllables of the phrase were said. */ part?: [number, number] };
 export type Hard = { i: number; syllable: string; what: 'tone' | 'sound' | 'missing' | 'stop'; tone?: number; /** The tone it was nearer to, or for a sound the syllable that was heard. */ as?: number | string; sign?: Sign; part?: Part; missing?: boolean };
 export type LogEvent = { id: string; at: number; zone: string; session: string; phrase: string; /** It was about a reply to that phrase. */ reply?: string; text: string; jyutping: string; english: string; did: Did; result: string; hard: Hard[]; seconds: number; /** How well the phrase is known afterwards. None for a line without a phrase. */ level?: number; /** What that is about: saying it, following it by ear, or reading it. Older lines have none, or read. */ side?: Side; read?: boolean; times?: number; from?: 'list'; /** A number followed by ear: what it was, how it was said, and the wrong answer. */ number?: { kind: NumberKind; form: NumberForm; given?: string }; /** Syllables whose tone we couldn't tell. */ unsure?: number[]; logged?: string };
 
@@ -153,7 +153,7 @@ export const setSettings = (uid: string, to: Partial<Settings>) => setDoc(top(ui
 export async function remove(uid: string, gone: Phrase[]) {
   for (const { id, row } of gone) {
     const sounds = await getDocs(query(collection(db, 'cantonese', uid, 'sounds'), where('phrase', '==', id)));
-    await Promise.all([...sounds.docs.map((d) => deleteDoc(d.ref)), deleteDoc(part(uid, 'takes', `${id}~first`)), deleteDoc(part(uid, 'takes', `${id}~last`))]);
+    await Promise.all([...sounds.docs.map((d) => deleteDoc(d.ref)), deleteDoc(part(uid, 'takes', `${id}~first`)), deleteDoc(part(uid, 'takes', `${id}~last`)), deleteDoc(part(uid, 'takes', `${id}~part`))]);
     // One that is in the owner's sheet only hides here: the sheet is the owner's, and would bring it back.
     await (row ? updateDoc(part(uid, 'phrases', id), { hidden: true, changed: Date.now() }) : deleteDoc(part(uid, 'phrases', id)));
   }
@@ -167,12 +167,14 @@ export async function keepTake(uid: string, p: Phrase, take: TakeDoc) {
   if (!(await getDoc(first)).exists()) await setDoc(first, clean(take));
   await setDoc(part(uid, 'takes', `${p.id}~last`), clean(take));
 }
+/** The last try at a part has a place of its own, so it never takes that of the whole phrase. */
+export const keepPartTake = (uid: string, take: TakeDoc) => setDoc(part(uid, 'takes', `${take.phrase}~part`), clean(take));
 export function useTakes(uid: string, id: string) {
-  const [takes, setTakes] = useState<{ first: TakeDoc | null; last: TakeDoc | null } | null>(null);
+  const [takes, setTakes] = useState<{ first: TakeDoc | null; last: TakeDoc | null; part: TakeDoc | null } | null>(null);
   useEffect(() => {
     setTakes(null);
     let on = true;
-    void Promise.all(['first', 'last'].map((k) => getDoc(part(uid, 'takes', `${id}~${k}`)))).then(([a, b]) => { if (on) setTakes({ first: (a.data() as TakeDoc) ?? null, last: (b.data() as TakeDoc) ?? null }); }).catch((e) => { console.error(e); if (on) setTakes({ first: null, last: null }); });
+    void Promise.all(['first', 'last', 'part'].map((k) => getDoc(part(uid, 'takes', `${id}~${k}`)))).then(([a, b, c]) => { if (on) setTakes({ first: (a.data() as TakeDoc) ?? null, last: (b.data() as TakeDoc) ?? null, part: (c.data() as TakeDoc) ?? null }); }).catch((e) => { console.error(e); if (on) setTakes({ first: null, last: null, part: null }); });
     return () => { on = false; };
   }, [uid, id]);
   return [takes, setTakes] as const;
